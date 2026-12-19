@@ -725,6 +725,11 @@
                  リンクは js/stripe-links.js で商品ごとに設定する。単一商品のカートでのみ表示。 -->
             <a class="stripe-pay-btn" id="stripePayBtn" data-stripe-link="" href="#" rel="noopener" style="display:none;">クレジットカードで購入</a>
             <p class="stripe-pay-note" id="stripePayNote">クレジットカード（Stripe）決済は準備中です。</p>
+            <!-- カート一括決済（Cloud Functions createCheckoutSession）。
+                 金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
+                 複数商品も可。ログイン必須。単品Payment Linkボタンとは併存。 -->
+            <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">カートの商品をクレジットカードで購入</button>
+            <p class="stripe-pay-note" id="stripeCartNote">複数商品まとめて決済できます（ログインが必要です）。法人会員割引は適用されません。</p>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -931,6 +936,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <!-- Cloud Functions（Stripe Checkout カート決済用。未デプロイ時はボタン側でエラー表示） -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/firebase-sync.js"></script>
   <!-- B2B法人会員検出 -->
   <script>
@@ -1912,6 +1919,70 @@
       }
     });
 
+  })();
+  </script>
+  <!-- Stripe Checkout カート決済（Cloud Functions: createCheckoutSession）
+       既存の PayPal / 銀行振込 / 単品Payment Link には影響しない追加経路。
+       サーバー側で価格・MOQ・在庫・送料を確定する。未ログインは案内のみ。 -->
+  <script>
+  (function () {
+    var btn = document.getElementById('stripeCartBtn');
+    var note = document.getElementById('stripeCartNote');
+    if (!btn) return;
+    function setNote(msg) { if (note) note.textContent = msg; }
+    function readCart() {
+      var key = (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems';
+      var cart = [];
+      try { cart = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+      if (!cart.length) {
+        try { cart = JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); } catch (e) {}
+      }
+      // 価格は送らない（サーバーが主データで確定）。id/qty/size のみ。
+      return cart.map(function (item) {
+        var out = { id: item.id, qty: item.qty };
+        if (item.size) out.size = item.size;
+        return out;
+      });
+    }
+    btn.addEventListener('click', function () {
+      if (typeof firebase === 'undefined' || !firebase.auth || !firebase.functions) {
+        setNote('決済システムを読み込めませんでした。ページを再読み込みしてください。');
+        return;
+      }
+      var user = firebase.auth().currentUser;
+      if (!user) {
+        setNote('クレジットカード決済にはログインが必要です。アカウントページからログインしてください。');
+        return;
+      }
+      var cart = readCart();
+      if (!cart.length) { setNote('カートに商品がありません。'); return; }
+      var prefecture = document.getElementById('prefecture').value;
+      if (!prefecture) {
+        setNote('送料計算のため、都道府県を選択してください。');
+        document.getElementById('prefecture').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      var city = document.getElementById('city').value || '';
+      btn.disabled = true;
+      btn.textContent = '決済ページへ移動中…';
+      var createCheckoutSession = firebase.app()
+        .functions('asia-northeast1')
+        .httpsCallable('createCheckoutSession');
+      createCheckoutSession({ cart: cart, prefecture: prefecture, city: city })
+        .then(function (result) {
+          if (result.data && result.data.url) {
+            window.location.href = result.data.url;
+          } else {
+            throw new Error('no url');
+          }
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'カートの商品をクレジットカードで購入';
+          // サーバーからの日本語エラーメッセージ（MOQ/在庫不足等）をそのまま表示
+          setNote((err && err.message) || '決済ページを作成できませんでした。時間をおいて再度お試しください。');
+        });
+    });
   })();
   </script>
 </body>

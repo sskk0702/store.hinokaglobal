@@ -1,0 +1,21 @@
+# Firebase / Node
+node_modules/
+functions/node_modules/
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+
+# 本地密钥与环境（绝不提交真实密钥）
+.env
+.env.*
+functions/.env
+functions/.env.*
+.secret.local
+functions/.secret.local
+
+# 本地清单（非站点文件）
+PRODUCTS.md
+BINARIES.txt
+store-fix.muse-github-snapshot-sync.json
