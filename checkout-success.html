@@ -133,7 +133,7 @@
 
     <div class="success-note">
       📦 お届け予定：ご注文から最短翌々日<br>
-      📧 ご不明な点は <a href="mailto:sun_hua@hinokaglobal.com" style="color:var(--black);">sun_hua@hinokaglobal.com</a> までご連絡ください
+      📧 ご不明な点は <a href="mailto:info@hinokaglobal.com" style="color:var(--black);">info@hinokaglobal.com</a> までご連絡ください
     </div>
 
     <div class="success-actions">
@@ -193,6 +193,16 @@
   <script src="js/firebase-sync.js"></script>
   <script>
   (function () {
+    // Stripe Payment Link 決済後のリダイレクト先として
+    // checkout-success.html?payment=stripe を想定。
+    // 【注意】静的サイトでは Stripe の入金を検証できない（Webhook が必要）。
+    // この画面の表示は入金確認を意味しないため、発送前に必ず
+    // Stripe ダッシュボードで入金と金額を確認すること。
+    var isStripeReturn = new URLSearchParams(location.search).get('payment') === 'stripe';
+    if (isStripeReturn) {
+      var sub = document.querySelector('.success-sub');
+      if (sub) sub.innerHTML = 'Stripeでのお支払いありがとうございます。<br>入金確認後、発送手続きを開始いたします。確認メールをお送りします。';
+    }
     var raw = localStorage.getItem('hinoka_pending_order');
     if (!raw) return;
 
@@ -267,9 +277,13 @@
     // Totals
     var totalsEl = document.getElementById('orderTotals');
     var shipping = order.shipping || 550;
+    var discount = order.discount || 0;
+    var taxIncluded = Math.round((order.total || 0) / 11); // 内税（送料含む合計の10/110）
     totalsEl.innerHTML =
       '<div class="order-row"><span>商品小計</span><span>¥'+(order.subtotal||0).toLocaleString()+'</span></div>'+
       '<div class="order-row"><span>送料</span><span>¥'+shipping.toLocaleString()+'</span></div>'+
+      (discount > 0 ? '<div class="order-row"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
+      '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
       '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:300px;">'+(order.addr||'')+'</span></div>'+
       '<div class="total-row"><span>合計（税込）</span><span>¥'+(order.total||0).toLocaleString()+'</span></div>';
 

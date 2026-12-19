@@ -53,7 +53,7 @@
     .cart-header-sub #cartCount { margin-left: 10px; color: var(--ca-gold-dark); }
     .cart-header-back {
       font-size: 11px; letter-spacing: 0.12em;
-      color: rgba(140,120,90,0.55); text-decoration: none;
+      color: var(--brand-dark); text-decoration: none;
       display: inline-flex; align-items: center; gap: 6px;
       padding: 4px 0;
       border: none; background: none;
@@ -179,11 +179,12 @@
       display: inline-block; margin-top: 24px;
       padding: 12px 40px;
       background: linear-gradient(135deg, #2a1c0e, #1a1208);
-      color: var(--ca-gold-lt);
-      font-size: 10px; letter-spacing: 0.22em;
+      color: var(--brand-cream); font-weight: 500;
+      font-size: 11px; letter-spacing: 0.22em;
       border-radius: 2px; transition: opacity 0.2s;
     }
-    .cart-empty a:hover { opacity: 0.82; }
+    .cart-empty a:visited { color: var(--brand-cream); }
+    .cart-empty a:hover { color: #fff3d6; opacity: 0.92; }
 
     /* ═══════════ 注文サマリー ═══════════ */
     .cart-summary {
@@ -226,19 +227,20 @@
     .checkout-btn {
       display: block; width: 100%; padding: 16px;
       background: linear-gradient(135deg, #2a1c0e 0%, #1a1208 60%, #2a1c0e 100%);
-      color: var(--ca-gold-lt);
-      font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--brand-cream);
+      font-size: 12px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase;
       border: none; cursor: pointer; font-family: inherit;
       margin: 0; transition: opacity 0.2s, box-shadow 0.2s;
       box-shadow: 0 4px 16px rgba(0,0,0,0.16);
-      position: relative; overflow: hidden;
+      position: relative; overflow: hidden; isolation: isolate;
     }
+    /* 光沢グラデーションは文字の背面へ（以前は::afterが文字を覆っていた） */
     .checkout-btn::after {
-      content: ''; position: absolute; inset: 0;
+      content: ''; position: absolute; inset: 0; z-index: -1;
       background: linear-gradient(135deg, rgba(201,169,110,0.15) 0%, transparent 60%);
       pointer-events: none;
     }
-    .checkout-btn:hover { opacity: 0.87; box-shadow: 0 6px 24px rgba(0,0,0,0.22); }
+    .checkout-btn:hover { color: #fff3d6; opacity: 1; box-shadow: 0 6px 24px rgba(0,0,0,0.22); }
 
     .summary-notes {
       padding: 14px 24px 18px;
@@ -314,7 +316,7 @@
         <p>📦 お届け予定：ご注文から最短翌々日</p>
         <p>🚚 通常送料：550円（税込）</p>
         <p>⚠️ 在庫状況により変動する場合があります</p>
-        <p>※北海道・沖縄・離島は追加送料あり</p>
+        <p>※北海道・沖縄・離島の送料は1,500円（税込）です。お会計画面で再計算されます</p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px;">
   <!-- Visa -->
@@ -411,7 +413,8 @@
       const container = document.getElementById('cartItems');
 
       const countEl = document.getElementById('cartCount');
-      if (countEl) countEl.textContent = items.length ? items.length + '点' : '';
+      const totalQty = items.reduce((sum, i) => sum + (i.qty || 1), 0);
+      if (countEl) countEl.textContent = totalQty ? totalQty + '点' : '';
 
       if (items.length === 0) {
         container.innerHTML = `
@@ -444,12 +447,12 @@
         el.innerHTML = `
           <div class="cart-item-img-wrap">
             <a href="product-detail.html?id=${item.id}">
-              <img class="cart-item-img" src="${itemImg}" alt="${item.name}"
-                   onerror="this.src='assets/images/placeholder.jpg'">
+              <img class="cart-item-img" src="${itemImg}" alt="${item.name}" loading="eager" decoding="async"
+                   onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
             </a>
           </div>
           <div class="cart-item-body">
-            <a href="product-detail.html?id=${item.id}" style="text-decoration:none;">
+            <a href="product-detail.html?id=${item.id}" style="text-decoration:none;color:var(--brand-ink);">
               <p class="cart-item-name">${item.name}</p>
             </a>
             <p class="cart-item-meta">
@@ -525,10 +528,9 @@
     }
 
     function updateSummary(subtotal) {
-      // ★ 価格計算の修正
-      // 商品価格はすでに税込のため、税額は内税として表示
-      const tax      = Math.round(subtotal / 11);         // 税込価格から内税を算出
+      // ★ 内税は送料込みで算出：税額 = (商品小計 + 送料) / 11（送料無料・空の場合は送料0）
       const shipping = subtotal === 0 ? 0 : SHIPPING_FEE; // 商品なしは送料なし
+      const tax      = Math.round((subtotal + shipping) / 11);
 
       // B2B discount
       var b2bDiscount = 0;

@@ -264,7 +264,7 @@
        {name:'ネイビー', hex:'#1a3a6b', imgIndex:1}
      ],
      colors:['#2c2c2c','#1a3a6b'],
-     sizes:['S','M','L','XL','2XL','3XL','4XL','5XL','6XL','7XL'],stock:999,moq:10,
+     sizes:['S','M','L','XL','2XL','3XL','4XL','5XL','6XL','7XL'],stock:0,moq:10,
      desc:'企業・工場向けカスタムポロシャツ。100%綿素材で通気性・伸縮性に優れ快適な着心地。ロゴ印刷は4種の加工に対応：シルクスクリーン印刷・刺繍・デジタルダイレクト印刷・ホットプレス転写。胸ポケット付き。受注生産品のため価格はお問い合わせください。',
      specsList:[
        ['素材','綿100%'],
@@ -582,12 +582,12 @@
 
         {id:'P009',name:'犬用レインコート（透明四脚防水）',price:3455,
      category:'dog',parentCat:'pet',
-     images:['assets/images/p009_1.jpg','assets/images/p009_2.jpg','assets/images/p009_3.jpg','assets/images/p009_4.jpg','assets/images/p009_5.jpg','assets/images/p009_6.jpg','assets/images/p009_7.jpg','assets/images/p009_8.jpg'],
+     images:['assets/images/p009_1.jpg','assets/images/p009_2.jpg','assets/images/p009_3.jpg','assets/images/p009_4.jpg','assets/images/p009_5.jpg'],
      colorOptions:[
        {name:'ブラック', hex:'#2c2c2c', imgIndex:0},
        {name:'ピンク',   hex:'#ff91a4', imgIndex:2},
        {name:'イエロー', hex:'#f6c90e', imgIndex:4},
-       {name:'ブルー',   hex:'#1a90d4', imgIndex:6}
+       {name:'ブルー',   hex:'#1a90d4', imgIndex:0} // p009_6〜8欠落のため暫定で先頭画像
      ],
      colors:['#2c2c2c','#ff91a4','#f6c90e','#1a90d4'],
      sizes:['S','M','L','XL','XXL'],
@@ -769,7 +769,7 @@
      ],
      colors:['#8b5e3c','#cc2200','#f5f5f5'],
      sizes:['21cm（ディア）','27.5cm（サンタ）','26cm（スノーマン）'],
-     stock:50, moq:1,
+     stock:50, moq:1, // 整箱販売（店主确认済）: 150個/箱 ¥186,000/箱=¥1,240/個
      desc:'灯芯绒（コーデュロイ）素材の可愛いクリスマスキャラクター犬用ロープトイ。内置発声器付きで遊びが広がります。耐噛み・耐引き裂き設計。OEM対応可。',
      specsList:[
        ['素材','コーデュロイ / ナイロン'],
@@ -796,7 +796,7 @@
      ],
      colors:['#3a7a3a','#cc2200','#ff7f00'],
      sizes:['24×14cm'],
-     stock:50, moq:1,
+     stock:50, moq:1, // 整箱販売（店主确认済）: 96個/箱 ¥119,040/箱=¥1,240/個
      desc:'コーデュロイ素材の腹ばい動物形ペットぬいぐるみ。頭部内置発声器付き。耐噛み・耐引き裂き、洗っても毛が落ちない高品質素材。OEM対応可。',
      specsList:[
        ['素材','コーデュロイ'],
@@ -823,7 +823,7 @@
      ],
      colors:['#8b5e3c','#f5f5f5','#d4870a'],
      sizes:['28×32cm'],
-     stock:50, moq:1,
+     stock:50, moq:1, // 整箱販売（店主确认済）: 200個/箱 ¥276,000/箱=¥1,380/個
      desc:'コーデュロイ素材の動物形インタラクティブぬいぐるみ。発声器・動くノット付きで遊び方が豊富。ストレス解消・歯磨き・トレーニングに最適。OEM対応可。',
      specsList:[
        ['素材','コーデュロイ / ゴム'],
@@ -843,43 +843,43 @@
 
     {id:'P034',name:'自動フェザーワンド 猫用 電動',price:3850,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p034'),colors:['#ff7f00'],sizes:['FREE'],stock:20,moq:1,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#ff7f00'],sizes:['FREE'],stock:20,moq:1,
      desc:'自動で動くフェザーワンド。360度回転で猫の狩猟本能を刺激。',
      specs:'動作：電動360°回転 / 電源：単3×2本 / 速度：2段階 / 替えフェザー付'},
 
     {id:'P035',name:'電動 インタラクティブ ボール',price:5500,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p035'),colors:['#ff7f00','#f5f5f5'],sizes:['FREE'],stock:15,moq:1,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#ff7f00','#f5f5f5'],sizes:['FREE'],stock:15,moq:1,
      desc:'不規則に動く電動ボール。犬猫の運動不足解消・知育に最適。',
      specs:'直径：75mm / 電源：USB充電（内蔵バッテリー）/ 動作：不規則自動回転 / 防水：IPX5'},
 
     {id:'P036',name:'天然ゴム 噛みごたえトイ',price:1980,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p036'),colors:['#2c2c2c','#ff7f00'],sizes:['S','M','L'],stock:70,moq:1,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#2c2c2c','#ff7f00'],sizes:['S','M','L'],stock:70,moq:1,
      desc:'頑丈な天然ゴム製噛みごたえおもちゃ。おやつを詰めて遊べる。',
      specs:'素材：天然ゴム / サイズ：S55mm / M70mm / L85mm / 耐噛み強度：高'},
 
     {id:'P037',name:'ポップアップ トンネル おもちゃ',price:3300,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p037'),colors:['#808080'],sizes:['FREE'],stock:30,moq:1,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#808080'],sizes:['FREE'],stock:30,moq:1,
      desc:'折りたたみ可能な3穴トンネル。猫・小型犬の室内遊びに。',
      specs:'直径：30cm / 長さ：100cm×3連 / 素材：ポリエステル・スチールフレーム / 収納袋付'},
 
     {id:'P038',name:'自動 レーザーポインター 猫用',price:4950,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p038'),colors:['#f5f5f5'],sizes:['FREE'],stock:18,moq:1,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#f5f5f5'],sizes:['FREE'],stock:18,moq:1,
      desc:'自動回転する猫用レーザーポインター。自動オフ機能で安全設計。',
      specs:'電源：単4×3本 / 速度：3段階 / 自動オフ：15分後 / 角度：270°回転 / 安全：クラス1レーザー'},
 
     {id:'P039',name:'オーガニックコットン ぬいぐるみセット',price:3300,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p039'),colors:['#d4b896','#ff7070'],sizes:['FREE'],stock:35,moq:1,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#d4b896','#ff7070'],sizes:['FREE'],stock:35,moq:1,
      desc:'オーガニックコットン製の安全なぬいぐるみ3点セット。犬猫向け。',
      specs:'素材：オーガニックコットン / 内容：3種（小動物・鳥・魚）/ 内蔵：キャットニップ（猫用）'},
 
     {id:'P040',name:'有機キャットニップ おもちゃ 3点',price:1760,
      category:'pet-toys',parentCat:'pet',
-     images:imgs('p040'),colors:['#1a6b3a'],sizes:['FREE'],stock:50,moq:2,
+     images:['assets/images/soldout.jpg'] /* 実物写真未登録: 店主补实拍图后差し替え */,colors:['#1a6b3a'],sizes:['FREE'],stock:50,moq:2,
      desc:'有機栽培キャットニップ封入のおもちゃ3点セット。猫の興奮・遊びを促進。',
      specs:'成分：有機キャットニップ / 内容：3点（ネズミ・ボール・クッション）/ 補充用ニップ付'},
   ];

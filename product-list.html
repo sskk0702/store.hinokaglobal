@@ -32,12 +32,12 @@
       display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
     }
     .breadcrumb a {
-      color: #888;
+      color: var(--brand-dark);
       text-decoration: none;
       transition: color 0.2s;
       padding: 2px 0;
     }
-    .breadcrumb a:hover { color: #2a1c0e; text-decoration: underline; }
+    .breadcrumb a:hover { color: var(--brand-ink); text-decoration: underline; }
     .breadcrumb .bc-sep { margin: 0 6px; color: #ccc; }
     .breadcrumb .bc-current { color: #2a1c0e; font-weight: 500; }
 
@@ -68,10 +68,12 @@
       width: 100%; height: 100%; object-fit: cover;
       transition: opacity 0.35s ease;
     }
-    .product-image-wrapper .main-img { opacity: 1; }
+    .product-image-wrapper .main-img { opacity: 1; animation: none; }
     .product-image-wrapper .sub-img  { opacity: 0; }
-    .product-card:hover .main-img { opacity: 0; }
-    .product-card:hover .sub-img  { opacity: 1; }
+    @media (hover: hover) and (pointer: fine) {
+      .product-card:hover .main-img { opacity: 0; }
+      .product-card:hover .sub-img  { opacity: 1; }
+    }
 
     .product-wish {
       position: absolute; top: 12px; right: 12px; z-index: 2;
@@ -124,6 +126,13 @@
       font-size: 10px; letter-spacing: 0.14em; color: #aaa;
       white-space: nowrap;
     }
+    .soldout-toggle {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
+      font-size: 11px; letter-spacing: 0.06em; color: var(--brand-dark);
+      cursor: pointer; white-space: nowrap; user-select: none;
+    }
+    .soldout-toggle input { accent-color: var(--brand); width: 15px; height: 15px; cursor: pointer; }
+    .soldout-toggle-count { color: #aaa; font-size: 10px; }
     .sort-dropdown {
       position: relative;
       display: inline-block;
@@ -219,7 +228,7 @@
       cursor: pointer; background: none; font-family: inherit;
       transition: background var(--transition), color var(--transition), border-color var(--transition);
     }
-    .subcat-tab.active, .subcat-tab:hover { background: var(--black); color: var(--white); border-color: var(--black); }
+    .subcat-tab.active, .subcat-tab:hover { background: var(--brand-ink); color: var(--brand-cream); border-color: var(--brand-ink); }
 
     .featured-coming {
       grid-column: 1/-1; text-align: center; padding: 80px 24px;
@@ -234,12 +243,12 @@
     .load-more-wrap { text-align: center; margin-top: 48px; }
     .load-more-btn {
       display: inline-block; padding: 14px 48px;
-      border: 1px solid var(--black);
+      border: 1px solid var(--brand-dark); color: var(--brand-ink);
       font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
-      cursor: pointer; background: none;
+      cursor: pointer; background: none; font-family: inherit;
       transition: background var(--transition), color var(--transition);
     }
-    .load-more-btn:hover { background: var(--black); color: var(--white); }
+    .load-more-btn:hover { background: var(--brand-ink); color: var(--brand-cream); }
     .load-more-btn.hidden { display: none; }
 
     @media (max-width: 1024px) { .products-grid { grid-template-columns: repeat(3,1fr); } }
@@ -279,6 +288,11 @@
           <div class="sort-option" data-sort="name"><span class="sort-check"></span>商品名順</div>
         </div>
       </div>
+      <label class="soldout-toggle">
+        <input type="checkbox" id="showSoldOutToggle">
+        <span>在庫なしも表示</span>
+        <span class="soldout-toggle-count" id="soldOutCount"></span>
+      </label>
     </div>
     <div class="products-grid" id="productsGrid"></div>
     <div class="load-more-wrap">
@@ -360,6 +374,8 @@
     let displayCount = BATCH;
     let currentSubcat = '';
     let currentSort = 'recommend';
+    let showSoldOut = false;       // 在庫なし（stock:0）は既定で非表示
+    let hiddenSoldOutCount = 0;
 
     const params = new URLSearchParams(location.search);
     const cat    = params.get('category') || '';
@@ -423,6 +439,10 @@
         );
       }
 
+      // 在庫なしは既定で隠す（「在庫なしも表示」ONのときだけ出す）
+      hiddenSoldOutCount = showSoldOut ? 0 : list.filter(p => p.stock === 0).length;
+      if (!showSoldOut) list = list.filter(p => p.stock !== 0);
+
       // Apply sort
       if (currentSort === 'recommend') {
         list = list.slice().sort((a, b) => (a.stock === 0 ? 1 : 0) - (b.stock === 0 ? 1 : 0));
@@ -448,11 +468,13 @@
     function renderProducts() {
       grid.innerHTML = '';
       const products = getFilteredProducts();
+      const countEl = document.getElementById('soldOutCount');
+      if (countEl) countEl.textContent = hiddenSoldOutCount ? `(${hiddenSoldOutCount}件)` : '';
 
       if (products.length === 0) {
         grid.innerHTML = `<div class="featured-coming">
           <h2>${cat === 'featured' ? '特集コレクション' : '商品が見つかりません'}</h2>
-          <p>${cat === 'featured' ? 'スタッフ厳選の特集コレクションは現在準備中です。' : '条件に一致する商品はありません。'}</p>
+          <p>${cat === 'featured' ? 'スタッフ厳選の特集コレクションは現在準備中です。' : (hiddenSoldOutCount ? '在庫のある商品はありません。「在庫なしも表示」をONにすると在庫なし商品も表示されます。' : '条件に一致する商品はありません。')}</p>
           ${cat === 'featured' ? '<p style="margin-top:8px;font-size:12px;color:#bbb;">近日公開 — お楽しみに。</p>' : ''}
         </div>`;
         loadMoreBtn.classList.add('hidden');
@@ -470,15 +492,15 @@
         card.className = 'product-card';
         card.innerHTML = `
           <div class="product-image-wrapper">
-            <img class="main-img" src="${img1}" alt="${p.name}" onerror="this.src='assets/images/placeholder.jpg'">
-            <img class="sub-img"  src="${img2}" alt="${p.name}" onerror="this.src='assets/images/placeholder.jpg'">
+            <img class="main-img" src="${img1}" alt="${p.name}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+            <img class="sub-img"  src="${img2}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
             ${p.stock === 0 ? '<div class="soldout-overlay"><span>入荷準備中</span></div>' : ''}
             <button class="product-wish ${isWished ? 'active' : ''}" data-id="${p.id}" aria-label="ウィッシュリスト">
               <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </button>
           </div>
           <p class="product-name">${p.name}</p>
-          <p class="product-price">¥${p.price.toLocaleString()}（税込）</p>
+          <p class="product-price">${p.price > 0 ? '¥' + p.price.toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
           ${p.stock !== undefined ? stockBadge(p.stock) : ''}
           ${p.moq && p.moq > 1 ? `<span class="moq-badge">最低注文: ${p.moq}点</span>` : ''}
         `;
@@ -530,6 +552,13 @@
     });
 
     loadMoreBtn.addEventListener('click', () => { displayCount += BATCH; renderProducts(); });
+
+    document.getElementById('showSoldOutToggle').addEventListener('change', e => {
+      showSoldOut = e.target.checked;
+      displayCount = BATCH;
+      renderProducts();
+    });
+
     renderProducts();
   })();
   </script>

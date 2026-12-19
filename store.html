@@ -27,6 +27,8 @@
       transition: opacity 1.2s ease-in-out;
     }
     .slide.active { opacity: 1; }
+    /* JSが動かなくても1枚目は常時表示（首屏空白防止） */
+    .hero-slider .slide:first-child { opacity: 1; }
 
     .slide:nth-child(1) { background-image: url('assets/images/hero-1.jpg'); }
     .slide:nth-child(2) { background-image: url('assets/images/hero-2.jpg'); }
@@ -177,7 +179,7 @@
     }
   </style>
 </head>
-<body>
+<body class="nav-dark-hero">
 
   <!-- ナビゲーション（nav.jsが挿入） -->
 
@@ -205,28 +207,28 @@
     <h2 class="section-title">コレクション</h2>
     <div class="category-grid">
       <div class="category-card" onclick="location.href='product-list.html?category=for-business'">
-        <img src="assets/images/cat-business.jpg" alt="For Business" onerror="this.src='assets/images/cat-daily.jpg'">
+        <img src="assets/images/cat-business.jpg" alt="For Business" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-daily.jpg'">
         <div class="category-card-label">
           <span>ビジネス向け</span>
           <h3>ビジネスソリューション</h3>
         </div>
       </div>
       <div class="category-card" onclick="location.href='product-list.html?category=for-life'">
-        <img src="assets/images/cat-daily.jpg" alt="For Life">
+        <img src="assets/images/cat-daily.jpg" alt="For Life" loading="eager" decoding="async">
         <div class="category-card-label">
           <span>日用品</span>
           <h3>暮らしを豊かにする商品</h3>
         </div>
       </div>
       <div class="category-card" onclick="location.href='product-list.html?category=pet'">
-        <img src="assets/images/cat-pet.jpg" alt="Pet Supplies">
+        <img src="assets/images/cat-pet.jpg" alt="Pet Supplies" loading="eager" decoding="async">
         <div class="category-card-label">
           <span>ペット用品</span>
           <h3>ペット用品</h3>
         </div>
       </div>
       <div class="category-card" onclick="location.href='product-list.html?category=featured'">
-        <img src="assets/images/cat-fashion.jpg" alt="Featured Collection">
+        <img src="assets/images/cat-fashion.jpg" alt="Featured Collection" loading="eager" decoding="async">
         <div class="category-card-label">
           <span>特集コレクション</span>
           <h3>特集商品</h3>

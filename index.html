@@ -22,7 +22,11 @@
 
     .entry-wrapper {
       text-align: center;
-      animation: fadeIn 1.2s ease-in-out forwards;
+      opacity: 1; /* アニメーションが止まっても文字が消えたままにならない */
+      animation: fadeIn 1.2s ease-in-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .entry-wrapper, .entry-hint { animation: none; }
     }
 
     .brand-name {

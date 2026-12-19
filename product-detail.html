@@ -178,6 +178,19 @@
       letter-spacing: 0.25em;
     }
 
+    /* Stripe Payment Link 購入ボタン（リンク未設定の商品では非表示） */
+    .stripe-buy-btn {
+      display: block; width: 100%; padding: 16px; box-sizing: border-box;
+      background: #635bff; color: #fff; text-align: center; text-decoration: none;
+      font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase;
+      transition: background var(--transition); margin: -8px 0 8px;
+    }
+    .stripe-buy-btn:hover { background: #5249e0; }
+    .stripe-buy-note {
+      font-size: 11px; color: var(--gray-dark); line-height: 1.8;
+      margin-bottom: 20px; letter-spacing: 0.03em;
+    }
+
     .product-desc {
       font-size: 13px; line-height: 2;
       color: var(--gray-dark); margin-bottom: 24px;
@@ -369,6 +382,10 @@
 
       <button class="add-to-cart-btn" id="addToCartBtn">カートに入れる</button>
 
+      <!-- Stripe Payment Link：js/stripe-links.js にこの商品のリンクがある場合のみ JS で表示 -->
+      <a class="stripe-buy-btn" id="stripeBuyBtn" data-stripe-link="" href="#" rel="noopener" style="display:none;">クレジットカードで購入</a>
+      <p class="stripe-buy-note" id="stripeBuyNote" style="display:none;">Stripeの安全な決済ページへ移動します。お支払い金額（送料を含む）は決済ページの表示をご確認ください。</p>
+
       <p class="product-desc" id="productDesc"></p>
 
       <div class="info-accordion">
@@ -385,11 +402,12 @@
           <div class="accordion-body">
             <table class="spec-table"><tbody>
               <tr><th>通常送料</th><td><strong>550円（税込）</strong></td></tr>
+              <tr><th>北海道・沖縄・離島</th><td><strong>1,500円（税込）</strong></td></tr>
               <tr><th>配送方法</th><td>標準配送のみ（月〜金 8:00〜17:00）</td></tr>
               <tr><th>最短お届け</th><td>ご注文日の翌々日<br><span style="font-size:11px;color:#888;">※受注品はお時間をいただく場合があります</span></td></tr>
               <tr><th>配送エリア</th><td>日本国内のみ</td></tr>
             </tbody></table>
-            <p style="font-size:11px;color:#999;margin-top:8px;line-height:1.8;">※北海道・沖縄・離島、一部大型商品は追加送料が発生する場合があります。</p>
+            <p style="font-size:11px;color:#999;margin-top:8px;line-height:1.8;">※送料は通常550円（税込）、北海道・沖縄・離島は1,500円（税込）です。</p>
           </div>
         </div>
         <div class="accordion-item">
@@ -398,7 +416,8 @@
           </div>
           <div class="accordion-body">
             <table class="spec-table"><tbody>
-              <tr><th>申込期限</th><td>お受け取りから7日以内</td></tr>
+              <tr><th>申込期限</th><td>お受け取りから7日以内にご連絡ください</td></tr>
+              <tr><th>返送時の送料</th><td>お客様都合の返品：お客様負担<br>初期不良・誤送品：当社負担</td></tr>
               <tr><th>返品・交換不可</th><td>
                 カスタマイズ商品<br>
                 香水・フレグランス（ディフューザー含む）<br>
@@ -515,6 +534,7 @@
   <script src="js/hinoka-mode.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/products.js"></script>
+  <script src="js/stripe-links.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -522,7 +542,13 @@
   <script>
   (function () {
     function _ck() { return (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems'; }
-    // Legacy fallback products (used if products.js fails to load)
+    // 【非推奨・旧データ】Legacy fallback products (001〜018)
+    // 価格の正（マスター）は js/products.js（window.HINOKA_PRODUCTS）であり、
+    // 下記の旧データは products.js に存在しない旧ID（?id=001 等）のリンクを
+    // 壊さないためだけに残している。価格・商品名は更新されておらず、
+    // products.js と一致する保証はない。新規商品をここに追加しないこと。
+    // 旧IDの商品には Stripe リンク（products.js のIDで管理）も付かない。
+    // 将来、旧IDへの導線が無いことを確認できたらこのブロックごと削除する。
     const PRODUCTS_LEGACY = {
       '001':{ name:'プレミアム ドッグフード',   price:3850,  category:'dog-food',    parentCat:'pet',
               images:['assets/images/p001-main.jpg','assets/images/p001-sub.jpg'],
@@ -607,6 +633,7 @@
     const id      = params.get('id') || '';
     let product   = ALL_PRODUCTS.find(p => p.id === id);
     if (!product && PRODUCTS_LEGACY[id]) {
+      console.warn('[HINOKA] 旧fallback商品データを使用しています（価格はjs/products.jsと不一致の可能性）:', id);
       const l = PRODUCTS_LEGACY[id];
       product = { id, ...l, images: l.images || [], colors: l.colors || ['#000'], sizes: l.sizes || ['FREE'], stock: null, moq: 1 };
     }
@@ -669,6 +696,32 @@
         btn.textContent = 'SOLD OUT';
       }
     }
+    // ── Stripe Payment Link ボタン ──
+    // js/stripe-links.js のマッピングにこの商品IDのリンクがある場合のみ表示。
+    // 金額は Stripe 側で固定されるため、フロントエンドでの改ざんを受けない。
+    (function setupStripeButton() {
+      var btn  = document.getElementById('stripeBuyBtn');
+      var note = document.getElementById('stripeBuyNote');
+      if (!btn) return;
+      var links = window.HINOKA_STRIPE_LINKS || {};
+      var link  = links[product.id] || '';
+      // サイズで価格が変わる商品は単一リンクでは金額が合わないため出さない
+      var sizePrices = product.priceBySize ? Object.values(product.priceBySize) : [];
+      var priceVaries = sizePrices.length > 1 && new Set(sizePrices).size > 1;
+      var valid = /^https:\/\/buy\.stripe\.com\//.test(link);
+      if (valid && !product.madeToOrder && product.stock !== 0 && !priceVaries) {
+        btn.href = link;
+        btn.setAttribute('data-stripe-link', link);
+        btn.style.display = '';
+        if (note) note.style.display = '';
+      } else {
+        btn.removeAttribute('href');
+        btn.setAttribute('data-stripe-link', '');
+        btn.style.display = 'none';
+        if (note) note.style.display = 'none';
+      }
+    })();
+
     if (product.moqNote) {
       document.getElementById('moqInfo').innerHTML = `<p class="moq-note">${product.moqNote}</p>`;
     } else if (product.moq && product.moq > 1) {

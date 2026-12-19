@@ -77,9 +77,22 @@
   // ── 認証セキュリティ定数 ─────────────────────────────────────
   var SESSION_TIMEOUT_MS = 2 * 60 * 60 * 1000;
   var MAX_LOGIN_AGE_MS   = 30 * 24 * 60 * 60 * 1000;
-  var TS_LOGIN_KEY       = '_hinoka_login_ts';
-  var TS_ACTIVE_KEY      = '_hinoka_last_active';
+  // セッション時刻も uid 別キーにする（共有端末で前ユーザーの
+  // ログイン時刻を引き継いで即期限切れ/延命しないため）。
+  var TS_LOGIN_BASE      = '_hinoka_login_ts';
+  var TS_ACTIVE_BASE     = '_hinoka_last_active';
   var DEVICE_ID_KEY      = '_hinoka_device_id';
+
+  // 現在ログイン中の uid。localStorage の分離キー組み立てに使う。
+  var _currentUid = null;
+  var _registering = false;
+  function currentUid() {
+    return _currentUid || (auth.currentUser && auth.currentUser.uid) || null;
+  }
+  function scopedLocalKey(base, uid) {
+    uid = uid || currentUid();
+    return uid ? base + '_' + uid : null;
+  }
 
   function getDeviceId() {
     var id = localStorage.getItem(DEVICE_ID_KEY);
@@ -93,16 +106,20 @@
   var _lastActivityWrite = 0;
   function touchActivity() {
     var now = Date.now();
-    if (now - _lastActivityWrite > 30000) { _lastActivityWrite = now; try { localStorage.setItem(TS_ACTIVE_KEY, now.toString()); } catch(e) {} }
+    var key = scopedLocalKey(TS_ACTIVE_BASE);
+    if (key && now - _lastActivityWrite > 30000) { _lastActivityWrite = now; try { localStorage.setItem(key, now.toString()); } catch(e) {} }
   }
   ['mousemove','keydown','touchstart','scroll'].forEach(function(evt) {
     window.addEventListener(evt, touchActivity, { passive: true });
   });
 
   function checkExpiry() {
-    var loginTs = parseInt(localStorage.getItem(TS_LOGIN_KEY) || '0', 10);
+    var loginKey = scopedLocalKey(TS_LOGIN_BASE);
+    var activeKey = scopedLocalKey(TS_ACTIVE_BASE);
+    if (!loginKey || !activeKey) return false;
+    var loginTs = parseInt(localStorage.getItem(loginKey) || '0', 10);
     if (loginTs && Date.now() - loginTs > MAX_LOGIN_AGE_MS) { auth.signOut(); return true; }
-    var active = parseInt(localStorage.getItem(TS_ACTIVE_KEY) || '0', 10);
+    var active = parseInt(localStorage.getItem(activeKey) || '0', 10);
     if (active && Date.now() - active > SESSION_TIMEOUT_MS) {
       auth.signOut(); showToast('セッションが期限切れになりました。再度ログインしてください。'); return true;
     }
@@ -180,9 +197,11 @@
   function checkRankUpgradeCoupon() {
     var spend = calcTotalSpend();
     var rank  = getMemberRank(spend);
-    var prevRank = localStorage.getItem('_hinoka_last_rank') || 'BRONZE';
+    var rankKey = scopedLocalKey('_hinoka_last_rank');
+    if (!rankKey) return;
+    var prevRank = localStorage.getItem(rankKey) || 'BRONZE';
     if (rank.name === prevRank) return;
-    localStorage.setItem('_hinoka_last_rank', rank.name);
+    localStorage.setItem(rankKey, rank.name);
     var idx = { BRONZE:0, SILVER:1, GOLD:2, DIAMOND:3 };
     if ((idx[rank.name]||0) <= (idx[prevRank]||0)) return;
     var disc = { SILVER:'10%', GOLD:'15%', DIAMOND:'20%' }[rank.name];
@@ -292,11 +311,132 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[c];
     });
   }
+  // ── localStorage の uid 分離 ─────────────────────────────────
+  // アカウント系データは全て <base>_<uid> キーで保存する
+  // （例: hinoka_orders_<uid>）。firebase-sync.js と同じ規約。
+  // 未ログイン時は読み書きしない（ゲスト/前ユーザーのデータと
+  // 混ざらないため）。分離対象外のキー（_hinoka_known_<uid> 等、
+  // 既に uid を含むもの）はそのまま使う。
+  var USER_SCOPED_KEYS = {
+    'cartItems': true, 'b2bCartItems': true,
+    'hinoka_orders': true, 'hinoka_addresses': true,
+    'hinoka_coupons': true, 'hinoka_points_log': true,
+    'hinoka_balance': true, 'hinoka_wishlist': true,
+    'hinoka_messages': true, 'hinoka_reviews': true,
+    'hinoka_browsing_history': true, 'hinoka_profile': true,
+    'hinoka_login_log': true, 'hinoka_repay_ref': true
+  };
+  function resolveLSKey(key) {
+    if (!USER_SCOPED_KEYS[key]) return key;
+    return scopedLocalKey(key); // 未ログインなら null
+  }
   function getLS(key, fallback) {
-    try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+    var resolved = resolveLSKey(key);
+    if (!resolved) return fallback;
+    try { var raw = localStorage.getItem(resolved); return raw ? JSON.parse(raw) : fallback; }
     catch (e) { return fallback; }
   }
-  function setLS(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+  function setLS(key, value) {
+    var resolved = resolveLSKey(key);
+    if (!resolved) return;
+    try { localStorage.setItem(resolved, JSON.stringify(value)); } catch (e) {}
+  }
+
+  // 旧・無 uid キーの移行。firebase-sync.js 側でも同じ移行を行うが、
+  // こちらはメール確認済みユーザーの表示直前にもう一度だけ確実に
+  // 取り込むための保険。帰属先は _hinoka_last_uid（前回ユーザー）を
+  // 優先し、無ければ現在のユーザー。別人の旧データを現在の
+  // ユーザーに見せることはしない。
+  function mergeLegacyValue(scopedVal, legacyVal) {
+    if (Array.isArray(legacyVal)) {
+      if (!Array.isArray(scopedVal)) return legacyVal;
+      var seen = {};
+      var keyOf = function (item) {
+        if (item && typeof item === 'object') {
+          var id = item.ref || item.id;
+          return id != null ? 'id:' + id : 'json:' + JSON.stringify(item);
+        }
+        return 'prim:' + String(item);
+      };
+      var out = scopedVal.slice();
+      out.forEach(function (item) { seen[keyOf(item)] = true; });
+      legacyVal.forEach(function (item) {
+        var k = keyOf(item);
+        if (!seen[k]) { seen[k] = true; out.push(item); }
+      });
+      return out;
+    }
+    if (legacyVal && typeof legacyVal === 'object') {
+      if (!scopedVal || typeof scopedVal !== 'object' || Array.isArray(scopedVal)) return legacyVal;
+      if (!Object.keys(scopedVal).length) return legacyVal;
+      var merged = {};
+      Object.keys(legacyVal).forEach(function (k) { merged[k] = legacyVal[k]; });
+      Object.keys(scopedVal).forEach(function (k) { merged[k] = scopedVal[k]; });
+      return merged;
+    }
+    var scopedHas = Array.isArray(scopedVal) ? scopedVal.length > 0
+      : (scopedVal && typeof scopedVal === 'object' ? Object.keys(scopedVal).length > 0 : !!scopedVal);
+    return scopedHas ? scopedVal : legacyVal;
+  }
+
+  function migrateLegacyLocalData(uid) {
+    if (!uid) return;
+    var ownerUid = uid;
+    try {
+      var lastUid = localStorage.getItem('_hinoka_last_uid');
+      if (lastUid) ownerUid = lastUid;
+    } catch (e) {}
+    Object.keys(USER_SCOPED_KEYS).forEach(function (base) {
+      try {
+        var raw = localStorage.getItem(base);
+        if (raw === null) return;
+        var legacyVal = null;
+        try { legacyVal = JSON.parse(raw); } catch (e) {}
+        localStorage.removeItem(base);
+        if (legacyVal === null || legacyVal === undefined) return;
+        var scoped = scopedLocalKey(base, ownerUid);
+        var current = null;
+        try { current = JSON.parse(localStorage.getItem(scoped) || 'null'); } catch (e) {}
+        localStorage.setItem(scoped, JSON.stringify(mergeLegacyValue(current, legacyVal)));
+      } catch (e) {}
+    });
+    // 平文で保存されていた補助キーも分離キーへ移す
+    [TS_LOGIN_BASE, TS_ACTIVE_BASE, '_hinoka_last_rank'].forEach(function (base) {
+      try {
+        var raw = localStorage.getItem(base);
+        if (raw === null) return;
+        var scoped = scopedLocalKey(base, ownerUid);
+        if (localStorage.getItem(scoped) === null) localStorage.setItem(scoped, raw);
+        localStorage.removeItem(base);
+      } catch (e) {}
+    });
+  }
+
+  // ログアウト時に本人のローカルデータを全削除する。
+  // データは Firestore sync（users/{uid}/sync）に保存済みで、
+  // 再ログイン時に復元される。_hinoka_last_uid（旧キー帰属判定用）と
+  // 端末識別キー（_hinoka_device_id / _hinoka_known_<uid>）は残す。
+  function clearAccountLocalData(uid) {
+    if (!uid) return;
+    Object.keys(USER_SCOPED_KEYS).forEach(function (base) {
+      try { localStorage.removeItem(scopedLocalKey(base, uid)); } catch (e) {}
+      try { localStorage.removeItem(base); } catch (e) {}
+    });
+    [TS_LOGIN_BASE, TS_ACTIVE_BASE, '_hinoka_last_rank', '_hinoka_sync_ts'].forEach(function (base) {
+      try { localStorage.removeItem(scopedLocalKey(base, uid)); } catch (e) {}
+      try { localStorage.removeItem(base); } catch (e) {}
+    });
+  }
+
+  // 同期を flush してからログアウトする（未送信の変更を失わないため）。
+  // オフライン等で flush が終わらない場合は 3 秒で打ち切る。
+  function logout() {
+    var flush = (typeof window.hinokaSyncFlush === 'function')
+      ? window.hinokaSyncFlush()
+      : Promise.resolve();
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, 3000); });
+    return Promise.race([flush, timeout]).then(function () { return auth.signOut(); });
+  }
 
   function normalizeStatus(order) {
     if (order.status) return order.status;
@@ -1669,7 +1809,7 @@
 
     var settingsLogoutBtn = document.getElementById('settingsLogoutBtn');
     if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', function () {
-      if (confirm('ログアウトしますか？')) auth.signOut();
+      if (confirm('ログアウトしますか？')) logout();
     });
     document.getElementById('resendVerifyBtn').addEventListener('click', function () {
       if (auth.currentUser) auth.currentUser.sendEmailVerification().then(function () { showToast('確認メールを再送信しました'); }).catch(function () { showToast('送信に失敗しました'); });
@@ -1680,11 +1820,10 @@
         showToast('パスワード変更メールを送信しました。変更後は全デバイスで再ログインが必要です。');
         // パスワード変更メール送信後、ローカルセッション情報をクリアして強制ログアウト
         setTimeout(function () {
-          localStorage.removeItem(TS_LOGIN_KEY);
-          localStorage.removeItem(TS_ACTIVE_KEY);
           // known devices リストをリセット（全デバイス再認証）
           if (user.uid) localStorage.removeItem('_hinoka_known_' + user.uid);
-          auth.signOut();
+          // セッション時刻・分離キーの削除はログアウト処理側で行う
+          logout();
         }, 3000);
       }).catch(function () { showToast('送信に失敗しました'); });
     });
@@ -1694,8 +1833,17 @@
       if (snap.exists && snap.data().marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する'; }
     }).catch(function () {});
     mktToggle.addEventListener('change', function () {
-      mktLabel.textContent = this.checked ? '受信する' : '受信しない';
-      db.collection('users').doc(user.uid).set({ marketingConsent: this.checked }, { merge: true }).then(function () { showToast('設定を保存しました'); });
+      var checked = this.checked;
+      mktLabel.textContent = checked ? '受信する' : '受信しない';
+      // set(merge) はドキュメント未作成時に部分ドキュメントを作って
+      // しまうため update を使う。未作成なら正規の作成フローへ。
+      db.collection('users').doc(user.uid).update({ marketingConsent: checked })
+        .then(function () { showToast('設定を保存しました'); })
+        .catch(function () {
+          createUserDoc(user, { marketingConsent: checked })
+            .then(function () { showToast('設定を保存しました'); })
+            .catch(function () { showToast('保存に失敗しました'); });
+        });
     });
   }
 
@@ -1743,7 +1891,7 @@
       showError('login-error', '現在、法人アカウントでログイン中です。個人アカウントにログインするには、まず法人アカウントからログアウトしてください。');
       return;
     }
-    var preSignOut = auth.currentUser ? auth.signOut() : Promise.resolve();
+    var preSignOut = auth.currentUser ? logout() : Promise.resolve(); // flush後に切替
     preSignOut.then(function() {
       return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
     }).then(function (result) {
@@ -1761,57 +1909,63 @@
     var load = document.getElementById('loadingSection');
     var auth_ = document.getElementById('authSection');
     var shell = document.getElementById('accountShell');
+    var notice = document.getElementById('verifyNotice');
     if (load)  load.style.display  = 'none';
     if (shell) shell.style.display = 'none';
     if (auth_) auth_.style.display = 'block';
+    if (notice) notice.style.display = 'none';
     document.body.classList.remove('is-logged-in');
     document.body.classList.add('is-logged-out');
   }
 
+  function isGoogleUser(u) {
+    return !!(u.providerData && u.providerData.some(function (p) {
+      return p && p.providerId === 'google.com';
+    }));
+  }
+
+  // メール未確認ユーザーはアカウント画面へ入れない。ログイン画面に
+  // 案内パネル（再送信ボタン付き）を出す。アカウント系ローカル
+  // データの移行・表示は確認完了後まで行わない。
   function showEmailUnverified(user) {
-    var div = document.createElement('div');
-    div.className = 'modal-mask show';
-    div.innerHTML =
-      '<div class="modal" style="text-align:center;max-width:420px;padding:40px 32px;">' +
-        '<div style="font-size:48px;margin-bottom:16px;">📧</div>' +
-        '<h3 style="font-family:\'Cormorant Garamond\',serif;font-size:22px;font-weight:500;margin-bottom:12px;color:#1a1208;">メールアドレスの確認が必要です</h3>' +
-        '<p style="font-size:12px;color:#666;line-height:2;margin-bottom:8px;"><strong>' + esc(user.email) + '</strong> に確認メールを送信しました。<br>メール内のリンクをクリックして本人確認を完了してから<br>再度ログインしてください。</p>' +
-        '<p style="font-size:11px;color:#999;margin-bottom:24px;">メールが届かない場合は迷惑メールフォルダをご確認ください。</p>' +
-        '<button id="evResendBtn" style="background:linear-gradient(135deg,#8b6f47,#c9a96e);border:none;color:#fff;padding:12px 32px;border-radius:8px;font-size:12px;letter-spacing:.1em;cursor:pointer;font-family:inherit;margin-bottom:12px;width:100%;">確認メールを再送信する</button><br>' +
-        '<button id="evRefreshBtn" style="background:none;border:1px solid #c9a96e;color:#8b6f47;padding:10px 24px;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;margin-bottom:12px;width:100%;">確認済みの場合はここをクリック</button><br>' +
-        '<button id="evLogoutBtn" style="background:none;border:none;color:#999;font-size:11px;cursor:pointer;font-family:inherit;">ログアウト</button>' +
-      '</div>';
-    document.body.appendChild(div);
-    document.getElementById('evResendBtn').addEventListener('click', function () {
-      auth.currentUser && auth.currentUser.sendEmailVerification()
-        .then(function () { showToast('確認メールを再送信しました'); })
-        .catch(function () { showToast('送信に失敗しました'); });
+    state.user = null;
+    showLogin();
+    // ログインタブを前面にする
+    document.querySelectorAll('[data-auth-tab]').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.authTab === 'login');
     });
-    document.getElementById('evRefreshBtn').addEventListener('click', function () {
-      if (!auth.currentUser) return;
-      auth.currentUser.reload().then(function () {
-        if (auth.currentUser.emailVerified) { div.remove(); showAccount(auth.currentUser); }
-        else { showToast('まだ確認が完了していません'); }
-      });
+    document.querySelectorAll('.auth-panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'auth-login');
     });
-    document.getElementById('evLogoutBtn').addEventListener('click', function () { div.remove(); auth.signOut(); });
+    var notice = document.getElementById('verifyNotice');
+    var emailEl = document.getElementById('verifyEmail');
+    if (emailEl) emailEl.textContent = user.email || '';
+    if (notice) notice.style.display = 'block';
+    showError('login-error', 'メールアドレスの確認が完了していません。確認メール内のリンクをクリックしてからログインしてください。');
   }
 
   function showAccount(user) {
+    if (_registering) return; // 登録処理中は確認メール送信後に signOut される
+    _currentUid = user.uid;
     if (checkExpiry()) return;
     user.reload().then(function () {
       var u = auth.currentUser || user;
-      state.user = u;
-      var isGoogle = u.providerData && u.providerData[0] && u.providerData[0].providerId === 'google.com';
-      // メール未確認ユーザーは全デバイスでブロック（Google ログインは除外）
-      if (!isGoogle && !u.emailVerified) {
+      // メール未確認ユーザーはブロック（Google ログインは確認済み扱い）
+      if (!isGoogleUser(u) && !u.emailVerified) {
         showEmailUnverified(u); return;
       }
+      state.user = u;
+      migrateLegacyLocalData(u.uid);
       registerDevice(u.uid);
       touchActivity();
       _showAccountUI(u);
     }).catch(function () {
+      // reload 失敗時も未確認ユーザーを通さない（キャッシュ値で判定）
+      if (!isGoogleUser(user) && !user.emailVerified) {
+        showEmailUnverified(user); return;
+      }
       state.user = user;
+      migrateLegacyLocalData(user.uid);
       touchActivity();
       _showAccountUI(user);
     });
@@ -1892,18 +2046,23 @@
     // Re-render 2s after login to catch Firestore sync data arriving late
     setTimeout(function () { if (state.user) { buildNavigation(); renderCurrentView(); } }, 2000);
 
-    // Re-render current view whenever firebase-sync downloads remote data
-    var syncEvents = ['cartUpdated','orderUpdated','wishlistUpdated','addressUpdated',
-                      'reviewUpdated','messageUpdated','couponUpdated','pointsUpdated',
-                      'balanceUpdated','historyUpdated','profileUpdated'];
-    syncEvents.forEach(function (evt) {
-      window.addEventListener(evt, function () {
-        buildNavigation();
-        renderCurrentView();
-        if (evt === 'profileUpdated' || evt === 'orderUpdated') { renderUser(state.user); }
-        if (evt === 'profileUpdated') { checkBirthdayCoupon(); }
+    // Re-render current view whenever firebase-sync downloads remote data.
+    // 登録は一度だけ（再ログインのたびに増えると多重描画になる）。
+    if (!_renderAccountUI._syncBound) {
+      _renderAccountUI._syncBound = true;
+      var syncEvents = ['cartUpdated','orderUpdated','wishlistUpdated','addressUpdated',
+                        'reviewUpdated','messageUpdated','couponUpdated','pointsUpdated',
+                        'balanceUpdated','historyUpdated','profileUpdated'];
+      syncEvents.forEach(function (evt) {
+        window.addEventListener(evt, function () {
+          if (!state.user) return;
+          buildNavigation();
+          renderCurrentView();
+          if (evt === 'profileUpdated' || evt === 'orderUpdated') { renderUser(state.user); }
+          if (evt === 'profileUpdated') { checkBirthdayCoupon(); }
+        });
       });
-    });
+    }
   }
 
   function bindAuthUi() {
@@ -1949,7 +2108,37 @@
       document.getElementById('loginCard').style.display  = 'block';
     });
     document.getElementById('resetSendBtn').addEventListener('click', resetPassword);
-    document.getElementById('logoutBtn').addEventListener('click', function () { auth.signOut(); });
+    document.getElementById('logoutBtn').addEventListener('click', function () { logout(); });
+    // メール未確認パネル（再送信 / 確認済み再チェック / ログアウト）
+    var resendBtn = document.getElementById('resendVerifyLoginBtn');
+    if (resendBtn) resendBtn.addEventListener('click', function () {
+      var u = auth.currentUser;
+      if (!u) { showToast('再度ログインしてください'); return; }
+      resendBtn.disabled = true;
+      u.sendEmailVerification()
+        .then(function () { showToast('確認メールを再送信しました'); })
+        .catch(function (err) {
+          showToast(err && err.code === 'auth/too-many-requests'
+            ? '送信回数が上限に達しました。しばらく待ってからお試しください。'
+            : '送信に失敗しました');
+        })
+        .finally(function () { resendBtn.disabled = false; });
+    });
+    var verifyDoneBtn = document.getElementById('verifyDoneBtn');
+    if (verifyDoneBtn) verifyDoneBtn.addEventListener('click', function () {
+      var u = auth.currentUser;
+      if (!u) { showToast('再度ログインしてください'); return; }
+      u.reload().then(function () {
+        if (auth.currentUser && auth.currentUser.emailVerified) {
+          hideMsg('login-error');
+          showAccount(auth.currentUser);
+        } else {
+          showToast('まだ確認が完了していません');
+        }
+      }).catch(function () { showToast('確認状態の取得に失敗しました'); });
+    });
+    var verifyLogoutBtn = document.getElementById('verifyLogoutBtn');
+    if (verifyLogoutBtn) verifyLogoutBtn.addEventListener('click', function () { logout(); });
     document.getElementById('saveAddressBtn').addEventListener('click', saveAddress);
     document.querySelectorAll('[data-close-modal]').forEach(function (b) { b.addEventListener('click', closeAddressModal); });
     document.getElementById('addressModal').addEventListener('click', function (e) { if (e.target === this) closeAddressModal(); });
@@ -1981,18 +2170,24 @@
     if (!email || !pass) return showError('login-error', 'メールアドレスとパスワードを入力してください。');
     setLoading('loginBtn', true);
     // Sign out any stale session before fresh login
-    var preSignOut = auth.currentUser ? auth.signOut() : Promise.resolve();
+    var preSignOut = auth.currentUser ? logout() : Promise.resolve(); // flush後に切替
     preSignOut.then(function() {
       var persistence = remember
         ? firebase.auth.Auth.Persistence.LOCAL
         : firebase.auth.Auth.Persistence.SESSION;
       return auth.setPersistence(persistence)
         .then(function () { return auth.signInWithEmailAndPassword(email, pass); })
-        .then(function () {
+        .then(function (cred) {
           sessionStorage.setItem('hinoka_mode', 'personal');
           var now = Date.now().toString();
-          localStorage.setItem(TS_LOGIN_KEY,  now);
-          localStorage.setItem(TS_ACTIVE_KEY, now);
+          var uid = cred && cred.user && cred.user.uid;
+          if (uid) {
+            _currentUid = uid;
+            localStorage.setItem(scopedLocalKey(TS_LOGIN_BASE, uid),  now);
+            localStorage.setItem(scopedLocalKey(TS_ACTIVE_BASE, uid), now);
+          }
+          // メール未確認の場合は onAuthStateChanged → showAccount が
+          // ブロックして再送信パネルを表示する。
         });
     })
       .catch(function (err) { showError('login-error', authError(err.code)); })
@@ -2014,6 +2209,7 @@
     if (pass !== pass2)   return showError('reg-error', 'パスワードが一致しません。');
     if (!privacy)         return showError('reg-error', 'プライバシーポリシーと利用規約への同意が必要です。');
     setLoading('registerBtn', true);
+    _registering = true;
     auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
       var user = cred.user;
       return user.updateProfile({ displayName: last + ' ' + first })
@@ -2025,7 +2221,7 @@
         });
     }).catch(function (err) {
       showError('reg-error', authError(err.code));
-    }).finally(function () { setLoading('registerBtn', false); });
+    }).finally(function () { _registering = false; setLoading('registerBtn', false); });
   }
 
   function resetPassword() {
@@ -2043,5 +2239,18 @@
   }
 
   bindAuthUi();
-  auth.onAuthStateChanged(function (user) { user ? showAccount(user) : showLogin(); });
+  auth.onAuthStateChanged(function (user) {
+    if (user) {
+      _currentUid = user.uid;
+      showAccount(user);
+    } else {
+      // ログアウト: 本人の分離キーを全削除してからログイン画面へ。
+      // （firebase-sync.js 側でも同じ削除を行う。二重でも無害。）
+      var prevUid = _currentUid;
+      _currentUid = null;
+      state.user = null;
+      if (prevUid) clearAccountLocalData(prevUid);
+      showLogin();
+    }
+  });
 })();

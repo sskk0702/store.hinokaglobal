@@ -14,6 +14,22 @@
 }
 
 * { box-sizing: border-box; }
+/* 金色装飾バー（.pa-form-panel::before の縦バー、設定カード上部の
+   ゴールドライン、ボタン光沢 ::after、進捗バー等）が画面幅を超えて
+   横スクロールを生まないよう、ページ全体と装飾の親要素で横方向を
+   裁剪する。overflow-x: clip はスクロールコンテナを作らないため
+   .side-panel の position: sticky を壊さない。 */
+html, body { max-width: 100%; overflow-x: clip; }
+@supports not (overflow: clip) {
+  html, body { overflow-x: hidden; }
+}
+.account-shell, .pa-login-page, .pa-login-content, .pa-login-wrapper,
+.pa-brand-panel, .pa-form-panel, .content-area { min-width: 0; max-width: 100%; }
+.pa-login-page, .account-shell { overflow-x: clip; }
+.pa-form-panel { overflow-x: hidden; }
+.settings-profile-card::before, .coupon-card::before,
+.pa-form-panel::before { max-width: 100%; }
+.member-progress-fill { max-width: 100%; }
 body {
   margin: 0;
   padding-top: var(--nav-h);

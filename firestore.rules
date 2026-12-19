@@ -1,54 +1,290 @@
 // ============================================================
-//  Firestore セキュリティルール（Brevo Trigger Email対応版）
-//  Firebase Console → Firestore → ルール に貼り付ける
+//  Firestore セキュリティルール（hinoka-0304）
+//  Firebase Console → Firestore Database → ルール に貼り付けて公開する
+//
+//  方針:
+//   - デフォルト全拒否。許可は下記の明示マッチのみ（allow は OR 評価のため、
+//     旧ルールの「allow read, write: if 本人」のような広い許可は置かない）。
+//   - users/{uid}: 本人は読み取り可。作成・更新はフィールド白名单のみ。
+//     accountType / totalSpent / createdAt / uid / email 等の敏感フィールドは
+//     本人では書けない・変えられない（B2B 割引の自己付与防止）。
+//     accountType='b2b' の付与と totalSpent の加算は管理者（custom claim
+//     admin==true）か Admin SDK（Cloud Functions / Console）だけが行う。
+//   - users/{uid}/sync/{doc}: 本人のみ読み書き可（firebase-sync.js 用）。
+//   - orders: ログイン済み本人が作成（uid / 旧 userId が本人と一致必須）、
+//     本人は自分の注文のみ読み取り可、更新・削除は不可。管理者は全件
+//     読み取り・更新・削除可（admin.html のステータス更新用）。
+//   - b2b_orders（users 配下とトップレベル両対応）: 本人作成・読み取り、
+//     管理者は全件読み取り・更新・削除可。
+//
+//  注意（デプロイ前に必読）:
+//   - 管理者には Firebase Admin SDK 等で custom claim {admin: true} を
+//     付与すること。admin.html のメールアドレス白名单だけでは権限にならない。
+//     claim 付与後は再ログイン（ID トークン更新）が必要。
+//   - checkout.html が行っている users.totalSpent の自己更新はこのルールで
+//     拒否される（意図的）。累計額は注文確定時にサーバー側で加算すること。
+//     それまでは b2b-dashboard の b2b_orders 集計フォールバックが効く。
+//   - ゲスト（未ログイン）注文の orders 作成は拒否される。
 // ============================================================
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ── ユーザードキュメント ──────────────────────────────
+    // ── ヘルパー ─────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isSignedIn()
+        && 'admin' in request.auth.token
+        && request.auth.token.admin == true;
+    }
+    function tokenEmailVerified() {
+      return ('email_verified' in request.auth.token)
+        ? request.auth.token.email_verified
+        : false;
+    }
+    // 任意文字列フィールド（無し / null / 上限以内の文字列なら可）
+    function optStr(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+    // 任意の非負数フィールド
+    function optNonNegNum(data, field) {
+      return !(field in data)
+        || (data[field] is number && data[field] >= 0);
+    }
+
+    // ── ユーザードキュメント ─────────────────────────────────
+    // 作成時白名单。accountType は 'personal' のみ自己申告可（省略可）。
+    // totalSpent / role / admin / points / balance 等は白名单外＝書けない。
+    function validUserCreate(uid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['email', 'createdAt'])
+        && d.keys().hasOnly([
+             'uid', 'email', 'displayName', 'lastName', 'firstName',
+             'accountType', 'createdAt', 'emailVerified',
+             'marketingConsent', 'provider',
+             'companyName', 'company', 'contactName',
+             'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
+             'address', 'paymentMethod'
+           ])
+        && d.email is string
+        && 'email' in request.auth.token
+        && d.email == request.auth.token.email
+        && d.createdAt == request.time
+        && (!('uid' in d) || d.uid == uid)
+        && (!('accountType' in d) || d.accountType == 'personal')
+        && (!('emailVerified' in d) || d.emailVerified == tokenEmailVerified())
+        && (!('marketingConsent' in d) || d.marketingConsent is bool)
+        && (!('provider' in d) || d.provider in ['email', 'google'])
+        && optStr(d, 'displayName', 100)
+        && optStr(d, 'lastName', 50)
+        && optStr(d, 'firstName', 50)
+        && optStr(d, 'companyName', 200)
+        && optStr(d, 'company', 200)
+        && optStr(d, 'contactName', 100)
+        && optStr(d, 'phone', 30)
+        && optStr(d, 'phoneNumber', 30)
+        && optStr(d, 'postal', 20)
+        && optStr(d, 'prefecture', 50)
+        && optStr(d, 'city', 100)
+        && optStr(d, 'address', 500)
+        && optStr(d, 'paymentMethod', 50);
+    }
+
+    // 更新時白名单。変更されたキーだけを検査するので、既存の
+    // accountType / totalSpent / createdAt を保持したままの更新は通るが、
+    // それら自体を変更しようとすると拒否される。
+    // email / emailVerified は Auth トークンの値と一致する場合のみ追随可。
+    function validUserUpdate() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly([
+               'displayName', 'lastName', 'firstName',
+               'companyName', 'company', 'contactName',
+               'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
+               'address', 'paymentMethod', 'marketingConsent',
+               'email', 'emailVerified', 'updatedAt'
+             ])
+        && (!('email' in changed)
+            || ('email' in request.auth.token
+                && d.email == request.auth.token.email))
+        && (!('emailVerified' in changed)
+            || d.emailVerified == tokenEmailVerified())
+        && (!('updatedAt' in changed) || d.updatedAt == request.time)
+        && (!('marketingConsent' in changed) || d.marketingConsent is bool)
+        && optStr(d, 'displayName', 100)
+        && optStr(d, 'lastName', 50)
+        && optStr(d, 'firstName', 50)
+        && optStr(d, 'companyName', 200)
+        && optStr(d, 'company', 200)
+        && optStr(d, 'contactName', 100)
+        && optStr(d, 'phone', 30)
+        && optStr(d, 'phoneNumber', 30)
+        && optStr(d, 'postal', 20)
+        && optStr(d, 'prefecture', 50)
+        && optStr(d, 'city', 100)
+        && optStr(d, 'address', 500)
+        && optStr(d, 'paymentMethod', 50);
+    }
+
     match /users/{uid} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == uid;
-      allow create: if request.auth.uid == uid
-                    && request.resource.data.keys().hasAll(['email','createdAt'])
-                    && request.resource.data.email is string
-                    && request.resource.data.email.size() <= 200;
-      allow update: if request.auth.uid == uid
-                    && !('createdAt' in request.resource.data.diff(resource.data).affectedKeys())
-                    && !('uid' in request.resource.data.diff(resource.data).affectedKeys());
+      allow get:    if isOwner(uid) || isAdmin();
+      allow list:   if isAdmin();
+      allow create: if isOwner(uid) && validUserCreate(uid);
+      allow update: if (isOwner(uid) && validUserUpdate()) || isAdmin();
+      // 本人による削除は不可。管理者のみ（退会処理・法人開設は管理側）。
+      allow create, delete: if isAdmin();
     }
 
-    // ── ウィッシュリスト ─────────────────────────────────
+    // ── localStorage 同期（firebase-sync.js）─────────────────
+    // users/{uid}/sync/{cart|orders|addresses|coupons|points|balance|...}
+    function validSyncDoc(docId) {
+      let d = request.resource.data;
+      return docId in [
+               'cart', 'b2b_cart', 'wishlist', 'orders', 'addresses',
+               'history', 'reviews', 'messages', 'coupons',
+               'points', 'balance', 'profile'
+             ]
+        && d.keys().hasAll(['ts', 'server'])
+        && d.keys().hasOnly(['ts', 'server', 'items', 'ids', 'data'])
+        && d.ts is number && d.ts > 0
+        && d.server == request.time
+        && (!('items' in d) || (d.items is list && d.items.size() <= 1000))
+        && (!('ids' in d) || (d.ids is list && d.ids.size() <= 1000))
+        && (!('data' in d) || d.data is map);
+    }
+
+    match /users/{uid}/sync/{docId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid) && validSyncDoc(docId);
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // ── 本人専用サブコレクション ─────────────────────────────
     match /users/{uid}/wishlist/{productId} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == uid;
+      allow read, write: if isOwner(uid) || isAdmin();
+    }
+    match /users/{uid}/b2b_addresses/{docId} {
+      allow read, write: if isOwner(uid) || isAdmin();
+    }
+    match /users/{uid}/b2b_favorites/{docId} {
+      allow read, write: if isOwner(uid) || isAdmin();
     }
 
-    // ── メールテンプレート（読み取り専用） ───────────────
-    // account.html / brevo-mail.js からテンプレートを取得するため
-    match /email_templates/{templateId} {
-      allow read:  if request.auth != null; // ログイン済みユーザーのみ読み取り可
-      allow write: if false;                // 書き込みはConsoleのみ
+    // ── B2B 注文（users 配下：現行 checkout / b2b-dashboard）──
+    function validB2bOrder() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['orderNumber', 'date', 'amount', 'items', 'status'])
+        && d.keys().hasOnly([
+             'uid', 'userId', 'orderNumber', 'date', 'type', 'amount',
+             'status', 'items', 'paymentMethod', 'name', 'email', 'addr'
+           ])
+        && d.orderNumber is string
+        && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
+        && d.date == request.time
+        && d.amount is number && d.amount > 0 && d.amount <= 100000000
+        && d.items is list && d.items.size() > 0 && d.items.size() <= 100
+        && d.status is string && d.status.size() <= 30
+        && optStr(d, 'type', 30)
+        && optStr(d, 'paymentMethod', 50)
+        && optStr(d, 'name', 100)
+        && optStr(d, 'email', 200)
+        && optStr(d, 'addr', 500);
     }
 
-    // ── メール送信キュー（Trigger Email Extension用） ────
-    // 認証ユーザーが自分宛のメールのみ書き込み可
-    match /mail/{docId} {
-      allow create: if request.auth != null
-                    && request.resource.data.to == request.auth.token.email;
-      allow read, update, delete: if false; // Extensionのみが処理
+    match /users/{uid}/b2b_orders/{orderId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && validB2bOrder();
+      allow update, delete: if isAdmin();
     }
 
-    // ── 注文履歴（将来用） ───────────────────────────────
+    // ── 注文（トップレベル orders）───────────────────────────
+    // 所有者フィールドは uid が正。旧 checkout が書く userId も移行期間中
+    // 受け付けるが、どちらか一方が本人と一致し、他方があればそれも一致必須。
+    function orderOwnerMatches(data) {
+      return isSignedIn()
+        && (('uid' in data && data.uid == request.auth.uid)
+            || ('userId' in data && data.userId == request.auth.uid))
+        && (!('uid' in data) || data.uid == request.auth.uid)
+        && (!('userId' in data) || data.userId == request.auth.uid);
+    }
+
+    function validOrderCreate() {
+      let d = request.resource.data;
+      return orderOwnerMatches(d)
+        && d.keys().hasAll([
+             'orderNumber', 'date', 'name', 'email',
+             'total', 'items', 'status', 'paymentMethod'
+           ])
+        && d.keys().hasOnly([
+             'uid', 'userId', 'orderNumber', 'date', 'name', 'email',
+             'addr', 'subtotal', 'shipping', 'total', 'discount',
+             'appliedCoupon', 'appliedPoints', 'paymentMethod',
+             'items', 'status'
+           ])
+        && d.orderNumber is string
+        && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
+        && d.date == request.time
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.email is string && d.email.size() > 0 && d.email.size() <= 200
+        && d.total is number && d.total > 0 && d.total <= 100000000
+        && optNonNegNum(d, 'subtotal')
+        && optNonNegNum(d, 'shipping')
+        && optNonNegNum(d, 'discount')
+        && optNonNegNum(d, 'appliedPoints')
+        && d.items is list && d.items.size() > 0 && d.items.size() <= 100
+        && d.paymentMethod is string && d.paymentMethod.size() <= 50
+        // 作成直後のステータスのみ許可（発送済み等の自己申告を防ぐ）
+        && d.status in ['お支払い待ち', '請求書払い', '処理中', '注文完了', 'pending']
+        && optStr(d, 'addr', 500)
+        && optStr(d, 'appliedCoupon', 64);
+    }
+
     match /orders/{orderId} {
-      allow read:  if request.auth != null
-                   && resource.data.uid == request.auth.uid;
-      allow write: if false;
+      allow get:  if isAdmin() || orderOwnerMatches(resource.data);
+      allow list: if isAdmin()
+                  || (isSignedIn()
+                      && 'uid' in resource.data
+                      && resource.data.uid == request.auth.uid);
+      allow create: if validOrderCreate();
+      // 本人は自分の注文でも改変・削除不可。ステータス更新は管理者のみ。
+      allow update, delete: if isAdmin();
     }
 
-    // その他は全てアクセス拒否
+    // ── B2B 注文（トップレベル版が使われる場合に備える）──────
+    match /b2b_orders/{orderId} {
+      allow get:  if isAdmin() || orderOwnerMatches(resource.data);
+      allow list: if isAdmin()
+                  || (isSignedIn()
+                      && 'uid' in resource.data
+                      && resource.data.uid == request.auth.uid);
+      allow create: if validB2bOrder() && orderOwnerMatches(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    // ── メールテンプレート（読み取り専用） ───────────────────
+    match /email_templates/{templateId} {
+      allow read:  if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // ── メール送信キュー（Trigger Email Extension 用） ───────
+    // 認証ユーザーが自分宛のメールのみ投入可。処理は Extension（Admin SDK）。
+    match /mail/{docId} {
+      allow create: if isSignedIn()
+                    && 'email' in request.auth.token
+                    && request.resource.data.to == request.auth.token.email;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── その他は全て拒否 ─────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;
     }
