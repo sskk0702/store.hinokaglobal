@@ -35,5 +35,14 @@
  * Payment Link の公開URL（https://buy.stripe.com/...）のみを記載する。
  */
 window.HINOKA_STRIPE_LINKS = {
-  /* productId: 'https://buy.stripe.com/...' */
+  'B029': 'https://buy.stripe.com/bJe3cp7MWeLA2wXfS97ok02',
+  'B031': 'https://buy.stripe.com/5kQ8wJ5EO32S9ZpeO57ok03',
+  'B032': 'https://buy.stripe.com/fZu3cp2sC9rgfjJ49r7ok04',
+  'B039': 'https://buy.stripe.com/bJe00dc3c9rg1sT5dv7ok05',
+  'B040': 'https://buy.stripe.com/5kQ9AN3wG6f46Nd9tL7ok06',
+  'P009': 'https://buy.stripe.com/aFafZbgjsgTI7RhgWd7ok07',
+  'P010': 'https://buy.stripe.com/6oU7sF3wGcDsb3t5dv7ok08',
+  'P031': 'https://buy.stripe.com/8x29ANaZ832Sc7x21j7ok09',
+  'P032': 'https://buy.stripe.com/9B65kx5EO32S9ZpfS97ok0a',
+  'P033': 'https://buy.stripe.com/3cIaER3wG6f47Rh35n7ok0b'
 };
