@@ -8,8 +8,8 @@
 //   - users/{uid}: 本人は読み取り可。作成・更新はフィールド白名单のみ。
 //     accountType / totalSpent / createdAt / uid / email 等の敏感フィールドは
 //     本人では書けない・変えられない（B2B 割引の自己付与防止）。
-//     accountType='b2b' の付与と totalSpent の加算は管理者（custom claim
-//     admin==true）か Admin SDK（Cloud Functions / Console）だけが行う。
+//     accountType='b2b' の付与と totalSpent の加算は管理者（下記 isAdmin）
+//     か Admin SDK（Cloud Functions / Console）だけが行う。
 //   - users/{uid}/sync/{doc}: 本人のみ読み書き可（firebase-sync.js 用）。
 //   - orders: ログイン済み本人が作成（uid / 旧 userId が本人と一致必須）、
 //     本人は自分の注文のみ読み取り可、更新・削除は不可。管理者は全件
@@ -18,9 +18,12 @@
 //     管理者は全件読み取り・更新・削除可。
 //
 //  注意（デプロイ前に必読）:
-//   - 管理者には Firebase Admin SDK 等で custom claim {admin: true} を
-//     付与すること。admin.html のメールアドレス白名单だけでは権限にならない。
-//     claim 付与後は再ログイン（ID トークン更新）が必要。
+//   - 管理者判定は現行、Admin SDK 不要の方式：custom claim {admin: true}
+//     が付いていれば管理者。付いていなくても、検証済みメールアドレスが
+//     管理者名单（sun_hua@hinokaglobal.com / sh532650154@gmail.com）に
+//     一致すれば管理者になる。名单のアドレスで登録し、確認メールを
+//     クリックして検証を済ませること（未検証は管理者にならない）。
+//     将来 Cloud Functions を入れたら claim 方式に寄せ、名单は外してよい。
 //   - checkout.html が行っている users.totalSpent の自己更新はこのルールで
 //     拒否される（意図的）。累計額は注文確定時にサーバー側で加算すること。
 //     それまでは b2b-dashboard の b2b_orders 集計フォールバックが効く。
@@ -38,10 +41,24 @@ service cloud.firestore {
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
+    // 管理者判定（現行方案：Admin SDK 不要）。
+    //  1) custom claim admin==true（将来 Cloud Functions で付与する場合）
+    //  2) 検証済みメールが管理者名单に一致（現行の主方式。
+    //     email_verified==true が必須なので、他人のアドレスを名乗って
+    //     登録しただけでは管理者になれない）
     function isAdmin() {
       return isSignedIn()
-        && 'admin' in request.auth.token
-        && request.auth.token.admin == true;
+        && (
+          ('admin' in request.auth.token
+            && request.auth.token.admin == true)
+          || ('email' in request.auth.token
+            && 'email_verified' in request.auth.token
+            && request.auth.token.email_verified == true
+            && request.auth.token.email in [
+                 'sun_hua@hinokaglobal.com',
+                 'sh532650154@gmail.com'
+               ])
+        );
     }
     function tokenEmailVerified() {
       return ('email_verified' in request.auth.token)
