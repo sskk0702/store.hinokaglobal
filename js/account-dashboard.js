@@ -552,14 +552,15 @@
   }
   function authError(code) {
     return ({
-      'auth/user-not-found':             'アカウントが見つかりません。',
-      'auth/wrong-password':             'パスワードが正しくありません。',
-      'auth/invalid-login-credentials':  'メールアドレスまたはパスワードが正しくありません。',
-      'auth/email-already-in-use':       'このメールアドレスはすでに登録されています。',
-      'auth/weak-password':              'パスワードは8文字以上で設定してください。',
-      'auth/invalid-email':              'メールアドレスの形式が正しくありません。',
-      'auth/too-many-requests':          'しばらく時間をおいてから再度お試しください。'
-    })[code] || 'エラーが発生しました。もう一度お試しください。';
+      'auth/user-not-found':             'ご入力のメールアドレスに該当するアカウントが見つかりませんでした。',
+      'auth/wrong-password':             'パスワードが正しくありません。ご確認のうえ、再度お試しください。',
+      'auth/invalid-login-credentials':  'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+      'auth/email-already-in-use':       'このメールアドレスはすでにご登録いただいております。ログイン画面よりお進みください。',
+      'auth/weak-password':              'パスワードは8文字以上でご設定ください。',
+      'auth/invalid-email':              'メールアドレスの形式が正しくありません。ご確認ください。',
+      'auth/too-many-requests':          '試行回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
+      'auth/network-request-failed':     '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。'
+    })[code] || '処理中にエラーが発生しました。恐れ入りますが、再度お試しください。';
   }
 
   function counts() {
@@ -1881,22 +1882,22 @@
         createdAt:        firebase.firestore.FieldValue.serverTimestamp(),
         emailVerified:    user.emailVerified,
         marketingConsent: !!extra.marketingConsent,
-        provider:         extra.provider || 'email'
+        provider:         extra.provider || 'email',
+        companyName:      extra.companyName || '',
+        contactName:      extra.contactName || '',
+        phone:            extra.phone || '',
+        b2bStatus:        extra.b2bStatus || ''
       }).then(function () { return { isNew: true }; });
     });
   }
 
   function handleGoogleAuth() {
-    if (sessionStorage.getItem('hinoka_mode') === 'b2b') {
-      showError('login-error', '現在、法人アカウントでログイン中です。個人アカウントにログインするには、まず法人アカウントからログアウトしてください。');
-      return;
-    }
     var preSignOut = auth.currentUser ? logout() : Promise.resolve(); // flush後に切替
     preSignOut.then(function() {
       return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
     }).then(function (result) {
       if (!result.user) return;
-      sessionStorage.setItem('hinoka_mode', 'personal');
+      // 統一ログイン: アカウント種別による振り分けは _showAccountUI が行う
       createUserDoc(result.user, { provider: 'google' });
     }).catch(function (err) {
       if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
@@ -1971,39 +1972,24 @@
     });
   }
 
+  // 統一ログイン: ログイン後にアカウント種別を確認し、
+  // 法人会員は法人ポータルへ、個人会員はマイページへ振り分ける。
   function _showAccountUI(user) {
-    var currentMode = sessionStorage.getItem('hinoka_mode');
-    if (currentMode === 'b2b') {
-      auth.signOut().then(function() {
-        sessionStorage.removeItem('hinoka_mode');
-        showLogin();
-        setTimeout(function() {
-          showError('login-error', 'このアカウントは法人アカウントです。法人専用ページからログインしてください。<br><a href="b2b-login.html" style="color:var(--gold-dark);text-decoration:underline;">法人ログインページへ →</a>');
-        }, 100);
-      });
-      return;
+    function goPersonal() {
+      sessionStorage.setItem('hinoka_mode', 'personal');
+      _renderAccountUI(user);
     }
     if (typeof firebase !== 'undefined' && firebase.firestore) {
       firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
         if (doc.exists && doc.data().accountType === 'b2b') {
-          auth.signOut().then(function() {
-            sessionStorage.removeItem('hinoka_mode');
-            showLogin();
-            setTimeout(function() {
-              showError('login-error', 'このアカウントは法人アカウントとして登録されています。個人アカウントとしてはご利用いただけません。<br><a href="b2b-login.html" style="color:var(--gold-dark);text-decoration:underline;">法人ログインページへ →</a>');
-            }, 100);
-          });
+          sessionStorage.setItem('hinoka_mode', 'b2b');
+          window.location.href = 'b2b-dashboard.html';
           return;
         }
-        sessionStorage.setItem('hinoka_mode', 'personal');
-        _renderAccountUI(user);
-      }).catch(function() {
-        sessionStorage.setItem('hinoka_mode', 'personal');
-        _renderAccountUI(user);
-      });
+        goPersonal();
+      }).catch(goPersonal);
     } else {
-      sessionStorage.setItem('hinoka_mode', 'personal');
-      _renderAccountUI(user);
+      goPersonal();
     }
   }
 
@@ -2158,11 +2144,6 @@
 
   function login() {
     hideMsg('login-error');
-    var currentMode = sessionStorage.getItem('hinoka_mode');
-    if (currentMode === 'b2b') {
-      showError('login-error', '現在、法人アカウントでログイン中です。個人アカウントにログインするには、まず法人アカウントからログアウトしてください。');
-      return;
-    }
     var email      = document.getElementById('login-email').value.trim();
     var pass       = document.getElementById('login-pass').value;
     var rememberEl = document.getElementById('rememberMeCheck');
@@ -2178,7 +2159,6 @@
       return auth.setPersistence(persistence)
         .then(function () { return auth.signInWithEmailAndPassword(email, pass); })
         .then(function (cred) {
-          sessionStorage.setItem('hinoka_mode', 'personal');
           var now = Date.now().toString();
           var uid = cred && cred.user && cred.user.uid;
           if (uid) {
@@ -2196,27 +2176,46 @@
 
   function register() {
     hideMsg('reg-error');
-    var last       = document.getElementById('reg-last').value.trim();
-    var first      = document.getElementById('reg-first').value.trim();
-    var email      = document.getElementById('reg-email').value.trim();
-    var pass       = document.getElementById('reg-pass').value;
-    var pass2      = document.getElementById('reg-pass2').value;
-    var privacy    = document.getElementById('consentPrivacy').checked;
-    var marketing  = document.getElementById('consentMarketing').checked;
-    if (!last || !first)  return showError('reg-error', 'お名前を入力してください。');
-    if (!email)           return showError('reg-error', 'メールアドレスを入力してください。');
-    if (pass.length < 8)  return showError('reg-error', 'パスワードは8文字以上で設定してください。');
-    if (pass !== pass2)   return showError('reg-error', 'パスワードが一致しません。');
-    if (!privacy)         return showError('reg-error', 'プライバシーポリシーと利用規約への同意が必要です。');
+    hideMsg('reg-success');
+    var typeEl   = document.querySelector('input[name="reg-account-type"]:checked');
+    var isB2B    = !!(typeEl && typeEl.value === 'b2b');
+    var last     = document.getElementById('reg-last').value.trim();
+    var first    = document.getElementById('reg-first').value.trim();
+    var company  = document.getElementById('reg-company').value.trim();
+    var contact  = document.getElementById('reg-contact').value.trim();
+    var phone    = document.getElementById('reg-phone').value.trim();
+    var email    = document.getElementById('reg-email').value.trim();
+    var pass     = document.getElementById('reg-pass').value;
+    var pass2    = document.getElementById('reg-pass2').value;
+    var privacy  = document.getElementById('consentPrivacy').checked;
+    var marketing= document.getElementById('consentMarketing').checked;
+    if (isB2B) {
+      if (!company) return showError('reg-error', '会社名をご入力ください。');
+      if (!contact) return showError('reg-error', 'ご担当者名をご入力ください。');
+      if (!phone)   return showError('reg-error', '電話番号をご入力ください。');
+    } else if (!last || !first) {
+      return showError('reg-error', 'お名前をご入力ください。');
+    }
+    if (!email)           return showError('reg-error', 'メールアドレスをご入力ください。');
+    if (pass.length < 8)  return showError('reg-error', 'パスワードは8文字以上でご設定ください。');
+    if (pass !== pass2)   return showError('reg-error', 'パスワード（確認）が一致しません。ご確認ください。');
+    if (!privacy)         return showError('reg-error', '利用規約およびプライバシーポリシーへの同意が必要です。');
     setLoading('registerBtn', true);
     _registering = true;
     auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
       var user = cred.user;
-      return user.updateProfile({ displayName: last + ' ' + first })
-        .then(function () { return createUserDoc(user, { lastName: last, firstName: first, marketingConsent: marketing, provider: 'email' }); })
+      var displayName = isB2B ? contact : (last + ' ' + first);
+      var extra = isB2B
+        ? { lastName: '', firstName: '', companyName: company, contactName: contact,
+            phone: phone, b2bStatus: 'pending', marketingConsent: marketing, provider: 'email' }
+        : { lastName: last, firstName: first, marketingConsent: marketing, provider: 'email' };
+      return user.updateProfile({ displayName: displayName })
+        .then(function () { return createUserDoc(user, extra); })
         .then(function () { return user.sendEmailVerification(); })
         .then(function () {
-          showSuccess('reg-success', '登録が完了しました。確認メールを送信しました。メール内のリンクをクリックしてからログインしてください。');
+          showSuccess('reg-success', isB2B
+            ? '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査完了後、法人価格および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。'
+            : 'ご登録ありがとうございます。確認メールを送信いたしました。メール内のリンクをクリックして確認を完了してから、ログインしてください。');
           return auth.signOut();
         });
     }).catch(function (err) {
@@ -2238,7 +2237,35 @@
     }).finally(function () { setLoading('resetSendBtn', false); });
   }
 
+  // 登録区分（個人／法人）の切替と、#register-b2b からの初期表示
+  function bindAccountTypeToggle() {
+    var radios = document.querySelectorAll('input[name="reg-account-type"]');
+    function apply() {
+      var sel = document.querySelector('input[name="reg-account-type"]:checked');
+      var isB2B = !!(sel && sel.value === 'b2b');
+      var pf = document.getElementById('reg-personal-fields');
+      var bf = document.getElementById('reg-b2b-fields');
+      if (pf) pf.style.display = isB2B ? 'none' : '';
+      if (bf) bf.style.display = isB2B ? '' : 'none';
+    }
+    radios.forEach(function (r) { r.addEventListener('change', apply); });
+    if (window.location.hash === '#register-b2b' || window.location.hash === '#register') {
+      document.querySelectorAll('[data-auth-tab]').forEach(function (tab) {
+        tab.classList.toggle('active', tab.dataset.authTab === 'register');
+      });
+      document.querySelectorAll('.auth-panel').forEach(function (panel) {
+        panel.classList.toggle('active', panel.id === 'auth-register');
+      });
+      if (window.location.hash === '#register-b2b') {
+        var b2bRadio = document.querySelector('input[name="reg-account-type"][value="b2b"]');
+        if (b2bRadio) b2bRadio.checked = true;
+      }
+    }
+    apply();
+  }
+
   bindAuthUi();
+  bindAccountTypeToggle();
   auth.onAuthStateChanged(function (user) {
     if (user) {
       _currentUid = user.uid;

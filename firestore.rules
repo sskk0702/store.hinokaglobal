@@ -89,7 +89,7 @@ service cloud.firestore {
              'marketingConsent', 'provider',
              'companyName', 'company', 'contactName',
              'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
-             'address', 'paymentMethod'
+             'address', 'paymentMethod', 'b2bStatus'
            ])
         && d.email is string
         && 'email' in request.auth.token
@@ -112,7 +112,10 @@ service cloud.firestore {
         && optStr(d, 'prefecture', 50)
         && optStr(d, 'city', 100)
         && optStr(d, 'address', 500)
-        && optStr(d, 'paymentMethod', 50);
+        && optStr(d, 'paymentMethod', 50)
+        // 法人審査ステータスは自己申告では 'pending'（申請中）のみ可。
+        // 承認（accountType='b2b' 化）は管理者のみが行う。
+        && (!('b2bStatus' in d) || d.b2bStatus in ['', 'pending']);
     }
 
     // 更新時白名单。変更されたキーだけを検査するので、既存の

@@ -97,7 +97,7 @@
         <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         マイアカウント（個人）
       </a>
-      <a class="right-drawer-item" href="b2b-login.html" id="navB2BLink">
+      <a class="right-drawer-item" href="account.html" id="navB2BLink">
         <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         マイアカウント（法人）
       </a>
@@ -233,7 +233,7 @@
       if (personalLink) { personalLink.style.display = ''; }
       if (b2bBadge) { b2bBadge.style.display = 'none'; }
     } else {
-      if (b2bLink) { b2bLink.style.display = ''; b2bLink.href = 'b2b-login.html'; }
+      if (b2bLink) { b2bLink.style.display = ''; b2bLink.href = 'account.html'; }
       if (personalLink) { personalLink.style.display = ''; }
       if (b2bBadge) { b2bBadge.style.display = 'none'; }
     }

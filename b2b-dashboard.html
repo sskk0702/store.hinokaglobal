@@ -841,7 +841,7 @@
     var db = firebase.firestore();
 
     var _loadFallback = setTimeout(function(){
-      window.location.href = 'b2b-login.html';
+      window.location.href = 'account.html';
     }, 8000);
 
     // ── Tier system ──
@@ -1018,11 +1018,7 @@
     firebase.auth().onAuthStateChanged(async function(user) {
       clearTimeout(_loadFallback);
       if (!user) {
-        window.location.href = 'b2b-login.html';
-        return;
-      }
-      if (sessionStorage.getItem('hinoka_mode') !== 'b2b') {
-        window.location.href = 'b2b-login.html';
+        window.location.href = 'account.html';
         return;
       }
       try {
@@ -1173,7 +1169,7 @@
     document.getElementById('logoutBtn').addEventListener('click', function() {
       sessionStorage.removeItem('hinoka_mode');
       firebase.auth().signOut().then(function(){
-        window.location.href = 'b2b-login.html';
+        window.location.href = 'account.html';
       });
     });
     // ── パスワード変更 折りたたみ ──

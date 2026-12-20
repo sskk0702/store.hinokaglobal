@@ -23,11 +23,11 @@
         <!-- Left — Branding -->
         <div class="pa-brand-panel">
           <div class="pa-brand-logo">HINOKA</div>
-          <div class="pa-brand-sub">Personal Member Portal</div>
+          <div class="pa-brand-sub">Member Portal</div>
           <div class="pa-brand-title">マイアカウント</div>
           <div class="pa-brand-desc">
-            ポイント還元・限定クーポン・ウィッシュリスト<br>
-            お買い物がもっと便利でお得になる会員特典をご用意。
+            個人会員・法人会員共通のログイン入口です。<br>
+            ログイン後、アカウント種別に応じて自動的にご案内いたします。
           </div>
           <ul class="pa-benefit-list">
             <li><span class="pa-benefit-icon">P</span><span>お買い物ポイント還元</span></li>
@@ -95,12 +95,11 @@
 
               <button class="pa-login-btn" id="loginBtn" type="button">ログイン</button>
               <div class="pa-login-links">
-                <a href="#" id="forgotPwLink" class="pa-forgot-link">パスワードをお忘れの方</a>
-                <a href="b2b-login.html" class="pa-register-link">法人会員のお客様はこちら →</a>
+                <a href="#" id="forgotPwLink" class="pa-forgot-link">パスワードをお忘れの方はこちら</a>
               </div>
 
               <div class="pa-personal-note">
-                新規登録は「新規登録」タブからお手続きください
+                個人会員・法人会員共通のログイン入口です。法人会員のお客様もこちらからログインしてください。
               </div>
             </div>
 
@@ -131,7 +130,39 @@
             </button>
             <div class="pa-divider">または</div>
 
-            <div class="pa-form-row-2">
+            <div class="pa-form-group">
+              <label>ご登録区分</label>
+              <div style="display:flex;gap:12px;">
+                <label style="flex:1;border:1px solid #ddd;border-radius:8px;padding:12px;cursor:pointer;">
+                  <input type="radio" name="reg-account-type" value="personal" checked> 個人会員
+                </label>
+                <label style="flex:1;border:1px solid #ddd;border-radius:8px;padding:12px;cursor:pointer;">
+                  <input type="radio" name="reg-account-type" value="b2b"> 法人会員
+                </label>
+              </div>
+              <p style="font-size:12px;color:#6b6256;line-height:1.8;margin:8px 0 0;">
+                法人会員は審査制です。審査完了後、法人価格および請求書払いをご利用いただけます。
+              </p>
+            </div>
+
+            <div id="reg-b2b-fields" style="display:none;">
+              <div class="pa-form-group">
+                <label for="reg-company">会社名</label>
+                <input type="text" id="reg-company" placeholder="株式会社○○" autocomplete="organization">
+              </div>
+              <div class="pa-form-row-2">
+                <div class="pa-form-group">
+                  <label for="reg-contact">ご担当者名</label>
+                  <input type="text" id="reg-contact" placeholder="山田 太郎" autocomplete="name">
+                </div>
+                <div class="pa-form-group">
+                  <label for="reg-phone">電話番号</label>
+                  <input type="tel" id="reg-phone" placeholder="06-0000-0000" autocomplete="tel">
+                </div>
+              </div>
+            </div>
+
+            <div class="pa-form-row-2" id="reg-personal-fields">
               <div class="pa-form-group">
                 <label for="reg-last">姓</label>
                 <input type="text" id="reg-last" placeholder="山田">
@@ -174,18 +205,14 @@
             </div>
 
             <div class="pa-consent-box">
-              <label><input id="consentPrivacy" type="checkbox"> <span>プライバシーポリシーと利用規約に同意します。</span></label>
+              <label><input id="consentPrivacy" type="checkbox"> <span><a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</span></label>
               <label><input id="consentMarketing" type="checkbox"> <span>新商品・キャンペーンのお知らせを受け取ります。</span></label>
             </div>
 
-            <button class="pa-login-btn" id="registerBtn" type="button">新規登録</button>
-
-            <div class="pa-login-links">
-              <a href="b2b-register.html" class="pa-register-link">法人会員の新規登録（無料）→</a>
-            </div>
+            <button class="pa-login-btn" id="registerBtn" type="button">登録する</button>
 
             <div class="pa-personal-note">
-              法人のお客様は <a href="b2b-login.html">法人会員ログイン</a> をご利用ください
+              すでにアカウントをお持ちのお客様は「ログイン」タブよりお進みください。
             </div>
           </section>
 
@@ -271,8 +298,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-tagline">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902" style="color:inherit;">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com" style="color:inherit;">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
