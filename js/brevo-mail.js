@@ -32,7 +32,8 @@ export function sendPayPayEmail() { return skipped(); }
 // 歓迎メール：Firebase Authentication の確認メールで代替。
 export function sendWelcomeEmail() { return skipped(); }
 
-// 発送通知・ステータス更新（admin.html）：未移行。
-// 必要になったら orders 更新トリガーでバックエンド送信にすること。
+// 発送通知・ステータス更新（admin.html）：
+// orders の status 遷移時に onOrderStatusChange が自動送信する
+// （発送済み／入金確認／キャンセル）。
 export function sendShippingNotificationEmail() { return skipped(); }
 export function sendStatusUpdateEmail() { return skipped(); }

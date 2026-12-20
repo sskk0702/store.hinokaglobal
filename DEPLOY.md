@@ -12,6 +12,7 @@
 | `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、累加 `users.totalSpent`（商品小计口径） |
 | `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
 | `onOrderCreated` | Firestore トリガー（`orders/{orderId}` 新規作成）。Brevo API で顧客へ「ご注文確認」メール（明細・送料・割引・合計・支払方法別案内：銀行振込は振込先と3営業日期限、請求書払いは請求書送付案内、Stripe は決済完了案内）＋管理者（info@）へ新規注文通知。送信後 `confirmationEmailSentAt` を刻む。旧フロント `js/brevo-mail.js` は no-op 化済み |
+| `onOrderStatusChange` | Firestore トリガー（`orders/{orderId}` 更新）。`status` 遷移時に顧客へ自動メール：→`発送済み` で発送通知（配送業者・追跡番号・追跡URL）、`お支払い待ち`→`処理中`（admin の入金確認）で入金確認通知、→`キャンセル` でキャンセル通知。送信後 `lastStatusEmailAt`/`statusEmailLog` を刻み重複送信を防ぐ |
 | `functions/products.json` | 在售 17 件产品主数据副本，由脚本从 `js/products.js` 生成 |
 | `inventory/{productId}` | Firestore 库存集合。文档不存在时以 products.json 的 `stock` 为种子值，首次扣减时自动建档 |
 
@@ -150,3 +151,17 @@ firebase deploy --only functions:onOrderCreated --project hinoka-0304
 验证：沙盒测单（Stripe）或银行振込で注文 → 客人邮箱收到
 「ご注文確認のお知らせ」、info@ 收到「新規注文がありました」、
 orders 文档出现 `confirmationEmailSentAt`。
+
+### 発送・ステータス通知メール（onOrderStatusChange）部署
+
+`BREVO_API_KEY` は既存メールと共用（追加作業なし）。
+
+```bash
+firebase deploy --only functions:onOrderStatusChange --project hinoka-0304 --force
+```
+
+（`retry: true` のため `--force` が必要。）
+验证：admin.html でテスト注文を「入金確認」→ 客人收到「ご入金確認のお知らせ」；
+追跡番号を入れて「発送済み」→「商品発送のお知らせ」（追跡URL付き）；
+「キャンセル」→「ご注文キャンセルのお知らせ」。orders 文档出现
+`lastStatusEmailAt` / `statusEmailLog`，同一状态重复保存不重复发信。

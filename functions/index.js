@@ -34,6 +34,16 @@
  *    この更新で再送信は起きない）。旧フロント js/brevo-mail.js は
  *    APIキー空で実際には送れていなかったため no-op 化済み。
  *
+ * 5. onOrderStatusChange (Firestore onDocumentWritten orders/{orderId})
+ *    admin.html のステータス更新を契機に顧客へ自動メール:
+ *    - →'発送済み'              : 商品発送のお知らせ（配送業者・追跡番号）
+ *    - 'お支払い待ち'→'処理中'  : 入金確認のお知らせ（銀行振込）
+ *    - →'キャンセル'            : ご注文キャンセルのお知らせ
+ *    それ以外の遷移・新規作成時（before なし）は送らない。
+ *    status が実際に変わった時のみ送信し、送信後 lastStatusEmailAt /
+ *    lastStatusEmailEventId / statusEmailLog を刻んで再試行・刻印更新での
+ *    重複送信を防ぐ。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
@@ -620,6 +630,8 @@ function normalizeOrder(orderId, data) {
     status: String(d.status || ''),
     mode: d.mode || '',
     tier: d.tier || '',
+    carrier: String(d.carrier || ''),
+    trackingNumber: String(d.trackingNumber || d.tracking || ''),
     needsReview: d.needsReview === true,
     items,
     subtotal,
@@ -781,5 +793,158 @@ exports.onOrderCreated = onDocumentCreated(
     await snap.ref.update({
       confirmationEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
     });
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// 注文ステータス変更メール（orders 更新トリガー）
+// ════════════════════════════════════════════════════════════
+// admin.html のステータス操作（入金確認／発送済み／キャンセル）が契機。
+// 旧フロント送信は no-op で実際には送れていなかったため、ここで送る。
+const CARRIERS = {
+  sagawa: {
+    name: '佐川急便',
+    trackingUrl: (n) =>
+      'https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo=' +
+      encodeURIComponent(n),
+  },
+  yamato: {
+    name: 'ヤマト運輸',
+    trackingUrl: (n) =>
+      'https://toi.kuronekoyamato.co.jp/cgi-bin/tneko?init&q=' +
+      encodeURIComponent(n),
+  },
+  japanpost: {
+    name: '日本郵便',
+    trackingUrl: (n) =>
+      'https://trackings.post.japanpost.jp/services/srv/search/?requestNo1=' +
+      encodeURIComponent(n),
+  },
+  seino: {
+    name: '西濃運輸',
+    trackingUrl: (n) =>
+      'https://track.seino.co.jp/cgi-bin/gnpquery.pgm?GNPNO1=' +
+      encodeURIComponent(n),
+  },
+};
+
+function shippingEmail(order) {
+  const carrier = CARRIERS[order.carrier] || null;
+  const carrierName = carrier ? carrier.name : order.carrier;
+  let deliveryHtml = '';
+  if (carrierName || order.trackingNumber) {
+    deliveryHtml =
+      '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
+      (carrierName
+        ? '配送業者：<strong>' + escHtml(carrierName) + '</strong><br>' : '') +
+      (order.trackingNumber
+        ? '追跡番号：<strong>' + escHtml(order.trackingNumber) + '</strong><br>' : '') +
+      (carrier && order.trackingNumber
+        ? '配送状況：<a href="' + carrier.trackingUrl(order.trackingNumber) +
+          '" style="color:#a8884f;">配送状況を確認する</a><br>' : '') +
+      'お届け先：' + escHtml(order.addr || '—') +
+      '</div>';
+  }
+  return {
+    subject: '【HINOKA】商品発送のお知らせ（注文番号：' + order.orderNumber + '）',
+    html: mailLayout(
+      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、誠にありがとうございます。<br>' +
+      'ご注文の商品を発送いたしましたので、お知らせいたします。</p>' +
+      orderMetaTable(order) +
+      orderItemsTable(order) +
+      deliveryHtml +
+      '<p>通常、発送後2〜3営業日程度でお届けいたします。' +
+      '北海道・沖縄・離島など一部地域では、さらにお時間をいただく場合がございます。<br>' +
+      '追跡番号が配送業者のシステムに反映されるまで、数時間かかる場合がございます。</p>' +
+      '<p>商品到着後、内容に誤りや破損がございましたら、' +
+      'お早めに info@hinokaglobal.com までご連絡ください。</p>' +
+      '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'
+    ),
+  };
+}
+
+function paymentConfirmedEmail(order) {
+  return {
+    subject: '【HINOKA】ご入金確認のお知らせ（注文番号：' + order.orderNumber + '）',
+    html: mailLayout(
+      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、誠にありがとうございます。<br>' +
+      'ご注文代金のご入金を確認いたしましたので、お知らせいたします。</p>' +
+      orderMetaTable(order) +
+      orderItemsTable(order) +
+      '<p>これより発送手続きを開始いたします。' +
+      '発送が完了いたしましたら、追跡番号とあわせて改めてご連絡いたします。</p>' +
+      '<p>ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。</p>'
+    ),
+  };
+}
+
+function cancelEmail(order) {
+  const kind = paymentKind(order.paymentMethod);
+  const refundHtml =
+    kind === 'stripe' || kind === 'paypal'
+      ? '<p>すでにお支払いいただいている場合は、ご利用の決済方法を通じて返金手続きを行います。' +
+        '返金の反映時期は、カード会社・決済事業者により異なります。</p>'
+      : kind === 'bank'
+        ? '<p>すでにお振込みいただいている場合は、返金先口座を確認のうえ返金いたします。' +
+          'お手数ですが、info@hinokaglobal.com までご連絡ください。</p>'
+        : kind === 'invoice'
+          ? '<p>請求書払いのご注文のため、今回のご請求は発生いたしません。</p>'
+          : '';
+  return {
+    subject: '【HINOKA】ご注文キャンセルのお知らせ（注文番号：' + order.orderNumber + '）',
+    html: mailLayout(
+      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      '<p>下記のご注文につきまして、キャンセル手続きが完了いたしましたので、お知らせいたします。</p>' +
+      orderMetaTable(order) +
+      orderItemsTable(order) +
+      refundHtml +
+      '<p>ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。<br>' +
+      'またのご利用を心よりお待ち申し上げております。</p>'
+    ),
+  };
+}
+
+exports.onOrderStatusChange = onDocumentWritten(
+  { document: 'orders/{orderId}', secrets: [BREVO_API_KEY], retry: true },
+  async (event) => {
+    const before = event.data && event.data.before && event.data.before.exists
+      ? event.data.before.data() : null;
+    const afterSnap = event.data && event.data.after && event.data.after.exists
+      ? event.data.after : null;
+    if (!before || !afterSnap) return; // 新規作成・削除時は送らない
+    const after = afterSnap.data() || {};
+    const prevStatus = String(before.status || '');
+    const nextStatus = String(after.status || '');
+    // status が実際に変わった時のみ（送信済み刻印の更新では再送しない）
+    if (!nextStatus || prevStatus === nextStatus) return;
+    // 同一イベントの再試行では再送しない
+    if (event.id && after.lastStatusEmailEventId === event.id) return;
+
+    let mail = null;
+    if (nextStatus === '発送済み') {
+      mail = shippingEmail(normalizeOrder(event.params.orderId, after));
+    } else if (nextStatus === 'キャンセル') {
+      mail = cancelEmail(normalizeOrder(event.params.orderId, after));
+    } else if (nextStatus === '処理中' && prevStatus === 'お支払い待ち') {
+      // admin の「入金確認」操作（銀行振込の入金確認）
+      mail = paymentConfirmedEmail(normalizeOrder(event.params.orderId, after));
+    }
+    if (!mail) return; // その他の遷移は通知対象外
+
+    const order = normalizeOrder(event.params.orderId, after);
+    if (order.email && order.email.includes('@')) {
+      await sendBrevoMail(order.email, order.name || order.email, mail.subject, mail.html);
+    } else {
+      console.warn('onOrderStatusChange: order has no customer email, skipped:',
+        event.params.orderId, nextStatus);
+    }
+    // 送信記録を刻む（Admin SDK）。この更新は status 不変のため再送されない。
+    await afterSnap.ref.set({
+      lastStatusEmailAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastStatusEmailEventId: event.id || '',
+      statusEmailLog: { [nextStatus]: admin.firestore.FieldValue.serverTimestamp() },
+    }, { merge: true });
   }
 );
