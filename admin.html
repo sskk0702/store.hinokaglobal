@@ -83,17 +83,35 @@
     .status-badge.ok { background:#d4edda; color:#155724; }
     .status-badge.paid { background:#d4edda; color:#155724; font-weight:700; }
     .status-badge.unpaid { background:#fff3cd; color:#856404; font-weight:700; }
+    .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+    .table-wrap .orders-table { box-shadow:none; min-width:640px; }
+    .error-box { background:#fff5f5; border:1px solid #f0c0c0; color:#a00; font-size:12px; padding:16px; line-height:1.9; }
+    .admin-header .header-right { display:flex; gap:12px; align-items:center; min-width:0; }
+    .admin-header button { white-space:nowrap; }
+    #adminEmail { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     @media(max-width:768px) {
-      .stats-row { grid-template-columns:repeat(2,1fr); }
+      .admin-header { padding:12px 16px; gap:10px; }
+      .admin-header h1 { font-size:15px; letter-spacing:0.04em; white-space:nowrap; }
+      .admin-header .header-right { gap:8px; }
+      #adminEmail { display:none; }
+      .admin-header button { padding:6px 12px; }
+      .admin-body { padding:16px 12px; }
+      .admin-login { margin:60px 16px; padding:28px 20px; }
+      .stats-row { grid-template-columns:repeat(2,1fr); gap:10px; }
+      .stat-card { padding:14px; }
+      .stat-card .stat-val { font-size:20px; }
       .orders-table { font-size:11px; }
-      .orders-table th, .orders-table td { padding:8px 10px; }
+      .orders-table th, .orders-table td { padding:8px 10px; white-space:nowrap; }
+      .orders-table tr.detail-row td { white-space:normal; padding:12px; }
+      .ship-form { flex-wrap:wrap; }
+      .filter-bar select, .filter-bar input { flex:1 1 140px; min-width:0; }
     }
   </style>
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
     <h1><span>HINOKA</span> 管理ダッシュボード</h1>
-    <div style="display:flex;gap:12px;align-items:center;">
+    <div class="header-right">
       <span id="adminEmail" style="font-size:11px;color:#999;"></span>
       <button id="adminLogout">ログアウト</button>
     </div>
@@ -181,6 +199,26 @@
 
     var ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
     var allOrders = [];
+    var currentUser = null;
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    // データ読み込み失敗時は必ず画面に理由を表示する（白画面防止）。
+    // 管理者判定は検証済みメールが必須のため、未確認だと全て権限エラーになる。
+    function loadErrorHtml(title, e) {
+      var perm = e && (e.code === 'permission-denied' ||
+        String(e.message || '').indexOf('permission') !== -1);
+      var msg = perm
+        ? 'アクセス権限がありません。管理者判定にはメールアドレスの確認（メール認証）が必須です。' +
+          '確認メール内のリンクをクリックして認証を完了してから、再度ログインしてください。' +
+          (currentUser && !currentUser.emailVerified
+            ? '（現在のアカウント ' + currentUser.email + ' はメール未確認です）' : '')
+        : '通信エラーが発生しました。時間をおいて「更新」ボタンを押してください。';
+      return '<div class="error-box"><strong>' + escHtml(title) + '</strong><br>' +
+        escHtml(msg) + '<br><span style="color:#999;font-size:11px;">' +
+        escHtml((e && e.message) || '') + '</span></div>';
+    }
 
     document.getElementById('adminLoginBtn').addEventListener('click', function() {
       var email = document.getElementById('adminEmailInput').value.trim();
@@ -210,10 +248,29 @@
     });
 
     function showAdmin(user) {
+      currentUser = user;
       document.getElementById('loginSection').style.display = 'none';
-      document.getElementById('adminHeader').style.display = '';
-      document.getElementById('adminBody').style.display = '';
+      document.getElementById('adminHeader').style.display = 'flex';
+      document.getElementById('adminBody').style.display = 'block';
       document.getElementById('adminEmail').textContent = user.email;
+      if (!user.emailVerified) {
+        var warn = document.createElement('div');
+        warn.className = 'error-box';
+        warn.style.marginBottom = '16px';
+        warn.innerHTML = '<strong>メールアドレスが未確認です。</strong><br>' +
+          '管理者判定にはメール認証が必須のため、このままでは注文・在庫・法人申請のデータが表示されません。' +
+          '確認メール内のリンクをクリックして認証を完了してから、再度ログインしてください。 ' +
+          '<button id="resendVerifyBtn" style="margin-left:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;background:#1a1a1a;color:#fff;border:none;">確認メールを再送する</button>';
+        var body = document.getElementById('adminBody');
+        body.insertBefore(warn, body.firstChild);
+        document.getElementById('resendVerifyBtn').addEventListener('click', function() {
+          user.sendEmailVerification().then(function() {
+            alert('確認メールを送信しました。メール内のリンクをクリックして認証を完了してください。');
+          }).catch(function(err) {
+            alert('確認メールの送信に失敗しました: ' + err.message);
+          });
+        });
+      }
       loadOrders();
       loadB2BApplications();
       loadInventory();
@@ -233,7 +290,7 @@
         updateStats();
         renderOrders();
       } catch(e) {
-        document.getElementById('ordersArea').innerHTML = '<div class="empty">注文データの読み込みに失敗しました: ' + e.message + '</div>';
+        document.getElementById('ordersArea').innerHTML = loadErrorHtml('注文データを読み込めませんでした。', e);
       }
     }
 
@@ -271,7 +328,7 @@
         return;
       }
 
-      var html = '<table class="orders-table"><thead><tr><th>日付</th><th>注文番号</th><th>顧客名</th><th>金額</th><th>支払方法</th><th>支払い状況</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table>';
+      var html = '<div class="table-wrap"><table class="orders-table"><thead><tr><th>日付</th><th>注文番号</th><th>顧客名</th><th>金額</th><th>支払方法</th><th>支払い状況</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table></div>';
       document.getElementById('ordersArea').innerHTML = html;
       var tbody = document.getElementById('ordersTbody');
 
@@ -434,6 +491,24 @@
     document.getElementById('filterStatus').addEventListener('change', renderOrders);
     document.getElementById('filterSearch').addEventListener('input', renderOrders);
     document.getElementById('refreshBtn').addEventListener('click', function() {
+      if (!user.emailVerified) {
+        var warn = document.createElement('div');
+        warn.className = 'error-box';
+        warn.style.marginBottom = '16px';
+        warn.innerHTML = '<strong>メールアドレスが未確認です。</strong><br>' +
+          '管理者判定にはメール認証が必須のため、このままでは注文・在庫・法人申請のデータが表示されません。' +
+          '確認メール内のリンクをクリックして認証を完了してから、再度ログインしてください。 ' +
+          '<button id="resendVerifyBtn" style="margin-left:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;background:#1a1a1a;color:#fff;border:none;">確認メールを再送する</button>';
+        var body = document.getElementById('adminBody');
+        body.insertBefore(warn, body.firstChild);
+        document.getElementById('resendVerifyBtn').addEventListener('click', function() {
+          user.sendEmailVerification().then(function() {
+            alert('確認メールを送信しました。メール内のリンクをクリックして認証を完了してください。');
+          }).catch(function(err) {
+            alert('確認メールの送信に失敗しました: ' + err.message);
+          });
+        });
+      }
       loadOrders();
       loadB2BApplications();
       loadInventory();
@@ -518,10 +593,7 @@
         });
         renderInventory(warn);
       } catch(e) {
-        var msg = isPermissionError(e)
-          ? '在庫データ（inventory）を読み込めませんでした。Firestore ルールで管理者への読み書き許可が必要です。'
-          : '在庫データの読み込みに失敗しました: ' + e.message;
-        area.innerHTML = '<div class="inventory-warn">' + esc(msg) + '</div>';
+        area.innerHTML = loadErrorHtml('在庫データを読み込めませんでした。', e);
       }
     }
 
@@ -551,9 +623,9 @@
       }).join('');
       area.innerHTML =
         (warn ? '<div class="inventory-warn">' + esc(warn) + '</div>' : '') +
-        '<table class="orders-table"><thead><tr>' +
+        '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
         '<th>商品ID</th><th>商品名</th><th>現在庫</th><th>MOQ</th><th>補充閾値</th><th>状態</th><th></th>' +
-        '</tr></thead><tbody id="inventoryTbody">' + rows + '</tbody></table>';
+        '</tr></thead><tbody id="inventoryTbody">' + rows + '</tbody></table></div>';
       var badge = document.getElementById('lowStockCount');
       badge.textContent = '要補充 ' + lowCount + '件';
       badge.style.display = lowCount ? '' : 'none';
@@ -645,9 +717,9 @@
           area.innerHTML = '<div class="empty" style="padding:32px;">審査中の法人申請はありません</div>';
           return;
         }
-        var html = '<table class="orders-table"><thead><tr>' +
+        var html = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
           '<th>申請日</th><th>会社名</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査</th>' +
-          '</tr></thead><tbody id="b2bTbody"></tbody></table>';
+          '</tr></thead><tbody id="b2bTbody"></tbody></table></div>';
         area.innerHTML = html;
         var tbody = document.getElementById('b2bTbody');
         apps.forEach(function(a) {
@@ -684,7 +756,7 @@
           }
         });
       } catch(e) {
-        area.innerHTML = '<div class="empty">法人申請データの読み込みに失敗しました: ' + esc(e.message) + '</div>';
+        area.innerHTML = loadErrorHtml('法人申請データを読み込めませんでした。', e);
       }
     }
 
