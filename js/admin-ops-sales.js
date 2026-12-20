@@ -180,9 +180,9 @@
     '<div class="form-field wide"><label for="estAddress">住所</label><input type="text" id="estAddress" maxlength="500"></div>' +
     '<div class="form-field"><label for="estValidUntil">有効期限</label><input type="date" id="estValidUntil"></div>' +
     '</div>' +
-    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table" style="min-width:760px;">' +
-    '<thead><tr><th style="width:230px;">商品選択</th><th>品名</th><th style="width:80px;">数量</th>' +
-    '<th style="width:120px;">単価（税込）</th><th style="width:120px;">金額（税込）</th><th style="width:70px;">操作</th></tr></thead>' +
+    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table ds-detail-table" style="min-width:1000px;">' +
+    '<thead><tr><th style="width:250px;">商品選択</th><th style="width:220px;">品名</th><th style="width:150px;">数量</th>' +
+    '<th style="width:185px;">単価（税込）</th><th style="width:140px;">金額（税込）</th><th style="width:64px;">操作</th></tr></thead>' +
     '<tbody id="estItemsBody"></tbody></table></div>' +
     '<div class="form-actions"><button type="button" class="toolbar-btn" id="estAddItemBtn">＋ 明細行を追加</button></div>' +
     '<div class="form-grid" style="margin-top:8px;">' +
@@ -209,7 +209,6 @@
     '</div>');
 
   var editingEstimateId = null;
-  var estInputStyle = 'width:100%;padding:6px 8px;border:1px solid #ddd;font-size:12px;font-family:inherit;box-sizing:border-box;';
 
   function addEstimateItemRow(item) {
     item = item || {};
@@ -218,16 +217,18 @@
     var tr = document.createElement('tr');
     tr.className = 'est-item-row';
     tr.innerHTML =
-      '<td><select class="est-it-product" style="' + estInputStyle + '">' +
+      '<td><select class="est-it-product" aria-label="商品を選択">' +
         productOptions(item.productId || '') + '</select></td>' +
-      '<td><input type="text" class="est-it-name" maxlength="200" style="' + estInputStyle +
-        '" value="' + esc(item.name || '') + '" placeholder="品名を入力"></td>' +
-      '<td><input type="number" class="est-it-qty" min="1" step="1" style="' + estInputStyle +
-        '" value="' + esc(item.qty != null ? item.qty : 1) + '"></td>' +
-      '<td><input type="number" class="est-it-price" min="0" step="1" style="' + estInputStyle +
-        '" value="' + esc(item.price != null ? item.price : 0) + '"></td>' +
-      '<td class="est-it-amount" style="font-weight:500;">¥0</td>' +
-      '<td><button type="button" class="toolbar-btn est-it-remove"' + btnStyle() + '>削除</button></td>';
+      '<td><input type="text" class="est-it-name" maxlength="200" aria-label="品名"' +
+        ' value="' + esc(item.name || '') + '" placeholder="品名を入力"></td>' +
+      '<td><input type="number" class="est-it-qty" min="1" step="1" aria-label="数量"' +
+        ' value="' + esc(item.qty != null ? item.qty : 1) + '"></td>' +
+      '<td><input type="number" class="est-it-price" min="0" step="1" aria-label="単価（税込）"' +
+        ' value="' + esc(item.price != null ? item.price : 0) + '"></td>' +
+      '<td class="est-it-amount">¥0</td>' +
+      '<td><button type="button" class="toolbar-btn est-it-remove ds-row-remove" aria-label="明細行を削除" title="明細行を削除">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7m4 4v6m4-6v6"/></svg>' +
+        '</button></td>';
     tbody.appendChild(tr);
     recalcEstimate();
   }
@@ -321,8 +322,7 @@
       var validCell = esc(OPS.fmtDate(e.validUntil)) +
         (expired ? ' <span style="color:#c0392b;font-weight:700;">期限切れ</span>' : '');
       var statusSel = '<select class="est-status-sel" data-id="' + esc(e._id) + '"' +
-        (OPS.canWrite() ? '' : ' disabled') +
-        ' style="padding:4px 6px;border:1px solid #ddd;font-size:11px;font-family:inherit;">' +
+        (OPS.canWrite() ? '' : ' disabled') + '>' +
         EST_STATUSES.map(function (s) {
           return '<option value="' + s + '"' + (e.status === s ? ' selected' : '') + '>' + s + '</option>';
         }).join('') + '</select>';
@@ -339,7 +339,7 @@
         '<td' + (expired ? ' style="color:#c0392b;"' : '') + '>' + validCell + '</td>' +
         '<td>' + estStatusBadge(e.status) + '<br>' + statusSel + '</td>' +
         '<td style="white-space:normal;min-width:230px;">' +
-          '<button type="button" class="toolbar-btn" data-est-act="print" data-id="' + esc(e._id) + '"' + btnStyle() + '>印刷</button>' +
+          '<button type="button" class="toolbar-btn" data-est-act="preview" data-id="' + esc(e._id) + '"' + btnStyle() + '>プレビュー</button>' +
           '<span data-accountant-hide><button type="button" class="toolbar-btn" data-est-act="edit" data-id="' + esc(e._id) + '"' + btnStyle() + '>編集</button></span>' +
           orderBtn +
           '<span data-admin-only><button type="button" class="toolbar-btn" data-est-act="delete" data-id="' + esc(e._id) + '"' +
@@ -358,13 +358,13 @@
     return /株式会社|有限会社|合同会社|合資会社|（株）|\(株\)|御中|学校|病院|医院|団体|組合|協会|財団|社団|法人/.test(name || '')
       ? '　御中' : '　様';
   }
-  function printEstimate(e) {
+  function previewEstimate(e) {
     var meta = [['有効期限', OPS.fmtJpDate(e.validUntil) + 'まで']];
     if (e.contactName) meta.push(['ご担当者', e.contactName + ' 様']);
     var note = (e.note ? esc(e.note).replace(/\n/g, '<br>') + '<br>' : '') +
       '※本見積書の有効期限は' + esc(OPS.fmtJpDate(e.validUntil)) + 'までです。' +
       '納期・お支払い条件につきましては、ご注文確定時に別途ご案内いたします。';
-    OPS.printDocument({
+    OPS.previewDocument({
       title: '見積書',
       docNoLabel: '見積番号',
       docNo: e.estimateNumber || '—',
@@ -441,7 +441,7 @@
           (saved && saved.estimateNumber) || customerName,
           customerName + '／' + yen(t.total));
         alert(isEdit ? '見積書を更新いたしました。'
-          : '見積書を発行いたしました（見積番号：' + saved.estimateNumber + '）。一覧の「印刷」から出力できます。');
+          : '見積書を発行いたしました（見積番号：' + saved.estimateNumber + '）。一覧の「プレビュー」から確認できます。');
         resetEstimateForm();
         return loadEstimates();
       }).catch(function (e) { failAlert('見積書を保存できませんでした。', e); });
@@ -1239,8 +1239,7 @@
           if (p && tr) {
             tr.querySelector('.est-it-name').value = p.name;
             tr.querySelector('.est-it-price').value = p.price;
-            var qtyEl = tr.querySelector('.est-it-qty');
-            if ((Number(qtyEl.value) || 0) < p.moq) qtyEl.value = p.moq;
+            tr.querySelector('.est-it-qty').value = Math.max(1, Number(p.moq) || 1);
           }
           recalcEstimate();
           return;
@@ -1275,7 +1274,7 @@
           return;
         }
         if (t.id === 'estRefreshBtn') { busy(t, loadEstimates); return; }
-        if (t.classList.contains('est-it-remove')) {
+        if (t.closest && t.closest('.est-it-remove')) {
           var tr = t.closest('.est-item-row');
           if (tr) tr.remove();
           if (!document.querySelector('#estItemsBody .est-item-row')) addEstimateItemRow();
@@ -1286,7 +1285,7 @@
         if (!act) return;
         var e = estimateById(t.dataset.id);
         if (!e) return;
-        if (act === 'print') printEstimate(e);
+        if (act === 'preview') previewEstimate(e);
         else if (act === 'edit') { if (guardWrite()) editEstimate(e); }
         else if (act === 'order') createOrderFromEstimate(e, t);
         else if (act === 'delete') {

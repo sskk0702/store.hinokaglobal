@@ -167,11 +167,13 @@
       '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
       '<div>メール：info@hinokaglobal.com</div>';
   }
-  // 正式書類（見積書・発注書等）の共通レンダリング。
+  // 正式書類（見積書・発注書等）の共通レンダリング。HTML文字列を返す
+  // （プレビュー表示／印刷のどちらにも使えるよう、出力は呼び出し側に委ねる）。
   // opts: {title, docNoLabel, docNo, issueDate, addressee, honorific,
   //        greet, amountLabel, total, items:[{name,qty,price}],
   //        subtotal, discount, shipping, noteHtml, metaRows:[[label,value]]}
-  function printDocument(opts) {
+  function buildDocumentHtml(opts) {
+    opts = opts || {};
     var total = Number(opts.total) || 0;
     var tax = Math.round(total * 10 / 110);
     var taxBase = total - tax;
@@ -222,8 +224,85 @@
       '</tbody></table>' +
       '<div class="doc-note">' + (opts.noteHtml || '') +
       '<br><span class="small">※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</span></div>';
-    printHtml(html);
+    return html;
   }
+
+  // ── 書類プレビュー（モーダル）────────────────────────────
+  // A4白紙プレビュー＋「PDFとして保存」／「印刷」。どちらも #printArea へ
+  // HTMLを入れて window.print() する（printHtml が社印画像の読込を待つ）。
+  // 印刷時は admin.html の @media print が #printArea 以外を隠すため、
+  // モーダル自体は印刷されず、閉じずにプレビューへ戻れる。
+  var previewState = null; // {overlay, onKey, prevOverflow, prevFocus}
+  function closePreview() {
+    if (!previewState) return;
+    var st = previewState;
+    previewState = null;
+    document.removeEventListener('keydown', st.onKey, true);
+    if (st.overlay.parentNode) st.overlay.parentNode.removeChild(st.overlay);
+    document.body.style.overflow = st.prevOverflow || '';
+    if (st.prevFocus && st.prevFocus.focus) {
+      try { st.prevFocus.focus(); } catch (e) {}
+    }
+  }
+  function previewHtml(html, title) {
+    closePreview(); // 二重表示防止（既存があれば閉じてから開く）
+    var label = title || '書類プレビュー';
+    var overlay = document.createElement('div');
+    overlay.className = 'doc-preview-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', label);
+    overlay.innerHTML =
+      '<div class="doc-preview-dialog">' +
+        '<div class="doc-preview-toolbar">' +
+          '<div class="doc-preview-title">' + esc(label) + '</div>' +
+          '<div class="doc-preview-actions">' +
+            '<button type="button" class="doc-preview-btn doc-preview-btn-primary" data-doc-preview="pdf">PDFとして保存</button>' +
+            '<button type="button" class="doc-preview-btn" data-doc-preview="print">印刷</button>' +
+            '<button type="button" class="doc-preview-close" data-doc-preview="close" aria-label="閉じる">×</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="doc-preview-guide">PDFとして保存する場合は、印刷画面で送信先（プリンター）に『PDFに保存』を選択してください</div>' +
+        '<div class="doc-preview-scroll"><div class="doc-preview-sheet"></div></div>' +
+      '</div>';
+    // 書類HTMLは文字列結合ではなくシートへ直接入れる（タイトル等の
+    // エスケープ済み文字列と混ざらないようにする）。
+    overlay.querySelector('.doc-preview-sheet').innerHTML = html || '';
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) { closePreview(); return; }
+      var btn = e.target.closest ? e.target.closest('[data-doc-preview]') : null;
+      if (!btn) return;
+      var act = btn.getAttribute('data-doc-preview');
+      if (act === 'close') closePreview();
+      else if (act === 'pdf' || act === 'print') printHtml(html);
+    });
+    var onKey = function (e) {
+      if (e.key === 'Escape' || e.key === 'Esc') {
+        e.preventDefault();
+        closePreview();
+      }
+    };
+    previewState = {
+      overlay: overlay,
+      onKey: onKey,
+      prevOverflow: document.body.style.overflow,
+      prevFocus: document.activeElement
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.body.style.overflow = 'hidden';
+    document.body.appendChild(overlay);
+    var firstBtn = overlay.querySelector('[data-doc-preview="pdf"]');
+    if (firstBtn) { try { firstBtn.focus(); } catch (e) {} }
+    return overlay;
+  }
+  function previewDocument(opts) {
+    opts = opts || {};
+    return previewHtml(buildDocumentHtml(opts),
+      (opts.title || '書類') + 'プレビュー');
+  }
+  // 互換用：既存モジュール（見積書・発注書）は printDocument を呼ぶため、
+  // 名前は残し、動作はプレビュー表示に切り替える。
+  function printDocument(opts) { return previewDocument(opts); }
 
   window.HINOKA_OPS = {
     A: A, db: db, $: $, esc: esc, yen: yen, num: num, pad: pad,
@@ -235,6 +314,9 @@
     addNav: addNav, addView: addView, setBadge: setBadge,
     addSettingsSection: addSettingsSection,
     onShow: onShow, onOrders: onOrders, onCustomers: onCustomers,
-    printHtml: printHtml, printDocument: printDocument, sealImg: sealImg
+    printHtml: printHtml, printDocument: printDocument, sealImg: sealImg,
+    buildDocumentHtml: buildDocumentHtml,
+    previewDocument: previewDocument, previewHtml: previewHtml,
+    closePreview: closePreview
   };
 })();

@@ -182,7 +182,7 @@
     '<div class="admin-section">' +
     '<h3 class="section-title">発注書の作成</h3>' +
     '<div class="form-card" data-accountant-hide>' +
-    '<p class="note-text">仕入先と明細をご入力のうえ、発注を登録してください。登録後は一覧の「発注書を印刷」から正式様式（社印付き）で印刷いただけます。仕入単価は税込でご入力ください。</p>' +
+    '<p class="note-text">仕入先と明細をご入力のうえ、発注を登録してください。登録後は一覧の「発注書プレビュー」から正式様式（社印付き）をご確認・印刷いただけます。仕入単価は税込でご入力ください。</p>' +
     '<div class="form-grid">' +
     '<div class="form-field wide"><label for="opsPoSupplier">仕入先 *</label>' +
     '<select id="opsPoSupplier"><option value="">仕入先をご選択ください</option></select></div>' +
@@ -193,11 +193,11 @@
     '<div class="form-field full"><label for="opsPoNote">備考</label>' +
     '<textarea id="opsPoNote" rows="2" placeholder="納品時の注意事項などがございましたらご入力ください"></textarea></div>' +
     '</div>' +
-    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table">' +
-    '<thead><tr><th style="min-width:220px;">商品（選択または手動品名）</th>' +
-    '<th style="min-width:200px;">品名 *</th><th style="width:110px;">数量 *</th>' +
-    '<th style="width:140px;">仕入単価（税込・円）*</th><th style="width:130px;">金額</th>' +
-    '<th style="width:70px;"></th></tr></thead>' +
+    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table ds-detail-table" style="min-width:1000px;">' +
+    '<thead><tr><th style="width:250px;">商品（選択または手動品名）</th>' +
+    '<th style="width:220px;">品名 *</th><th style="width:150px;">数量 *</th>' +
+    '<th style="width:185px;">仕入単価（税込・円）*</th><th style="width:140px;">金額</th>' +
+    '<th style="width:64px;">操作</th></tr></thead>' +
     '<tbody id="opsPoItemsBody"></tbody></table></div>' +
     '<p class="note-text" style="margin-top:8px;">商品を選択した明細は、入荷登録時に在庫へ自動で反映されます。手動品名のみの明細は在庫に反映されませんのでご注意ください。</p>' +
     '<div class="form-actions">' +
@@ -223,17 +223,15 @@
 
   function poItemRowHtml() {
     return '<tr class="ops-po-item-row">' +
-      '<td><select class="ops-po-item-product" aria-label="商品を選択" ' +
-      'style="width:100%;padding:8px;border:1px solid #ddd;font-size:12px;font-family:inherit;">' +
+      '<td><select class="ops-po-item-product" aria-label="商品を選択">' +
       productOptionsHtml('') + '</select></td>' +
-      '<td><input type="text" class="ops-po-item-name" placeholder="品名をご入力ください" ' +
-      'style="width:100%;padding:8px;border:1px solid #ddd;font-size:12px;font-family:inherit;box-sizing:border-box;"></td>' +
-      '<td><input type="number" class="ops-po-item-qty" min="1" step="1" value="1" ' +
-      'style="width:100%;padding:8px;border:1px solid #ddd;font-size:12px;font-family:inherit;box-sizing:border-box;"></td>' +
-      '<td><input type="number" class="ops-po-item-price" min="0" step="1" value="0" ' +
-      'style="width:100%;padding:8px;border:1px solid #ddd;font-size:12px;font-family:inherit;box-sizing:border-box;"></td>' +
-      '<td class="ops-po-item-amount" style="white-space:nowrap;">¥0</td>' +
-      '<td><button type="button" class="toolbar-btn ops-po-item-remove">削除</button></td></tr>';
+      '<td><input type="text" class="ops-po-item-name" placeholder="品名をご入力ください" aria-label="品名"></td>' +
+      '<td><input type="number" class="ops-po-item-qty" min="1" step="1" value="1" aria-label="数量"></td>' +
+      '<td><input type="number" class="ops-po-item-price" min="0" step="1" value="0" aria-label="仕入単価（税込・円）"></td>' +
+      '<td class="ops-po-item-amount">¥0</td>' +
+      '<td><button type="button" class="toolbar-btn ops-po-item-remove ds-row-remove" aria-label="明細行を削除" title="明細行を削除">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7m4 4v6m4-6v6"/></svg>' +
+      '</button></td></tr>';
   }
   function refreshPoItemProductOptions() {
     document.querySelectorAll('.ops-po-item-product').forEach(function (sel) {
@@ -431,7 +429,7 @@
         '<td>' + statusBadge(PO_STATUS, PO_BADGE, po.status) + '</td>' +
         '<td style="white-space:nowrap;">' +
         '<button type="button" class="toolbar-btn" data-ops-po-detail="' + esc(po._id) + '">詳細・入荷登録</button> ' +
-        '<button type="button" class="toolbar-btn" data-ops-po-print="' + esc(po._id) + '">発注書を印刷</button> ' +
+        '<button type="button" class="toolbar-btn" data-ops-po-preview="' + esc(po._id) + '">発注書プレビュー</button> ' +
         ((po.status === 'ordered' || po.status === 'partial')
           ? '<button type="button" class="toolbar-btn" data-ops-po-cancel="' + esc(po._id) + '" data-accountant-hide>取消</button>'
           : '') +
@@ -517,7 +515,7 @@
           updatedAt: OPS.serverTs()
         });
         OPS.log('発注登録', poNumber, (supplier.name || '') + ' ' + yen(total));
-        alert('発注を登録いたしました。発注番号は ' + poNumber + ' です。\n一覧の「発注書を印刷」から発注書を発行いただけます。');
+        alert('発注を登録いたしました。発注番号は ' + poNumber + ' です。\n一覧の「発注書プレビュー」から発注書をご確認いただけます。');
         $('opsPoItemsBody').innerHTML = poItemRowHtml();
         setVal('opsPoDue', '');
         setVal('opsPoNote', '');
@@ -531,7 +529,7 @@
       }
     });
   }
-  function printPurchaseOrder(po) {
+  function previewPurchaseOrder(po) {
     var metaRows = [];
     if (po.supplierContactName) metaRows.push(['ご担当者', po.supplierContactName + ' 様']);
     metaRows.push(['納期希望日', po.desiredDeliveryDate
@@ -541,7 +539,7 @@
     noteParts.push('下記のとおり発注いたしますので、納期希望日までに納品先へお届けくださいますようお願い申し上げます。');
     if (po.paymentTerms) noteParts.push('支払条件：' + po.paymentTerms);
     if (po.note) noteParts.push('備考：' + po.note);
-    OPS.printDocument({
+    OPS.previewDocument({
       title: '発注書',
       docNoLabel: '発注番号',
       docNo: po.poNumber || '—',
@@ -586,8 +584,7 @@
         '<td style="white-space:nowrap;">' + yen(qty * (Number(it.unitPrice) || 0)) + '</td>' +
         '<td>' + (receivable && remain > 0
           ? '<input type="number" class="ops-po-receive-qty" data-index="' + i +
-            '" min="0" max="' + remain + '" step="1" value="' + remain + '" ' +
-            'style="width:90px;padding:8px;border:1px solid #ddd;font-size:12px;font-family:inherit;box-sizing:border-box;">'
+            '" min="0" max="' + remain + '" step="1" value="' + remain + '" aria-label="今回入荷数">'
           : '—') + '</td></tr>';
     }).join('');
     var receipts = (po.receipts || []).slice().reverse().map(function (r) {
@@ -616,10 +613,10 @@
         ? '<p class="note-text" style="margin-top:8px;">今回入荷数をご確認のうえ「入荷を登録する」を押してください。商品IDに紐付いた明細は在庫へ自動で加算されます。手動品名の明細は入荷数として記録のみ行い、在庫には反映されません。</p>' +
           '<div class="form-actions">' +
           '<button type="button" class="primary" id="opsPoReceiveBtn" data-po-id="' + esc(po._id) + '">入荷を登録する</button>' +
-          '<button type="button" class="toolbar-btn" data-ops-po-print="' + esc(po._id) + '">発注書を印刷</button>' +
+          '<button type="button" class="toolbar-btn" data-ops-po-preview="' + esc(po._id) + '">発注書プレビュー</button>' +
           '<button type="button" class="toolbar-btn" id="opsPoDetailClose">詳細を閉じる</button></div>'
         : '<div class="form-actions">' +
-          '<button type="button" class="toolbar-btn" data-ops-po-print="' + esc(po._id) + '">発注書を印刷</button>' +
+          '<button type="button" class="toolbar-btn" data-ops-po-preview="' + esc(po._id) + '">発注書プレビュー</button>' +
           '<button type="button" class="toolbar-btn" id="opsPoDetailClose">詳細を閉じる</button></div>') +
       '<h3 class="section-title" style="margin-top:24px;">入荷履歴</h3>' +
       (receipts
@@ -1136,8 +1133,7 @@
       '<div class="form-actions" style="margin-top:0;">' +
       '<button type="button" class="toolbar-btn" id="opsCsvDownload">現在の商品CSVを出力する</button>' +
       '<span data-accountant-hide style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
-      '<input type="file" id="opsCsvFile" accept=".csv,text/csv" aria-label="取り込むCSVファイル" ' +
-      'style="font-size:12px;font-family:inherit;">' +
+      '<input type="file" id="opsCsvFile" accept=".csv,text/csv" aria-label="取り込むCSVファイル">' +
       '<button type="button" class="toolbar-btn" id="opsCsvPreviewBtn">CSVを読み込んで差分を確認する</button>' +
       '</span></div>' +
       '<div id="opsCsvArea" style="margin-top:16px;"></div>' +
@@ -1524,7 +1520,12 @@
       if (sel) {
         var row = sel.closest('.ops-po-item-row');
         var p = productById(sel.value);
-        if (p) row.querySelector('.ops-po-item-name').value = p.name || '';
+        if (p) {
+          row.querySelector('.ops-po-item-name').value = p.name || '';
+          var qtyEl = row.querySelector('.ops-po-item-qty');
+          var moq = Math.max(1, Number(p.moq) || 1);
+          if ((Number(qtyEl.value) || 0) < moq) qtyEl.value = moq;
+        }
       }
       recalcPoTotal();
     });
@@ -1554,18 +1555,18 @@
         }
       });
     });
-    // 発注一覧・詳細の操作（印刷ボタンは詳細内にもあるため view 全体で受ける）
+    // 発注一覧・詳細の操作（プレビューボタンは詳細内にもあるため view 全体で受ける）
     $('view-purchase').addEventListener('click', function (e) {
       var detailBtn = e.target.closest('[data-ops-po-detail]');
-      var printBtn = e.target.closest('[data-ops-po-print]');
+      var previewBtn = e.target.closest('[data-ops-po-preview]');
       var cancelBtn = e.target.closest('[data-ops-po-cancel]');
       if (detailBtn) {
         renderPoDetail(detailBtn.dataset.opsPoDetail);
         var area = $('opsPoDetailArea');
         if (area) area.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (printBtn) {
-        var po = poById(printBtn.dataset.opsPoPrint);
-        if (po) printPurchaseOrder(po);
+      } else if (previewBtn) {
+        var po = poById(previewBtn.dataset.opsPoPreview);
+        if (po) previewPurchaseOrder(po);
       } else if (cancelBtn) {
         cancelPurchaseOrder(cancelBtn.dataset.opsPoCancel, cancelBtn);
       }

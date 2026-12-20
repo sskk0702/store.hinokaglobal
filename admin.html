@@ -281,7 +281,7 @@
     #loginWrap .login-footer { margin-top:26px; font-size:12px; letter-spacing:.08em; color:rgba(247,242,231,.65); }
     @media (max-width:640px) { #loginWrap .admin-login { padding:38px 24px 30px; } #loginWrap .login-logo { font-size:31px; } }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221e">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -1156,10 +1156,10 @@
         btns.push('<button class="primary" data-action="complete" data-id="' + id + '">注文を完了する</button>');
         btns.push('<button class="danger" data-refund-action data-action="cancel" data-id="' + id + '">返品・返金処理</button>');
       }
-      btns.push('<button data-print="delivery" data-id="' + id + '">納品書を印刷</button>');
-      btns.push('<button data-print="invoice" data-id="' + id + '">請求書を印刷</button>');
+      btns.push('<button data-print="delivery" data-id="' + id + '">納品書プレビュー</button>');
+      btns.push('<button data-print="invoice" data-id="' + id + '">請求書プレビュー</button>');
       if (isPaidOrder(o)) {
-        btns.push('<button data-print="receipt" data-id="' + id + '">領収書を印刷</button>');
+        btns.push('<button data-print="receipt" data-id="' + id + '">領収書プレビュー</button>');
       }
       return btns.join('');
     }
@@ -1279,7 +1279,7 @@
         var printBtn = e.target.closest('button[data-print]');
         if (printBtn) {
           e.stopPropagation();
-          printOrderDocument(printBtn.dataset.id, printBtn.dataset.print);
+          previewOrderDocument(printBtn.dataset.id, printBtn.dataset.print);
           return;
         }
         var btn = e.target.closest('button[data-action]');
@@ -1744,15 +1744,16 @@
     document.getElementById('salesPrintBtn').addEventListener('click', function() { printAdminView('view-reports', '売上レポート'); });
     document.getElementById('reconPrintBtn').addEventListener('click', function() { printAdminView('view-reconciliation', '入金・対照表'); });
 
-    // ── 納品書・請求書・領収書の印刷（正式様式）──────────────
-    function printOrderDocument(docId, kind) {
+    // ── 納品書・請求書・領収書（正式様式）────────────────────
+    // HTML文字列を返す（表示・印刷は呼び出し側）。発行不可時は null。
+    function buildOrderDocumentHtml(docId, kind) {
       var o = allOrders.find(function(x) { return x._id === docId; });
-      if (!o) { alert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return; }
+      if (!o) { alert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return null; }
       var isInvoice = kind === 'invoice';
       var isReceipt = kind === 'receipt';
       if (isReceipt && !isPaidOrder(o)) {
         alert('領収書は、入金確認済みの注文にのみ発行できます。');
-        return;
+        return null;
       }
       var title = isReceipt ? '領収書' : (isInvoice ? '請求書' : '納品書');
       var today = new Date();
@@ -1784,8 +1785,7 @@
           '<td class="num">' + yen(price * qty) + '</td></tr>';
       }).join('');
       if (!itemRows) itemRows = '<tr><td colspan="5">商品明細は確認中です。</td></tr>';
-      document.getElementById('printArea').innerHTML =
-        '<h1>' + title + '</h1>' +
+      return '<h1>' + title + '</h1>' +
         '<div class="doc-head"><div class="doc-to-wrap">' +
           '<div class="doc-to">' + esc(addressee) + honorific + '</div>' +
           (!isReceipt && o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：' + esc(o.addr) + '</div>' : '') +
@@ -1839,6 +1839,20 @@
           ? '<div class="receipt">受領確認欄（上記商品を確かに受領いたしました）' +
             '<div class="sign"><div>受領日：　　年　　月　　日</div><div>ご署名：</div><div style="min-width:90px;">印</div></div></div>'
           : '');
+    }
+    // プレビュー表示。OPS（js/admin-ops-common.js）はこのスクリプトの後に
+    // 読み込まれるため、参照はクリック時点で行う。未読込時は直接印刷に
+    // フォールバックする（#printArea＋社印読込待ちは従来どおり）。
+    function previewOrderDocument(docId, kind) {
+      var html = buildOrderDocumentHtml(docId, kind);
+      if (!html) return;
+      var title = (kind === 'receipt' ? '領収書'
+        : (kind === 'invoice' ? '請求書' : '納品書')) + 'プレビュー';
+      if (window.HINOKA_OPS && window.HINOKA_OPS.previewHtml) {
+        window.HINOKA_OPS.previewHtml(html, title);
+        return;
+      }
+      document.getElementById('printArea').innerHTML = html;
       printWhenSealReady();
     }
 
@@ -2487,9 +2501,9 @@
   })();
   </script>
   <script src="js/admin-extras.js?v=20261221d"></script>
-  <script src="js/admin-ops-common.js?v=20261221f"></script>
-  <script src="js/admin-ops-sales.js?v=20261221f"></script>
-  <script src="js/admin-ops-operations.js?v=20261221f"></script>
+  <script src="js/admin-ops-common.js?v=20261221g"></script>
+  <script src="js/admin-ops-sales.js?v=20261221g"></script>
+  <script src="js/admin-ops-operations.js?v=20261221g"></script>
   <script src="js/admin-ops-security.js?v=20261221f"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 </body>
