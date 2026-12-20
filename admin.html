@@ -280,12 +280,33 @@
     #loginWrap .admin-login .error { margin-top:16px; padding:12px 14px; text-align:left; font-size:13.5px; line-height:1.6; color:#b3261e; background:#fdecea; border:1px solid #f3c6c2; border-radius:10px; }
     #loginWrap .login-footer { margin-top:26px; font-size:12px; letter-spacing:.08em; color:rgba(247,242,231,.65); }
     @media (max-width:640px) { #loginWrap .admin-login { padding:38px 24px 30px; } #loginWrap .login-logo { font-size:31px; } }
+
+    /* 頂欄ブランド（自己完結：外部CSSのキャッシュに依存しない） */
+    .admin-header .admin-brand { display:flex; align-items:center; gap:13px; min-width:0; }
+    .admin-header .admin-brand-logo { width:36px; height:36px; flex:0 0 36px; object-fit:contain; border-radius:10px; background:#f7f2e7; padding:3px; box-shadow:0 2px 8px rgba(0,0,0,.28), inset 0 0 0 1px rgba(201,169,110,.55); }
+    .admin-header .admin-brand-text { display:flex; align-items:baseline; gap:12px; min-width:0; white-space:nowrap; }
+    .admin-header .admin-brand-name { font-family:'Cormorant Garamond','Noto Serif JP',serif; font-size:22px; font-weight:700; letter-spacing:.28em; color:#f7f2e7; line-height:1; }
+    .admin-header .admin-brand-divider { width:1px; height:18px; align-self:center; background:linear-gradient(180deg,rgba(201,169,110,0),#c9a96e,rgba(201,169,110,0)); }
+    .admin-header .admin-brand-sub { font-size:11px; font-weight:600; letter-spacing:.34em; color:#c9a96e; }
+    @media (max-width:768px) {
+      .admin-header .admin-brand { gap:10px; }
+      .admin-header .admin-brand-logo { width:32px; height:32px; flex-basis:32px; border-radius:9px; }
+      .admin-header .admin-brand-text { gap:9px; }
+      .admin-header .admin-brand-name { font-size:18px; letter-spacing:.2em; }
+      .admin-header .admin-brand-sub { font-size:10px; letter-spacing:.22em; }
+    }
+    @media (max-width:480px) {
+      .admin-header .admin-brand-divider, .admin-header .admin-brand-sub { display:none; }
+    }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261221g">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
-    <h1><span>HINOKA</span> 管理ダッシュボード</h1>
+    <h1 class="admin-brand">
+      <img class="admin-brand-logo" id="adminBrandLogo" alt="株式会社HINOKA ロゴ">
+      <span class="admin-brand-text"><span class="admin-brand-name">HINOKA</span><span class="admin-brand-divider" aria-hidden="true"></span><span class="admin-brand-sub">管理ダッシュボード</span></span>
+    </h1>
     <div class="header-right">
       <span id="adminEmail" style="font-size:11px;color:#999;"></span>
       <span class="role-badge" id="adminRoleBadge">ロール：確認中</span>
@@ -701,6 +722,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
+  <script src="js/company-logo.js"></script>
   <script src="js/admin-charts.js?v=20261221c"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
@@ -723,6 +745,9 @@
     // 社印プレビュー（data URI）
     var _sealPreview = document.getElementById('companySealPreview');
     if (_sealPreview && window.HINOKA_SEAL) _sealPreview.src = window.HINOKA_SEAL;
+    // 頂欄ブランドロゴ（data URI）
+    var _brandLogo = document.getElementById('adminBrandLogo');
+    if (_brandLogo && window.HINOKA_LOGO) _brandLogo.src = window.HINOKA_LOGO;
 
     var ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
     var allOrders = [];
