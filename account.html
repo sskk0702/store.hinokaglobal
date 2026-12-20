@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | マイアカウント</title>
+  <meta name="description" content="HINOKA公式オンラインストアのマイアカウントページです。ログイン、会員登録、注文履歴の確認等をご利用いただけます。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/account.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | マイアカウント">
+  <meta property="og:description" content="HINOKA公式オンラインストアのマイアカウントページです。ログイン、会員登録、注文履歴の確認等をご利用いただけます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/account.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | マイアカウント">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのマイアカウントページです。ログイン、会員登録、注文履歴の確認等をご利用いただけます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <link rel="stylesheet" href="css/account-dashboard.css">
@@ -49,7 +65,7 @@
           <!-- Login -->
           <section class="auth-panel active" id="auth-login">
             <div id="loginCard">
-              <div class="msg-error" id="login-error"></div>
+              <div class="msg-error" id="login-error" role="alert" aria-live="polite"></div>
               <div class="msg-success" id="login-success"></div>
 
               <!-- メール未確認ユーザーへの案内（account-dashboard.js が表示） -->
@@ -76,7 +92,7 @@
 
               <div class="pa-form-group">
                 <label for="login-email">メールアドレス</label>
-                <input type="email" id="login-email" placeholder="example@email.com" autocomplete="email">
+                <input type="email" id="login-email" placeholder="example@email.com" autocomplete="email" inputmode="email" maxlength="254" required>
               </div>
               <div class="pa-form-group">
                 <label for="login-pass">パスワード</label>
@@ -106,12 +122,12 @@
             <div id="resetPanel" style="display:none;" class="pa-reset-card">
               <h2 class="pa-reset-title">PASSWORD RESET</h2>
               <p class="pa-reset-desc">ご登録のメールアドレスへパスワード再設定リンクを送信します。</p>
-              <div class="msg-error" id="reset-error"></div>
+              <div class="msg-error" id="reset-error" role="alert" aria-live="polite"></div>
               <div class="msg-success" id="reset-success"></div>
               <div id="resetFormArea">
                 <div class="pa-form-group">
                   <label for="reset-email">メールアドレス</label>
-                  <input type="email" id="reset-email" placeholder="example@email.com">
+                  <input type="email" id="reset-email" placeholder="example@email.com" autocomplete="email" inputmode="email" maxlength="254" required>
                 </div>
                 <button class="pa-login-btn" id="resetSendBtn" type="button">リセットメールを送信</button>
               </div>
@@ -121,7 +137,7 @@
 
           <!-- Register -->
           <section class="auth-panel" id="auth-register">
-            <div class="msg-error" id="reg-error"></div>
+            <div class="msg-error" id="reg-error" role="alert" aria-live="polite"></div>
             <div class="msg-success" id="reg-success"></div>
 
             <button class="pa-social-btn" id="googleRegisterBtn" type="button">
@@ -148,16 +164,16 @@
             <div id="reg-b2b-fields" style="display:none;">
               <div class="pa-form-group">
                 <label for="reg-company">会社名</label>
-                <input type="text" id="reg-company" placeholder="株式会社○○" autocomplete="organization">
+                <input type="text" id="reg-company" placeholder="株式会社○○" autocomplete="organization" maxlength="200" required>
               </div>
               <div class="pa-form-row-2">
                 <div class="pa-form-group">
                   <label for="reg-contact">ご担当者名</label>
-                  <input type="text" id="reg-contact" placeholder="山田 太郎" autocomplete="name">
+                  <input type="text" id="reg-contact" placeholder="山田 太郎" autocomplete="name" maxlength="100" required>
                 </div>
                 <div class="pa-form-group">
                   <label for="reg-phone">電話番号</label>
-                  <input type="tel" id="reg-phone" placeholder="06-0000-0000" autocomplete="tel">
+                  <input type="tel" id="reg-phone" placeholder="06-0000-0000" autocomplete="tel" inputmode="tel" maxlength="20" required>
                 </div>
               </div>
             </div>
@@ -165,23 +181,23 @@
             <div class="pa-form-row-2" id="reg-personal-fields">
               <div class="pa-form-group">
                 <label for="reg-last">姓</label>
-                <input type="text" id="reg-last" placeholder="山田">
+                <input type="text" id="reg-last" placeholder="山田" autocomplete="family-name" maxlength="50" required>
               </div>
               <div class="pa-form-group">
                 <label for="reg-first">名</label>
-                <input type="text" id="reg-first" placeholder="花子">
+                <input type="text" id="reg-first" placeholder="花子" autocomplete="given-name" maxlength="50" required>
               </div>
             </div>
 
             <div class="pa-form-group">
               <label for="reg-email">メールアドレス</label>
-              <input type="email" id="reg-email" placeholder="example@email.com" autocomplete="email">
+              <input type="email" id="reg-email" placeholder="example@email.com" autocomplete="email" inputmode="email" maxlength="254" required>
             </div>
 
             <div class="pa-form-group">
               <label for="reg-pass">パスワード</label>
               <div class="pa-input-wrap">
-                <input type="password" id="reg-pass" placeholder="8文字以上" autocomplete="new-password">
+                <input type="password" id="reg-pass" placeholder="8文字以上" autocomplete="new-password" minlength="8" maxlength="128" required aria-describedby="pwLabel pwHint">
                 <button type="button" class="pa-pw-toggle" data-target="reg-pass" aria-label="パスワード表示切替">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
@@ -191,13 +207,14 @@
                 <span class="pw-bar" id="pwBar2"></span>
                 <span class="pw-bar" id="pwBar3"></span>
               </div>
-              <div class="pw-strength-label" id="pwLabel"></div>
+              <div class="pw-strength-label" id="pwLabel" aria-live="polite"></div>
+              <p id="pwHint" style="font-size:11px;color:#6b6256;line-height:1.8;margin:4px 0 0;">8文字以上で、英大文字・英小文字・数字・記号を組み合わせるとより安全です。他のサービスと同じパスワードのご利用はお控えください。</p>
             </div>
 
             <div class="pa-form-group">
               <label for="reg-pass2">パスワード確認</label>
               <div class="pa-input-wrap">
-                <input type="password" id="reg-pass2" placeholder="もう一度入力" autocomplete="new-password">
+                <input type="password" id="reg-pass2" placeholder="もう一度入力" autocomplete="new-password" minlength="8" maxlength="128" required>
                 <button type="button" class="pa-pw-toggle" data-target="reg-pass2" aria-label="パスワード表示切替">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
@@ -263,30 +280,31 @@
         <h3 class="modal-title">お届け先住所</h3>
         <button class="close-btn" type="button" data-close-modal>&times;</button>
       </div>
+      <div class="msg-error" id="addrError" role="alert" aria-live="polite" style="display:none;"></div>
       <div class="form-row-2">
         <div>
-          <label class="form-label" for="addrName">お名前</label>
-          <input class="form-input" id="addrName" type="text">
+          <label class="form-label" for="addrName">お名前（必須）</label>
+          <input class="form-input" id="addrName" type="text" autocomplete="name" maxlength="100" required>
         </div>
         <div>
-          <label class="form-label" for="addrPhone">電話番号</label>
-          <input class="form-input" id="addrPhone" type="tel">
+          <label class="form-label" for="addrPhone">電話番号（必須）</label>
+          <input class="form-input" id="addrPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="090-0000-0000" required>
         </div>
       </div>
       <div class="form-row-2">
         <div>
-          <label class="form-label" for="addrZip">郵便番号</label>
-          <input class="form-input" id="addrZip" type="text">
+          <label class="form-label" for="addrZip">郵便番号（必須）</label>
+          <input class="form-input" id="addrZip" type="text" autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="556-0014" required>
         </div>
         <div>
-          <label class="form-label" for="addrPref">都道府県</label>
-          <input class="form-input" id="addrPref" type="text">
+          <label class="form-label" for="addrPref">都道府県（必須）</label>
+          <input class="form-input" id="addrPref" type="text" autocomplete="address-level1" maxlength="20" placeholder="大阪府" required>
         </div>
       </div>
-      <label class="form-label" for="addrCity">市区町村</label>
-      <input class="form-input" id="addrCity" type="text">
-      <label class="form-label" for="addrDetail">番地・建物名</label>
-      <textarea class="form-textarea" id="addrDetail"></textarea>
+      <label class="form-label" for="addrCity">市区町村（必須）</label>
+      <input class="form-input" id="addrCity" type="text" autocomplete="address-level2" maxlength="100" required>
+      <label class="form-label" for="addrDetail">番地・建物名（必須）</label>
+      <textarea class="form-textarea" id="addrDetail" autocomplete="street-address" maxlength="200" required></textarea>
       <div class="consent-box"><label><input id="addrDefault" type="checkbox"> <span>既定のお届け先にする</span></label></div>
       <button class="auth-btn" id="saveAddressBtn" type="button">保存する</button>
     </div>
@@ -299,9 +317,9 @@
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
         <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
-        <div class="footer-tagline">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
-        電話：<a href="tel:+81671669902" style="color:inherit;">06-7166-9902</a><br>
-        メール：<a href="mailto:info@hinokaglobal.com" style="color:inherit;">info@hinokaglobal.com</a></div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -327,6 +345,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>

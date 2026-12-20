@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | ウィッシュリスト</title>
+  <meta name="description" content="HINOKA公式オンラインストアのウィッシュリストです。気になる商品を保存してご覧いただけます。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/wishlist.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | ウィッシュリスト">
+  <meta property="og:description" content="HINOKA公式オンラインストアのウィッシュリストです。気になる商品を保存してご覧いただけます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/wishlist.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | ウィッシュリスト">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのウィッシュリストです。気になる商品を保存してご覧いただけます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -114,15 +130,17 @@
   </div>
 
   <section class="wishlist-section">
-    <div class="wishlist-grid" id="wishlistGrid"></div>
+    <div class="wishlist-grid" id="wishlistGrid" aria-live="polite"><p style="grid-column:1/-1;text-align:center;padding:48px 16px;font-size:13px;color:var(--gray-dark);">ウィッシュリストを読み込んでおります…</p></div>
   </section>
 
   <footer class="store-footer">
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -148,6 +166,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -169,11 +188,12 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script>
   (function () {
+    const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     // js/products.js のデータをIDキーのMapに変換
     const PRODUCT_MAP = {};
     (window.HINOKA_PRODUCTS || []).forEach(p => { PRODUCT_MAP[p.id] = p; });
 
-    function getWishlist() { return JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); }
+    function getWishlist() { try { const v = JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     function saveWishlist(l) { localStorage.setItem('hinoka_wishlist', JSON.stringify(l)); window.dispatchEvent(new Event('wishlistUpdated')); }
 
     function render() {
@@ -181,35 +201,37 @@
       const wishlist = getWishlist();
       grid.innerHTML = '';
 
-      if (wishlist.length === 0) {
+      const known = wishlist.filter(id => PRODUCT_MAP[id]);
+      if (known.length === 0) {
         grid.innerHTML = `
           <div class="empty-state">
-            <span class="empty-state-icon">♡</span>
-            <p class="empty-state-title">ウィッシュリストは空です</p>
-            <p>気になる商品のハートマークをタップして<br>ウィッシュリストに追加してください</p>
-            <a href="store.html">ショッピングを始める</a>
+            <span class="empty-state-icon" aria-hidden="true">♡</span>
+            <p class="empty-state-title">ウィッシュリストに商品はございません</p>
+            <p>気になる商品のハートマークを選択いただくと、<br>ウィッシュリストに追加されます。</p>
+            <a href="store.html">お買い物を始める</a>
           </div>`;
         return;
       }
 
-      wishlist.forEach(id => {
+      known.forEach(id => {
         const p = PRODUCT_MAP[id];
         if (!p) return;
         const img1 = p.images ? p.images[0] : (p.mainImg || 'assets/images/placeholder.jpg');
         const img2 = p.images ? (p.images[1] || p.images[0]) : (p.subImg || img1);
         const card = document.createElement('div');
         card.className = 'product-card';
-        const soldOut = p.stock === 0 || !(p.price > 0);
+        const soldOut = !(p.stock > 0) || !(p.price > 0) || !!p.madeToOrder;
         card.innerHTML = `
           <div class="product-image-wrapper">
-            <img class="main-img" src="${img1}" alt="${p.name}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
-            <img class="sub-img"  src="${img2}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
-            ${p.stock === 0 ? '<div class="soldout-overlay"><span>入荷準備中</span></div>' : ''}
-            <button class="remove-wish" data-id="${id}" title="削除">×</button>
+            <img class="main-img" src="${escHtml(img1)}" alt="${escHtml(p.name)}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+            <img class="sub-img"  src="${escHtml(img2)}" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+            ${p.madeToOrder ? '<div class="soldout-overlay"><span>受注生産</span></div>' : (!(p.stock > 0) ? '<div class="soldout-overlay"><span>在庫なし</span></div>' : '')}
+            <button type="button" class="remove-wish" data-id="${escHtml(id)}" title="削除" aria-label="${escHtml(p.name)}をウィッシュリストから削除">×</button>
           </div>
-          <p class="product-name">${p.name}</p>
-          <p class="product-price">${p.price > 0 ? '¥' + p.price.toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
-          <button class="add-wish-cart" data-id="${id}" ${soldOut ? 'disabled' : ''}>${soldOut ? '入荷準備中' : 'カートに入れる'}</button>
+          <p class="product-name"><a href="product-detail.html?id=${encodeURIComponent(id)}" style="color:inherit;">${escHtml(p.name)}</a></p>
+          <p class="product-price">${p.price > 0 ? '¥' + Number(p.price).toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
+          ${p.moq && p.moq > 1 ? `<p style="font-size:11px;color:#8a6a30;margin-bottom:8px;">最低注文数量：${Number(p.moq)}点</p>` : ''}
+          <button type="button" class="add-wish-cart" data-id="${escHtml(id)}" ${soldOut ? 'disabled aria-disabled="true"' : ''}>${p.madeToOrder ? '受注生産（お問い合わせください）' : (soldOut ? '在庫なし' : 'カートに入れる')}</button>
         `;
 
         card.querySelector('.remove-wish').addEventListener('click', e => {
@@ -223,18 +245,27 @@
 
         card.querySelector('.add-wish-cart').addEventListener('click', e => {
           e.stopPropagation();
+          if (soldOut) { alert('申し訳ございません。当該商品は現在ご注文いただけません。'); return; }
+          if ((p.sizes && p.sizes.length > 1) || p.priceBySize) { location.href = 'product-detail.html?id=' + encodeURIComponent(id); return; }
+          const moq = Math.max(1, Number(p.moq) || 1);
           const _ck = 'hinoka_cart'; // 統一カート（個人／法人共通）
-          const items = JSON.parse(localStorage.getItem(_ck) || '[]');
-          const found = items.find(i => i.id === id);
-          if (found) { found.qty++; } else {
-            items.push({ id, name: p.name, price: p.price, img: img1, qty: 1, color:'', size:'' });
+          let items = [];
+          try { items = JSON.parse(localStorage.getItem(_ck) || '[]'); if (!Array.isArray(items)) items = []; } catch (err) { items = []; }
+          const inCart = items.filter(i => i.id === id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+          if (inCart + moq > p.stock) {
+            alert('在庫が不足しております。当該商品の在庫は' + p.stock + '点です。カート内の数量をご確認ください。');
+            return;
+          }
+          const found = items.find(i => i.id === id && !i.color && !i.size);
+          if (found) { found.qty = (Number(found.qty) || 0) + moq; found.moq = moq; } else {
+            items.push({ id, name: p.name, price: p.price, img: img1, qty: moq, moq, color:'', size:'' });
           }
           localStorage.setItem(_ck, JSON.stringify(items));
           window.dispatchEvent(new Event('cartUpdated'));
           if (typeof window.showCartToast === 'function') window.showCartToast();
         });
 
-        card.addEventListener('click', () => { location.href = `product-detail.html?id=${id}`; });
+        card.addEventListener('click', () => { location.href = 'product-detail.html?id=' + encodeURIComponent(id); });
         grid.appendChild(card);
       });
     }

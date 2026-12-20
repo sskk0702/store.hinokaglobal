@@ -3,7 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HINOKA</title>
+  <title>HINOKA | 株式会社HINOKA 公式オンラインストア</title>
+  <meta name="description" content="株式会社HINOKAの公式オンラインストア「HINOKA」。国内外から厳選したビジネス用品・日用品・ペット用品等を、品質と実用性にこだわってお届けいたします。">
+  <link rel="canonical" href="https://store.hinokaglobal.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | 株式会社HINOKA 公式オンラインストア">
+  <meta property="og:description" content="株式会社HINOKAの公式オンラインストア「HINOKA」。国内外から厳選したビジネス用品・日用品・ペット用品等を、品質と実用性にこだわってお届けいたします。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | 株式会社HINOKA 公式オンラインストア">
+  <meta name="twitter:description" content="株式会社HINOKAの公式オンラインストア「HINOKA」。国内外から厳選したビジネス用品・日用品・ペット用品等を、品質と実用性にこだわってお届けいたします。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
@@ -11,8 +26,8 @@
 
     body {
       background: #000;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -21,7 +36,8 @@
     }
 
     .entry-wrapper {
-      text-align: center;
+      display: block; text-align: center; text-decoration: none;
+      padding: 24px; max-width: 100%;
       opacity: 1; /* アニメーションが止まっても文字が消えたままにならない */
       animation: fadeIn 1.2s ease-in-out;
     }
@@ -34,7 +50,7 @@
       font-size: clamp(48px, 10vw, 120px);
       font-weight: 300;
       color: #fff;
-      letter-spacing: 0.35em;
+      letter-spacing: 0.35em; margin-right: -0.35em; overflow-wrap: anywhere;
       text-transform: uppercase;
       line-height: 1;
     }
@@ -71,17 +87,17 @@
   </style>
 </head>
 <body>
-  <div class="entry-wrapper" id="entryWrapper">
+  <a class="entry-wrapper" id="entryWrapper" href="store.html" aria-label="HINOKA 公式ストアへ進む">
     <h1 class="brand-name">HINOKA</h1>
-    <p class="entry-hint">Enter</p>
-  </div>
+    <p class="entry-hint">公式ストアへ進む</p>
+  </a>
 
   <script>
-    document.body.addEventListener('click', function () {
+    document.getElementById('entryWrapper').addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
       document.body.classList.add('fade-out');
-      setTimeout(function () {
-        location.href = 'store.html';
-      }, 800);
+      setTimeout(function () { location.href = 'store.html'; }, 800);
     });
   </script>
 </body>

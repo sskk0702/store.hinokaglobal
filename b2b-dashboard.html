@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | 法人会員ポータル</title>
+  <meta name="description" content="HINOKA法人会員専用ポータルです。注文履歴、請求情報等をご確認いただけます。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/b2b-dashboard.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | 法人会員ポータル">
+  <meta property="og:description" content="HINOKA法人会員専用ポータルです。注文履歴、請求情報等をご確認いただけます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/b2b-dashboard.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | 法人会員ポータル">
+  <meta name="twitter:description" content="HINOKA法人会員専用ポータルです。注文履歴、請求情報等をご確認いただけます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -180,7 +196,7 @@
 
     /* Layout */
     .dash-grid {
-      display: grid; grid-template-columns: 1fr 300px; gap: 28px;
+      display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px;
     }
 
     /* Stats — removed, merged into hero card */
@@ -408,12 +424,18 @@
     .pw-save:disabled { opacity: 0.5; cursor: not-allowed; }
     .pw-msg { font-size: 11px; margin-top: 8px; text-align: center; }
     
+    html, body { max-width: 100%; overflow-x: clip; }
+    .dash-shell, .dash-grid > *, .sidebar-col, .activity-card { min-width: 0; max-width: 100%; }
+    .activity-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .activity-table { min-width: 560px; }
+    .info-val, .hero-info-name, .action-title, .action-desc { overflow-wrap: anywhere; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
     /* Mobile */
     @media (max-width: 900px) {
-      .dash-grid { grid-template-columns: 1fr; }
-      .hero-stats { grid-template-columns: repeat(2, 1fr); }
-      .actions-grid { grid-template-columns: 1fr; }
-      .tier-grid { grid-template-columns: 1fr; }
+      .dash-grid { grid-template-columns: minmax(0, 1fr); }
+      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .actions-grid { grid-template-columns: minmax(0, 1fr); }
+      .tier-grid { grid-template-columns: minmax(0, 1fr); }
       .b2b-hero { padding: 20px 16px; }
       .hero-profile { flex-wrap: wrap; gap: 12px; }
       .hero-meta { text-align: left; }
@@ -761,7 +783,7 @@
             </div>
           </div>
           <div class="pw-field">
-            <label>新しいパスワード（8文字以上）</label>
+            <label>新しいパスワード（8文字以上、英字・数字・記号の組み合わせを推奨）</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwNew" placeholder="新しいパスワード">
               <button type="button" class="pw-eye" data-target="pwNew">👁</button>
@@ -791,8 +813,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -818,6 +842,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -894,7 +919,19 @@
     }
 
     function fmtCurrency(n) {
-      return '¥' + (n || 0).toLocaleString('ja-JP');
+      return '¥' + (Number(n) || 0).toLocaleString('ja-JP');
+    }
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+        return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c];
+      });
+    }
+    function isValidPhone(v) { return /^0\d{9,10}$/.test(String(v || '').replace(/[-\s()]/g, '')); }
+    function orderAmount(o) { return Number(o.amount != null ? o.amount : (o.total || 0)) || 0; }
+    function orderDateObj(o) {
+      if (!o.date) return null;
+      var d = o.date.toDate ? o.date.toDate() : new Date(o.date);
+      return (d && !isNaN(d.getTime())) ? d : null;
     }
 
     function setText(id, val) {
@@ -913,8 +950,9 @@
 
     paymentSaveBtn.addEventListener('click', function() {
       var user = firebase.auth().currentUser;
-      if (!user) return;
+      if (!user || paymentSaveBtn.disabled) return;
       var val = paymentSelect.value;
+      paymentSaveBtn.disabled = true;
       db.collection('users').doc(user.uid).update({ paymentMethod: val }).then(function() {
         _savedPayment = val;
         paymentSaveBtn.style.display = 'none';
@@ -923,15 +961,54 @@
         setTimeout(function() {
           paymentSaveBtn.textContent = '保存する';
           paymentSaveBtn.style.display = 'none';
+          paymentSaveBtn.disabled = false;
         }, 1500);
       }).catch(function() {
-        alert('保存に失敗しました。再度お試しください。');
+        paymentSaveBtn.disabled = false;
+        alert('お支払い方法を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       });
     });
 
     // ── Load orders from Firestore ──
+    // 法人注文（users/{uid}/b2b_orders）と実注文（orders、uid 一致）を
+    // 注文番号で重複排除して統合する。Stripe 決済の注文は後者のみに
+    // 記録されるため、片方だけでは履歴が欠ける。
+    async function fetchAllOrders(uid, limitN) {
+      var byKey = {};
+      var out = [];
+      var errors = 0;
+      function add(d, id) {
+        d = d || {};
+        d._docId = id;
+        var key = String(d.orderNumber || id);
+        if (byKey[key]) {
+          // 明細・金額が欠けている側を、情報の多い側で補う
+          var prev = byKey[key];
+          if ((!prev.items || !prev.items.length) && d.items && d.items.length) prev.items = d.items;
+          if (!orderAmount(prev) && orderAmount(d)) prev.amount = orderAmount(d);
+          if (!prev.paymentMethod && d.paymentMethod) prev.paymentMethod = d.paymentMethod;
+          return;
+        }
+        byKey[key] = d;
+        out.push(d);
+      }
+      try {
+        var snap = await db.collection('users').doc(uid).collection('b2b_orders')
+          .orderBy('date', 'desc').limit(limitN).get();
+        snap.forEach(function(doc) { add(doc.data(), doc.id); });
+      } catch (e) { errors++; }
+      try {
+        var snap2 = await db.collection('orders').where('uid', '==', uid).limit(limitN).get();
+        snap2.forEach(function(doc) { add(doc.data(), doc.id); });
+      } catch (e) { errors++; }
+      out.sort(function(a, b) {
+        var da = orderDateObj(a), dbb = orderDateObj(b);
+        return (dbb ? dbb.getTime() : 0) - (da ? da.getTime() : 0);
+      });
+      return { orders: out.slice(0, limitN), errors: errors };
+    }
+
     async function loadOrders(uid) {
-      var orders = [];
       var monthTotal = 0;
       var monthCount = 0;
       var grandTotal = 0;
@@ -939,82 +1016,82 @@
       var now = new Date();
       var thisMonth = now.getFullYear() * 100 + (now.getMonth() + 1);
 
-      try {
-        var snap = await db.collection('users').doc(uid).collection('b2b_orders')
-          .orderBy('date', 'desc').limit(20).get();
-
-        snap.forEach(function(doc) {
-          var d = doc.data();
-          orders.push(d);
-          var amount = d.amount || 0;
-          grandTotal += amount;
-
-          if (d.type === 'quote') quoteCount++;
-
-          if (d.date) {
-            var orderDate = d.date.toDate ? d.date.toDate() : new Date(d.date);
-            var orderMonth = orderDate.getFullYear() * 100 + (orderDate.getMonth() + 1);
-            if (orderMonth === thisMonth && d.type !== 'quote') {
-              monthTotal += amount;
-              monthCount++;
-            }
+      var result = await fetchAllOrders(uid, 50);
+      var orders = result.orders;
+      orders.forEach(function(d) {
+        var amount = orderAmount(d);
+        if (d.status !== 'キャンセル') grandTotal += amount;
+        if (d.type === 'quote') quoteCount++;
+        var orderDate = orderDateObj(d);
+        if (orderDate) {
+          var orderMonth = orderDate.getFullYear() * 100 + (orderDate.getMonth() + 1);
+          if (orderMonth === thisMonth && d.type !== 'quote' && d.status !== 'キャンセル') {
+            monthTotal += amount;
+            monthCount++;
           }
-        });
-      } catch (e) {
-        console.log('No orders collection yet:', e.message);
-      }
+        }
+      });
 
-      // Update hero stats
       setText('statOrders', monthCount + '件');
       setText('statQuotes', quoteCount + '件');
       setText('statMonth', fmtCurrency(monthTotal));
       setText('statTotal', fmtCurrency(grandTotal));
 
-      // Render orders or empty state
       if (orders.length === 0) {
-        document.getElementById('emptyState').style.display = 'block';
+        var emptyEl = document.getElementById('emptyState');
+        emptyEl.style.display = 'block';
         document.getElementById('activityTable').style.display = 'none';
+        if (result.errors >= 2) {
+          emptyEl.innerHTML = 'ご注文履歴を読み込めませんでした。通信環境をご確認のうえ、再度お試しください。<br>' +
+            '<button type="button" id="ordersRetryBtn" style="margin-top:12px;padding:8px 20px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;">再読み込みする</button>';
+          document.getElementById('ordersRetryBtn').addEventListener('click', function() {
+            this.disabled = true;
+            loadOrders(uid);
+          });
+        } else {
+          emptyEl.innerHTML = 'まだご注文・見積り履歴がありません。<br>' +
+            '<a href="b2b.html#quote-section" style="color:var(--gold-dark);">新規見積もり</a>からお気軽にご相談ください。';
+        }
       } else {
         document.getElementById('emptyState').style.display = 'none';
         document.getElementById('activityTable').style.display = 'table';
         var tbody = document.getElementById('activityBody');
         tbody.innerHTML = '';
-        orders.forEach(function(o) {
+        orders.slice(0, 20).forEach(function(o) {
           var date = '—';
-          if (o.date) {
-            var d = o.date.toDate ? o.date.toDate() : new Date(o.date);
+          var d = orderDateObj(o);
+          if (d) {
             var pad = function(n){ return n < 10 ? '0' + n : '' + n; };
             date = d.getFullYear() + '/' + pad(d.getMonth()+1) + '/' + pad(d.getDate());
           }
           var statusClass = 'processing';
-          if (o.status === 'completed' || o.status === '完了') statusClass = 'completed';
+          if (o.status === 'completed' || o.status === '完了' || o.status === '注文完了') statusClass = 'completed';
           else if (o.status === 'quote' || o.status === '確認中') statusClass = 'quote';
           var statusText = o.status || '処理中';
 
           var tr = document.createElement('tr');
           tr.style.cursor = 'pointer';
           tr.innerHTML =
-            '<td>' + date + '</td>' +
-            '<td>' + (o.orderNumber || '—') + '</td>' +
+            '<td>' + esc(date) + '</td>' +
+            '<td>' + esc(o.orderNumber || '—') + '</td>' +
             '<td>' + (o.type === 'quote' ? '見積り' : '注文') + '</td>' +
-            '<td>' + fmtCurrency(o.amount) + '</td>' +
-            '<td><span class="status-pill ' + statusClass + '">' + statusText + '</span></td>';
+            '<td>' + fmtCurrency(orderAmount(o)) + '</td>' +
+            '<td><span class="status-pill ' + statusClass + '">' + esc(statusText) + '</span></td>';
           tbody.appendChild(tr);
 
-          // Order detail row (hidden by default)
           var detailTr = document.createElement('tr');
           detailTr.style.display = 'none';
           var itemsHtml = (o.items || []).map(function(it) {
-            return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px;">' +
-              '<span>' + (it.name || '—') + ' × ' + (it.qty || 1) + '</span>' +
-              '<span>' + fmtCurrency(it.price * (it.qty || 1)) + '</span></div>';
+            return '<div style="display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px;">' +
+              '<span style="overflow-wrap:anywhere;">' + esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) + '</span>' +
+              '<span style="white-space:nowrap;">' + fmtCurrency((Number(it.price) || 0) * (Number(it.qty) || 1)) + '</span></div>';
           }).join('');
-          if (!itemsHtml) itemsHtml = '<div style="font-size:12px;color:var(--muted);">商品明細なし</div>';
-          var payMethod = o.paymentMethod || '—';
-          detailTr.innerHTML = '<td colspan="5" style="padding:12px 16px;background:var(--ivory);">' +
+          if (!itemsHtml) itemsHtml = '<div style="font-size:12px;color:var(--muted);">商品明細は確認中です。ご不明な点はお問い合わせください。</div>';
+          detailTr.innerHTML = '<td colspan="5" style="padding:12px 16px;background:var(--ivory);white-space:normal;">' +
             '<div style="font-size:11px;color:var(--muted);margin-bottom:8px;letter-spacing:0.06em;">注文明細</div>' +
             itemsHtml +
-            '<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;font-weight:500;"><span>お支払い方法: ' + payMethod + '</span><span>合計: ' + fmtCurrency(o.amount) + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:500;"><span>お支払い方法: ' + esc(o.paymentMethod || '—') + '</span><span>合計: ' + fmtCurrency(orderAmount(o)) + '</span></div>' +
+            (o.trackingNumber ? '<div style="margin-top:6px;font-size:12px;">追跡番号：' + esc(o.trackingNumber) + '</div>' : '') +
             '</td>';
           tbody.appendChild(detailTr);
 
@@ -1027,6 +1104,29 @@
       return { grandTotal: grandTotal, monthTotal: monthTotal, monthCount: monthCount, quoteCount: quoteCount };
     }
 
+    function showGateNotice(title, body, canResend, user) {
+      var el = document.getElementById('loadingSection');
+      el.innerHTML = '<div style="max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;border:1px solid var(--border);border-radius:14px;text-align:center;line-height:1.9;">' +
+        '<h2 style="font-size:17px;margin:0 0 14px;">' + esc(title) + '</h2>' +
+        '<p style="font-size:13px;color:var(--muted);margin:0 0 20px;">' + esc(body) + '</p>' +
+        (canResend ? '<button type="button" id="gateResendBtn" style="display:block;width:100%;padding:12px;margin-bottom:10px;background:var(--gold);border:none;color:#fff;cursor:pointer;font-family:inherit;">確認メールを再送信する</button>' : '') +
+        '<a href="account.html" style="display:block;padding:12px;border:1px solid var(--border);color:var(--dark);text-decoration:none;">マイアカウントへ戻る</a>' +
+        '<p id="gateMsg" style="font-size:12px;margin:14px 0 0;"></p></div>';
+      el.style.display = 'flex';
+      document.getElementById('dashSection').style.display = 'none';
+      var btn = document.getElementById('gateResendBtn');
+      if (btn && user) btn.addEventListener('click', function() {
+        btn.disabled = true;
+        user.sendEmailVerification().then(function() {
+          document.getElementById('gateMsg').textContent = '確認メールを再送信いたしました。メール内のリンクをクリックして確認を完了してください。';
+          setTimeout(function() { btn.disabled = false; }, 60000);
+        }).catch(function() {
+          document.getElementById('gateMsg').textContent = '確認メールを送信できませんでした。しばらく時間をおいて再度お試しください。';
+          btn.disabled = false;
+        });
+      });
+    }
+
     // ── Main auth handler ──
     firebase.auth().onAuthStateChanged(async function(user) {
       clearTimeout(_loadFallback);
@@ -1037,8 +1137,27 @@
       try {
         var doc = await db.collection('users').doc(user.uid).get();
         var data = doc.exists ? doc.data() : {};
-        if (!data || data.accountType !== 'b2b') {
-          window.location.href = 'account.html';
+        var isGoogle = !!(user.providerData && user.providerData.some(function(pr) { return pr && pr.providerId === 'google.com'; }));
+        if (!isGoogle && !user.emailVerified) {
+          showGateNotice('メールアドレスの確認が必要です',
+            '確認メール内のリンクをクリックして確認を完了してから、再度ログインしてください。届かない場合は迷惑メールフォルダもご確認ください。',
+            true, user);
+          return;
+        }
+        if (!data || (data.accountType !== 'b2b' && data.b2bStatus !== 'approved')) {
+          if (data && data.b2bStatus === 'pending') {
+            showGateNotice('法人会員：審査中',
+              '法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員ポータル・法人会員割引・請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。',
+              false, user);
+          } else if (data && data.b2bStatus === 'rejected') {
+            showGateNotice('法人会員：審査結果のご案内',
+              '恐れ入りますが、今回の法人会員のお申し込みは承認に至りませんでした。再度お申し込みをご希望の場合は、会社名・ご担当者名・電話番号を添えてカスタマーサービス（info@hinokaglobal.com／06-7166-9902）までお問い合わせください。個人会員としてのご利用は引き続き可能です。',
+              false, user);
+          } else {
+            showGateNotice('法人会員ポータルについて',
+              '法人会員ポータルは、審査完了後の法人会員様専用です。法人会員のお申し込みはマイアカウント画面よりお手続きいただけます。',
+              false, user);
+          }
           return;
         }
         if (typeof HinokaMode !== 'undefined') { HinokaMode.setB2BEligible(true); HinokaMode.set('b2b'); }
@@ -1116,9 +1235,9 @@
         document.getElementById('loadingSection').style.display = 'none';
         document.getElementById('dashSection').style.display = 'block';
       } catch (err) {
-        console.error(err);
-        document.getElementById('loadingSection').style.display = 'none';
-        document.getElementById('dashSection').style.display = 'block';
+        showGateNotice('読み込みエラー',
+          '法人会員情報を読み込めませんでした。通信環境をご確認のうえ、再度お試しください。解決しない場合はカスタマーサービス（info@hinokaglobal.com）までお問い合わせください。',
+          false, user);
       }
     });
 
@@ -1144,9 +1263,9 @@
     });
     document.getElementById('profileSaveBtn').addEventListener('click', function() {
       var user = firebase.auth().currentUser;
-      if (!user) return;
+      if (!user || this.disabled) return;
       var btn = this;
-      btn.disabled = true;
+      var msgEl = document.getElementById('profileMsg');
       var updates = {
         companyName: document.getElementById('editCompany').value.trim(),
         contactName: document.getElementById('editContact').value.trim(),
@@ -1156,6 +1275,23 @@
         city: document.getElementById('editCity').value.trim(),
         address: document.getElementById('editAddress').value.trim()
       };
+      function profileError(text, focusId) {
+        msgEl.textContent = text;
+        msgEl.style.color = '#c0392b';
+        var f = focusId && document.getElementById(focusId);
+        if (f) f.focus();
+      }
+      if (!updates.companyName) return profileError('会社名をご入力ください。', 'editCompany');
+      if (!updates.contactName) return profileError('ご担当者名をご入力ください。', 'editContact');
+      if (!updates.phone || !isValidPhone(updates.phone)) return profileError('電話番号の形式をご確認ください（例：06-7166-9902）。', 'editPhone');
+      if (updates.postal && updates.postal.replace(/[^0-9]/g, '').length !== 7) return profileError('郵便番号は7桁でご入力ください（例：556-0014）。', 'editPostal');
+      if (updates.companyName.length > 200 || updates.contactName.length > 100) return profileError('会社名は200文字以内、ご担当者名は100文字以内でご入力ください。');
+      if (updates.postal) {
+        var zd = updates.postal.replace(/[^0-9]/g, '');
+        updates.postal = zd.slice(0, 3) + '-' + zd.slice(3);
+      }
+      btn.disabled = true;
+      msgEl.textContent = '';
       db.collection('users').doc(user.uid).update(updates).then(function() {
         Object.assign(_profileData, updates);
         setText('infoCompany', updates.companyName || '—');
@@ -1173,8 +1309,8 @@
         document.getElementById('profileMsg').textContent = '';
         btn.disabled = false;
       }).catch(function(e) {
-        document.getElementById('profileMsg').textContent = '保存に失敗しました: ' + e.message;
-        document.getElementById('profileMsg').style.color = '#c00';
+        msgEl.textContent = '会社情報を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。';
+        msgEl.style.color = '#c0392b';
         btn.disabled = false;
       });
     });
@@ -1209,9 +1345,14 @@
 
       msg.textContent = ''; msg.style.color = '';
 
-      if (!current) { msg.textContent = '現在のパスワードを入力してください'; msg.style.color = '#c0392b'; return; }
-      if (newPw.length < 8) { msg.textContent = '新しいパスワードは8文字以上で入力してください'; msg.style.color = '#c0392b'; return; }
-      if (newPw !== confirm) { msg.textContent = 'パスワードが一致しません'; msg.style.color = '#c0392b'; return; }
+      var pwUser = firebase.auth().currentUser;
+      var hasPassword = !!(pwUser && pwUser.providerData && pwUser.providerData.some(function(pr) { return pr && pr.providerId === 'password'; }));
+      if (pwUser && !hasPassword) { msg.textContent = 'Googleログインをご利用のため、パスワードはGoogleアカウント側で管理されます。'; msg.style.color = '#c0392b'; return; }
+      if (!current) { msg.textContent = '現在のパスワードをご入力ください。'; msg.style.color = '#c0392b'; return; }
+      if (newPw.length < 8) { msg.textContent = '新しいパスワードは8文字以上でご設定ください。英字・数字・記号を組み合わせるとより安全です。'; msg.style.color = '#c0392b'; return; }
+      if (newPw.length > 128) { msg.textContent = '新しいパスワードは128文字以内でご設定ください。'; msg.style.color = '#c0392b'; return; }
+      if (newPw === current) { msg.textContent = '新しいパスワードは、現在のパスワードと異なるものをご設定ください。'; msg.style.color = '#c0392b'; return; }
+      if (newPw !== confirm) { msg.textContent = '新しいパスワード（確認）が一致しません。ご確認ください。'; msg.style.color = '#c0392b'; return; }
 
       this.disabled = true;
       this.textContent = '変更中...';
@@ -1221,17 +1362,21 @@
         var cred = firebase.auth.EmailAuthProvider.credential(user.email, current);
         await user.reauthenticateWithCredential(cred);
         await user.updatePassword(newPw);
-        msg.textContent = '✓ パスワードを変更しました';
+        msg.textContent = 'パスワードを変更いたしました。次回ログイン時より新しいパスワードをご利用ください。';
         msg.style.color = '#2d6b3f';
         document.getElementById('pwCurrent').value = '';
         document.getElementById('pwNew').value = '';
         document.getElementById('pwConfirm').value = '';
       } catch(e) {
-        if (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
-          msg.textContent = '現在のパスワードが正しくありません';
-        } else {
-          msg.textContent = 'エラーが発生しました。再度お試しください';
-        }
+        var pwErrors = {
+          'auth/wrong-password': '現在のパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+          'auth/invalid-credential': '現在のパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+          'auth/weak-password': 'パスワードは8文字以上でご設定ください。英字・数字・記号を組み合わせるとより安全です。',
+          'auth/too-many-requests': '試行回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
+          'auth/network-request-failed': '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。',
+          'auth/requires-recent-login': 'セキュリティのため、再度ログインしてからお手続きください。'
+        };
+        msg.textContent = pwErrors[e.code] || 'パスワードを変更できませんでした。恐れ入りますが、時間をおいて再度お試しください。';
         msg.style.color = '#c0392b';
       }
       this.disabled = false;
@@ -1253,7 +1398,7 @@
         _bsFavorites = [];
         favSnap.forEach(function(doc) { _bsFavorites.push(Object.assign({ id: doc.id }, doc.data())); });
         document.getElementById('favCount').textContent = _bsFavorites.length + '件登録中';
-      } catch(e) { console.log('Favorites:', e.message); }
+      } catch(e) { _bsFavorites = []; }
 
       // Load addresses
       try {
@@ -1261,15 +1406,13 @@
         _bsAddresses = [];
         addrSnap.forEach(function(doc) { _bsAddresses.push(Object.assign({ id: doc.id }, doc.data())); });
         document.getElementById('addrCount').textContent = _bsAddresses.length + '件登録中';
-      } catch(e) { console.log('Addresses:', e.message); }
+      } catch(e) { _bsAddresses = []; }
 
-      // Cache orders for repeat/report
+      // Cache orders for repeat/report（実注文 orders と統合済み）
       try {
-        var ordSnap = await db.collection('users').doc(uid).collection('b2b_orders')
-          .orderBy('date', 'desc').limit(50).get();
-        _bsOrders = [];
-        ordSnap.forEach(function(doc) { _bsOrders.push(Object.assign({ id: doc.id }, doc.data())); });
-      } catch(e) { console.log('Orders cache:', e.message); }
+        var fetched = await fetchAllOrders(uid, 50);
+        _bsOrders = fetched.orders;
+      } catch(e) { _bsOrders = []; }
     }
 
     // Monthly Report
@@ -1292,7 +1435,7 @@
         var key = d.getFullYear() + '/' + ('0' + (d.getMonth()+1)).slice(-2);
         if (!months[key]) months[key] = { count: 0, total: 0 };
         months[key].count++;
-        months[key].total += (o.amount || 0);
+        months[key].total += orderAmount(o);
       });
 
       var html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">';
@@ -1332,16 +1475,16 @@
 
       var html = '';
       completedOrders.slice(0, 5).forEach(function(o, idx) {
-        var d = o.date && o.date.toDate ? o.date.toDate() : (o.date ? new Date(o.date) : null);
+        var d = orderDateObj(o);
         var dateStr = d ? d.getFullYear() + '/' + ('0'+(d.getMonth()+1)).slice(-2) + '/' + ('0'+d.getDate()).slice(-2) : '—';
         html += '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;background:linear-gradient(145deg,#fdf8f3,#f0e6d6);">';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">';
-        html += '<span style="font-weight:500;font-size:13px;">' + (o.orderNumber || '注文#' + (idx+1)) + '</span>';
+        html += '<span style="font-weight:500;font-size:13px;overflow-wrap:anywhere;">' + esc(o.orderNumber || '注文#' + (idx+1)) + '</span>';
         html += '<span style="font-size:11px;color:var(--muted);">' + dateStr + '</span>';
         html += '</div>';
         html += '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">';
         o.items.slice(0, 3).forEach(function(item) {
-          html += item.name + ' ×' + (item.qty || 1) + '　';
+          html += esc(item.name || '商品') + ' ×' + (Number(item.qty) || 1) + '　';
         });
         if (o.items.length > 3) html += '他' + (o.items.length - 3) + '点';
         html += '</div>';
@@ -1396,17 +1539,17 @@
         return;
       }
 
-      var html = '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">';
+      var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;">';
       _bsFavorites.forEach(function(fav) {
         html += '<div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;display:flex;gap:12px;align-items:center;">';
-        if (fav.image) {
-          html += '<img src="' + fav.image + '" style="width:50px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" onerror="this.style.display=\'none\'">';
+        if (fav.image && /^(https?:\/\/|assets\/|\.\/)/.test(String(fav.image))) {
+          html += '<img src="' + esc(fav.image) + '" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" onerror="this.style.display=\'none\'">';
         }
         html += '<div style="flex:1;min-width:0;">';
-        html += '<div style="font-size:12px;font-weight:500;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (fav.name || '商品') + '</div>';
-        html += '<div style="font-size:13px;color:var(--gold-dark);font-weight:500;">¥' + ((fav.price || 0).toLocaleString()) + '</div>';
+        html += '<div style="font-size:12px;font-weight:500;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(fav.name || '商品') + '</div>';
+        html += '<div style="font-size:13px;color:var(--gold-dark);font-weight:500;">' + fmtCurrency(fav.price) + '</div>';
         html += '</div>';
-        html += '<button class="fav-cart-btn" data-fav-id="' + fav.id + '" style="flex-shrink:0;background:var(--gold);color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer;">カートへ</button>';
+        html += '<button class="fav-cart-btn" data-fav-id="' + esc(fav.id) + '" style="flex-shrink:0;background:var(--gold);color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer;">カートへ</button>';
         html += '</div>';
       });
       html += '</div>';
@@ -1433,93 +1576,154 @@
       });
     });
 
-    // Addresses
+    // Addresses（配送先管理：登録・編集・削除）
+    var _editingAddrId = null;
     document.getElementById('btnAddresses').addEventListener('click', function() {
       var panel = document.getElementById('addrPanel');
       panel.style.display = 'block';
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      renderAddressesPanel();
+    });
 
+    function renderAddressesPanel() {
       var html = '';
-      if (_bsAddresses.length > 0) {
+      if (_bsAddresses.length === 0) {
+        html += '<div style="text-align:center;padding:20px;color:var(--muted);">配送先が登録されていません。下記フォームよりご登録いただけます。</div>';
+      } else {
         _bsAddresses.forEach(function(addr, idx) {
-          html += '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:10px;background:#fff;display:flex;justify-content:space-between;align-items:start;">';
-          html += '<div>';
-          html += '<div style="font-weight:500;font-size:13px;margin-bottom:4px;">' + (addr.label || '配送先' + (idx+1)) + '</div>';
+          html += '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:10px;background:#fff;display:flex;justify-content:space-between;gap:12px;align-items:start;flex-wrap:wrap;">';
+          html += '<div style="min-width:0;overflow-wrap:anywhere;">';
+          html += '<div style="font-weight:500;font-size:13px;margin-bottom:4px;">' + esc(addr.label || '配送先' + (idx+1)) + '</div>';
           html += '<div style="font-size:12px;color:var(--muted);line-height:1.8;">';
-          if (addr.postal) html += '〒' + addr.postal + '<br>';
-          html += (addr.prefecture || '') + (addr.city || '') + (addr.address || '') + '<br>';
-          if (addr.name) html += addr.name;
-          if (addr.phone) html += '　TEL: ' + addr.phone;
+          if (addr.postal) html += '〒' + esc(addr.postal) + '<br>';
+          html += esc((addr.prefecture || '') + (addr.city || '') + (addr.address || '')) + '<br>';
+          if (addr.name) html += esc(addr.name);
+          if (addr.phone) html += '　TEL: ' + esc(addr.phone);
           html += '</div></div>';
-          html += '<button class="addr-del-btn" data-addr-id="' + addr.id + '" style="flex-shrink:0;background:none;border:1px solid #ddd;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--muted);">削除</button>';
+          html += '<div style="display:flex;gap:8px;flex-shrink:0;">' +
+            '<button class="addr-edit-btn" data-addr-id="' + esc(addr.id) + '" style="background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--muted);font-family:inherit;">編集</button>' +
+            '<button class="addr-del-btn" data-addr-id="' + esc(addr.id) + '" style="background:none;border:1px solid #ddd;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--muted);font-family:inherit;">削除</button></div>';
           html += '</div>';
         });
       }
 
+      var editing = _editingAddrId
+        ? _bsAddresses.find(function(a) { return a.id === _editingAddrId; })
+        : null;
+      if (_editingAddrId && !editing) _editingAddrId = null;
+      var v = function(k) { return esc(editing ? (editing[k] || '') : ''); };
       html += '<div style="margin-top:16px;border:2px dashed var(--border);border-radius:10px;padding:20px;">';
-      html += '<div style="font-weight:500;font-size:13px;margin-bottom:12px;">新しい配送先を追加</div>';
-      html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">';
-      html += '<input id="addrLabel" placeholder="名称（例：東京本社）" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);">';
-      html += '<input id="addrPostal" placeholder="郵便番号" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);">';
-      html += '<input id="addrPref" placeholder="都道府県" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);">';
-      html += '<input id="addrCity" placeholder="市区町村" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);">';
-      html += '<input id="addrDetail" placeholder="番地・建物名" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);grid-column:1/-1;">';
-      html += '<input id="addrName" placeholder="届け先氏名" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);">';
-      html += '<input id="addrPhone" placeholder="電話番号" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);">';
+      html += '<div style="font-weight:500;font-size:13px;margin-bottom:12px;">' + (editing ? '配送先を編集する' : '新しい配送先を追加') + '</div>';
+      html += '<div id="addrFormError" role="alert" style="display:none;color:#c0392b;font-size:12px;margin-bottom:10px;line-height:1.8;"></div>';
+      html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;">';
+      html += '<input id="addrLabel" placeholder="名称（必須・例：東京本社）" maxlength="100" value="' + v('label') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrPostal" placeholder="郵便番号（必須・例：556-0014）" inputmode="numeric" maxlength="8" value="' + v('postal') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrPref" placeholder="都道府県（必須）" maxlength="20" value="' + v('prefecture') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrCity" placeholder="市区町村（必須）" maxlength="100" value="' + v('city') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrDetail" placeholder="番地・建物名（必須）" maxlength="200" value="' + v('address') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);grid-column:1/-1;min-width:0;">';
+      html += '<input id="addrName" placeholder="届け先氏名（必須）" maxlength="100" value="' + v('name') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrPhone" placeholder="電話番号（必須）" type="tel" inputmode="tel" maxlength="20" value="' + v('phone') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
       html += '</div>';
-      html += '<button id="addrSaveBtn" style="margin-top:12px;background:linear-gradient(135deg,#1e293b,#0f2040);color:var(--gold-light);border:none;border-radius:8px;padding:10px 24px;font-size:12px;letter-spacing:0.1em;cursor:pointer;font-family:inherit;">登録する</button>';
+      html += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
+        '<button id="addrSaveBtn" style="background:linear-gradient(135deg,#1e293b,#0f2040);color:var(--gold-light);border:none;border-radius:8px;padding:10px 24px;font-size:12px;letter-spacing:0.1em;cursor:pointer;font-family:inherit;">' + (editing ? '変更を保存する' : '登録する') + '</button>' +
+        (editing ? '<button id="addrCancelEditBtn" style="background:none;border:1px solid var(--border);border-radius:8px;padding:10px 20px;font-size:12px;cursor:pointer;font-family:inherit;color:var(--muted);">キャンセル</button>' : '') +
+        '</div>';
       html += '</div>';
 
       document.getElementById('addrContent').innerHTML = html;
 
-      // Save address
+      document.querySelectorAll('.addr-edit-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          _editingAddrId = btn.dataset.addrId;
+          renderAddressesPanel();
+          var f = document.getElementById('addrLabel');
+          if (f) f.focus();
+        });
+      });
+      var cancelBtn = document.getElementById('addrCancelEditBtn');
+      if (cancelBtn) cancelBtn.addEventListener('click', function() {
+        _editingAddrId = null;
+        renderAddressesPanel();
+      });
+
       document.getElementById('addrSaveBtn').addEventListener('click', async function() {
+        var btn = this;
+        if (btn.disabled) return;
+        var errEl = document.getElementById('addrFormError');
+        function addrError(text, focusId) {
+          errEl.textContent = text;
+          errEl.style.display = 'block';
+          var f = focusId && document.getElementById(focusId);
+          if (f) f.focus();
+        }
         var label = document.getElementById('addrLabel').value.trim();
-        var postal = document.getElementById('addrPostal').value.trim();
+        var postalRaw = document.getElementById('addrPostal').value.trim();
+        var postalDigits = postalRaw.replace(/[^0-9]/g, '');
         var pref = document.getElementById('addrPref').value.trim();
         var city = document.getElementById('addrCity').value.trim();
         var detail = document.getElementById('addrDetail').value.trim();
         var name = document.getElementById('addrName').value.trim();
         var phone = document.getElementById('addrPhone').value.trim();
 
-        if (!label || !pref || !city) {
-          alert('名称・都道府県・市区町村は必須です。');
-          return;
-        }
+        if (!label) return addrError('名称をご入力ください。', 'addrLabel');
+        if (postalDigits.length !== 7) return addrError('郵便番号は7桁でご入力ください（例：556-0014）。', 'addrPostal');
+        if (!pref) return addrError('都道府県をご入力ください。', 'addrPref');
+        if (!city) return addrError('市区町村をご入力ください。', 'addrCity');
+        if (!detail) return addrError('番地・建物名をご入力ください。', 'addrDetail');
+        if (!name) return addrError('届け先氏名をご入力ください。', 'addrName');
+        if (!phone || !isValidPhone(phone)) return addrError('電話番号の形式をご確認ください（例：06-7166-9902）。', 'addrPhone');
+        if (!_bsUid) return addrError('ログイン状態を確認できませんでした。再度ログインしてください。');
 
-        this.disabled = true;
-        this.textContent = '保存中...';
+        var postal = postalDigits.slice(0, 3) + '-' + postalDigits.slice(3);
+        var data = { label: label, postal: postal, prefecture: pref, city: city,
+                     address: detail, name: name, phone: phone };
+        btn.disabled = true;
+        btn.textContent = '保存中...';
         try {
-          await db.collection('users').doc(_bsUid).collection('b2b_addresses').add({
-            label: label, postal: postal, prefecture: pref, city: city,
-            address: detail, name: name, phone: phone,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-          _bsAddresses.push({ label: label, postal: postal, prefecture: pref, city: city, address: detail, name: name, phone: phone });
+          var col = db.collection('users').doc(_bsUid).collection('b2b_addresses');
+          if (_editingAddrId) {
+            await col.doc(_editingAddrId).update(Object.assign({}, data, {
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }));
+            _bsAddresses = _bsAddresses.map(function(a) {
+              return a.id === _editingAddrId ? Object.assign({}, a, data) : a;
+            });
+            _editingAddrId = null;
+          } else {
+            var ref = await col.add(Object.assign({}, data, {
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }));
+            _bsAddresses.push(Object.assign({ id: ref.id }, data));
+          }
           document.getElementById('addrCount').textContent = _bsAddresses.length + '件登録中';
-          this.textContent = '✓ 登録しました';
-          setTimeout(function() { document.getElementById('btnAddresses').click(); }, 1000);
+          renderAddressesPanel();
         } catch(e) {
-          alert('保存に失敗しました: ' + e.message);
-          this.disabled = false;
-          this.textContent = '登録する';
+          addrError('配送先を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+          btn.disabled = false;
+          btn.textContent = _editingAddrId ? '変更を保存する' : '登録する';
         }
       });
 
-      // Delete address
       document.querySelectorAll('.addr-del-btn').forEach(function(btn) {
         btn.addEventListener('click', async function() {
-          if (!confirm('この配送先を削除しますか？')) return;
+          if (btn.disabled) return;
           var addrId = btn.dataset.addrId;
+          var target = _bsAddresses.find(function(a) { return a.id === addrId; });
+          if (!confirm('この配送先を削除しますか？' + (target ? '\n' + (target.label || '') : ''))) return;
+          btn.disabled = true;
           try {
             await db.collection('users').doc(_bsUid).collection('b2b_addresses').doc(addrId).delete();
             _bsAddresses = _bsAddresses.filter(function(a) { return a.id !== addrId; });
+            if (_editingAddrId === addrId) _editingAddrId = null;
             document.getElementById('addrCount').textContent = _bsAddresses.length + '件登録中';
-            document.getElementById('btnAddresses').click();
-          } catch(e) { alert('削除に失敗しました: ' + e.message); }
+            renderAddressesPanel();
+          } catch(e) {
+            btn.disabled = false;
+            alert('配送先を削除できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+          }
         });
       });
-    });
+    }
   </script>
 </body>
 </html>

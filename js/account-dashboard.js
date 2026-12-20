@@ -247,7 +247,12 @@
     editingAddressId: null,
     b2bEligible: false,   // 法人会員として承認済みか
     b2bPending: false,    // 法人会員を審査中か
-    b2bData: {}
+    b2bStatus: '',        // '' | 'pending' | 'approved' | 'rejected'
+    b2bData: {},
+    remoteOrders: [],     // Firestore orders（uid 一致）の実注文
+    ordersLoading: false,
+    ordersError: false,
+    ordersLoadedUid: null
   };
 
   var NAV_ICONS = {
@@ -446,9 +451,35 @@
   }
 
   function normalizeStatus(order) {
-    if (order.status) return order.status;
+    var st = String(order.status || '');
+    var map = {
+      'お支払い待ち': 'pay', '請求書払い': 'pay', 'pending': 'pay',
+      '処理中': 'ship', '発送待ち': 'ship',
+      '発送済み': 'receive', '受け取り待ち': 'receive',
+      'レビュー待ち': 'review',
+      '注文完了': 'done', '完了': 'done', 'completed': 'done',
+      'キャンセル': 'cancel', 'cancelled': 'cancel', 'canceled': 'cancel',
+      '返品・返金': 'refund', '返金': 'refund'
+    };
+    if (map[st]) return map[st];
+    if (['pay','ship','receive','review','done','cancel','refund'].indexOf(st) !== -1) return st;
     if (order.paymentMethod && order.paymentMethod.indexOf('銀行振込') !== -1) return 'pay';
     return 'done';
+  }
+  function orderDateText(v) {
+    if (!v) return '';
+    var d = null;
+    if (v.toDate) { try { d = v.toDate(); } catch (e) {} }
+    else if (v.seconds) d = new Date(v.seconds * 1000);
+    else if (v instanceof Date) d = v;
+    else return String(v);
+    if (!d || isNaN(d.getTime())) return '';
+    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
+  }
+  function orderDateValue(o) {
+    var t = Date.parse(String(o.date || '').replace(/\//g, '-'));
+    return isNaN(t) ? 0 : t;
   }
 
   function statusText(status) {
@@ -466,32 +497,81 @@
   // ══════════════════════════════════
   //  データ取得（実データのみ）
   // ══════════════════════════════════
+  function normalizeOrder(o, i, remote) {
+    var status = normalizeStatus(o);
+    return {
+      id: o.orderNumber || o.ref || o.id || ('HKLOCAL' + i),
+      docId: o._docId || '',
+      remote: !!remote,
+      date: orderDateText(o.date),
+      status: status,
+      statusText: o.statusText || (remote && o.status && ['pay','ship','receive','review','done','cancel','refund'].indexOf(o.status) === -1 ? o.status : statusText(status)),
+      paymentMethod: o.paymentMethod || '',
+      total: Number(o.total != null ? o.total : (o.amount || 0)) || 0,
+      subtotal: Number(o.subtotal || 0) || 0,
+      shipping: Number(o.shipping || 0) || 0,
+      discount: Number(o.discount || 0) || 0,
+      addr: o.addr || '',
+      trackingNumber: o.trackingNumber || '',
+      carrier: o.carrier || '',
+      items: (o.items || []).map(function (item) {
+        return {
+          id: item.id,
+          name: item.name || '商品',
+          spec: item.spec || [item.color, item.size].filter(Boolean).join(' / '),
+          price: Number(item.price || 0) || 0,
+          qty: Number(item.qty || 1) || 1,
+          img: item.img || item.image || 'assets/images/placeholder.jpg'
+        };
+      })
+    };
+  }
+  // ご注文履歴は Firestore orders（uid 一致の実注文）を正とし、
+  // 端末内の記録と注文番号で重複排除して統合する。
+  // ※ list ルールは uid フィールド一致が必須のため、uid の無い
+  //   旧注文（userId のみ）は取得できない。
   function getOrders() {
-    var local = getLS('hinoka_orders', []);
-    if (!local.length) return [];
-    return local.map(function (o, i) {
-      var status = normalizeStatus(o);
-      return {
-        id: o.ref || o.id || ('HKLOCAL' + i),
-        date: o.date || '',
-        status: status,
-        statusText: o.statusText || statusText(status),
-        paymentMethod: o.paymentMethod || '',
-        total: o.total || 0,
-        trackingNumber: o.trackingNumber || '',
-        carrier: o.carrier || '',
-        items: (o.items || []).map(function (item) {
-          return {
-            id: item.id,
-            name: item.name,
-            spec: [item.color, item.size].filter(Boolean).join(' / '),
-            price: item.price,
-            qty: item.qty || 1,
-            img: item.img || 'assets/images/placeholder.jpg'
-          };
-        })
-      };
-    }).reverse();
+    var byId = {};
+    var out = [];
+    (state.remoteOrders || []).forEach(function (o, i) {
+      var n = normalizeOrder(o, i, true);
+      byId[String(n.id)] = n; out.push(n);
+    });
+    getLS('hinoka_orders', []).forEach(function (o, i) {
+      var n = normalizeOrder(o, i, false);
+      if (byId[String(n.id)]) return;
+      byId[String(n.id)] = n; out.push(n);
+    });
+    out.sort(function (a, b) { return orderDateValue(b) - orderDateValue(a); });
+    return out;
+  }
+  function loadRemoteOrders(uid) {
+    if (!uid || state.ordersLoading) return Promise.resolve();
+    if (state.ordersLoadedUid === uid && !state.ordersError) return Promise.resolve();
+    state.ordersLoading = true;
+    state.ordersError = false;
+    return db.collection('orders').where('uid', '==', uid).limit(100).get()
+      .then(function (snap) {
+        if (!state.user || state.user.uid !== uid) return;
+        var list = [];
+        snap.forEach(function (doc) {
+          var d = doc.data() || {};
+          d._docId = doc.id;
+          list.push(d);
+        });
+        state.remoteOrders = list;
+        state.ordersLoadedUid = uid;
+      })
+      .catch(function () {
+        if (state.user && state.user.uid === uid) state.ordersError = true;
+      })
+      .finally(function () {
+        state.ordersLoading = false;
+        if (state.user && state.user.uid === uid) {
+          buildNavigation();
+          if (state.activeView === 'orders' || state.activeView === 'overview') renderCurrentView();
+        }
+      });
   }
 
   function getWishlistProducts() {
@@ -558,7 +638,7 @@
     clearTimeout(showToast._timer);
     showToast._timer = setTimeout(function () { el.classList.remove('show'); }, 2200);
   }
-  function showError(id, text) { var el = document.getElementById(id); if (!el) return; el.innerHTML = text; el.style.display = 'block'; }
+  function showError(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
   function showSuccess(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
   function hideMsg(id) { var el = document.getElementById(id); if (!el) return; el.style.display = 'none'; el.textContent = ''; }
   function setLoading(btnId, loading) {
@@ -567,17 +647,40 @@
     if (loading) { btn.dataset.originalText = btn.textContent; btn.textContent = '処理中...'; btn.disabled = true; }
     else { btn.textContent = btn.dataset.originalText || btn.textContent; btn.disabled = false; }
   }
+  function isValidEmail(v) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()) && String(v).length <= 254;
+  }
+  function isValidPhone(v) {
+    return /^0\d{9,10}$/.test(String(v || '').replace(/[-\s()]/g, ''));
+  }
+  // Firebase Auth のエラーコードを正規のビジネス日本語へ変換する。
+  // 生の英語メッセージは画面に出さない。
   function authError(code) {
     return ({
-      'auth/user-not-found':             'ご入力のメールアドレスに該当するアカウントが見つかりませんでした。',
+      'auth/user-not-found':             'ご入力のメールアドレスに該当するアカウントが見つかりませんでした。ご確認のうえ、再度お試しください。',
       'auth/wrong-password':             'パスワードが正しくありません。ご確認のうえ、再度お試しください。',
+      'auth/invalid-credential':         'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
       'auth/invalid-login-credentials':  'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
-      'auth/email-already-in-use':       'このメールアドレスはすでにご登録いただいております。ログイン画面よりお進みください。',
-      'auth/weak-password':              'パスワードは8文字以上でご設定ください。',
-      'auth/invalid-email':              'メールアドレスの形式が正しくありません。ご確認ください。',
+      'auth/email-already-in-use':       'このメールアドレスはすでにご登録いただいております。ログイン画面よりお進みください。パスワードをお忘れの場合は、再設定手続きをご利用ください。',
+      'auth/credential-already-in-use':  'この認証情報はすでに別のアカウントでご利用いただいております。',
+      'auth/account-exists-with-different-credential': 'このメールアドレスは、別のログイン方法ですでにご登録いただいております。以前ご利用の方法でログインしてください。',
+      'auth/weak-password':              'パスワードは8文字以上でご設定ください。英字・数字・記号を組み合わせるとより安全です。',
+      'auth/invalid-email':              'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。',
+      'auth/missing-email':              'メールアドレスをご入力ください。',
+      'auth/missing-password':           'パスワードをご入力ください。',
+      'auth/user-disabled':              'このアカウントは現在ご利用いただけません。恐れ入りますが、カスタマーサービス（info@hinokaglobal.com）までお問い合わせください。',
+      'auth/operation-not-allowed':      'このログイン方法は現在ご利用いただけません。恐れ入りますが、カスタマーサービスまでお問い合わせください。',
       'auth/too-many-requests':          '試行回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
-      'auth/network-request-failed':     '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。'
-    })[code] || '処理中にエラーが発生しました。恐れ入りますが、再度お試しください。';
+      'auth/network-request-failed':     '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。',
+      'auth/popup-blocked':              'ポップアップがブロックされました。ブラウザの設定でポップアップを許可してから、再度お試しください。',
+      'auth/popup-closed-by-user':       'ログイン手続きが中断されました。再度お試しください。',
+      'auth/cancelled-popup-request':    'ログイン手続きが中断されました。再度お試しください。',
+      'auth/requires-recent-login':      'セキュリティのため、再度ログインしてからお手続きください。',
+      'auth/expired-action-code':        'リンクの有効期限が切れております。恐れ入りますが、再度お手続きください。',
+      'auth/invalid-action-code':        'リンクが無効です。最新のメールに記載のリンクよりお手続きください。',
+      'auth/quota-exceeded':             '送信回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
+      'auth/internal-error':             '処理中にエラーが発生しました。恐れ入りますが、時間をおいて再度お試しください。'
+    })[code] || '処理中にエラーが発生しました。恐れ入りますが、時間をおいて再度お試しください。解決しない場合はカスタマーサービス（info@hinokaglobal.com）までお問い合わせください。';
   }
 
   function counts() {
@@ -648,7 +751,7 @@
   ];
 
   function calcTotalSpend() {
-    return getLS('hinoka_orders', []).reduce(function (s, o) {
+    return getOrders().reduce(function (s, o) {
       return (['done','review','ship','receive'].indexOf(o.status) !== -1) ? s + Number(o.total || 0) : s;
     }, 0);
   }
@@ -663,7 +766,7 @@
   function calcPoints() {
     var stored = getLS('hinoka_points_log', null);
     if (stored) return stored;
-    var pts = getLS('hinoka_orders', []).reduce(function (s, o) {
+    var pts = getOrders().reduce(function (s, o) {
       return (['done','review'].indexOf(o.status) !== -1) ? s + Math.floor(Number(o.total || 0) * 0.01) : s;
     }, 0);
     return { total: pts, available: pts, expire: Math.floor(pts * 0.1) };
@@ -795,7 +898,7 @@
   function trackingLink(order) {
     if (!order.trackingNumber) return '';
     var carrier = order.carrier || 'sagawa';
-    var url     = (CARRIER_URLS[carrier] || CARRIER_URLS.sagawa) + order.trackingNumber;
+    var url     = (CARRIER_URLS[carrier] || CARRIER_URLS.sagawa) + encodeURIComponent(order.trackingNumber);
     var labels  = { yamato: 'ヤマト運輸', sagawa: '佐川急便', japanpost: '日本郵便', seino: '西濃運輸' };
     return '<a href="' + esc(url) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#2b6cb0;padding:6px 12px;border:1px solid #bee3f8;background:#ebf8ff;margin-top:8px;text-decoration:none;">📦 ' + (labels[carrier] || '配送会社') + '　追跡番号：' + esc(order.trackingNumber) + ' →</a>';
   }
@@ -804,8 +907,14 @@
     var items = (order.items || []).map(function (item) {
       return '<div class="order-item"><img class="thumb" src="' + esc(item.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"><div><div class="item-name">' + esc(item.name) + '</div><div class="item-spec">' + esc(item.spec || '') + '</div></div><div class="item-price">' + yen(item.price) + '<br>×' + Number(item.qty || 1) + '</div></div>';
     }).join('');
+    if (!items) items = '<div style="padding:4px 0;font-size:12px;color:var(--muted);">商品明細は確認中です。ご不明な点はカスタマーサービスまでお問い合わせください。</div>';
     var extra = '';
-    if (order.status === 'ship' || order.status === 'receive') extra += trackingLink(order);
+    if (order.paymentMethod || order.addr) {
+      extra += '<div style="font-size:11px;color:var(--muted);line-height:1.9;overflow-wrap:anywhere;">' +
+        (order.paymentMethod ? 'お支払い方法：' + esc(order.paymentMethod) : '') +
+        (order.addr ? '<br>お届け先：' + esc(order.addr) : '') + '</div>';
+    }
+    if (order.trackingNumber) extra += trackingLink(order);
     if (order.status === 'receive' && isOver24h(order.shipDate || order.date)) {
       extra += '<div style="margin-top:8px;padding:8px 12px;background:#fffaf0;border:1px solid #ffe0b2;font-size:11px;color:#b7791f;">⏰ 商品が届いていたら「受け取りを確認」ボタンを押してください。ご不明な点はカスタマーサポートへ。</div>';
     }
@@ -834,6 +943,13 @@
       refund:  [['サポートへ','contact-support']]
     };
     var actions = map[order.status] || [['詳細を見る','detail']];
+    if (order.remote) {
+      // Firestore の実注文は端末内だけの操作で状態を変えられないため、
+      // キャンセル・削除・受け取り確認は表示しない。
+      actions = [];
+      if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
+      actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
+    }
     return actions.map(function (a, i) {
       return '<button class="mini-btn ' + (i === 0 ? 'primary' : '') + '" type="button" data-order-action="' + a[1] + '" data-order-id="' + esc(order.id) + '">' + a[0] + '</button>';
     }).join('');
@@ -911,7 +1027,7 @@
     } else if (action === 'track-order') {
       if (order && order.trackingNumber) {
         var carrier = order.carrier || 'sagawa';
-        window.open((CARRIER_URLS[carrier] || CARRIER_URLS.sagawa) + order.trackingNumber, '_blank');
+        window.open((CARRIER_URLS[carrier] || CARRIER_URLS.sagawa) + encodeURIComponent(order.trackingNumber), '_blank', 'noopener');
       } else {
         showToast('追跡番号は発送後にメールでお知らせします。しばらくお待ちください。');
       }
@@ -941,7 +1057,7 @@
     var html = '<div style="' + wrap + '">' +
       '<div style="font-size:13px;font-weight:600;letter-spacing:.06em;margin-bottom:6px;">ご利用モード（個人／法人切替）</div>';
     if (state.b2bEligible) {
-      html += '<p style="font-size:13px;line-height:1.8;margin:0 0 12px;">現在は' +
+      html += '<p style="font-size:13px;line-height:1.8;margin:0 0 12px;">法人会員の審査が完了し、<strong>承認済み</strong>です。現在は' +
         (b2bMode ? '<strong>法人モード</strong>でご利用中です。法人会員割引および請求書払いをご利用いただけます。'
                  : '<strong>個人モード</strong>でご利用中です。') + '</p>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
@@ -951,7 +1067,11 @@
           : '<button type="button" id="modeToB2BBtn" style="' + btn + '">法人モードに切り替える</button>') +
         '</div>';
     } else if (state.b2bPending) {
-      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0;">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員モードへの切替、法人会員割引および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。</p>';
+      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0;"><strong>法人会員：審査中</strong><br>法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員モードへの切替、法人会員割引および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。</p>';
+    } else if (state.b2bStatus === 'rejected') {
+      // 却下後の再申請は本人更新では行えない（Firestore ルール）ため、
+      // 押しても失敗するボタンは出さず、窓口をご案内する。
+      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0;"><strong>法人会員：審査結果のご案内</strong><br>恐れ入りますが、今回の法人会員のお申し込みは承認に至りませんでした。再度お申し込みをご希望の場合は、会社名・ご担当者名・電話番号を添えて、カスタマーサービス（<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a>／06-7166-9902）までお問い合わせください。個人会員としてのご利用は引き続き可能です。</p>';
     } else {
       var d = state.b2bData || {};
       html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0 0 12px;">法人会員としてご登録いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。</p>' +
@@ -987,7 +1107,11 @@
         showMsg('会社名、ご担当者名、電話番号をすべてご入力ください。', false);
         return;
       }
-      if (!/^0\d{9,10}$/.test(phone.replace(/[-\s()]/g, ''))) {
+      if (company.length > 200 || contact.length > 100) {
+        showMsg('会社名は200文字以内、ご担当者名は100文字以内でご入力ください。', false);
+        return;
+      }
+      if (!isValidPhone(phone)) {
         showMsg('電話番号の形式をご確認ください（例：06-7166-9902）。', false);
         return;
       }
@@ -998,9 +1122,16 @@
       // b2bStatus ''→'pending' の自己更新は Firestore ルールで許可済み。
       // 遷移を Cloud Functions が検知し、管理者通知＋受付確認メールを送る。
       ref.update(Object.assign({ b2bStatus: 'pending' }, fields))
-        .catch(function () { return ref.update(fields); })
+        .catch(function (err) {
+          // ユーザードキュメント未作成の場合のみ、正規の作成フローで申請する。
+          // それ以外の失敗を成功扱いにしない。
+          if (!err || err.code !== 'not-found') throw err;
+          return createUserDoc(state.user, Object.assign({ b2bStatus: 'pending' }, fields))
+            .then(function (r) { if (!r.isNew) throw err; });
+        })
         .then(function () {
           state.b2bPending = true;
+          state.b2bStatus = 'pending';
           state.b2bData = Object.assign({}, state.b2bData, fields);
           renderOverview();
           showToast('法人会員のお申し込みを受け付けました。');
@@ -1075,7 +1206,7 @@
         dataBlock('未読メッセージ', msgs.filter(function (m) { return m.unread; }).length, 'messages') +
       '</div>';
 
-    var recentOrder = orders[0] ? orderCard(orders[0]) : empty('ご注文履歴はありません。');
+    var recentOrder = orders[0] ? orderCard(orders[0]) : empty(state.ordersLoading ? 'ご注文履歴を読み込んでおります。少々お待ちください。' : state.ordersError ? 'ご注文履歴を読み込めませんでした。ご注文履歴画面より再度お試しください。' : 'ご注文履歴はまだございません。');
     var recentMsgs  = msgs.length ? msgs.slice(0, 3).map(messageCard).join('') : empty('メッセージはありません。');
 
     var sections =
@@ -1141,13 +1272,29 @@
   // ══════════════════════════════════
   function renderOrders() {
     var list = getOrders().filter(function (o) { return state.orderFilter === 'all' || o.status === state.orderFilter; });
+    var notice = '';
+    if (state.ordersLoading) {
+      notice = '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">ご注文履歴を読み込んでおります。少々お待ちください。</div>';
+    } else if (state.ordersError) {
+      notice = '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">ご注文履歴を読み込めませんでした。通信環境をご確認のうえ、再度お試しください。<br>' +
+        '<button class="mini-btn primary" type="button" id="ordersRetryBtn" style="margin-top:12px;">再読み込みする</button></div>';
+    }
     document.getElementById('view-orders').innerHTML =
       head(biHead('MY ORDERS', 'ご注文履歴'), 'ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。') +
-      tabsHtml(orderTabs, state.orderFilter, 'data-order-tab') +
-      '<div class="order-list">' + (list.length ? list.map(orderCard).join('') : empty('該当するご注文はありません。')) + '</div>';
+      tabsHtml(orderTabs, state.orderFilter, 'data-order-tab') + notice +
+      '<div class="order-list">' + (list.length ? list.map(orderCard).join('') :
+        (state.ordersLoading ? '' : empty(state.orderFilter === 'all'
+          ? 'ご注文履歴はまだございません。<br>ご注文後、こちらに履歴が表示されます。'
+          : '該当するご注文はありません。'))) + '</div>';
     document.querySelectorAll('[data-order-tab]').forEach(function (b) { b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); }); });
     document.querySelectorAll('[data-order-action]').forEach(function (b) {
       b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId); });
+    });
+    var retry = document.getElementById('ordersRetryBtn');
+    if (retry) retry.addEventListener('click', function () {
+      retry.disabled = true;
+      state.ordersLoadedUid = null;
+      if (state.user) loadRemoteOrders(state.user.uid);
     });
   }
 
@@ -1468,7 +1615,7 @@
     var list = getAddresses();
     document.getElementById('view-addresses').innerHTML = head(biHead('ADDRESS', 'お届け先住所'), '最大20件までお届け先住所を登録できます。', '<button class="add-action-btn" id="addAddressBtn" type="button">＋ 住所を追加</button>') +
       '<div class="address-list">' + (list.length ? list.map(function (a) {
-        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc(a.name) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + a.id + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + a.id + '" type="button">既定にする</button><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#b05a4a;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(176,90,74,.35);transition:color .2s;" data-delete-address="' + a.id + '" type="button">削除</button></div></article>';
+        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc(a.name) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#b05a4a;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(176,90,74,.35);transition:color .2s;" data-delete-address="' + esc(a.id) + '" type="button">削除</button></div></article>';
       }).join('') : empty('お届け先住所が登録されていません。<br>「住所を追加」ボタンから登録できます。')) + '</div>';
     document.getElementById('addAddressBtn').addEventListener('click', function () { openAddressModal(); });
     document.querySelectorAll('[data-edit-address]').forEach(function (b) { b.addEventListener('click', function () { openAddressModal(b.dataset.editAddress); }); });
@@ -1486,6 +1633,8 @@
     document.getElementById('addrCity').value    = a.city   || '';
     document.getElementById('addrDetail').value  = a.detail || '';
     document.getElementById('addrDefault').checked = !!a.isDefault;
+    var addrErr = document.getElementById('addrError');
+    if (addrErr) { addrErr.textContent = ''; addrErr.style.display = 'none'; }
     document.getElementById('addressModal').classList.add('show');
 
     // 郵便番号自動入力
@@ -1513,18 +1662,40 @@
 
   function saveAddress() {
     var list = getAddresses();
-    if (!state.editingAddressId && list.length >= 20) return showToast('住所は20件まで登録できます');
+    function addrError(msg, focusId) {
+      var el = document.getElementById('addrError');
+      if (el) { el.textContent = msg; el.style.display = 'block'; }
+      else showToast(msg);
+      var f = focusId && document.getElementById(focusId);
+      if (f) f.focus();
+    }
+    if (!state.editingAddressId && list.length >= 20) {
+      return addrError('お届け先住所は20件まで登録できます。不要な住所を削除してから、再度お試しください。');
+    }
+    var zipRaw = document.getElementById('addrZip').value.trim();
+    var zipDigits = zipRaw.replace(/[^0-9]/g, '');
     var item = {
-      id:        state.editingAddressId || ('a' + Date.now()),
+      id:        state.editingAddressId || ('a' + Date.now() + Math.random().toString(36).slice(2, 8)),
       name:      document.getElementById('addrName').value.trim(),
       phone:     document.getElementById('addrPhone').value.trim(),
-      zip:       document.getElementById('addrZip').value.trim(),
+      zip:       zipDigits.length === 7 ? zipDigits.slice(0, 3) + '-' + zipDigits.slice(3) : zipRaw,
       pref:      document.getElementById('addrPref').value.trim(),
       city:      document.getElementById('addrCity').value.trim(),
       detail:    document.getElementById('addrDetail').value.trim(),
       isDefault: document.getElementById('addrDefault').checked
     };
-    if (!item.name || !item.phone || !item.zip || !item.pref || !item.city || !item.detail) return showToast('必須項目を入力してください');
+    if (!item.name)   return addrError('お名前をご入力ください。', 'addrName');
+    if (!item.phone)  return addrError('電話番号をご入力ください。', 'addrPhone');
+    if (!isValidPhone(item.phone)) return addrError('電話番号の形式をご確認ください（例：090-0000-0000）。', 'addrPhone');
+    if (zipDigits.length !== 7) return addrError('郵便番号は7桁でご入力ください（例：556-0014）。', 'addrZip');
+    if (!item.pref)   return addrError('都道府県をご入力ください。', 'addrPref');
+    if (!item.city)   return addrError('市区町村をご入力ください。', 'addrCity');
+    if (!item.detail) return addrError('番地・建物名をご入力ください。', 'addrDetail');
+    if (item.name.length > 100 || item.city.length > 100 || item.detail.length > 200) {
+      return addrError('入力内容が長すぎます。文字数をご確認ください。');
+    }
+    var saveBtn = document.getElementById('saveAddressBtn');
+    if (saveBtn) saveBtn.disabled = true;
     if (item.isDefault) list.forEach(function (a) { a.isDefault = false; });
     var index = list.findIndex(function (a) { return a.id === item.id; });
     if (index >= 0) list[index] = item; else list.push(item);
@@ -1533,7 +1704,8 @@
     window.dispatchEvent(new Event('addressUpdated'));
     closeAddressModal();
     renderAddresses();
-    showToast('住所を保存しました');
+    if (saveBtn) saveBtn.disabled = false;
+    showToast('お届け先住所を保存しました。');
   }
 
   function setDefaultAddress(id) {
@@ -1543,11 +1715,14 @@
   }
 
   function deleteAddress(id) {
+    var target = getAddresses().find(function (a) { return a.id === id; });
+    if (!confirm('このお届け先住所を削除しますか？' + (target ? '\n' + (target.name || '') + '／〒' + (target.zip || '') + ' ' + (target.pref || '') + (target.city || '') : ''))) return;
     var list = getAddresses().filter(function (a) { return a.id !== id; });
     if (list.length && !list.some(function (a) { return a.isDefault; })) list[0].isDefault = true;
     setLS('hinoka_addresses', list);
     window.dispatchEvent(new Event('addressUpdated'));
     renderAddresses();
+    showToast('お届け先住所を削除しました。');
   }
 
   // ══════════════════════════════════
@@ -1896,9 +2071,9 @@
         '<div class="info-table">' +
           infoRow('ニックネーム',   esc(user.displayName || '未設定'), '') +
           infoRow('メールアドレス', esc(user.email || ''), '') +
-          infoRow('メール確認',     user.emailVerified ? '確認済み ✓' : '未確認', '<button id="resendVerifyBtn" style="' + premBtn + '" type="button">再送信</button>') +
+          infoRow('メール確認',     user.emailVerified ? '確認済み ✓' : '未確認（確認メール内のリンクをクリックしてください）', user.emailVerified ? '' : '<button id="resendVerifyBtn" style="' + premBtn + '" type="button">確認メールを再送信</button>') +
           infoRow('パスワード',     '再設定メールを送信します', '<button id="changePwBtn" style="' + premBtn + '" type="button">変更</button>') +
-          infoRow('生年月日',       (function(){ var p=getLS('hinoka_profile',{}); return p.birthday ? p.birthday.replace('-','/') + ' 🎂' : '未設定'; })(), '') +
+          infoRow('生年月日',       (function(){ var p=getLS('hinoka_profile',{}); return p.birthday ? esc(String(p.birthday).replace(/-/g,'/')) + ' 🎂' : '未設定'; })(), '') +
           infoRow('メールマガジン', '<span id="marketingLabel">受信しない</span>', '<label><input id="marketingToggle" type="checkbox" style="accent-color:#8b6f47;width:16px;height:16px;cursor:pointer;"></label>') +
         '</div>' +
       '</div>' +
@@ -1914,11 +2089,22 @@
     if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', function () {
       if (confirm('ログアウトしますか？')) logout();
     });
-    document.getElementById('resendVerifyBtn').addEventListener('click', function () {
-      if (auth.currentUser) auth.currentUser.sendEmailVerification().then(function () { showToast('確認メールを再送信しました'); }).catch(function () { showToast('送信に失敗しました'); });
+    var resendVerifyBtnEl = document.getElementById('resendVerifyBtn');
+    if (resendVerifyBtnEl) resendVerifyBtnEl.addEventListener('click', function () {
+      var btn = this;
+      if (!auth.currentUser || btn.disabled) return;
+      if (auth.currentUser.emailVerified) { showToast('メールアドレスは確認済みです。'); return; }
+      btn.disabled = true;
+      auth.currentUser.sendEmailVerification()
+        .then(function () { showToast('確認メールを再送信しました。メール内のリンクをクリックして確認を完了してください。'); })
+        .catch(function (err) { showToast(authError(err && err.code)); })
+        .finally(function () { btn.disabled = false; });
     });
     document.getElementById('changePwBtn').addEventListener('click', function () {
-      if (!user.email) return;
+      var btn = this;
+      if (!user.email || btn.disabled) return;
+      if (!confirm('パスワード再設定メールを送信します。送信後はセキュリティのためログアウトし、再設定後に再度ログインしていただきます。よろしいですか？')) return;
+      btn.disabled = true;
       auth.sendPasswordResetEmail(user.email).then(function () {
         showToast('パスワード変更メールを送信しました。変更後は全デバイスで再ログインが必要です。');
         // パスワード変更メール送信後、ローカルセッション情報をクリアして強制ログアウト
@@ -1928,7 +2114,7 @@
           // セッション時刻・分離キーの削除はログアウト処理側で行う
           logout();
         }, 3000);
-      }).catch(function () { showToast('送信に失敗しました'); });
+      }).catch(function (err) { btn.disabled = false; showToast(authError(err && err.code)); });
     });
     var mktToggle = document.getElementById('marketingToggle');
     var mktLabel  = document.getElementById('marketingLabel');
@@ -1937,16 +2123,22 @@
     }).catch(function () {});
     mktToggle.addEventListener('change', function () {
       var checked = this.checked;
+      mktToggle.disabled = true;
       mktLabel.textContent = checked ? '受信する' : '受信しない';
       // set(merge) はドキュメント未作成時に部分ドキュメントを作って
       // しまうため update を使う。未作成なら正規の作成フローへ。
       db.collection('users').doc(user.uid).update({ marketingConsent: checked })
         .then(function () { showToast('設定を保存しました'); })
         .catch(function () {
-          createUserDoc(user, { marketingConsent: checked })
+          return createUserDoc(user, { marketingConsent: checked })
             .then(function () { showToast('設定を保存しました'); })
-            .catch(function () { showToast('保存に失敗しました'); });
-        });
+            .catch(function () {
+              mktToggle.checked = !checked;
+              mktLabel.textContent = !checked ? '受信する' : '受信しない';
+              showToast('設定を保存できませんでした。恐れ入りますが、再度お試しください。');
+            });
+        })
+        .finally(function () { mktToggle.disabled = false; });
     });
   }
 
@@ -1994,6 +2186,10 @@
   }
 
   function handleGoogleAuth() {
+    var btns = ['googleLoginBtn', 'googleRegisterBtn']
+      .map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (btns.some(function (b) { return b.disabled; })) return;
+    btns.forEach(function (b) { b.disabled = true; });
     var preSignOut = auth.currentUser ? logout() : Promise.resolve(); // flush後に切替
     preSignOut.then(function() {
       return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
@@ -2004,6 +2200,8 @@
     }).catch(function (err) {
       if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
       showError('login-error', authError(err.code));
+    }).finally(function () {
+      btns.forEach(function (b) { b.disabled = false; });
     });
   }
 
@@ -2079,12 +2277,13 @@
   // 法人モードへ切り替えられる。既定は個人モードで、法人ポータルへ
   // 強制遷移はしない。
   function _showAccountUI(user) {
-    function done() { _renderAccountUI(user); }
+    function done() { _renderAccountUI(user); loadRemoteOrders(user.uid); }
     if (typeof firebase !== 'undefined' && firebase.firestore) {
       firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
         var data = doc.exists ? doc.data() : {};
         state.b2bData = data;
-        state.b2bEligible = data.accountType === 'b2b';
+        state.b2bEligible = data.accountType === 'b2b' || data.b2bStatus === 'approved';
+        state.b2bStatus = data.b2bStatus || (state.b2bEligible ? 'approved' : '');
         state.b2bPending = !state.b2bEligible && data.b2bStatus === 'pending';
         if (typeof HinokaMode !== 'undefined') {
           HinokaMode.setB2BEligible(state.b2bEligible);
@@ -2205,16 +2404,30 @@
     var resendBtn = document.getElementById('resendVerifyLoginBtn');
     if (resendBtn) resendBtn.addEventListener('click', function () {
       var u = auth.currentUser;
-      if (!u) { showToast('再度ログインしてください'); return; }
+      if (!u) { showError('login-error', 'セッションが切れております。恐れ入りますが、再度ログインしてください。'); return; }
       resendBtn.disabled = true;
+      var originalText = resendBtn.textContent;
       u.sendEmailVerification()
-        .then(function () { showToast('確認メールを再送信しました'); })
-        .catch(function (err) {
-          showToast(err && err.code === 'auth/too-many-requests'
-            ? '送信回数が上限に達しました。しばらく待ってからお試しください。'
-            : '送信に失敗しました');
+        .then(function () {
+          showSuccess('login-success', '確認メールを再送信いたしました。メール内のリンクをクリックして確認を完了してください。届かない場合は、迷惑メールフォルダもご確認ください。');
+          var sec = 60;
+          resendBtn.textContent = '再送信まで ' + sec + '秒';
+          var timer = setInterval(function () {
+            sec--;
+            if (sec <= 0) {
+              clearInterval(timer);
+              resendBtn.disabled = false;
+              resendBtn.textContent = originalText;
+            } else {
+              resendBtn.textContent = '再送信まで ' + sec + '秒';
+            }
+          }, 1000);
         })
-        .finally(function () { resendBtn.disabled = false; });
+        .catch(function (err) {
+          showError('login-error', authError(err && err.code));
+          resendBtn.disabled = false;
+          resendBtn.textContent = originalText;
+        });
     });
     var verifyDoneBtn = document.getElementById('verifyDoneBtn');
     if (verifyDoneBtn) verifyDoneBtn.addEventListener('click', function () {
@@ -2225,9 +2438,9 @@
           hideMsg('login-error');
           showAccount(auth.currentUser);
         } else {
-          showToast('まだ確認が完了していません');
+          showError('login-error', 'メールアドレスの確認がまだ完了しておりません。確認メール内のリンクをクリックしてから、再度お試しください。');
         }
-      }).catch(function () { showToast('確認状態の取得に失敗しました'); });
+      }).catch(function () { showError('login-error', '確認状態を取得できませんでした。通信環境をご確認のうえ、再度お試しください。'); });
     });
     var verifyLogoutBtn = document.getElementById('verifyLogoutBtn');
     if (verifyLogoutBtn) verifyLogoutBtn.addEventListener('click', function () { logout(); });
@@ -2241,10 +2454,36 @@
       var lbl  = document.getElementById('pwLabel');
       bars.forEach(function (b) { b.className = 'pw-bar'; });
       if (!v) { lbl.textContent = ''; return; }
-      var strong = v.length >= 10 && /[A-Z]/.test(v) && /[0-9]/.test(v) && /[^A-Za-z0-9]/.test(v);
-      if (strong) { bars.forEach(function (b) { b.classList.add('strong'); }); lbl.textContent = '強い'; }
-      else if (v.length >= 8) { bars[0].classList.add('medium'); bars[1].classList.add('medium'); lbl.textContent = '普通'; }
-      else { bars[0].classList.add('weak'); lbl.textContent = '弱い'; }
+      var kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/]
+        .filter(function (re) { return re.test(v); }).length;
+      var score = 0;
+      if (v.length >= 8) score++;
+      if (v.length >= 12) score++;
+      if (kinds >= 3) score++;
+      if (/^(.)\1+$/.test(v) || /^(0123|1234|abcd|password|qwerty)/i.test(v)) score = Math.min(score, 1);
+      if (v.length < 8) {
+        bars[0].classList.add('weak');
+        lbl.textContent = '弱い：あと' + (8 - v.length) + '文字以上ご入力ください。';
+      } else if (score >= 3) {
+        bars.forEach(function (b) { b.classList.add('strong'); });
+        lbl.textContent = '強い：十分な強さです。';
+      } else if (score === 2) {
+        bars[0].classList.add('medium'); bars[1].classList.add('medium');
+        lbl.textContent = '普通：英大文字・数字・記号を組み合わせると、より安全です。';
+      } else {
+        bars[0].classList.add('weak');
+        lbl.textContent = '弱い：英字・数字・記号を組み合わせることを推奨いたします。';
+      }
+    });
+    // Enter キーで送信（連打防止は各処理側の disabled で行う）
+    [['login-email', login], ['login-pass', login],
+     ['reset-email', resetPassword],
+     ['reg-email', register], ['reg-pass', register], ['reg-pass2', register]
+    ].forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      if (el) el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); pair[1](); }
+      });
     });
   }
 
@@ -2254,7 +2493,12 @@
     var pass       = document.getElementById('login-pass').value;
     var rememberEl = document.getElementById('rememberMeCheck');
     var remember   = rememberEl ? rememberEl.checked : true;
-    if (!email || !pass) return showError('login-error', 'メールアドレスとパスワードを入力してください。');
+    hideMsg('login-success');
+    if (!email) return showError('login-error', 'メールアドレスをご入力ください。');
+    if (!isValidEmail(email)) return showError('login-error', 'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。');
+    if (!pass) return showError('login-error', 'パスワードをご入力ください。');
+    var loginBtn = document.getElementById('loginBtn');
+    if (loginBtn && loginBtn.disabled) return;
     setLoading('loginBtn', true);
     // Sign out any stale session before fresh login
     var preSignOut = auth.currentUser ? logout() : Promise.resolve(); // flush後に切替
@@ -2299,16 +2543,26 @@
       if (!company) return showError('reg-error', '会社名をご入力ください。');
       if (!contact) return showError('reg-error', 'ご担当者名をご入力ください。');
       if (!phone)   return showError('reg-error', '電話番号をご入力ください。');
-      if (!/^0\d{9,10}$/.test(phone.replace(/[-\s()]/g, ''))) {
+      if (!isValidPhone(phone)) {
         return showError('reg-error', '電話番号の形式をご確認ください（例：06-7166-9902）。');
       }
     } else if (!last || !first) {
       return showError('reg-error', 'お名前をご入力ください。');
     }
+    if (isB2B && (company.length > 200 || contact.length > 100)) {
+      return showError('reg-error', '会社名は200文字以内、ご担当者名は100文字以内でご入力ください。');
+    }
+    if (!isB2B && (last.length > 50 || first.length > 50)) {
+      return showError('reg-error', 'お名前は姓・名それぞれ50文字以内でご入力ください。');
+    }
     if (!email)           return showError('reg-error', 'メールアドレスをご入力ください。');
-    if (pass.length < 8)  return showError('reg-error', 'パスワードは8文字以上でご設定ください。');
+    if (!isValidEmail(email)) return showError('reg-error', 'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。');
+    if (pass.length < 8)  return showError('reg-error', 'パスワードは8文字以上でご設定ください。英字・数字・記号を組み合わせるとより安全です。');
+    if (pass.length > 128) return showError('reg-error', 'パスワードは128文字以内でご設定ください。');
     if (pass !== pass2)   return showError('reg-error', 'パスワード（確認）が一致しません。ご確認ください。');
     if (!privacy)         return showError('reg-error', '利用規約およびプライバシーポリシーへの同意が必要です。');
+    var registerBtn = document.getElementById('registerBtn');
+    if (_registering || (registerBtn && registerBtn.disabled)) return;
     setLoading('registerBtn', true);
     _registering = true;
     auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
@@ -2336,13 +2590,19 @@
     hideMsg('reset-error');
     hideMsg('reset-success');
     var email = document.getElementById('reset-email').value.trim();
-    if (!email) return showError('reset-error', 'メールアドレスを入力してください。');
+    if (!email) return showError('reset-error', 'メールアドレスをご入力ください。');
+    if (!isValidEmail(email)) return showError('reset-error', 'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。');
+    var resetBtn = document.getElementById('resetSendBtn');
+    if (resetBtn && resetBtn.disabled) return;
     setLoading('resetSendBtn', true);
-    auth.sendPasswordResetEmail(email).then(function () {
+    function done() {
       document.getElementById('resetFormArea').style.display = 'none';
-      showSuccess('reset-success', email + ' にパスワード再設定メールを送信しました。');
-    }).catch(function (err) {
-      showError('reset-error', authError(err.code));
+      showSuccess('reset-success', 'ご登録のメールアドレスである場合、パスワード再設定メールを送信いたします。メール内のリンクよりお手続きください。届かない場合は、迷惑メールフォルダもご確認ください。');
+    }
+    auth.sendPasswordResetEmail(email).then(done).catch(function (err) {
+      // 登録有無を外部から判別できないよう、未登録の場合も同じ案内にする。
+      if (err && err.code === 'auth/user-not-found') { done(); return; }
+      showError('reset-error', authError(err && err.code));
     }).finally(function () { setLoading('resetSendBtn', false); });
   }
 
@@ -2385,6 +2645,12 @@
       var prevUid = _currentUid;
       _currentUid = null;
       state.user = null;
+      state.remoteOrders = [];
+      state.ordersLoadedUid = null;
+      state.ordersError = false;
+      state.b2bStatus = '';
+      state.b2bPending = false;
+      state.b2bEligible = false;
       if (prevUid) clearAccountLocalData(prevUid);
       showLogin();
     }

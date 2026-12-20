@@ -4,6 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | 商品一覧</title>
+  <meta name="description" content="HINOKA公式オンラインストアの商品一覧。ビジネス向け商品、日用品、ペット用品、特集商品をカテゴリー別にご覧いただけます。価格は税込表示です。">
+  <link rel="canonical" href="https://store.hinokaglobal.com/product-list.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | 商品一覧">
+  <meta property="og:description" content="HINOKA公式オンラインストアの商品一覧。ビジネス向け商品、日用品、ペット用品、特集商品をカテゴリー別にご覧いただけます。価格は税込表示です。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/product-list.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | 商品一覧">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアの商品一覧。ビジネス向け商品、日用品、ペット用品、特集商品をカテゴリー別にご覧いただけます。価格は税込表示です。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -118,7 +133,7 @@
     }
 
     .sort-bar {
-      display: flex; align-items: center; gap: 10px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
       margin-bottom: 24px;
       font-family: 'Noto Sans JP', sans-serif;
     }
@@ -183,6 +198,7 @@
     }
     .sort-menu.open { display: block; }
     .sort-option {
+      width: 100%; text-align: left; background: none; font-family: inherit;
       display: flex; align-items: center; gap: 8px;
       padding: 10px 16px;
       font-family: 'Noto Sans JP', sans-serif;
@@ -265,7 +281,7 @@
     <nav class="breadcrumb" id="breadcrumbNav">
       <a href="store.html">HOME</a>
       <span class="bc-sep" id="breadHomeSep2">/</span>
-      <a href="#" id="breadcrumbParent" style="display:none;"></a>
+      <a href="product-list.html" id="breadcrumbParent" style="display:none;"></a>
       <span class="bc-sep" id="breadcrumbSep" style="display:none;">/</span>
       <span class="bc-current" id="breadcrumbCat">商品一覧</span>
     </nav>
@@ -276,16 +292,16 @@
     <div class="sort-bar" id="sortBar">
       <span class="sort-bar-label">並び替え</span>
       <div class="sort-dropdown" id="sortDropdown">
-        <div class="sort-trigger" id="sortTrigger">
+        <button type="button" class="sort-trigger" id="sortTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="並び替え方法を選択">
           <span id="sortLabel">おすすめ順</span>
-          <span class="sort-caret"></span>
-        </div>
-        <div class="sort-menu" id="sortMenu">
-          <div class="sort-option active" data-sort="recommend"><span class="sort-check"></span>おすすめ順</div>
-          <div class="sort-option" data-sort="default"><span class="sort-check"></span>新着順</div>
-          <div class="sort-option" data-sort="price-asc"><span class="sort-check"></span>価格：低い順</div>
-          <div class="sort-option" data-sort="price-desc"><span class="sort-check"></span>価格：高い順</div>
-          <div class="sort-option" data-sort="name"><span class="sort-check"></span>商品名順</div>
+          <span class="sort-caret" aria-hidden="true"></span>
+        </button>
+        <div class="sort-menu" id="sortMenu" role="listbox" aria-label="並び替え">
+          <button type="button" role="option" aria-selected="true" class="sort-option active" data-sort="recommend"><span class="sort-check" aria-hidden="true"></span>おすすめ順</button>
+          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="default"><span class="sort-check" aria-hidden="true"></span>新着順</button>
+          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="price-asc"><span class="sort-check" aria-hidden="true"></span>価格：低い順</button>
+          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="price-desc"><span class="sort-check" aria-hidden="true"></span>価格：高い順</button>
+          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="name"><span class="sort-check" aria-hidden="true"></span>商品名順</button>
         </div>
       </div>
       <label class="soldout-toggle">
@@ -294,9 +310,9 @@
         <span class="soldout-toggle-count" id="soldOutCount"></span>
       </label>
     </div>
-    <div class="products-grid" id="productsGrid"></div>
+    <div class="products-grid" id="productsGrid" aria-live="polite"><p style="grid-column:1/-1;text-align:center;padding:48px 16px;font-size:13px;color:var(--gray-dark);">商品を読み込んでおります…</p></div>
     <div class="load-more-wrap">
-      <button class="load-more-btn" id="loadMoreBtn">さらに読み込む</button>
+      <button type="button" class="load-more-btn hidden" id="loadMoreBtn">さらに読み込む</button>
     </div>
   </section>
 
@@ -304,8 +320,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -331,6 +349,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -352,6 +371,7 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script>
   (function () {
+    const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const ALL_PRODUCTS = window.HINOKA_PRODUCTS || [];
     const CAT_NAMES    = window.HINOKA_CAT_NAMES || {};
     const PARENT_MAP   = window.HINOKA_PARENT_MAP || {};
@@ -364,7 +384,7 @@
     };
 
     function stockBadge(stock) {
-      if (stock === 0)      return `<span class="stock-badge stock-none">在庫なし</span>`;
+      if (!(stock > 0))     return `<span class="stock-badge stock-none">在庫なし</span>`;
       if (stock <= 5)       return `<span class="stock-badge stock-critical">在庫わずか</span>`;
       if (stock <= 10)      return `<span class="stock-badge stock-low">在庫少</span>`;
       return `<span class="stock-badge stock-ok">在庫あり</span>`;
@@ -407,27 +427,27 @@
     const subcats = SUBCAT_DEFS[cat];
     if (subcats && subcats.length) {
       const allBtn = document.createElement('button');
-      allBtn.className = 'subcat-tab active';
+      allBtn.type = 'button'; allBtn.setAttribute('aria-pressed', 'true'); allBtn.className = 'subcat-tab active';
       allBtn.textContent = 'すべて';
       allBtn.addEventListener('click', () => { currentSubcat = ''; displayCount = BATCH; updateTabs(allBtn); renderProducts(); });
       subcatContainer.appendChild(allBtn);
       subcats.forEach(sc => {
         const btn = document.createElement('button');
-        btn.className = 'subcat-tab';
+        btn.type = 'button'; btn.setAttribute('aria-pressed', 'false'); btn.className = 'subcat-tab';
         btn.textContent = CAT_NAMES[sc] || sc;
         btn.addEventListener('click', () => { currentSubcat = sc; displayCount = BATCH; updateTabs(btn); renderProducts(); });
         subcatContainer.appendChild(btn);
       });
     }
     function updateTabs(active) {
-      subcatContainer.querySelectorAll('.subcat-tab').forEach(b => b.classList.remove('active'));
-      active.classList.add('active');
+      subcatContainer.querySelectorAll('.subcat-tab').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+      active.classList.add('active'); active.setAttribute('aria-pressed', 'true');
     }
 
     function getFilteredProducts() {
       let list = ALL_PRODUCTS;
       if (query) {
-        list = list.filter(p => p.name.includes(query));
+        list = list.filter(p => String(p.name || '').includes(query));
       } else if (currentSubcat) {
         const children = PARENT_MAP[currentSubcat] || [];
         list = list.filter(p => p.category === currentSubcat || children.includes(p.category));
@@ -462,7 +482,7 @@
     const grid        = document.getElementById('productsGrid');
     const loadMoreBtn = document.getElementById('loadMoreBtn');
 
-    function getWishlist() { return JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); }
+    function getWishlist() { try { const v = JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     function saveWishlist(list) { localStorage.setItem('hinoka_wishlist', JSON.stringify(list)); window.dispatchEvent(new Event('wishlistUpdated')); }
 
     function renderProducts() {
@@ -474,8 +494,9 @@
       if (products.length === 0) {
         grid.innerHTML = `<div class="featured-coming">
           <h2>${cat === 'featured' ? '特集コレクション' : '商品が見つかりません'}</h2>
-          <p>${cat === 'featured' ? 'スタッフ厳選の特集コレクションは現在準備中です。' : (hiddenSoldOutCount ? '在庫のある商品はありません。「在庫なしも表示」をONにすると在庫なし商品も表示されます。' : '条件に一致する商品はありません。')}</p>
-          ${cat === 'featured' ? '<p style="margin-top:8px;font-size:12px;color:#bbb;">近日公開 — お楽しみに。</p>' : ''}
+          <p>${cat === 'featured' ? '特集コレクションは現在準備中です。' : (hiddenSoldOutCount ? '在庫のある商品はございません。「在庫なしも表示」を選択いただくと、在庫なしの商品も表示されます。' : '条件に一致する商品はありません。')}</p>
+          ${cat === 'featured' ? '<p style="margin-top:8px;font-size:12px;color:#888;">公開まで今しばらくお待ちください。</p>' : ''}
+          <p style="margin-top:24px;"><a href="store.html" style="display:inline-block;padding:12px 32px;border:1px solid var(--brand-dark);color:var(--brand-ink);font-size:11px;letter-spacing:0.15em;">トップページへ戻る</a></p>
         </div>`;
         loadMoreBtn.classList.add('hidden');
         return;
@@ -492,17 +513,18 @@
         card.className = 'product-card';
         card.innerHTML = `
           <div class="product-image-wrapper">
-            <img class="main-img" src="${img1}" alt="${p.name}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
-            <img class="sub-img"  src="${img2}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
-            ${p.stock === 0 ? '<div class="soldout-overlay"><span>入荷準備中</span></div>' : ''}
-            <button class="product-wish ${isWished ? 'active' : ''}" data-id="${p.id}" aria-label="ウィッシュリスト">
+            <img class="main-img" src="${escHtml(img1)}" alt="${escHtml(p.name)}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+            <img class="sub-img"  src="${escHtml(img2)}" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+            ${!(p.stock > 0) && !p.madeToOrder ? '<div class="soldout-overlay"><span>在庫なし</span></div>' : ''}
+            ${p.madeToOrder ? '<div class="soldout-overlay"><span>受注生産</span></div>' : ''}
+            <button type="button" class="product-wish ${isWished ? 'active' : ''}" data-id="${escHtml(p.id)}" aria-label="${escHtml(p.name)}をウィッシュリスト${isWished ? 'から削除' : 'に追加'}" aria-pressed="${isWished}">
               <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </button>
           </div>
-          <p class="product-name">${p.name}</p>
-          <p class="product-price">${p.price > 0 ? '¥' + p.price.toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
-          ${p.stock !== undefined ? stockBadge(p.stock) : ''}
-          ${p.moq && p.moq > 1 ? `<span class="moq-badge">最低注文: ${p.moq}点</span>` : ''}
+          <p class="product-name"><a href="product-detail.html?id=${encodeURIComponent(p.id)}" style="color:inherit;">${escHtml(p.name)}</a></p>
+          <p class="product-price">${p.price > 0 ? '¥' + Number(p.price).toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
+          ${p.madeToOrder ? '<span class="stock-badge stock-low">受注生産</span>' : (p.stock !== undefined ? stockBadge(p.stock) : '')}
+          ${p.moq && p.moq > 1 ? `<span class="moq-badge">最低注文数量：${Number(p.moq)}点</span>` : ''}
         `;
 
         card.querySelector('.product-wish').addEventListener('click', e => {
@@ -512,10 +534,13 @@
           const idx  = list.indexOf(p.id);
           if (idx === -1) list.push(p.id); else list.splice(idx, 1);
           saveWishlist(list);
-          btn.classList.toggle('active');
+          const nowWished = list.includes(p.id);
+          btn.classList.toggle('active', nowWished);
+          btn.setAttribute('aria-pressed', String(nowWished));
+          btn.setAttribute('aria-label', p.name + 'をウィッシュリスト' + (nowWished ? 'から削除' : 'に追加'));
         });
 
-        card.addEventListener('click', () => { location.href = `product-detail.html?id=${p.id}`; });
+        card.addEventListener('click', () => { location.href = 'product-detail.html?id=' + encodeURIComponent(p.id); });
         grid.appendChild(card);
       });
 
@@ -530,18 +555,20 @@
       e.stopPropagation();
       sortMenu.classList.toggle('open');
       sortTrigger.classList.toggle('open');
+      sortTrigger.setAttribute('aria-expanded', String(sortMenu.classList.contains('open')));
     });
 
     document.addEventListener('click', () => {
       sortMenu.classList.remove('open');
       sortTrigger.classList.remove('open');
+      sortTrigger.setAttribute('aria-expanded', 'false');
     });
 
     document.querySelectorAll('.sort-option').forEach(opt => {
       opt.addEventListener('click', e => {
         e.stopPropagation();
-        document.querySelectorAll('.sort-option').forEach(o => o.classList.remove('active'));
-        opt.classList.add('active');
+        document.querySelectorAll('.sort-option').forEach(o => { o.classList.remove('active'); o.setAttribute('aria-selected', 'false'); });
+        opt.classList.add('active'); opt.setAttribute('aria-selected', 'true');
         sortLabel.textContent = opt.textContent.trim();
         currentSort = opt.dataset.sort;
         displayCount = BATCH;

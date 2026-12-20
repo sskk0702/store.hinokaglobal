@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | お支払いキャンセル</title>
+  <meta name="description" content="HINOKA公式オンラインストアのお支払いキャンセルページです。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/checkout-cancel.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | お支払いキャンセル">
+  <meta property="og:description" content="HINOKA公式オンラインストアのお支払いキャンセルページです。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/checkout-cancel.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | お支払いキャンセル">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのお支払いキャンセルページです。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -31,7 +47,7 @@
       line-height: 2; margin-bottom: 40px;
     }
     .btn-primary {
-      display: inline-block; padding: 16px 48px;
+      display: inline-block; padding: 16px 48px; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
       background: var(--black); color: var(--white);
       font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
       transition: background var(--transition); margin-bottom: 14px;
@@ -49,23 +65,26 @@
 <body>
 
   <div class="cancel-page">
-    <span class="cancel-icon">↩️</span>
+    <span class="cancel-icon" aria-hidden="true">↩</span>
     <h1 class="cancel-title">お支払いがキャンセルされました</h1>
     <p class="cancel-sub">
-      お支払い手続きが完了しませんでした。<br>
-      カートの商品は保持されています。<br>
+      お支払い手続きは完了しておりません。<br>
+      ショッピングバッグの商品は保持されております。<br>
       再度お試しいただくか、他のお支払い方法をお選びください。
     </p>
-    <a class="btn-primary" href="checkout.html">チェックアウトに戻る</a>
-    <a class="btn-secondary" href="cart.html">カートを確認する</a>
+    <a class="btn-primary" href="checkout.html">お会計手続きに戻る</a>
+    <a class="btn-secondary" href="cart.html">ショッピングバッグを確認する</a>
+    <a class="btn-secondary" href="store.html" style="margin-top:12px;">トップページへ戻る</a>
   </div>
 
   <footer class="store-footer">
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -91,6 +110,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>

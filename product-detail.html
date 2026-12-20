@@ -4,6 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | 商品詳細</title>
+  <meta name="description" content="HINOKA公式オンラインストアの商品詳細ページです。商品の仕様、価格（税込）、在庫状況等をご確認いただけます。">
+  <meta property="og:type" content="product">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | 商品詳細">
+  <meta property="og:description" content="HINOKA公式オンラインストアの商品詳細ページです。商品の仕様、価格（税込）、在庫状況等をご確認いただけます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/product-detail.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | 商品詳細">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアの商品詳細ページです。商品の仕様、価格（税込）、在庫状況等をご確認いただけます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -281,7 +295,10 @@
       padding: 0; margin-left: 8px;
     }
 
+    .accordion-header { width: 100%; background: none; border: none; font-family: inherit; text-align: left; color: inherit; }
     @media (max-width: 768px) {
+      .reviews-section { padding: 32px 16px 48px !important; }
+      .spec-table th { white-space: normal; }
       .breadcrumb { padding: 10px 14px 8px; font-size: 11px; border-bottom: none; }
       .product-layout { grid-template-columns: 1fr; }
       .product-gallery {
@@ -325,9 +342,9 @@
   <nav class="breadcrumb" id="breadcrumb">
     <a href="store.html">HOME</a>
     <span class="bc-sep" id="breadHomeSep">/</span>
-    <a href="#" id="breadParentLink" style="display:none;"></a>
+    <a href="product-list.html" id="breadParentLink" style="display:none;"></a>
     <span class="bc-sep" id="breadParentSep" style="display:none;">/</span>
-    <a href="#" id="breadCatLink">カテゴリー</a>
+    <a href="product-list.html" id="breadCatLink">カテゴリー</a>
     <span class="bc-sep">/</span>
     <span class="bc-current" id="breadName">商品名</span>
   </nav>
@@ -336,23 +353,23 @@
     <!-- 左：ギャラリー -->
     <div class="product-gallery">
       <div class="gallery-main" id="galleryMain">
-        <button class="gallery-arrow prev" id="galleryPrev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 2 4 7 9 12"/></svg></button>
-        <button class="gallery-arrow next" id="galleryNext"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 2 10 7 5 12"/></svg></button>
+        <button type="button" class="gallery-arrow prev" id="galleryPrev" aria-label="前の商品画像を表示"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 2 4 7 9 12"/></svg></button>
+        <button type="button" class="gallery-arrow next" id="galleryNext" aria-label="次の商品画像を表示"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 2 10 7 5 12"/></svg></button>
       </div>
       <div class="gallery-thumbs" id="galleryThumbs"></div>
     </div>
 
     <!-- 右：商品情報 -->
     <div class="product-info">
-      <h1 class="product-name" id="productName"></h1>
-      <p class="product-price" id="productPrice"></p>
+      <h1 class="product-name" id="productName">商品情報を読み込んでおります…</h1>
+      <p class="product-price" id="productPrice" aria-live="polite">—</p>
 
       <div class="product-info-top">
         <!-- ★ カテゴリーをリンクに変更 -->
-        <button class="wish-btn" id="wishBtn" aria-label="ウィッシュリスト">
+        <button type="button" class="wish-btn" id="wishBtn" aria-label="ウィッシュリストに追加" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
         </button>
-        <button class="share-btn" id="shareBtn" aria-label="URLをコピー" title="URLをコピー" style="background:none;border:none;cursor:pointer;padding:4px;margin-left:6px;">
+        <button type="button" class="share-btn" id="shareBtn" aria-label="URLをコピー" title="URLをコピー" style="background:none;border:none;cursor:pointer;padding:4px;margin-left:6px;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
             <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
@@ -372,29 +389,30 @@
       <div class="size-options" id="sizeOptions"></div>
 
       <div style="margin-bottom:20px;">
-        <p class="option-label">数量</p>
+        <p class="option-label"><label for="qtyInput">数量</label></p>
         <div style="display:flex;align-items:center;gap:0;width:120px;">
-          <button type="button" id="qtyDecBtn" style="width:36px;height:36px;border:1px solid #ccc;background:#f9f6f1;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">−</button>
-          <input type="number" id="qtyInput" value="1" min="1" style="width:48px;height:36px;text-align:center;border:1px solid #ccc;border-left:none;border-right:none;font-size:14px;outline:none;">
-          <button type="button" id="qtyIncBtn" style="width:36px;height:36px;border:1px solid #ccc;background:#f9f6f1;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">+</button>
+          <button type="button" id="qtyDecBtn" aria-label="数量を減らす" style="width:36px;height:36px;border:1px solid #ccc;background:#f9f6f1;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">−</button>
+          <input type="number" id="qtyInput" value="1" min="1" step="1" inputmode="numeric" aria-describedby="qtyMsg" style="width:48px;height:36px;text-align:center;border:1px solid #ccc;border-left:none;border-right:none;font-size:14px;outline:none;">
+          <button type="button" id="qtyIncBtn" aria-label="数量を増やす" style="width:36px;height:36px;border:1px solid #ccc;background:#f9f6f1;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">+</button>
         </div>
       </div>
 
-      <button class="add-to-cart-btn" id="addToCartBtn">カートに入れる</button>
+      <p id="qtyMsg" role="alert" style="display:none;color:#9c2b1b;font-size:12px;line-height:1.8;margin:-8px 0 12px;"></p>
+      <button type="button" class="add-to-cart-btn" id="addToCartBtn" disabled>読み込み中…</button>
 
       <p class="product-desc" id="productDesc"></p>
 
       <div class="info-accordion">
         <div class="accordion-item">
-          <div class="accordion-header">
-            <span>商品詳細</span><span class="accordion-icon">+</span>
-          </div>
+          <button type="button" class="accordion-header" aria-expanded="false">
+            <span>商品詳細</span><span class="accordion-icon" aria-hidden="true">+</span>
+          </button>
           <div class="accordion-body" id="accordionDetail"></div>
         </div>
         <div class="accordion-item">
-          <div class="accordion-header">
-            <span>配送について</span><span class="accordion-icon">+</span>
-          </div>
+          <button type="button" class="accordion-header" aria-expanded="false">
+            <span>配送について</span><span class="accordion-icon" aria-hidden="true">+</span>
+          </button>
           <div class="accordion-body">
             <table class="spec-table"><tbody>
               <tr><th>通常送料</th><td><strong>550円（税込）</strong></td></tr>
@@ -407,9 +425,9 @@
           </div>
         </div>
         <div class="accordion-item">
-          <div class="accordion-header">
-            <span>返品について</span><span class="accordion-icon">+</span>
-          </div>
+          <button type="button" class="accordion-header" aria-expanded="false">
+            <span>返品について</span><span class="accordion-icon" aria-hidden="true">+</span>
+          </button>
           <div class="accordion-body">
             <table class="spec-table"><tbody>
               <tr><th>申込期限</th><td>お受け取りから7日以内にご連絡ください</td></tr>
@@ -448,20 +466,20 @@
       <div id="reviewFormInner">
         <div style="margin-bottom:14px;">
           <p style="font-size:11px;letter-spacing:0.1em;margin-bottom:8px;">評価</p>
-          <div id="starSelect" style="display:flex;gap:6px;font-size:28px;cursor:pointer;">
-            <span class="star-sel" data-v="1" style="color:#ddd;transition:color 0.15s;">★</span>
-            <span class="star-sel" data-v="2" style="color:#ddd;transition:color 0.15s;">★</span>
-            <span class="star-sel" data-v="3" style="color:#ddd;transition:color 0.15s;">★</span>
-            <span class="star-sel" data-v="4" style="color:#ddd;transition:color 0.15s;">★</span>
-            <span class="star-sel" data-v="5" style="color:#ddd;transition:color 0.15s;">★</span>
+          <div id="starSelect" role="radiogroup" aria-label="評価（5段階）" style="display:flex;gap:6px;font-size:28px;cursor:pointer;">
+            <span class="star-sel" data-v="1" role="radio" tabindex="0" aria-checked="false" aria-label="1点" style="color:#ddd;transition:color 0.15s;">★</span>
+            <span class="star-sel" data-v="2" role="radio" tabindex="0" aria-checked="false" aria-label="2点" style="color:#ddd;transition:color 0.15s;">★</span>
+            <span class="star-sel" data-v="3" role="radio" tabindex="0" aria-checked="false" aria-label="3点" style="color:#ddd;transition:color 0.15s;">★</span>
+            <span class="star-sel" data-v="4" role="radio" tabindex="0" aria-checked="false" aria-label="4点" style="color:#ddd;transition:color 0.15s;">★</span>
+            <span class="star-sel" data-v="5" role="radio" tabindex="0" aria-checked="false" aria-label="5点" style="color:#ddd;transition:color 0.15s;">★</span>
           </div>
         </div>
         <div style="margin-bottom:14px;">
-          <p style="font-size:11px;letter-spacing:0.1em;margin-bottom:8px;">コメント</p>
+          <p style="font-size:11px;letter-spacing:0.1em;margin-bottom:8px;"><label for="reviewText">コメント</label></p>
           <textarea id="reviewText" rows="3" placeholder="ご使用感やおすすめポイントをお聞かせください（任意）" style="width:100%;border:1px solid #ddd;padding:10px 12px;font-size:12px;font-family:inherit;outline:none;resize:vertical;line-height:1.8;background:rgba(255,255,255,0.8);"></textarea>
         </div>
-        <button id="reviewSubmitBtn" style="padding:11px 28px;background:#2a1c0e;color:#e8d5a8;font-size:11px;letter-spacing:0.18em;border:none;cursor:pointer;font-family:inherit;transition:opacity 0.2s;">投稿する</button>
-        <span id="reviewSubmitMsg" style="margin-left:14px;font-size:11px;color:#2e7d32;display:none;">✓ レビューを投稿しました</span>
+        <button type="button" id="reviewSubmitBtn" style="padding:11px 28px;background:#2a1c0e;color:#e8d5a8;font-size:11px;letter-spacing:0.18em;border:none;cursor:pointer;font-family:inherit;transition:opacity 0.2s;">投稿する</button>
+        <span id="reviewSubmitMsg" role="status" style="margin-left:14px;font-size:11px;color:#2e7d32;display:none;">レビューを投稿いたしました。</span>
       </div>
     </div>
   </section>
@@ -471,7 +489,7 @@
   <aside class="cart-sidebar" id="cartSidebar">
     <div class="cart-sidebar-header">
       <span>ショッピングバッグ</span>
-      <button class="cart-sidebar-close" id="cartSidebarClose">&times;</button>
+      <button type="button" class="cart-sidebar-close" id="cartSidebarClose" aria-label="ショッピングバッグを閉じる">&times;</button>
     </div>
     <div class="cart-sidebar-items" id="cartSidebarItems"></div>
     <div class="cart-sidebar-footer">
@@ -479,8 +497,8 @@
         <span>小計（税込）</span>
         <span id="cartSidebarSubtotal">¥0</span>
       </div>
-      <a href="checkout.html" class="cart-sidebar-checkout">チェックアウトへ進む</a>
-      <button class="cart-sidebar-continue" id="cartSidebarContinue">ショッピングを続ける</button>
+      <a href="checkout.html" class="cart-sidebar-checkout" id="cartSidebarCheckout">お会計へ進む</a>
+      <button type="button" class="cart-sidebar-continue" id="cartSidebarContinue">ショッピングを続ける</button>
     </div>
   </aside>
 
@@ -488,8 +506,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -515,6 +535,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -536,6 +557,8 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script>
   (function () {
+    const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function readCartSafe() { try { const v = JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     function _ck() { return 'hinoka_cart'; } // 統一カート（個人／法人共通）
     // 【非推奨・旧データ】Legacy fallback products (001〜018)
     // 価格の正（マスター）は js/products.js（window.HINOKA_PRODUCTS）であり、
@@ -632,15 +655,26 @@
       const l = PRODUCTS_LEGACY[id];
       product = { id, ...l, images: l.images || [], colors: l.colors || ['#000'], sizes: l.sizes || ['FREE'], stock: null, moq: 1 };
     }
-    if (!product) { document.location.href = 'store.html'; return; }
+    if (!product) {
+      document.title = 'HINOKA | 商品が見つかりませんでした';
+      var layout = document.querySelector('.product-layout');
+      if (layout) layout.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:80px 24px;"><h1 style="font-size:20px;font-weight:500;letter-spacing:0.08em;margin-bottom:16px;">商品が見つかりませんでした</h1><p style="font-size:13px;line-height:2;color:#666;margin-bottom:28px;">お探しの商品は、販売を終了しているか、URLが変更されている可能性がございます。</p><a href="store.html" style="display:inline-block;padding:14px 40px;background:#111;color:#fff;font-size:11px;letter-spacing:0.15em;">トップページへ戻る</a></div>';
+      var rv = document.getElementById('reviewsSection'); if (rv) rv.style.display = 'none';
+      var bn = document.getElementById('breadName'); if (bn) bn.textContent = '商品が見つかりませんでした';
+      return;
+    }
+    if (!Array.isArray(product.images) || product.images.length === 0) product.images = ['assets/images/placeholder.jpg'];
+    if (!Array.isArray(product.sizes)) product.sizes = [];
 
     // ── ページ情報セット ──
     let currentPrice = product.price;
     function updatePriceDisplay(p) {
       currentPrice = p;
-      document.getElementById('productPrice').textContent = `¥${p.toLocaleString()}（税込）`;
+      document.getElementById('productPrice').textContent = p > 0 ? `¥${Number(p).toLocaleString()}（税込）` : '価格はお問い合わせください';
     }
     document.getElementById('productName').textContent  = product.name;
+    const addBtnInit = document.getElementById('addToCartBtn');
+    addBtnInit.disabled = false; addBtnInit.textContent = 'カートに入れる';
     updatePriceDisplay(product.price);
     document.getElementById('productDesc').textContent  = product.desc || '';
     document.getElementById('breadName').textContent    = product.name;
@@ -680,21 +714,23 @@
     if (product.stock !== undefined && product.stock !== null) {
       const s = product.stock;
       let cls, label;
-      if (s === 0)    { cls = 'stock-none';     label = '在庫なし'; }
+      if (product.madeToOrder) { cls = 'stock-low'; label = '受注生産'; }
+      else if (!(s > 0)) { cls = 'stock-none'; label = '在庫なし'; }
       else if (s <= 5) { cls = 'stock-critical'; label = `在庫わずか（残${s}点）`; }
       else if (s <= 10){ cls = 'stock-low';      label = `在庫少（残${s}点）`; }
       else             { cls = 'stock-ok';       label = '在庫あり'; }
       document.getElementById('stockInfo').innerHTML = `<span class="stock-info ${cls}">${label}</span>`;
-      if (s === 0) {
+      if (!(s > 0) && !product.madeToOrder) {
         const btn = document.getElementById('addToCartBtn');
         btn.disabled = true;
-        btn.textContent = 'SOLD OUT';
+        btn.setAttribute('aria-disabled', 'true');
+        btn.textContent = '在庫なし';
       }
     }
     if (product.moqNote) {
-      document.getElementById('moqInfo').innerHTML = `<p class="moq-note">${product.moqNote}</p>`;
+      document.getElementById('moqInfo').innerHTML = `<p class="moq-note">${escHtml(product.moqNote)}</p>`;
     } else if (product.moq && product.moq > 1) {
-      document.getElementById('moqInfo').innerHTML = `<p class="moq-note">最低注文数量（MOQ）：${product.moq}点</p>`;
+      document.getElementById('moqInfo').innerHTML = `<p class="moq-note">最低注文数量：${Number(product.moq)}点</p>`;
     }
 
     // Accordion detail content — 構造化テーブル優先、なければ旧文字列形式
@@ -703,14 +739,14 @@
       let html = '';
       if (product.specsList && product.specsList.length) {
         html += '<table class="spec-table"><tbody>' +
-          product.specsList.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('') +
+          product.specsList.map(([k, v]) => `<tr><th>${escHtml(k)}</th><td>${escHtml(v)}</td></tr>`).join('') +
           '</tbody></table>';
       }
       if (product.sizeChart) {
         html += '<p class="size-chart-title">サイズ表</p><div class="size-chart-wrap"><table class="size-chart"><thead><tr>' +
-          product.sizeChart.headers.map(h => `<th>${h}</th>`).join('') +
+          product.sizeChart.headers.map(h => `<th>${escHtml(h)}</th>`).join('') +
           '</tr></thead><tbody>' +
-          product.sizeChart.rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('') +
+          product.sizeChart.rows.map(r => '<tr>' + r.map(c => `<td>${escHtml(c)}</td>`).join('') + '</tr>').join('') +
           '</tbody></table></div>';
       }
       if (!html && product.specs) {
@@ -718,8 +754,8 @@
         const pairs = product.specs.split(' / ').map(s => s.trim()).filter(Boolean);
         const rows = pairs.map(p => {
           const ci = p.indexOf('：');
-          if (ci > 0) return `<tr><th>${p.slice(0, ci)}</th><td>${p.slice(ci + 1)}</td></tr>`;
-          return `<tr><th colspan="2">${p}</th></tr>`;
+          if (ci > 0) return `<tr><th>${escHtml(p.slice(0, ci))}</th><td>${escHtml(p.slice(ci + 1))}</td></tr>`;
+          return `<tr><th colspan="2">${escHtml(p)}</th></tr>`;
         }).join('');
         html = `<table class="spec-table"><tbody>${rows}</tbody></table>`;
       }
@@ -754,14 +790,17 @@
       const img = document.createElement('img');
       img.src = src; img.alt = product.name;
       img.className = i === 0 ? 'active' : '';
-      img.onerror = () => { img.src = 'assets/images/placeholder.jpg'; };
+      img.onerror = () => { img.onerror = null; img.src = 'assets/images/placeholder.jpg'; };
       galleryMain.insertBefore(img, document.getElementById('galleryPrev'));
 
       const thumb = document.createElement('img');
-      thumb.src = src; thumb.alt = `サムネイル ${i+1}`;
+      thumb.src = src; thumb.alt = product.name + '（' + (i + 1) + '枚目）';
       thumb.className = i === 0 ? 'active' : '';
-      thumb.onerror = () => { thumb.src = 'assets/images/placeholder.jpg'; };
+      thumb.tabIndex = 0; thumb.setAttribute('role', 'button');
+      thumb.setAttribute('aria-label', product.name + 'の画像' + (i + 1) + 'を表示');
+      thumb.onerror = () => { thumb.onerror = null; thumb.src = 'assets/images/placeholder.jpg'; };
       thumb.addEventListener('click', () => goTo(i));
+      thumb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(i); } });
       galleryThumbs.appendChild(thumb);
     });
 
@@ -813,6 +852,8 @@
     if (product.madeToOrder) {
       document.getElementById('productPrice').innerHTML = '<span style="background:#1a3a6b;color:#fff;padding:4px 14px;border-radius:20px;font-size:12px;letter-spacing:.1em;">受注品</span><span style="font-size:11px;color:#888;margin-left:10px;">価格はお問い合わせください</span>';
       const btn = document.getElementById('addToCartBtn');
+      btn.disabled = false;
+      btn.removeAttribute('aria-disabled');
       btn.textContent = 'お問い合わせ';
       btn.addEventListener('click', e => { e.stopImmediatePropagation(); location.href = 'account.html#service'; }, { once: true });
     }
@@ -821,11 +862,15 @@
     let selectedColor = product.colorOptions ? product.colorOptions[0].hex : (product.colors ? product.colors[0] : '');
     let selectedColorName = product.colorOptions ? product.colorOptions[0].name : '';
     const colorContainer = document.getElementById('colorOptions');
+    colorContainer.setAttribute('role', 'radiogroup'); colorContainer.setAttribute('aria-label', 'カラー');
 
     if (product.colorOptions && product.colorOptions.length > 0) {
       product.colorOptions.forEach((co, idx) => {
         const wrap = document.createElement('div');
         wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin-right:12px;cursor:pointer;';
+        wrap.tabIndex = 0; wrap.setAttribute('role', 'radio');
+        wrap.setAttribute('aria-checked', String(idx === 0));
+        wrap.setAttribute('aria-label', 'カラー：' + co.name);
         const dot = document.createElement('div');
         dot.className = 'color-dot' + (idx === 0 ? ' selected' : '');
         dot.style.background = co.hex;
@@ -834,15 +879,19 @@
         label.textContent = co.name;
         label.style.cssText = 'font-size:10px;color:#666;letter-spacing:.05em;';
         wrap.appendChild(dot); wrap.appendChild(label);
-        wrap.addEventListener('click', () => {
+        const selectColor = () => {
           selectedColor = co.hex; selectedColorName = co.name;
           colorContainer.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+          colorContainer.querySelectorAll('[role="radio"]').forEach(r => r.setAttribute('aria-checked', 'false'));
+          wrap.setAttribute('aria-checked', 'true');
           dot.classList.add('selected');
           // 該当カラーの画像位置へジャンプ（共有ギャラリー内）
           if (typeof co.imgIndex === 'number' && co.imgIndex < product.images.length) {
             goTo(co.imgIndex);
           }
-        });
+        };
+        wrap.addEventListener('click', selectColor);
+        wrap.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectColor(); } });
         colorContainer.appendChild(wrap);
       });
     } else {
@@ -851,11 +900,16 @@
         dot.className = 'color-dot' + (c === selectedColor ? ' selected' : '');
         dot.style.background = c;
         if (c === '#fff') dot.style.border = '1px solid #ccc';
-        dot.addEventListener('click', () => {
+        dot.tabIndex = 0; dot.setAttribute('role', 'radio');
+        dot.setAttribute('aria-checked', String(c === selectedColor));
+        dot.setAttribute('aria-label', 'カラー：' + c);
+        const selectDot = () => {
           selectedColor = c;
-          colorContainer.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
-          dot.classList.add('selected');
-        });
+          colorContainer.querySelectorAll('.color-dot').forEach(d => { d.classList.remove('selected'); d.setAttribute('aria-checked', 'false'); });
+          dot.classList.add('selected'); dot.setAttribute('aria-checked', 'true');
+        };
+        dot.addEventListener('click', selectDot);
+        dot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDot(); } });
         colorContainer.appendChild(dot);
       });
     }
@@ -863,13 +917,16 @@
     // ── サイズ ──
     let selectedSize = '';
     const sizeContainer = document.getElementById('sizeOptions');
+    sizeContainer.setAttribute('role', 'group'); sizeContainer.setAttribute('aria-label', 'サイズ');
     product.sizes.forEach(s => {
       const btn = document.createElement('button');
+      btn.type = 'button'; btn.setAttribute('aria-pressed', 'false');
       btn.className = 'size-btn'; btn.textContent = s;
       btn.addEventListener('click', () => {
         selectedSize = s;
-        sizeContainer.querySelectorAll('.size-btn').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
+        sizeContainer.querySelectorAll('.size-btn').forEach(b => { b.classList.remove('selected'); b.setAttribute('aria-pressed', 'false'); });
+        btn.classList.add('selected'); btn.setAttribute('aria-pressed', 'true');
+        const qm = document.getElementById('qtyMsg'); if (qm) qm.style.display = 'none';
         if (product.priceBySize && product.priceBySize[s] !== undefined) {
           updatePriceDisplay(product.priceBySize[s]);
         }
@@ -877,33 +934,39 @@
       sizeContainer.appendChild(btn);
     });
 
+    if (product.sizes.length === 1) {
+      const only = sizeContainer.querySelector('.size-btn');
+      if (only) only.click();
+    }
+
     // ── ウィッシュリスト ──
-    function getWishlist() { return JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); }
+    function getWishlist() { try { const v = JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     function saveWishlist(l) { localStorage.setItem('hinoka_wishlist', JSON.stringify(l)); window.dispatchEvent(new Event('wishlistUpdated')); }
 
     const wishBtn = document.getElementById('wishBtn');
-    if (getWishlist().includes(id)) wishBtn.classList.add('active');
+    function syncWishBtn() { const on = getWishlist().includes(id); wishBtn.classList.toggle('active', on); wishBtn.setAttribute('aria-pressed', String(on)); wishBtn.setAttribute('aria-label', on ? 'ウィッシュリストから削除' : 'ウィッシュリストに追加'); }
+    syncWishBtn();
 
     wishBtn.addEventListener('click', () => {
       const list = getWishlist();
       const idx  = list.indexOf(id);
       if (idx === -1) list.push(id); else list.splice(idx, 1);
       saveWishlist(list);
-      wishBtn.classList.toggle('active');
+      syncWishBtn();
     });
 
     // ── カートサイドバー ──
     function renderSidebar() {
-      const items = JSON.parse(localStorage.getItem(_ck()) || '[]');
+      const items = readCartSafe();
       const container = document.getElementById('cartSidebarItems');
       container.innerHTML = '';
       let subtotal = 0;
 
       if (items.length === 0) {
-        container.innerHTML = '<p style="text-align:center;color:var(--gray-dark);padding:40px 0;font-size:12px;">カートは空です</p>';
+        container.innerHTML = '<p style="text-align:center;color:var(--gray-dark);padding:40px 0;font-size:12px;">ショッピングバッグに商品はございません。</p>';
       } else {
         items.forEach((item, idx) => {
-          const lineTotal = item.price * (item.qty || 1);
+          const lineTotal = (Number(item.price) || 0) * (Number(item.qty) || 1);
           subtotal += lineTotal;
           // カラーに対応した画像を取得
           const allProds = window.HINOKA_PRODUCTS || [];
@@ -917,19 +980,18 @@
           }
           const el = document.createElement('div');
           el.className = 'cart-sidebar-item';
-          const detailUrl = `product-detail.html?id=${item.id}`;
+          const detailUrl = 'product-detail.html?id=' + encodeURIComponent(item.id);
           el.innerHTML = `
-            <img src="${itemImg}" alt="${item.name}"
-                 onclick="location.href='${detailUrl}'"
-                 onerror="this.src='assets/images/placeholder.jpg'">
+            <a href="${detailUrl}" aria-label="${escHtml(item.name)}の商品詳細を見る"><img src="${escHtml(itemImg)}" alt="${escHtml(item.name)}"
+                 onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'"></a>
             <div class="cart-sidebar-item-info">
-              <div class="cart-sidebar-item-name" onclick="location.href='${detailUrl}'">${item.name}</div>
-              <div class="cart-sidebar-item-opts">${item.colorName && item.colorName !== item.color ? `カラー：${item.colorName}` : ''}${item.size ? `　サイズ：${item.size}` : ''}</div>
+              <div class="cart-sidebar-item-name"><a href="${detailUrl}" style="color:inherit;">${escHtml(item.name)}</a></div>
+              <div class="cart-sidebar-item-opts">${item.colorName && item.colorName !== item.color ? `カラー：${escHtml(item.colorName)}` : ''}${item.size ? `　サイズ：${escHtml(item.size)}` : ''}</div>
               <div class="sidebar-item-qty">
-                <button class="sidebar-qty-btn" data-action="dec" data-idx="${idx}">−</button>
-                <input class="sidebar-qty-num" type="text" value="${item.qty || 1}" readonly>
-                <button class="sidebar-qty-btn" data-action="inc" data-idx="${idx}">+</button>
-                <button class="sidebar-delete-btn" data-idx="${idx}">削除</button>
+                <button type="button" class="sidebar-qty-btn" data-action="dec" data-idx="${idx}" aria-label="${escHtml(item.name)}の数量を減らす">−</button>
+                <input class="sidebar-qty-num" type="text" value="${Number(item.qty) || 1}" readonly aria-label="${escHtml(item.name)}の数量">
+                <button type="button" class="sidebar-qty-btn" data-action="inc" data-idx="${idx}" aria-label="${escHtml(item.name)}の数量を増やす">+</button>
+                <button type="button" class="sidebar-delete-btn" data-idx="${idx}" aria-label="${escHtml(item.name)}をショッピングバッグから削除">削除</button>
               </div>
               <div class="cart-sidebar-item-price">¥${lineTotal.toLocaleString()}</div>
             </div>`;
@@ -938,12 +1000,17 @@
 
         container.querySelectorAll('.sidebar-qty-btn').forEach(btn => {
           btn.addEventListener('click', () => {
-            const cart = JSON.parse(localStorage.getItem(_ck()) || '[]');
-            const i = parseInt(btn.dataset.idx);
-            const minQty = cart[i].moq || 1;
-            if (btn.dataset.action === 'inc') cart[i].qty++;
-            else if (cart[i].qty > minQty) cart[i].qty--;
-            else { alert(`この商品の最低注文数量は${minQty}点です`); return; }
+            const cart = readCartSafe();
+            const i = parseInt(btn.dataset.idx, 10);
+            if (!cart[i]) return;
+            const pd = (window.HINOKA_PRODUCTS || []).find(p => p.id === cart[i].id);
+            const minQty = Math.max(1, Number(cart[i].moq || (pd && pd.moq)) || 1);
+            if (btn.dataset.action === 'inc') {
+              if (pd && typeof pd.stock === 'number' && Number(cart[i].qty) + 1 > pd.stock) { alert('在庫が不足しております。当該商品の在庫は' + pd.stock + '点です。'); return; }
+              cart[i].qty = (Number(cart[i].qty) || minQty) + 1;
+            }
+            else if (Number(cart[i].qty) > minQty) cart[i].qty = Number(cart[i].qty) - 1;
+            else { alert(`当該商品の最低注文数量は${minQty}点です。`); return; }
             localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
             renderSidebar();
@@ -951,7 +1018,7 @@
         });
         container.querySelectorAll('.sidebar-delete-btn').forEach(btn => {
           btn.addEventListener('click', () => {
-            const cart = JSON.parse(localStorage.getItem(_ck()) || '[]');
+            const cart = readCartSafe();
             cart.splice(parseInt(btn.dataset.idx), 1);
             localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
@@ -961,6 +1028,13 @@
       }
 
       document.getElementById('cartSidebarSubtotal').textContent = `¥${subtotal.toLocaleString()}`;
+      const coLink = document.getElementById('cartSidebarCheckout');
+      if (coLink) {
+        const empty = items.length === 0;
+        coLink.setAttribute('aria-disabled', String(empty));
+        coLink.style.opacity = empty ? '0.45' : '';
+        coLink.style.pointerEvents = empty ? 'none' : '';
+      }
     }
 
     function openCartSidebar() {
@@ -981,7 +1055,8 @@
     // ── インライン アコーディオン ──
     document.querySelectorAll('.accordion-header').forEach(h => {
       h.addEventListener('click', () => {
-        h.parentElement.classList.toggle('open');
+        const open = h.parentElement.classList.toggle('open');
+        h.setAttribute('aria-expanded', String(open));
       });
     });
 
@@ -990,22 +1065,46 @@
     const qtyDecBtn = document.getElementById('qtyDecBtn');
     const qtyIncBtn = document.getElementById('qtyIncBtn');
     const minQtyVal = product.moq || 1;
+    const qtyMsg = document.getElementById('qtyMsg');
+    function showQtyMsg(msg) { if (qtyMsg) { qtyMsg.textContent = msg || ''; qtyMsg.style.display = msg ? '' : 'none'; } }
     if (qtyInput) {
       qtyInput.value = minQtyVal;
       qtyInput.min   = minQtyVal;
-      qtyDecBtn.addEventListener('click', () => { const v = parseInt(qtyInput.value)||1; if(v > minQtyVal) qtyInput.value = v - 1; });
-      qtyIncBtn.addEventListener('click', () => { qtyInput.value = (parseInt(qtyInput.value)||1) + 1; });
+      if (typeof product.stock === 'number' && product.stock > 0) qtyInput.max = product.stock;
+      qtyDecBtn.addEventListener('click', () => { const v = parseInt(qtyInput.value, 10) || minQtyVal; if (v > minQtyVal) { qtyInput.value = v - 1; showQtyMsg(''); } else showQtyMsg('当該商品の最低注文数量は' + minQtyVal + '点です。'); });
+      qtyIncBtn.addEventListener('click', () => {
+        const v = (parseInt(qtyInput.value, 10) || minQtyVal) + 1;
+        if (typeof product.stock === 'number' && v > product.stock) { showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点です。'); return; }
+        qtyInput.value = v; showQtyMsg('');
+      });
+      qtyInput.addEventListener('change', () => {
+        let v = parseInt(qtyInput.value, 10);
+        if (isNaN(v) || v < minQtyVal) { qtyInput.value = minQtyVal; showQtyMsg('数量は' + minQtyVal + '点以上でご入力ください。'); return; }
+        if (typeof product.stock === 'number' && product.stock > 0 && v > product.stock) { qtyInput.value = product.stock; showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点のため、数量を調整いたしました。'); return; }
+        showQtyMsg('');
+      });
     }
 
     // ── カートに入れる（数量対応） ──
     document.getElementById('addToCartBtn').removeEventListener('click', () => {});
     if (!product.madeToOrder) {
       document.getElementById('addToCartBtn').addEventListener('click', function cartAdd() {
-        const moq   = product.moq || 1;
-        const qty   = qtyInput ? Math.max(parseInt(qtyInput.value)||1, moq) : moq;
-        const items = JSON.parse(localStorage.getItem(_ck()) || '[]');
+        const moq   = Math.max(1, Number(product.moq) || 1);
+        if (!(currentPrice > 0)) { showQtyMsg('当該商品は価格が確定していないため、カートへ追加できません。お問い合わせください。'); return; }
+        if (typeof product.stock === 'number' && !(product.stock > 0)) { showQtyMsg('申し訳ございません。当該商品は在庫がございません。'); return; }
+        if ((product.sizes.length > 1 || product.priceBySize) && !selectedSize) { showQtyMsg('サイズをお選びください。'); sizeContainer.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+        const rawQty = qtyInput ? parseInt(qtyInput.value, 10) : moq;
+        if (isNaN(rawQty) || rawQty < moq) { if (qtyInput) qtyInput.value = moq; showQtyMsg('数量は' + moq + '点以上でご入力ください。当該商品の最低注文数量は' + moq + '点です。'); return; }
+        const qty = rawQty;
+        const items = readCartSafe();
+        const inCart = items.filter(i => i.id === id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+        if (typeof product.stock === 'number' && inCart + qty > product.stock) {
+          showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点です（ショッピングバッグ内：' + inCart + '点）。数量をご調整ください。');
+          return;
+        }
+        showQtyMsg('');
         const exist = items.find(i => i.id === id && i.color === selectedColor && i.size === selectedSize);
-        if (exist) { exist.qty += qty; }
+        if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; }
         else {
           items.push({ id, name: product.name, price: currentPrice,
                        color: selectedColor, colorName: selectedColorName || selectedColor,
@@ -1024,13 +1123,15 @@
         const url = location.href;
         if (navigator.share) {
           navigator.share({ title: product.name, url }).catch(() => {});
-        } else {
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url).then(() => {
             const orig = shareBtn.title;
-            shareBtn.title = 'コピーしました！';
+            shareBtn.title = 'コピーいたしました';
             shareBtn.querySelector('svg').setAttribute('stroke','#c9a96e');
             setTimeout(() => { shareBtn.title = orig; shareBtn.querySelector('svg').setAttribute('stroke','#555'); }, 2000);
-          });
+          }).catch(() => { alert('URLをコピーできませんでした。アドレスバーのURLをご利用ください。'); });
+        } else {
+          alert('URLをコピーできませんでした。アドレスバーのURLをご利用ください。');
         }
       });
     }
@@ -1073,23 +1174,25 @@
           document.getElementById('reviewAvgStars').innerHTML = renderStars(0);
           document.getElementById('reviewAvgScore').textContent = '';
           document.getElementById('reviewCount').textContent = 'まだレビューはありません';
-          list.innerHTML = '<p style="font-size:12px;color:#999;text-align:center;padding:20px 0;">最初のレビューを投稿してみましょう。</p>';
+          list.innerHTML = '<p style="font-size:12px;color:#999;text-align:center;padding:20px 0;">まだレビューは投稿されておりません。</p>';
         } else {
           const avg = reviews.reduce((s,r)=>s+r.rating,0)/reviews.length;
           document.getElementById('reviewAvgStars').innerHTML = renderStars(Math.round(avg));
           document.getElementById('reviewAvgScore').textContent = avg.toFixed(1);
           document.getElementById('reviewCount').textContent = reviews.length + '件のレビュー';
 
-          list.innerHTML = reviews.slice().reverse().map(r => `
+          list.innerHTML = reviews.slice().reverse().map(r => {
+            const rating = Math.min(5, Math.max(0, Number(r.rating) || 0));
+            return `
             <div style="padding:16px;background:#fff;border:1px solid rgba(201,169,110,0.18);border-radius:4px;">
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                <span style="font-size:14px;">${renderStars(r.rating)}</span>
-                <span style="font-size:11px;font-weight:500;color:#2a1c0e;">${r.rating}.0</span>
-                <span style="margin-left:auto;font-size:10px;color:#aaa;">${r.date}</span>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+                <span style="font-size:14px;" aria-label="評価 ${rating}点（5点満点）">${renderStars(rating)}</span>
+                <span style="font-size:11px;font-weight:500;color:#2a1c0e;">${rating}.0</span>
+                <span style="margin-left:auto;font-size:10px;color:#aaa;">${escHtml(r.date || '')}</span>
               </div>
-              ${r.name ? `<p style="font-size:11px;color:#888;margin-bottom:4px;">${r.name}</p>` : ''}
-              ${r.text ? `<p style="font-size:13px;color:#444;line-height:1.9;">${r.text}</p>` : ''}
-            </div>`).join('');
+              ${r.name ? `<p style="font-size:11px;color:#888;margin-bottom:4px;">${escHtml(r.name)}</p>` : ''}
+              ${r.text ? `<p style="font-size:13px;color:#444;line-height:1.9;overflow-wrap:anywhere;">${escHtml(r.text)}</p>` : ''}
+            </div>`; }).join('');
         }
 
         // フォームの表示制御
@@ -1103,7 +1206,7 @@
           if (loginNotice) { loginNotice.style.display = 'block'; loginNotice.innerHTML = '<a href="account.html" style="color:#8b6f47;text-decoration:underline;">ログイン</a> するとレビューを投稿できます。'; }
         } else if (!hasPurchased()) {
           if (formInner) formInner.style.display = 'none';
-          if (loginNotice) { loginNotice.style.display = 'block'; loginNotice.innerHTML = '⚠️ この商品のご購入履歴がないため、レビューを投稿できません。'; }
+          if (loginNotice) { loginNotice.style.display = 'block'; loginNotice.textContent = '当該商品のご購入履歴が確認できないため、レビューを投稿いただけません。'; }
         } else {
           if (formInner) formInner.style.display = 'block';
           if (loginNotice) loginNotice.style.display = 'none';
@@ -1121,10 +1224,12 @@
         s.addEventListener('mouseleave', () => {
           starEls.forEach((el,i) => el.style.color = i < selectedRating ? '#c9a96e' : '#ddd');
         });
-        s.addEventListener('click', () => {
-          selectedRating = parseInt(s.dataset.v);
-          starEls.forEach((el,i) => el.style.color = i < selectedRating ? '#c9a96e' : '#ddd');
-        });
+        const chooseStar = () => {
+          selectedRating = parseInt(s.dataset.v, 10);
+          starEls.forEach((el,i) => { el.style.color = i < selectedRating ? '#c9a96e' : '#ddd'; el.setAttribute('aria-checked', String(i + 1 === selectedRating)); });
+        };
+        s.addEventListener('click', chooseStar);
+        s.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chooseStar(); } });
       });
 
       // 投稿ボタン
@@ -1133,7 +1238,7 @@
         submitBtn.addEventListener('click', () => {
           if (!isLoggedIn()) { alert('レビューを投稿するにはログインが必要です。'); return; }
           if (!hasPurchased()) { alert('この商品のご購入履歴がないため、レビューを投稿できません。'); return; }
-          if (!selectedRating) { alert('星評価を選択してください'); return; }
+          if (!selectedRating) { alert('評価（星の数）をお選びください。'); return; }
           const text    = (document.getElementById('reviewText').value || '').trim();
           const reviews = getReviews();
           const user = firebase.auth().currentUser;

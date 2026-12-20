@@ -758,3 +758,24 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-icon-btn svg { stroke: #fff
     transition: none !important;
   }
 }
+
+/* 範囲A監査: 横スクロール防止・フォーカス可視化 */
+html, body { max-width: 100%; overflow-x: clip; }
+img, video, svg { max-width: 100%; }
+.store-footer-grid > *, .footer-col { min-width: 0; }
+.footer-col a, .footer-copy { overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--brand-dark); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+@media (max-width: 480px) {
+  .store-footer { padding-left: 16px; padding-right: 16px; }
+}
+
+/* 現在ページのナビゲーション強調（js/nav.js が付与） */
+#sideMenu a.nav-current, #rightDrawer a.nav-current {
+  color: var(--gold-light); font-weight: 600;
+}
+#sideMenu .menu-subcategory a.nav-current { padding-left: 48px; }
+/* フッター会社情報（全ページ共通表記） */
+.footer-contact { font-size: 11px; line-height: 1.9; color: rgba(247,244,240,0.55); overflow-wrap: anywhere; }
+.footer-contact a { color: inherit; text-decoration: none; }
+.footer-contact a:hover { text-decoration: underline; }

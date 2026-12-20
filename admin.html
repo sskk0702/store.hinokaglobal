@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | 管理ダッシュボード</title>
+  <meta name="description" content="HINOKA公式オンラインストアの管理者用ページです。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/admin.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | 管理ダッシュボード">
+  <meta property="og:description" content="HINOKA公式オンラインストアの管理者用ページです。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/admin.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | 管理ダッシュボード">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアの管理者用ページです。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
@@ -19,7 +35,7 @@
     .admin-login input:focus { outline:none; border-color:#c9a96e; }
     .admin-login button { width:100%; padding:12px; background:#1a1a1a; color:#fff; border:none; font-size:12px; cursor:pointer; font-family:inherit; letter-spacing:0.08em; }
     .admin-login .error { color:#c00; font-size:11px; margin-top:8px; text-align:center; }
-    .admin-body { max-width:1200px; margin:0 auto; padding:24px; display:none; }
+    .admin-body { max-width:1360px; margin:0 auto; padding:24px; display:none; }
     .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
     .stat-card { background:#fff; padding:20px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
     .stat-card .stat-label { font-size:10px; color:#999; letter-spacing:0.08em; margin-bottom:4px; }
@@ -89,6 +105,69 @@
     .admin-header .header-right { display:flex; gap:12px; align-items:center; min-width:0; }
     .admin-header button { white-space:nowrap; }
     #adminEmail { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .toolbar-btn { padding:8px 16px; font-size:11px; cursor:pointer; font-family:inherit; background:#fff; color:#333; border:1px solid #ddd; }
+    .toolbar-btn:hover { border-color:#c9a96e; background:#faf5eb; }
+    .toolbar-btn:disabled, .action-btns button:disabled, .ship-form button:disabled { opacity:.45; cursor:default; }
+    .admin-section { margin-bottom:32px; }
+    .sales-toggle { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    .sales-toggle button { padding:7px 16px; font-size:11px; cursor:pointer; font-family:inherit; border:1px solid #ddd; background:#fff; }
+    .sales-toggle button.active { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+    .note-text { font-size:11px; color:#999; line-height:1.8; margin-bottom:12px; }
+    .admin-layout { display:grid; grid-template-columns:196px minmax(0,1fr); gap:24px; align-items:start; }
+    .admin-nav { position:sticky; top:16px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:10px; display:flex; flex-direction:column; gap:2px; }
+    .admin-nav button { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:11px 12px; background:none; border:none; border-left:3px solid transparent; font-family:inherit; font-size:12px; letter-spacing:.05em; color:#555; cursor:pointer; text-align:left; white-space:nowrap; }
+    .admin-nav button:hover { background:#faf5eb; }
+    .admin-nav button.active { background:#1a1a1a; color:#fff; border-left-color:#c9a96e; }
+    .nav-badge { background:#c0392b; color:#fff; font-size:10px; min-width:18px; height:18px; border-radius:9px; display:none; align-items:center; justify-content:center; padding:0 5px; }
+    .admin-view { display:none; min-width:0; }
+    .admin-view.active { display:block; }
+    .view-heading { font-size:17px; font-weight:500; letter-spacing:.08em; margin:0 0 16px; }
+    .kpi-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
+    .kpi-card { background:#fff; padding:18px; box-shadow:0 1px 4px rgba(0,0,0,.06); border-top:3px solid #e6d5b3; cursor:pointer; text-align:left; font-family:inherit; width:100%; }
+    .kpi-card.alert { border-top-color:#c0392b; }
+    .kpi-card .stat-label { font-size:10px; color:#999; letter-spacing:.08em; margin-bottom:4px; }
+    .kpi-card .stat-val { font-size:23px; font-weight:700; overflow-wrap:anywhere; }
+    .kpi-card .kpi-sub { font-size:10px; color:#999; margin-top:4px; }
+    .todo-card { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:18px; margin-bottom:20px; }
+    .todo-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 2px; border-bottom:1px solid #f0f0f0; font-size:12px; flex-wrap:wrap; }
+    .todo-row:last-child { border-bottom:none; }
+    .todo-row button { padding:6px 14px; font-size:11px; cursor:pointer; font-family:inherit; border:1px solid #ddd; background:#fff; }
+    .todo-row button:hover { border-color:#c9a96e; background:#faf5eb; }
+    .flow-steps { display:flex; gap:0; flex-wrap:wrap; margin:10px 0 4px; }
+    .flow-step { font-size:10px; padding:5px 10px; background:#eee; color:#888; clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%,8px 50%); padding-left:16px; }
+    .flow-step:first-child { clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%); padding-left:10px; }
+    .flow-step.done { background:#d4edda; color:#155724; }
+    .flow-step.current { background:#1a1a1a; color:#c9a96e; font-weight:700; }
+    .flow-step.cancelled { background:#f8d7da; color:#721c24; font-weight:700; }
+    .bar-chart { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:18px; margin-bottom:16px; overflow-x:auto; }
+    .bar-row { display:grid; grid-template-columns:86px minmax(120px,1fr) 110px; gap:12px; align-items:center; font-size:11px; padding:4px 0; min-width:420px; }
+    .bar-track { background:#f0ead9; height:16px; position:relative; }
+    .bar-fill { background:linear-gradient(90deg,#8b6f47,#c9a96e); height:100%; min-width:2px; }
+    .security-card { background:#fff8ec; border:1px solid #e8d5ae; padding:18px; font-size:12px; line-height:2; margin-bottom:16px; }
+    .product-price-input { width:104px; padding:6px 8px; border:1px solid #ddd; font-size:12px; font-family:inherit; }
+    #printArea { display:none; }
+    @media print {
+      body > *:not(#printArea) { display:none !important; }
+      #printArea { display:block !important; font-family:'Noto Sans JP',sans-serif; color:#111; padding:24px; }
+      #printArea h1 { font-size:24px; letter-spacing:.3em; text-align:center; margin-bottom:28px; font-weight:500; }
+      #printArea .doc-meta { display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-bottom:20px; font-size:12px; line-height:1.9; }
+      #printArea .doc-to { font-size:15px; border-bottom:1px solid #111; padding-bottom:4px; min-width:260px; }
+      #printArea .doc-from { text-align:right; }
+      #printArea table { width:100%; border-collapse:collapse; font-size:12px; margin:16px 0; }
+      #printArea th, #printArea td { border:1px solid #bbb; padding:8px 10px; }
+      #printArea th { background:#f2f2f2; text-align:left; }
+      #printArea .num { text-align:right; white-space:nowrap; }
+      #printArea .doc-total { text-align:right; font-size:15px; font-weight:700; margin:14px 0; }
+      #printArea .doc-note { font-size:11px; line-height:1.9; color:#444; margin-top:18px; }
+      @page { margin:16mm; }
+    }
+    @media(max-width:900px) {
+      .admin-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+      .admin-nav { position:static; flex-direction:row; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:8px; }
+      .admin-nav button { width:auto; border-left:none; border-bottom:3px solid transparent; }
+      .admin-nav button.active { border-bottom-color:#c9a96e; }
+      .kpi-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    }
     @media(max-width:768px) {
       .admin-header { padding:12px 16px; gap:10px; }
       .admin-header h1 { font-size:15px; letter-spacing:0.04em; white-space:nowrap; }
@@ -105,6 +184,10 @@
       .orders-table tr.detail-row td { white-space:normal; padding:12px; }
       .ship-form { flex-wrap:wrap; }
       .filter-bar select, .filter-bar input { flex:1 1 140px; min-width:0; }
+      .filter-bar button { flex:1 1 120px; }
+      .stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .stat-card .stat-val { overflow-wrap:anywhere; }
+      .inventory-controls input { width:64px; }
     }
   </style>
 </head>
@@ -119,60 +202,145 @@
 
   <div class="admin-login" id="loginSection">
     <h2>管理者ログイン</h2>
-    <input type="email" id="adminEmailInput" placeholder="管理者メールアドレス">
-    <input type="password" id="adminPassInput" placeholder="パスワード">
+    <input type="email" id="adminEmailInput" placeholder="管理者メールアドレス" autocomplete="email" inputmode="email">
+    <input type="password" id="adminPassInput" placeholder="パスワード" autocomplete="current-password">
     <button id="adminLoginBtn">ログイン</button>
-    <div class="error" id="loginError"></div>
+    <div class="error" id="loginError" role="alert" aria-live="polite"></div>
   </div>
 
   <div class="admin-body" id="adminBody">
-    <div class="stats-row">
-      <div class="stat-card"><div class="stat-label">今月の注文数</div><div class="stat-val" id="statMonthOrders">0</div></div>
-      <div class="stat-card"><div class="stat-label">今月の売上</div><div class="stat-val" id="statMonthSales">¥0</div></div>
-      <div class="stat-card"><div class="stat-label">入金待ち</div><div class="stat-val" id="statPending">0</div></div>
-      <div class="stat-card"><div class="stat-label">全注文数</div><div class="stat-val" id="statTotal">0</div></div>
-    </div>
+    <div class="admin-layout">
+      <nav class="admin-nav" id="adminNav" aria-label="管理メニュー">
+        <button type="button" data-view="dashboard" class="active">ダッシュボード</button>
+        <button type="button" data-view="orders">注文管理<span class="nav-badge" id="navOrdersBadge"></span></button>
+        <button type="button" data-view="products">商品・在庫管理<span class="nav-badge" id="navStockBadge"></span></button>
+        <button type="button" data-view="customers">顧客管理</button>
+        <button type="button" data-view="b2b">法人申請<span class="nav-badge" id="navB2BBadge"></span></button>
+        <button type="button" data-view="reports">売上レポート</button>
+        <button type="button" data-view="settings">設定</button>
+      </nav>
 
-    <div class="b2b-section">
-      <h2 class="section-title">法人申請（審査中）<span class="count-badge" id="b2bCount" style="display:none;">0</span></h2>
-      <div id="b2bArea">
-        <div class="loading">読み込み中...</div>
+      <div class="admin-main">
+        <!-- ダッシュボード -->
+        <section class="admin-view active" id="view-dashboard">
+          <h2 class="view-heading">ダッシュボード</h2>
+          <div class="kpi-row">
+            <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">本日の売上（税込）</div><div class="stat-val" id="kpiTodaySales">¥0</div><div class="kpi-sub" id="kpiTodayOrders">注文 0件</div></button>
+            <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">今月の売上（税込）</div><div class="stat-val" id="statMonthSales">¥0</div><div class="kpi-sub"><span id="statMonthOrders">0</span>件／全注文 <span id="statTotal">0</span>件</div></button>
+            <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="お支払い待ち"><div class="stat-label">入金待ち</div><div class="stat-val" id="statPending">0</div><div class="kpi-sub">お支払い待ちの注文</div></button>
+            <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="処理中"><div class="stat-label">発送待ち</div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub">処理中（発送準備）の注文</div></button>
+            <button type="button" class="kpi-card alert" data-goto="products"><div class="stat-label">要補充</div><div class="stat-val" id="kpiLowStock">—</div><div class="kpi-sub">補充閾値以下の商品</div></button>
+            <button type="button" class="kpi-card alert" data-goto="b2b"><div class="stat-label">法人申請（審査中）</div><div class="stat-val" id="kpiB2BPending">—</div><div class="kpi-sub">承認・却下をお願いいたします</div></button>
+          </div>
+          <div class="todo-card">
+            <h3 class="section-title">本日の対応事項</h3>
+            <div id="todoArea"><div class="loading" style="padding:24px;">読み込み中...</div></div>
+          </div>
+          <p class="note-text">売上はキャンセル注文を除く、読み込み済み注文（最大200件）に基づきます。注文件数が200件を超える場合は、古い注文が集計に含まれません。</p>
+        </section>
+
+        <!-- 注文管理 -->
+        <section class="admin-view" id="view-orders">
+          <h2 class="view-heading">注文管理</h2>
+          <p class="note-text">注文の流れ：受付（お支払い待ち／請求書払い）→ 入金確認・発送準備（処理中）→ 発送済み → 注文完了。入金確認・発送・キャンセルの際は、お客様へ通知メールが自動送信されます。</p>
+          <div class="filter-bar">
+            <select id="filterStatus">
+              <option value="">全ステータス</option>
+              <option value="お支払い待ち">お支払い待ち</option>
+              <option value="処理中">処理中</option>
+              <option value="発送済み">発送済み</option>
+              <option value="請求書払い">請求書払い</option>
+              <option value="注文完了">注文完了</option>
+              <option value="キャンセル">キャンセル</option>
+            </select>
+            <input type="text" id="filterSearch" placeholder="注文番号・顧客名・メールアドレスで検索">
+            <button id="refreshBtn" style="padding:8px 16px;font-size:11px;cursor:pointer;font-family:inherit;background:#1a1a1a;color:#fff;border:none;">更新</button>
+            <button type="button" id="ordersCsvBtn" class="toolbar-btn">表示中の注文をCSV出力</button>
+          </div>
+          <div id="ordersArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- 商品・在庫管理 -->
+        <section class="admin-view" id="view-products">
+          <h2 class="view-heading">商品・在庫管理</h2>
+          <div class="inventory-section">
+            <h3 class="section-title">在庫管理<span class="count-badge" id="lowStockCount" style="display:none;">0</span></h3>
+            <div class="inventory-controls">
+              <label>補充アラート閾値（通常商品）<input type="number" id="invThreshold" min="0" step="1" value="20">点以下</label>
+              <label>整箱商品（P031〜P033）<input type="number" id="invBoxThreshold" min="0" step="1" value="5">箱以下</label>
+              <button id="invSettingsSave">閾値を保存</button>
+              <span style="color:#999;">※通常商品は「閾値」と「MOQ×2」の大きい方以下で要補充となります</span>
+            </div>
+            <p class="inventory-note">在庫は注文確定時（Stripe決済完了時）に自動で差し引かれます。補充した際は「現在庫」を実数に書き換えて保存してください。閾値を下回ると、この画面で赤く表示されるほか、info@hinokaglobal.com へ「在庫補充のお知らせ」メールが自動送信されます（同一商品は24時間に1回まで）。</p>
+            <div id="inventoryArea"><div class="loading">読み込み中...</div></div>
+          </div>
+          <div class="admin-section">
+            <h3 class="section-title">商品の掲載・価格（上書き設定）</h3>
+            <div class="inventory-warn" id="productOverlayNotice">
+              現在の Firestore ルールでは <strong>products</strong> コレクションへの書き込みが許可されておらず、店舗画面も上書き設定を読み込んでいません。そのため、ここで保存した掲載状態・価格は<strong>現時点では店舗に反映されません</strong>（保存先に退避保存し、ルール追加と店舗側の読み込み実装後に反映できます）。在庫数の変更は上記の在庫管理から即時反映されます。
+            </div>
+            <div class="filter-bar">
+              <input type="text" id="productSearch" placeholder="商品ID・商品名で検索">
+              <button type="button" id="productRefreshBtn" class="toolbar-btn">上書き設定を再読み込み</button>
+            </div>
+            <div id="productsArea"><div class="loading">読み込み中...</div></div>
+          </div>
+        </section>
+
+        <!-- 顧客管理 -->
+        <section class="admin-view" id="view-customers">
+          <h2 class="view-heading">顧客管理<span class="count-badge" id="customerCount" style="display:none;">0</span></h2>
+          <div class="filter-bar">
+            <input type="text" id="customerSearch" placeholder="氏名・会社名・メールアドレス・電話番号で検索">
+            <button type="button" id="customerRefreshBtn" class="toolbar-btn">顧客一覧を更新</button>
+          </div>
+          <div id="customersArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- 法人申請 -->
+        <section class="admin-view" id="view-b2b">
+          <h2 class="view-heading">法人申請（審査中）<span class="count-badge" id="b2bCount" style="display:none;">0</span></h2>
+          <div id="b2bArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- 売上レポート -->
+        <section class="admin-view" id="view-reports">
+          <h2 class="view-heading">売上レポート</h2>
+          <div class="sales-toggle">
+            <button type="button" id="salesDailyBtn" class="active">日別（直近14日）</button>
+            <button type="button" id="salesMonthlyBtn">月別（直近12か月）</button>
+            <button type="button" id="salesCsvBtn" class="toolbar-btn">売上CSVを出力</button>
+          </div>
+          <p class="note-text">キャンセル注文を除く、読み込み済み注文（最大200件）に基づく集計です。金額は税込合計です。</p>
+          <div id="salesChartArea"></div>
+          <div id="salesArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- 設定 -->
+        <section class="admin-view" id="view-settings">
+          <h2 class="view-heading">設定</h2>
+          <div class="security-card">
+            <strong>権限・セキュリティについて</strong><br>
+            ・管理者判定：メールアドレスの確認（メール認証）が完了した管理者アカウントのみが、この画面のデータを読み書きできます。<br>
+            ・ログイン中のアカウント：<span id="settingsAdminEmail">—</span>（メール確認：<span id="settingsEmailVerified">—</span>）<br>
+            ・共有端末では、作業後に必ずログアウトしてください。パスワードは他のサービスと使い回さないでください。<br>
+            ・注文ステータスの変更・法人申請の承認／却下は、お客様への通知メール送信を伴います。操作前に内容をご確認ください。<br>
+            ・操作履歴は下記の操作ログに記録されます。
+          </div>
+          <div class="admin-section">
+            <h3 class="section-title">操作ログ</h3>
+            <p class="note-text" id="adminLogNote">誰が・いつ・何を変更したかを記録します。</p>
+            <div class="filter-bar">
+              <button type="button" id="adminLogRefreshBtn" class="toolbar-btn">操作ログを更新</button>
+            </div>
+            <div id="adminLogArea"><div class="loading">読み込み中...</div></div>
+          </div>
+        </section>
       </div>
-    </div>
-
-    <div class="inventory-section">
-      <h2 class="section-title">在庫管理<span class="count-badge" id="lowStockCount" style="display:none;">0</span></h2>
-      <div class="inventory-controls">
-        <label>補充アラート閾値（通常商品）<input type="number" id="invThreshold" min="0" step="1" value="20">点以下</label>
-        <label>整箱商品（P031〜P033）<input type="number" id="invBoxThreshold" min="0" step="1" value="5">箱以下</label>
-        <button id="invSettingsSave">閾値を保存</button>
-        <span style="color:#999;">※通常商品は「閾値」と「MOQ×2」の大きい方以下で要補充となります</span>
-      </div>
-      <p class="inventory-note">在庫は注文確定時（Stripe決済完了時）に自動で差し引かれます。補充した際は「現在庫」を実数に書き換えて保存してください。閾値を下回ると、この画面で赤く表示されるほか、info@hinokaglobal.com へ「在庫補充のお知らせ」メールが自動送信されます（同一商品は24時間に1回まで）。</p>
-      <div id="inventoryArea">
-        <div class="loading">読み込み中...</div>
-      </div>
-    </div>
-
-    <h2 class="section-title">注文一覧</h2>
-    <div class="filter-bar">
-      <select id="filterStatus">
-        <option value="">全ステータス</option>
-        <option value="お支払い待ち">お支払い待ち</option>
-        <option value="処理中">処理中</option>
-        <option value="発送済み">発送済み</option>
-        <option value="請求書払い">請求書払い</option>
-        <option value="注文完了">注文完了</option>
-        <option value="キャンセル">キャンセル</option>
-      </select>
-      <input type="text" id="filterSearch" placeholder="注文番号・名前で検索...">
-      <button id="refreshBtn" style="padding:8px 16px;font-size:11px;cursor:pointer;font-family:inherit;background:#1a1a1a;color:#fff;border:none;">更新</button>
-    </div>
-
-    <div id="ordersArea">
-      <div class="loading">読み込み中...</div>
     </div>
   </div>
+
+  <div id="printArea" aria-hidden="true"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -199,7 +367,14 @@
 
     var ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
     var allOrders = [];
+    var allCustomers = [];
+    var salesMode = 'daily';
+    var kpiState = { lowStock: null, b2bPending: null };
+    var productOverlays = {};      // productId -> {published, price, ...}
+    var productOverlaySource = ''; // 'products' | 'settings' | ''
+    var adminLogSource = '';       // 'admin_logs' | 'settings' | ''
     var currentUser = null;
+    var adminShownForUid = null;
     function escHtml(s) {
       return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
         .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -216,29 +391,58 @@
             ? '（現在のアカウント ' + currentUser.email + ' はメール未確認です）' : '')
         : '通信エラーが発生しました。時間をおいて「更新」ボタンを押してください。';
       return '<div class="error-box"><strong>' + escHtml(title) + '</strong><br>' +
-        escHtml(msg) + '<br><span style="color:#999;font-size:11px;">' +
-        escHtml((e && e.message) || '') + '</span></div>';
+        escHtml(msg) + ((e && e.code)
+          ? '<br><span style="color:#999;font-size:11px;">エラーコード：' + escHtml(e.code) + '</span>'
+          : '') + '</div>';
     }
 
-    document.getElementById('adminLoginBtn').addEventListener('click', function() {
+    function adminAuthError(code) {
+      return ({
+        'auth/user-not-found': 'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+        'auth/wrong-password': 'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+        'auth/invalid-credential': 'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+        'auth/invalid-login-credentials': 'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
+        'auth/invalid-email': 'メールアドレスの形式が正しくありません。ご確認ください。',
+        'auth/user-disabled': 'このアカウントは現在ご利用いただけません。',
+        'auth/too-many-requests': '試行回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
+        'auth/network-request-failed': '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。'
+      })[code] || 'ログインできませんでした。恐れ入りますが、時間をおいて再度お試しください。';
+    }
+    function adminLogin() {
+      var btn = document.getElementById('adminLoginBtn');
+      if (btn.disabled) return;
       var email = document.getElementById('adminEmailInput').value.trim();
       var pass = document.getElementById('adminPassInput').value;
       document.getElementById('loginError').textContent = '';
-      if (!email || !pass) { document.getElementById('loginError').textContent = 'メールアドレスとパスワードを入力してください'; return; }
+      if (!email || !pass) { document.getElementById('loginError').textContent = 'メールアドレスとパスワードをご入力ください。'; return; }
+      btn.disabled = true;
+      btn.textContent = 'ログイン中...';
       auth.signInWithEmailAndPassword(email, pass).then(function(cred) {
         if (ADMIN_EMAILS.indexOf(cred.user.email) === -1) {
           auth.signOut();
-          document.getElementById('loginError').textContent = '管理者権限がありません';
+          document.getElementById('loginError').textContent = '管理者権限がありません。管理者アカウントでログインしてください。';
           return;
         }
         showAdmin(cred.user);
       }).catch(function(err) {
-        document.getElementById('loginError').textContent = 'ログインに失敗しました';
+        document.getElementById('loginError').textContent = adminAuthError(err && err.code);
+      }).finally(function() {
+        btn.disabled = false;
+        btn.textContent = 'ログイン';
+      });
+    }
+    document.getElementById('adminLoginBtn').addEventListener('click', adminLogin);
+    ['adminEmailInput', 'adminPassInput'].forEach(function(id) {
+      document.getElementById(id).addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); adminLogin(); }
       });
     });
 
     document.getElementById('adminLogout').addEventListener('click', function() {
-      auth.signOut().then(function() { location.reload(); });
+      if (this.disabled) return;
+      this.disabled = true;
+      auth.signOut().then(function() { location.reload(); })
+        .catch(function() { location.reload(); });
     });
 
     auth.onAuthStateChanged(function(user) {
@@ -247,7 +451,64 @@
       }
     });
 
+    // ── 管理画面ナビゲーション ──────────────────────────────
+    function switchAdminView(view, orderFilter) {
+      document.querySelectorAll('.admin-view').forEach(function(el) {
+        el.classList.toggle('active', el.id === 'view-' + view);
+      });
+      document.querySelectorAll('#adminNav button[data-view]').forEach(function(b) {
+        b.classList.toggle('active', b.dataset.view === view);
+      });
+      if (view === 'orders' && orderFilter != null) {
+        document.getElementById('filterStatus').value = orderFilter;
+        renderOrders();
+      }
+      try { history.replaceState(null, '', '#' + view); } catch (e) {}
+      window.scrollTo(0, 0);
+    }
+    document.querySelectorAll('#adminNav button[data-view]').forEach(function(b) {
+      b.addEventListener('click', function() { switchAdminView(b.dataset.view); });
+    });
+    document.querySelectorAll('[data-goto]').forEach(function(el) {
+      el.addEventListener('click', function() {
+        switchAdminView(el.dataset.goto, el.dataset.orderFilter || null);
+      });
+    });
+    function setNavBadge(id, count) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = count;
+      el.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+    function renderTodo(pending, shipPending) {
+      var rows = [
+        { label: '入金待ちの注文', count: pending, view: 'orders', filter: 'お支払い待ち', action: '注文を確認する' },
+        { label: '発送待ち（処理中）の注文', count: shipPending, view: 'orders', filter: '処理中', action: '発送手続きへ' },
+        { label: '要補充の商品', count: kpiState.lowStock, view: 'products', filter: null, action: '在庫を確認する' },
+        { label: '法人申請（審査中）', count: kpiState.b2bPending, view: 'b2b', filter: null, action: '審査する' }
+      ];
+      document.getElementById('todoArea').innerHTML = rows.map(function(r, i) {
+        var countText = r.count == null ? '確認中' : r.count + '件';
+        var urgent = r.count > 0;
+        return '<div class="todo-row"><span>' +
+          (urgent ? '<strong style="color:#c0392b;">●</strong> ' : '<span style="color:#2e7d32;">●</span> ') +
+          esc(r.label) + '：<strong>' + countText + '</strong></span>' +
+          '<button type="button" data-todo="' + i + '">' + esc(r.action) + '</button></div>';
+      }).join('');
+      document.querySelectorAll('[data-todo]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var r = rows[Number(btn.dataset.todo)];
+          switchAdminView(r.view, r.filter);
+        });
+      });
+      setNavBadge('navOrdersBadge', (pending || 0) + (shipPending || 0));
+      setNavBadge('navStockBadge', kpiState.lowStock || 0);
+      setNavBadge('navB2BBadge', kpiState.b2bPending || 0);
+    }
+
     function showAdmin(user) {
+      if (adminShownForUid === user.uid) { currentUser = user; return; }
+      adminShownForUid = user.uid;
       currentUser = user;
       document.getElementById('loginSection').style.display = 'none';
       document.getElementById('adminHeader').style.display = 'flex';
@@ -264,19 +525,35 @@
         var body = document.getElementById('adminBody');
         body.insertBefore(warn, body.firstChild);
         document.getElementById('resendVerifyBtn').addEventListener('click', function() {
+          var btn = this;
+          if (btn.disabled) return;
+          btn.disabled = true;
           user.sendEmailVerification().then(function() {
-            alert('確認メールを送信しました。メール内のリンクをクリックして認証を完了してください。');
+            alert('確認メールを送信いたしました。メール内のリンクをクリックして認証を完了してください。');
+            setTimeout(function() { btn.disabled = false; }, 60000);
           }).catch(function(err) {
-            alert('確認メールの送信に失敗しました: ' + err.message);
+            btn.disabled = false;
+            alert(adminAuthError(err && err.code));
           });
         });
+      }
+      document.getElementById('settingsAdminEmail').textContent = user.email || '—';
+      document.getElementById('settingsEmailVerified').textContent = user.emailVerified ? '確認済み' : '未確認';
+      var initialView = (location.hash || '').replace('#', '');
+      if (['dashboard','orders','products','customers','b2b','reports','settings'].indexOf(initialView) !== -1) {
+        switchAdminView(initialView);
       }
       loadOrders();
       loadB2BApplications();
       loadInventory();
+      loadCustomers();
+      loadProductOverlays();
+      loadAdminLogs();
     }
 
     async function loadOrders() {
+      var refreshBtn = document.getElementById('refreshBtn');
+      if (refreshBtn) refreshBtn.disabled = true;
       document.getElementById('ordersArea').innerHTML = '<div class="loading">読み込み中...</div>';
       try {
         var snap = await db.collection('orders').orderBy('date', 'desc').limit(200).get();
@@ -289,42 +566,123 @@
         });
         updateStats();
         renderOrders();
+        renderSales();
       } catch(e) {
         document.getElementById('ordersArea').innerHTML = loadErrorHtml('注文データを読み込めませんでした。', e);
+        document.getElementById('salesArea').innerHTML = loadErrorHtml('売上データを読み込めませんでした。', e);
+      } finally {
+        if (refreshBtn) refreshBtn.disabled = false;
       }
     }
 
     function updateStats() {
       var now = new Date();
       var thisMonth = now.getFullYear() * 100 + (now.getMonth() + 1);
-      var monthOrders = 0, monthSales = 0, pending = 0;
+      var monthOrders = 0, monthSales = 0, pending = 0, shipPending = 0;
+      var todayOrders = 0, todaySales = 0;
       allOrders.forEach(function(o) {
         if (o._dateObj) {
           var m = o._dateObj.getFullYear() * 100 + (o._dateObj.getMonth() + 1);
-          if (m === thisMonth) { monthOrders++; monthSales += (o.total || 0); }
+          if (m === thisMonth) {
+            monthOrders++;
+            if (o.status !== 'キャンセル') monthSales += Number(o.total || 0) || 0;
+          }
+          if (o._dateObj.getFullYear() === now.getFullYear() &&
+              o._dateObj.getMonth() === now.getMonth() &&
+              o._dateObj.getDate() === now.getDate()) {
+            todayOrders++;
+            if (o.status !== 'キャンセル') todaySales += Number(o.total || 0) || 0;
+          }
         }
         if (o.status === 'お支払い待ち') pending++;
+        if (o.status === '処理中') shipPending++;
       });
       document.getElementById('statMonthOrders').textContent = monthOrders;
-      document.getElementById('statMonthSales').textContent = '¥' + monthSales.toLocaleString();
+      document.getElementById('statMonthSales').textContent = '¥' + monthSales.toLocaleString('ja-JP');
       document.getElementById('statPending').textContent = pending;
       document.getElementById('statTotal').textContent = allOrders.length;
+      document.getElementById('kpiTodaySales').textContent = '¥' + todaySales.toLocaleString('ja-JP');
+      document.getElementById('kpiTodayOrders').textContent = '注文 ' + todayOrders + '件';
+      document.getElementById('kpiShipPending').textContent = shipPending;
+      renderTodo(pending, shipPending);
     }
 
-    function renderOrders() {
+    function normalizeSearch(v) {
+      return String(v || '').toLowerCase().replace(/[\s\-ー]/g, '');
+    }
+    function filteredOrders() {
       var filterStatus = document.getElementById('filterStatus').value;
-      var filterSearch = document.getElementById('filterSearch').value.toLowerCase().trim();
-      var filtered = allOrders.filter(function(o) {
+      var filterSearch = normalizeSearch(document.getElementById('filterSearch').value);
+      return allOrders.filter(function(o) {
         if (filterStatus && o.status !== filterStatus) return false;
         if (filterSearch) {
-          var haystack = ((o.orderNumber || '') + ' ' + (o.name || '') + ' ' + (o.email || '')).toLowerCase();
+          var haystack = normalizeSearch(
+            (o.orderNumber || '') + ' ' + (o._id || '') + ' ' +
+            (o.name || '') + ' ' + (o.email || '') + ' ' + (o.phone || ''));
           if (haystack.indexOf(filterSearch) === -1) return false;
         }
         return true;
       });
+    }
+    // ── 注文ステータスの流れ ────────────────────────────────
+    // 状態値は既存の6種のみを使う（新規状態値は追加しない）。
+    // 後端 onOrderStatusChange のメール契機：
+    //   お支払い待ち→処理中＝入金確認メール／→発送済み＝発送メール
+    //   →キャンセル＝キャンセルメール。その他遷移はメールなし。
+    //   受付        ：お支払い待ち（銀行振込）／請求書払い（法人）
+    //   入金確認・発送準備：処理中
+    //   発送済み    ：発送済み
+    //   完了        ：注文完了（Stripe注文は決済完了時点でこの状態で
+    //                 作成されるため、追跡番号が無い場合は未発送として扱う）
+    function orderFlowStep(o) {
+      if (o.status === 'キャンセル') return -1;
+      if (o.status === 'お支払い待ち' || o.status === '請求書払い') return 0;
+      if (o.status === '処理中') return 1;
+      if (o.status === '発送済み') return 2;
+      if (o.status === '注文完了') return o.trackingNumber ? 3 : 1;
+      return 1;
+    }
+    function orderFlowHtml(o) {
+      var labels = ['受付', '入金確認・発送準備', '発送済み', '完了'];
+      var step = orderFlowStep(o);
+      if (step === -1) {
+        return '<div class="flow-steps"><span class="flow-step cancelled">キャンセル済み</span></div>';
+      }
+      return '<div class="flow-steps">' + labels.map(function(label, i) {
+        var cls = i < step ? 'done' : (i === step ? 'current' : '');
+        return '<span class="flow-step ' + cls + '">' + label + '</span>';
+      }).join('') + '</div>' +
+      (o.status === '注文完了' && !o.trackingNumber
+        ? '<div style="font-size:11px;color:#856404;">※決済完了済み・未発送の注文です。発送手続きをお願いいたします。</div>'
+        : '');
+    }
+    function orderActionButtonsHtml(o) {
+      var id = esc(o._id);
+      var btns = [];
+      if (o.status === 'お支払い待ち') {
+        btns.push('<button class="primary" data-action="confirm" data-id="' + id + '">入金を確認する（→発送準備）</button>');
+        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
+      } else if (o.status === '請求書払い') {
+        btns.push('<button class="primary" data-action="prepare" data-id="' + id + '">発送準備を開始する</button>');
+        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
+      } else if (o.status === '処理中' || (o.status === '注文完了' && !o.trackingNumber)) {
+        btns.push('<button class="primary" data-action="ship" data-id="' + id + '">発送手続き（追跡番号入力）</button>');
+        if (o.status === '処理中') {
+          btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
+        }
+      } else if (o.status === '発送済み') {
+        btns.push('<button class="primary" data-action="complete" data-id="' + id + '">注文を完了する</button>');
+      }
+      btns.push('<button data-print="delivery" data-id="' + id + '">納品書を印刷</button>');
+      btns.push('<button data-print="invoice" data-id="' + id + '">請求書を印刷</button>');
+      return btns.join('');
+    }
+    function renderOrders() {
+      var filtered = filteredOrders();
 
       if (filtered.length === 0) {
-        document.getElementById('ordersArea').innerHTML = '<div class="empty">該当する注文がありません</div>';
+        document.getElementById('ordersArea').innerHTML = '<div class="empty">' +
+          (allOrders.length ? '検索条件に該当する注文がありません。条件を変更してお試しください。' : '注文はまだありません。') + '</div>';
         return;
       }
 
@@ -352,7 +710,7 @@
           '<td>' + dateStr + '</td>' +
           '<td style="font-weight:500;">' + esc(o.orderNumber || '—') + '</td>' +
           '<td>' + esc(o.name || '—') + '<br><span style="font-size:10px;color:#999;">' + esc(o.email || '') + '</span></td>' +
-          '<td>¥' + (o.total || 0).toLocaleString() + '</td>' +
+          '<td>¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</td>' +
           '<td style="font-size:11px;">' + esc(o.paymentMethod || '—') + '</td>' +
           '<td><span class="status-badge ' + pay.cls + '">' + pay.label + '</span></td>' +
           '<td><span class="status-badge ' + statusClass + '">' + esc(o.status || '処理中') + '</span></td>';
@@ -362,15 +720,16 @@
         detailTr.className = 'detail-row';
         detailTr.style.display = 'none';
         var items = (o.items || []).map(function(it) {
-          return (it.name || '—') + ' × ' + (it.qty || 1) + '  ¥' + ((it.price || 0) * (it.qty || 1)).toLocaleString();
+          return esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) +
+            '　¥' + (((Number(it.price) || 0) * (Number(it.qty) || 1)).toLocaleString('ja-JP'));
         }).join('<br>');
         detailTr.innerHTML = '<td colspan="7">' +
           '<div class="detail-section"><h4>お支払い・金額</h4><div style="font-size:12px;line-height:2;">' +
           '支払方法：' + esc(o.paymentMethod || '—') + '　支払い状況：<strong>' + pay.label + '</strong><br>' +
-          '商品小計 ¥' + (o.subtotal || 0).toLocaleString() +
-          (o.discount ? '　割引 −¥' + o.discount.toLocaleString() : '') +
-          '　送料 ¥' + (o.shipping || 0).toLocaleString() +
-          '　<strong>合計（税込） ¥' + (o.total || 0).toLocaleString() + '</strong>' +
+          '商品小計 ¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP') +
+          (o.discount ? '　割引 −¥' + (Number(o.discount) || 0).toLocaleString('ja-JP') : '') +
+          '　送料 ¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') +
+          '　<strong>合計（税込） ¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</strong>' +
           (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
           '</div></div>' +
           '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
@@ -380,14 +739,10 @@
               '　追跡番号：' + esc(o.trackingNumber) + '</div></div>'
             : '') +
           '<div class="detail-section"><h4>商品明細</h4><div class="detail-items">' + (items || '明細なし') + '</div></div>' +
-          '<div class="detail-section"><h4>ステータス更新</h4>' +
-          '<div class="action-btns">' +
-          '<button class="primary" data-action="confirm" data-id="' + o._id + '">入金確認</button>' +
-          '<button class="primary" data-action="ship" data-id="' + o._id + '">発送済み</button>' +
-          '<button data-action="complete" data-id="' + o._id + '">完了</button>' +
-          '<button class="danger" data-action="cancel" data-id="' + o._id + '">キャンセル</button>' +
-          '</div>' +
-          '<div class="ship-form" data-id="' + o._id + '" style="display:none;">' +
+          '<div class="detail-section"><h4>注文の流れ・次の操作</h4>' +
+          orderFlowHtml(o) +
+          '<div class="action-btns">' + orderActionButtonsHtml(o) + '</div>' +
+          '<div class="ship-form" data-id="' + esc(o._id) + '" style="display:none;">' +
           '<select class="carrier-select">' +
           ['sagawa|佐川急便', 'yamato|ヤマト運輸', 'japanpost|日本郵便', 'seino|西濃運輸'].map(function(c) {
             var p = c.split('|');
@@ -407,8 +762,14 @@
       });
 
       tbody.addEventListener('click', function(e) {
+        var printBtn = e.target.closest('button[data-print]');
+        if (printBtn) {
+          e.stopPropagation();
+          printOrderDocument(printBtn.dataset.id, printBtn.dataset.print);
+          return;
+        }
         var btn = e.target.closest('button[data-action]');
-        if (!btn) return;
+        if (!btn || btn.disabled) return;
         e.stopPropagation();
         var id = btn.dataset.id;
         var action = btn.dataset.action;
@@ -417,34 +778,51 @@
           if (sf) sf.style.display = sf.style.display === 'none' ? '' : 'none';
           return;
         }
-        var statusMap = { confirm: '処理中', complete: '注文完了', cancel: 'キャンセル' };
+        var statusMap = { confirm: '処理中', prepare: '処理中', complete: '注文完了', cancel: 'キャンセル' };
         if (statusMap[action]) {
           var confirmMsg = {
-            confirm: '入金確認済みとして「処理中」に更新しますか？\nお客様へ入金確認メールが自動送信されます。',
+            confirm: '入金確認済みとして「処理中（発送準備）」に更新しますか？\nお客様へ入金確認メールが自動送信されます。',
+            prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
             complete: 'この注文を「注文完了」に更新しますか？',
             cancel: 'この注文をキャンセルしますか？\nお客様へキャンセル通知メールが自動送信されます。'
           }[action];
           if (!confirm(confirmMsg)) return;
-          updateOrderStatus(id, statusMap[action]);
+          setOrderButtonsDisabled(tbody, id, true);
+          updateOrderStatus(id, statusMap[action]).catch(function() {
+            setOrderButtonsDisabled(tbody, id, false);
+          });
         }
       });
 
       tbody.addEventListener('click', function(e) {
         var btn = e.target.closest('.ship-send');
-        if (!btn) return;
+        if (!btn || btn.disabled) return;
         e.stopPropagation();
         var form = btn.closest('.ship-form');
         var id = form.dataset.id;
         var carrier = form.querySelector('.carrier-select').value;
         var tracking = form.querySelector('.tracking-input').value.trim();
-        if (!tracking) { alert('追跡番号を入力してください'); return; }
-        shipOrder(id, carrier, tracking);
+        if (!tracking) { alert('追跡番号をご入力ください。'); return; }
+        if (!confirm('発送済みに更新し、お客様へ発送通知メールを送信します。よろしいですか？')) return;
+        btn.disabled = true;
+        setOrderButtonsDisabled(tbody, id, true);
+        shipOrder(id, carrier, tracking).catch(function() {
+          btn.disabled = false;
+          setOrderButtonsDisabled(tbody, id, false);
+        });
       });
     }
 
+    function setOrderButtonsDisabled(tbody, id, disabled) {
+      tbody.querySelectorAll('button[data-id="' + id + '"]').forEach(function(b) {
+        b.disabled = disabled;
+      });
+    }
     // ステータス更新のみ行う。通知メールは Cloud Functions
     // （onOrderStatusChange）が status の遷移を検知して自動送信する。
     async function updateOrderStatus(docId, newStatus) {
+      var prevOrder = allOrders.find(function(o) { return o._id === docId; });
+      var prevStatus = prevOrder ? prevOrder.status : '';
       try {
         await db.collection('orders').doc(docId).update({
           status: newStatus,
@@ -461,7 +839,14 @@
           }
         }
         renderOrders();
-      } catch(e) { alert('更新に失敗しました: ' + e.message); }
+        updateStats();
+        writeAdminLog('注文ステータス変更',
+          (prevOrder && prevOrder.orderNumber) || docId,
+          prevStatus + ' → ' + newStatus);
+      } catch(e) {
+        alert('注文ステータスを更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        throw e;
+      }
     }
 
     async function shipOrder(docId, carrier, trackingNumber) {
@@ -484,36 +869,484 @@
           }
         }
         renderOrders();
-        alert('発送済みに更新しました。お客様へ発送通知メールが自動送信されます。');
-      } catch(e) { alert('更新に失敗しました: ' + e.message); }
+        updateStats();
+        writeAdminLog('発送済みに更新',
+          (order && order.orderNumber) || docId,
+          carrier + '／追跡番号 ' + trackingNumber);
+        alert('発送済みに更新いたしました。お客様へ発送通知メールが自動送信されます。');
+      } catch(e) {
+        alert('発送済みに更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        throw e;
+      }
     }
 
     document.getElementById('filterStatus').addEventListener('change', renderOrders);
     document.getElementById('filterSearch').addEventListener('input', renderOrders);
     document.getElementById('refreshBtn').addEventListener('click', function() {
-      if (!user.emailVerified) {
-        var warn = document.createElement('div');
-        warn.className = 'error-box';
-        warn.style.marginBottom = '16px';
-        warn.innerHTML = '<strong>メールアドレスが未確認です。</strong><br>' +
-          '管理者判定にはメール認証が必須のため、このままでは注文・在庫・法人申請のデータが表示されません。' +
-          '確認メール内のリンクをクリックして認証を完了してから、再度ログインしてください。 ' +
-          '<button id="resendVerifyBtn" style="margin-left:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;background:#1a1a1a;color:#fff;border:none;">確認メールを再送する</button>';
-        var body = document.getElementById('adminBody');
-        body.insertBefore(warn, body.firstChild);
-        document.getElementById('resendVerifyBtn').addEventListener('click', function() {
-          user.sendEmailVerification().then(function() {
-            alert('確認メールを送信しました。メール内のリンクをクリックして認証を完了してください。');
-          }).catch(function(err) {
-            alert('確認メールの送信に失敗しました: ' + err.message);
-          });
-        });
-      }
+      if (this.disabled) return;
       loadOrders();
       loadB2BApplications();
       loadInventory();
+      loadCustomers();
+      loadProductOverlays();
+      loadAdminLogs();
     });
 
+
+    // ── CSV出力（UTF-8 BOM付き・Excel対応）──────────────────
+    function csvCell(v) {
+      var t = String(v == null ? '' : v);
+      // CSVインジェクション対策：数式として解釈される先頭文字を無効化
+      if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+      return '"' + t.replace(/"/g, '""') + '"';
+    }
+    function downloadCsv(filename, rows) {
+      var csv = '\uFEFF' + rows.map(function(r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    }
+    function csvDateStamp() {
+      var d = new Date();
+      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+    }
+    function fmtDate(o) {
+      if (!o._dateObj) return '';
+      var d = o._dateObj;
+      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
+    }
+    document.getElementById('ordersCsvBtn').addEventListener('click', function() {
+      var rows = [['注文日', '注文番号', '顧客名', 'メールアドレス', '配送先', '商品明細',
+                   '商品小計（円）', '割引（円）', '送料（円）', '合計税込（円）',
+                   '支払方法', '支払い状況', 'ステータス', '配送会社', '追跡番号']];
+      filteredOrders().forEach(function(o) {
+        var items = (o.items || []).map(function(it) {
+          return (it.name || '') + ' ×' + (Number(it.qty) || 1);
+        }).join(' / ');
+        rows.push([fmtDate(o), o.orderNumber || o._id || '', o.name || '', o.email || '',
+                   o.addr || '', items, Number(o.subtotal) || 0, Number(o.discount) || 0,
+                   Number(o.shipping) || 0, Number(o.total) || 0, o.paymentMethod || '',
+                   paymentStatus(o).label, o.status || '',
+                   ({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸' })[o.carrier] || o.carrier || '',
+                   o.trackingNumber || '']);
+      });
+      if (rows.length === 1) { alert('出力対象の注文がありません。検索条件をご確認ください。'); return; }
+      downloadCsv('hinoka-orders-' + csvDateStamp() + '.csv', rows);
+    });
+
+    // ── 売上統計（日別／月別、キャンセル除く）────────────────
+    function salesBuckets() {
+      var map = {};
+      allOrders.forEach(function(o) {
+        if (!o._dateObj || o.status === 'キャンセル') return;
+        var d = o._dateObj;
+        var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+        var key = salesMode === 'daily'
+          ? d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate())
+          : d.getFullYear() + '/' + pad(d.getMonth() + 1);
+        if (!map[key]) map[key] = { key: key, count: 0, sales: 0 };
+        map[key].count++;
+        map[key].sales += Number(o.total) || 0;
+      });
+      var limit = salesMode === 'daily' ? 14 : 12;
+      return Object.keys(map).sort().reverse().slice(0, limit)
+        .map(function(k) { return map[k]; });
+    }
+    function renderSales() {
+      var area = document.getElementById('salesArea');
+      document.getElementById('salesDailyBtn').classList.toggle('active', salesMode === 'daily');
+      document.getElementById('salesMonthlyBtn').classList.toggle('active', salesMode === 'monthly');
+      var buckets = salesBuckets();
+      if (!buckets.length) {
+        document.getElementById('salesChartArea').innerHTML = '';
+        area.innerHTML = '<div class="empty" style="padding:32px;">集計対象の売上はまだありません。</div>';
+        return;
+      }
+      var maxSales = Math.max.apply(null, buckets.map(function(b) { return b.sales; }).concat([1]));
+      document.getElementById('salesChartArea').innerHTML =
+        '<div class="bar-chart"><h3 class="section-title">' +
+        (salesMode === 'daily' ? '日別売上' : '月別売上') + '</h3>' +
+        buckets.slice().reverse().map(function(b) {
+          var pct = Math.max(1, Math.round(b.sales / maxSales * 100));
+          return '<div class="bar-row"><span>' + esc(b.key) + '</span>' +
+            '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + pct + '%;"></span></span>' +
+            '<span style="text-align:right;">¥' + b.sales.toLocaleString('ja-JP') + '</span></div>';
+        }).join('') + '</div>';
+      var rows = buckets.map(function(b) {
+        return '<tr><td>' + esc(b.key) + '</td><td>' + b.count + '件</td>' +
+          '<td>¥' + b.sales.toLocaleString('ja-JP') + '</td>' +
+          '<td>¥' + Math.round(b.sales / b.count).toLocaleString('ja-JP') + '</td></tr>';
+      }).join('');
+      area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+        '<th>' + (salesMode === 'daily' ? '日付' : '年月') + '</th><th>注文件数</th><th>売上（税込）</th><th>平均注文額</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    document.getElementById('salesDailyBtn').addEventListener('click', function() {
+      salesMode = 'daily'; renderSales();
+    });
+    document.getElementById('salesMonthlyBtn').addEventListener('click', function() {
+      salesMode = 'monthly'; renderSales();
+    });
+    document.getElementById('salesCsvBtn').addEventListener('click', function() {
+      var buckets = salesBuckets();
+      if (!buckets.length) { alert('出力対象の売上データがありません。'); return; }
+      var rows = [[salesMode === 'daily' ? '日付' : '年月', '注文件数', '売上税込（円）', '平均注文額（円）']];
+      buckets.forEach(function(b) {
+        rows.push([b.key, b.count, b.sales, Math.round(b.sales / b.count)]);
+      });
+      downloadCsv('hinoka-sales-' + salesMode + '-' + csvDateStamp() + '.csv', rows);
+    });
+
+    // ── 納品書・請求書の印刷 ────────────────────────────────
+    function printOrderDocument(docId, kind) {
+      var o = allOrders.find(function(x) { return x._id === docId; });
+      if (!o) { alert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return; }
+      var isInvoice = kind === 'invoice';
+      var title = isInvoice ? '請 求 書' : '納 品 書';
+      var today = new Date();
+      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      var todayStr = today.getFullYear() + '年' + (today.getMonth() + 1) + '月' + today.getDate() + '日';
+      var itemRows = (o.items || []).map(function(it) {
+        var qty = Number(it.qty) || 1;
+        var price = Number(it.price) || 0;
+        return '<tr><td>' + esc(it.name || '—') + '</td>' +
+          '<td class="num">' + qty + '</td>' +
+          '<td class="num">¥' + price.toLocaleString('ja-JP') + '</td>' +
+          '<td class="num">¥' + (price * qty).toLocaleString('ja-JP') + '</td></tr>';
+      }).join('');
+      if (!itemRows) itemRows = '<tr><td colspan="4">商品明細は確認中です。</td></tr>';
+      document.getElementById('printArea').innerHTML =
+        '<h1>' + title + '</h1>' +
+        '<div class="doc-meta"><div>' +
+          '<div class="doc-to">' + esc(o.name || 'お客様') + '　様</div>' +
+          (o.addr ? '<div>お届け先：' + esc(o.addr) + '</div>' : '') +
+          '<div>' + (isInvoice
+            ? '下記のとおりご請求申し上げます。'
+            : '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。') + '</div>' +
+        '</div><div class="doc-from">' +
+          '<div>発行日：' + todayStr + '</div>' +
+          '<div>注文番号：' + esc(o.orderNumber || o._id || '—') + '</div>' +
+          '<div>注文日：' + esc(fmtDate(o) || '—') + '</div>' +
+          '<div style="margin-top:10px;font-weight:700;">株式会社HINOKA</div>' +
+          '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
+          '<div>TEL：06-7166-9902</div>' +
+          '<div>メール：info@hinokaglobal.com</div>' +
+        '</div></div>' +
+        '<table><thead><tr><th>商品名</th><th class="num">数量</th><th class="num">単価（税込）</th><th class="num">金額（税込）</th></tr></thead>' +
+        '<tbody>' + itemRows + '</tbody></table>' +
+        '<table style="width:320px;margin-left:auto;"><tbody>' +
+          '<tr><td>商品小計（税込）</td><td class="num">¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP') + '</td></tr>' +
+          (o.discount ? '<tr><td>割引</td><td class="num">−¥' + (Number(o.discount) || 0).toLocaleString('ja-JP') + '</td></tr>' : '') +
+          '<tr><td>送料（税込）</td><td class="num">¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') + '</td></tr>' +
+        '</tbody></table>' +
+        '<div class="doc-total">' + (isInvoice ? 'ご請求金額' : '合計金額') +
+          '（税込）　¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</div>' +
+        '<div class="doc-note">' +
+          'お支払い方法：' + esc(o.paymentMethod || '—') + '（' + esc(paymentStatus(o).label) + '）<br>' +
+          (isInvoice
+            ? 'お支払い条件は、ご契約条件に基づきます。ご不明な点は上記連絡先までお問い合わせください。'
+            : '商品に不備等ございましたら、上記連絡先までご連絡ください。') +
+        '</div>';
+      window.print();
+    }
+
+    // ── 顧客一覧（users コレクション）───────────────────────
+    async function loadCustomers() {
+      var area = document.getElementById('customersArea');
+      var btn = document.getElementById('customerRefreshBtn');
+      if (btn) btn.disabled = true;
+      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      try {
+        var snap = await db.collection('users').limit(200).get();
+        allCustomers = [];
+        snap.forEach(function(doc) {
+          var d = doc.data() || {};
+          d._uid = doc.id;
+          var ts = d.createdAt;
+          d._createdObj = (ts && ts.toDate) ? ts.toDate() : null;
+          allCustomers.push(d);
+        });
+        allCustomers.sort(function(a, b) {
+          return (b._createdObj ? b._createdObj.getTime() : 0) -
+                 (a._createdObj ? a._createdObj.getTime() : 0);
+        });
+        renderCustomers();
+      } catch(e) {
+        area.innerHTML = loadErrorHtml('顧客データを読み込めませんでした。', e);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+    function renderCustomers() {
+      var area = document.getElementById('customersArea');
+      var q = normalizeSearch(document.getElementById('customerSearch').value);
+      var list = allCustomers.filter(function(c) {
+        if (!q) return true;
+        var haystack = normalizeSearch(
+          (c.displayName || '') + ' ' + (c.lastName || '') + (c.firstName || '') + ' ' +
+          (c.companyName || c.company || '') + ' ' + (c.contactName || '') + ' ' +
+          (c.email || '') + ' ' + (c.phone || c.phoneNumber || ''));
+        return haystack.indexOf(q) !== -1;
+      });
+      var badge = document.getElementById('customerCount');
+      badge.textContent = list.length + '名';
+      badge.style.display = list.length ? '' : 'none';
+      if (!list.length) {
+        area.innerHTML = '<div class="empty" style="padding:32px;">' +
+          (allCustomers.length ? '検索条件に該当する顧客がありません。' : '登録顧客はまだありません。') + '</div>';
+        return;
+      }
+      var b2bLabels = { pending: '法人審査中', approved: '法人承認済み', rejected: '法人却下' };
+      var rows = list.map(function(c) {
+        var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+        var dateStr = c._createdObj
+          ? c._createdObj.getFullYear() + '/' + pad(c._createdObj.getMonth() + 1) + '/' + pad(c._createdObj.getDate())
+          : '—';
+        var name = c.companyName || c.company || c.displayName ||
+          (((c.lastName || '') + ' ' + (c.firstName || '')).trim()) || '—';
+        var type = c.accountType === 'b2b' ? '法人会員' : '個人会員';
+        var b2b = b2bLabels[c.b2bStatus] || '—';
+        var spent = Number(c.totalSpent) || 0;
+        var tier = c.accountType !== 'b2b' ? '—'
+          : spent >= 2000000 ? 'PLATINUM（15%OFF）'
+          : spent >= 500000 ? 'GOLD（10%OFF）'
+          : 'STANDARD（5%OFF）';
+        return '<tr><td>' + dateStr + '</td>' +
+          '<td style="font-weight:500;">' + esc(name) +
+            (c.contactName && (c.companyName || c.company) ? '<br><span style="font-size:10px;color:#999;">ご担当：' + esc(c.contactName) + '</span>' : '') + '</td>' +
+          '<td style="font-size:11px;">' + esc(c.email || '—') + '</td>' +
+          '<td>' + esc(c.phone || c.phoneNumber || '—') + '</td>' +
+          '<td>' + type + '</td><td>' + b2b + '</td><td>' + tier + '</td>' +
+          '<td>¥' + spent.toLocaleString('ja-JP') + '</td></tr>';
+      }).join('');
+      area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+        '<th>登録日</th><th>氏名・会社名</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>累計購入額</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<p class="note-text" style="margin-top:8px;">最大200名まで表示します。</p>';
+    }
+    document.getElementById('customerSearch').addEventListener('input', renderCustomers);
+    document.getElementById('customerRefreshBtn').addEventListener('click', function() {
+      if (!this.disabled) loadCustomers();
+    });
+
+
+    // ── 操作ログ ────────────────────────────────────────────
+    // 本来は admin_logs コレクションへ記録する。現行ルールでは
+    // admin_logs が許可されていない（catch-all で拒否）ため、
+    // その場合は settings/adminLogs（管理者のみ読み書き可）へ
+    // 直近200件を退避保存する。ルール追加後は自動で本来の
+    // コレクションへ切り替わる。
+    function writeAdminLog(action, target, detail) {
+      var entry = {
+        actor: currentUser ? (currentUser.email || '') : '',
+        action: action,
+        target: String(target || ''),
+        detail: String(detail || ''),
+        at: new Date().toISOString()
+      };
+      return db.collection('admin_logs').add(Object.assign({}, entry, {
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      })).then(function() {
+        adminLogSource = 'admin_logs';
+      }).catch(function() {
+        var ref = db.collection('settings').doc('adminLogs');
+        return db.runTransaction(function(tx) {
+          return tx.get(ref).then(function(snap) {
+            var entries = (snap.exists && Array.isArray(snap.data().entries))
+              ? snap.data().entries : [];
+            entries.unshift(entry);
+            tx.set(ref, { entries: entries.slice(0, 200),
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+          });
+        }).then(function() { adminLogSource = 'settings'; });
+      }).catch(function() { /* ログ失敗で本処理は止めない */ });
+    }
+    async function loadAdminLogs() {
+      var area = document.getElementById('adminLogArea');
+      var btn = document.getElementById('adminLogRefreshBtn');
+      if (btn) btn.disabled = true;
+      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      var entries = null;
+      try {
+        var snap = await db.collection('admin_logs')
+          .orderBy('createdAt', 'desc').limit(100).get();
+        entries = [];
+        snap.forEach(function(doc) {
+          var d = doc.data() || {};
+          entries.push({
+            actor: d.actor || '', action: d.action || '',
+            target: d.target || '', detail: d.detail || '',
+            at: (d.createdAt && d.createdAt.toDate)
+              ? d.createdAt.toDate().toISOString() : (d.at || '')
+          });
+        });
+        adminLogSource = 'admin_logs';
+      } catch (e) {
+        try {
+          var doc = await db.collection('settings').doc('adminLogs').get();
+          entries = (doc.exists && Array.isArray(doc.data().entries))
+            ? doc.data().entries : [];
+          adminLogSource = 'settings';
+        } catch (e2) {
+          area.innerHTML = loadErrorHtml('操作ログを読み込めませんでした。', e2);
+          if (btn) btn.disabled = false;
+          return;
+        }
+      }
+      document.getElementById('adminLogNote').textContent =
+        adminLogSource === 'settings'
+          ? '現在の Firestore ルールでは admin_logs コレクションが許可されていないため、settings/adminLogs へ退避保存しています（直近200件）。ルールへ admin_logs の管理者許可を追加すると、本来のコレクションへ自動で切り替わります。'
+          : 'admin_logs コレクションに記録しています。';
+      if (!entries.length) {
+        area.innerHTML = '<div class="empty" style="padding:32px;">操作ログはまだありません。</div>';
+      } else {
+        var rows = entries.map(function(en) {
+          var when = en.at ? new Date(en.at) : null;
+          var whenText = (when && !isNaN(when.getTime()))
+            ? when.toLocaleString('ja-JP') : '—';
+          return '<tr><td style="white-space:nowrap;">' + esc(whenText) + '</td>' +
+            '<td>' + esc(en.actor || '—') + '</td>' +
+            '<td>' + esc(en.action || '—') + '</td>' +
+            '<td style="overflow-wrap:anywhere;">' + esc(en.target || '—') + '</td>' +
+            '<td style="overflow-wrap:anywhere;">' + esc(en.detail || '') + '</td></tr>';
+        }).join('');
+        area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+          '<th>日時</th><th>操作者</th><th>操作</th><th>対象</th><th>内容</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      }
+      if (btn) btn.disabled = false;
+    }
+    document.getElementById('adminLogRefreshBtn').addEventListener('click', function() {
+      if (!this.disabled) loadAdminLogs();
+    });
+
+    // ── 商品の掲載・価格（上書き設定）──────────────────────
+    // 本来の保存先は products/{productId}。現行ルールでは
+    // products が許可されていないため、拒否された場合は
+    // settings/productOverrides へ退避保存する。いずれの場合も
+    // 店舗画面が上書き設定を読み込む実装と、products の
+    // 公開読み取りルールが揃うまでは店舗に反映されない。
+    async function loadProductOverlays() {
+      var area = document.getElementById('productsArea');
+      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      productOverlays = {};
+      try {
+        var snap = await db.collection('products').get();
+        snap.forEach(function(doc) { productOverlays[doc.id] = doc.data() || {}; });
+        productOverlaySource = 'products';
+      } catch (e) {
+        try {
+          var doc = await db.collection('settings').doc('productOverrides').get();
+          var items = (doc.exists && doc.data().items) || {};
+          productOverlays = items;
+          productOverlaySource = 'settings';
+        } catch (e2) {
+          area.innerHTML = loadErrorHtml('商品の上書き設定を読み込めませんでした。', e2);
+          return;
+        }
+      }
+      renderProducts();
+    }
+    function renderProducts() {
+      var area = document.getElementById('productsArea');
+      var q = normalizeSearch(document.getElementById('productSearch').value);
+      var products = (window.HINOKA_PRODUCTS || []).filter(function(pr) {
+        if (!q) return true;
+        return normalizeSearch(pr.id + ' ' + pr.name).indexOf(q) !== -1;
+      });
+      if (!products.length) {
+        area.innerHTML = '<div class="empty" style="padding:32px;">該当する商品がありません。</div>';
+        return;
+      }
+      var rows = products.map(function(pr) {
+        var ov = productOverlays[pr.id] || {};
+        var published = ov.published != null ? !!ov.published : (pr.stock > 0);
+        var price = ov.price != null ? Number(ov.price) : pr.price;
+        var stockInfo = invStock[pr.id];
+        var stock = stockInfo ? stockInfo.stock : pr.stock;
+        return '<tr>' +
+          '<td style="font-weight:500;">' + esc(pr.id) + '</td>' +
+          '<td style="overflow-wrap:anywhere;">' + esc(pr.name) +
+            (ov.price != null || ov.published != null
+              ? '<br><span style="font-size:10px;color:#856404;">上書き設定あり（未反映）</span>' : '') + '</td>' +
+          '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
+            '<input type="checkbox" data-product-published="' + esc(pr.id) + '"' + (published ? ' checked' : '') + '>掲載する</label></td>' +
+          '<td><input type="number" class="product-price-input" min="0" step="1" value="' + price +
+            '" data-product-price="' + esc(pr.id) + '"> 円<br>' +
+            '<span class="seed-label">現在の価格 ¥' + (Number(pr.price) || 0).toLocaleString('ja-JP') + '</span></td>' +
+          '<td>' + stock + '</td>' +
+          '<td><button class="stock-save" data-product-save="' + esc(pr.id) + '">保存</button></td>' +
+          '</tr>';
+      }).join('');
+      area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+        '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>価格（税込）</th><th>現在庫</th><th></th>' +
+        '</tr></thead><tbody id="productsTbody">' + rows + '</tbody></table></div>' +
+        '<p class="note-text" style="margin-top:8px;">保存先：' +
+        (productOverlaySource === 'products'
+          ? 'products コレクション'
+          : 'settings/productOverrides（products がルール未許可のため退避保存中）') +
+        '。在庫数の変更は上記の在庫管理をご利用ください。</p>';
+      document.getElementById('productsTbody').addEventListener('click', function(e) {
+        var btn = e.target.closest('button[data-product-save]');
+        if (!btn || btn.disabled) return;
+        saveProductOverlay(btn.dataset.productSave, btn);
+      });
+    }
+    async function saveProductOverlay(id, btn) {
+      var publishedEl = document.querySelector('input[data-product-published="' + id + '"]');
+      var priceEl = document.querySelector('input[data-product-price="' + id + '"]');
+      var price = Number(priceEl && priceEl.value);
+      if (!Number.isInteger(price) || price < 0) {
+        alert('価格は0以上の整数（円）でご入力ください。');
+        return;
+      }
+      var data = {
+        published: !!(publishedEl && publishedEl.checked),
+        price: price,
+        updatedBy: currentUser ? (currentUser.email || '') : '',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      if (!confirm(id + ' の掲載状態・価格の上書き設定を保存しますか？\n※現時点では店舗画面に反映されません（上部のご案内をご確認ください）。')) return;
+      btn.disabled = true;
+      var savedTo = 'products';
+      try {
+        await db.collection('products').doc(id).set(data, { merge: true });
+      } catch (e) {
+        try {
+          var ref = db.collection('settings').doc('productOverrides');
+          var plain = { published: data.published, price: data.price,
+                        updatedBy: data.updatedBy, updatedAt: new Date().toISOString() };
+          var update = {};
+          update['items.' + id] = plain;
+          await ref.set(update, { merge: true });
+          savedTo = 'settings';
+        } catch (e2) {
+          btn.disabled = false;
+          alert('上書き設定を保存できませんでした。Firestore ルールで products への管理者書き込み許可が必要です。');
+          return;
+        }
+      }
+      productOverlays[id] = { published: data.published, price: data.price };
+      productOverlaySource = savedTo;
+      writeAdminLog('商品上書き設定', id,
+        '掲載=' + (data.published ? '掲載する' : '掲載しない') + '／価格=¥' + price.toLocaleString('ja-JP') +
+        '／保存先=' + savedTo);
+      renderProducts();
+      alert(id + ' の上書き設定を保存いたしました。' +
+        (savedTo === 'settings' ? '\n（products がルール未許可のため、settings/productOverrides へ退避保存しました）' : ''));
+    }
+    document.getElementById('productSearch').addEventListener('input', renderProducts);
+    document.getElementById('productRefreshBtn').addEventListener('click', function() {
+      if (!this.disabled) loadProductOverlays();
+    });
 
     // ── 支払い状況の判定 ────────────────────────────────────
     // Stripe（クレジットカード）注文は決済完了後にのみ作成されるため
@@ -629,6 +1462,9 @@
       var badge = document.getElementById('lowStockCount');
       badge.textContent = '要補充 ' + lowCount + '件';
       badge.style.display = lowCount ? '' : 'none';
+      kpiState.lowStock = lowCount;
+      document.getElementById('kpiLowStock').textContent = lowCount + '件';
+      updateStats();
       var tbody = document.getElementById('inventoryTbody');
       tbody.addEventListener('click', function(e) {
         var btn = e.target.closest('button[data-save-id]');
@@ -641,7 +1477,7 @@
       var input = document.querySelector('input[data-stock-id="' + id + '"]');
       var val = Number(input && input.value);
       if (!Number.isInteger(val) || val < 0) {
-        alert('在庫数は0以上の整数で入力してください。');
+        alert('在庫数は0以上の整数でご入力ください。');
         return;
       }
       btn.disabled = true;
@@ -651,35 +1487,43 @@
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
         invStock[id] = { stock: val, seeded: false };
+        writeAdminLog('在庫数変更', id, '現在庫を ' + val + ' に更新');
         renderInventory('');
-        alert(id + ' の在庫を ' + val + ' に更新しました。');
+        alert(id + ' の在庫を ' + val + ' に更新いたしました。');
       } catch(e) {
         btn.disabled = false;
         alert(isPermissionError(e)
           ? '保存できませんでした。Firestore ルールで inventory への管理者書き込み許可が必要です。'
-          : '保存に失敗しました: ' + e.message);
+          : '在庫を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
     }
 
     document.getElementById('invSettingsSave').addEventListener('click', async function() {
+      if (this.disabled) return;
+      var settingsBtn = this;
       var t = Number(document.getElementById('invThreshold').value);
       var b = Number(document.getElementById('invBoxThreshold').value);
       if (!Number.isInteger(t) || t < 0 || !Number.isInteger(b) || b < 0) {
-        alert('閾値は0以上の整数で入力してください。');
+        alert('閾値は0以上の整数でご入力ください。');
         return;
       }
+      settingsBtn.disabled = true;
       try {
         await db.collection('settings').doc('inventory').set({
           threshold: t, boxThreshold: b,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
         invSettings = { threshold: t, boxThreshold: b };
+        writeAdminLog('補充閾値変更', 'settings/inventory',
+          '通常 ' + t + '点以下／整箱 ' + b + '箱以下');
         renderInventory('');
-        alert('補充アラート閾値を保存しました（通常 ' + t + '点以下／整箱 ' + b + '箱以下）。');
+        alert('補充アラート閾値を保存いたしました（通常 ' + t + '点以下／整箱 ' + b + '箱以下）。');
       } catch(e) {
         alert(isPermissionError(e)
           ? '保存できませんでした。Firestore ルールで settings への管理者書き込み許可が必要です。'
-          : '保存に失敗しました: ' + e.message);
+          : '閾値を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+      } finally {
+        settingsBtn.disabled = false;
       }
     });
 
@@ -713,6 +1557,9 @@
         var badge = document.getElementById('b2bCount');
         badge.textContent = apps.length;
         badge.style.display = apps.length ? '' : 'none';
+        kpiState.b2bPending = apps.length;
+        document.getElementById('kpiB2BPending').textContent = apps.length + '件';
+        updateStats();
         if (apps.length === 0) {
           area.innerHTML = '<div class="empty" style="padding:32px;">審査中の法人申請はありません</div>';
           return;
@@ -736,8 +1583,8 @@
             '<td>' + esc(a.phone || a.phoneNumber || '—') + '</td>' +
             '<td style="font-size:11px;">' + esc(a.email || '—') + '</td>' +
             '<td><div class="b2b-actions">' +
-            '<button class="approve" data-b2b-action="approve" data-uid="' + a._uid + '">承認</button>' +
-            '<button class="reject" data-b2b-action="reject" data-uid="' + a._uid + '">却下</button>' +
+            '<button class="approve" data-b2b-action="approve" data-uid="' + esc(a._uid) + '">承認</button>' +
+            '<button class="reject" data-b2b-action="reject" data-uid="' + esc(a._uid) + '">却下</button>' +
             '</div></td>';
           tbody.appendChild(tr);
         });
@@ -770,13 +1617,14 @@
           : { b2bStatus: 'rejected',
               b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() };
         await db.collection('users').doc(uid).update(update);
+        writeAdminLog(approve ? '法人申請を承認' : '法人申請を却下', uid, '');
         alert(approve
-          ? '承認しました。申請者へ承認通知メールが自動送信されます。'
-          : '却下しました。申請者へ却下通知メールが自動送信されます。');
+          ? '承認いたしました。申請者へ承認通知メールが自動送信されます。'
+          : '却下いたしました。申請者へ却下通知メールが自動送信されます。');
         loadB2BApplications();
       } catch(e) {
         btns.forEach(function(b) { b.disabled = false; });
-        alert('更新に失敗しました: ' + e.message);
+        alert('更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
     }
   })();

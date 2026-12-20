@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | ショッピングバッグ</title>
+  <meta name="description" content="HINOKA公式オンラインストアのショッピングバッグです。ご注文前に商品、数量、金額（税込）をご確認ください。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/cart.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | ショッピングバッグ">
+  <meta property="og:description" content="HINOKA公式オンラインストアのショッピングバッグです。ご注文前に商品、数量、金額（税込）をご確認ください。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/cart.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | ショッピングバッグ">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのショッピングバッグです。ご注文前に商品、数量、金額（税込）をご確認ください。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -292,7 +308,7 @@
   <div class="cart-page">
     <!-- 左：商品リスト -->
     <div>
-      <div id="cartItems"></div>
+      <div id="cartItems" aria-live="polite"><p style="text-align:center;padding:48px 16px;font-size:13px;">ショッピングバッグを読み込んでおります…</p></div>
     </div>
 
     <!-- 右：注文サマリー -->
@@ -309,14 +325,15 @@
         <span>合計（税・送料込み）</span>
         <span id="total">¥0</span>
       </div>
-      <button class="checkout-btn" onclick="location.href='checkout.html'">
+      <p id="cartWarning" role="alert" style="display:none;margin:0;padding:12px 24px;background:#fff3f0;color:#9c2b1b;font-size:12px;line-height:1.8;"></p>
+      <button type="button" class="checkout-btn" id="checkoutBtn" onclick="location.href='checkout.html'">
         お会計へ進む
       </button>
       <div class="summary-notes">
-        <p>📦 お届け予定：ご注文から最短翌々日</p>
-        <p>🚚 通常送料：550円（税込）</p>
-        <p>⚠️ 在庫状況により変動する場合があります</p>
-        <p>※北海道・沖縄・離島の送料は1,500円（税込）です。お会計画面で再計算されます</p>
+        <p>お届け予定：ご注文から最短翌々日</p>
+        <p>通常送料：550円（税込）</p>
+        <p>在庫状況により、お届け時期が変動する場合がございます。</p>
+        <p>※北海道・沖縄・離島への送料は1,500円（税込）です。お会計画面で再計算いたします。</p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px;">
   <!-- Visa -->
@@ -345,8 +362,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -372,6 +391,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -393,18 +413,51 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script>
   (function () {
+    const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const SHIPPING_FEE = 550;
 
     // 統一カート: 個人／法人モードで分けず 'hinoka_cart' のみを使う
     function loadCart() {
       return (typeof HinokaMode !== 'undefined')
         ? HinokaMode.loadCart()
-        : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
+        : (function () { try { const v = JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } })();
     }
     function saveCart(items) {
       if (typeof HinokaMode !== 'undefined') { HinokaMode.saveCart(items); return; }
       localStorage.setItem('hinoka_cart', JSON.stringify(items));
       window.dispatchEvent(new Event('cartUpdated'));
+    }
+
+    function masterOf(item) { return (window.HINOKA_PRODUCTS || []).find(p => p.id === item.id) || null; }
+    function cartProblems(items) {
+      const problems = [];
+      items.forEach(item => {
+        const pd = masterOf(item);
+        const qty = Number(item.qty) || 0;
+        const moq = Math.max(1, Number(item.moq || (pd && pd.moq)) || 1);
+        if (pd && pd.madeToOrder) problems.push('「' + pd.name + '」は受注生産のため、カートではご注文いただけません。お問い合わせください。');
+        else if (pd && !(pd.stock > 0)) problems.push('「' + pd.name + '」は在庫がございません。ショッピングバッグから削除してください。');
+        else if (pd && qty > pd.stock) problems.push('「' + pd.name + '」の在庫は' + pd.stock + '点です。数量を在庫数以下にご調整ください。');
+        if (qty < moq) problems.push('「' + (item.name || '') + '」の最低注文数量は' + moq + '点です。');
+        if (!(Number(item.price) > 0) && !(pd && pd.price > 0)) problems.push('「' + (item.name || '') + '」は価格が確定していないため、ご注文いただけません。');
+      });
+      return problems;
+    }
+    function applyCheckoutState(items) {
+      const problems = cartProblems(items);
+      const warn = document.getElementById('cartWarning');
+      const btn = document.getElementById('checkoutBtn');
+      if (warn) {
+        warn.textContent = problems.join(' ');
+        warn.style.display = problems.length ? '' : 'none';
+      }
+      if (btn) {
+        const blocked = items.length === 0 || problems.length > 0;
+        btn.disabled = blocked;
+        btn.setAttribute('aria-disabled', String(blocked));
+        btn.style.opacity = blocked ? '0.45' : '';
+      }
+      return problems;
     }
 
     function render() {
@@ -418,11 +471,12 @@
       if (items.length === 0) {
         container.innerHTML = `
           <div class="cart-empty">
-            <div class="cart-empty-icon">🛍</div>
-            <p>ショッピングバッグは空です</p>
-            <a href="store.html">← トップに戻る</a>
+            <div class="cart-empty-icon" aria-hidden="true">○</div>
+            <p>ショッピングバッグに商品はございません</p>
+            <a href="store.html">トップページへ戻る</a>
           </div>`;
         updateSummary(0);
+        applyCheckoutState(items);
         return;
       }
 
@@ -430,7 +484,7 @@
       let subtotal = 0;
 
       items.forEach((item, index) => {
-        subtotal += item.price * item.qty;
+        subtotal += (Number(item.price) || 0) * (Number(item.qty) || 0);
 
         // カラーに対応した画像を取得
         const allP = window.HINOKA_PRODUCTS || [];
@@ -441,34 +495,37 @@
           if (co && typeof co.imgIndex === 'number' && pd.images[co.imgIndex]) itemImg = pd.images[co.imgIndex];
         }
 
+        const pdStock = pd && typeof pd.stock === 'number' ? pd.stock : null;
+        const itemMoq = Math.max(1, Number(item.moq || (pd && pd.moq)) || 1);
         const el = document.createElement('div');
         el.className = 'cart-item';
         el.innerHTML = `
           <div class="cart-item-img-wrap">
-            <a href="product-detail.html?id=${item.id}">
-              <img class="cart-item-img" src="${itemImg}" alt="${item.name}" loading="eager" decoding="async"
+            <a href="product-detail.html?id=${encodeURIComponent(item.id)}" aria-label="${escHtml(item.name)}の商品詳細を見る">
+              <img class="cart-item-img" src="${escHtml(itemImg)}" alt="${escHtml(item.name)}" loading="eager" decoding="async"
                    onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
             </a>
           </div>
           <div class="cart-item-body">
-            <a href="product-detail.html?id=${item.id}" style="text-decoration:none;color:var(--brand-ink);">
-              <p class="cart-item-name">${item.name}</p>
+            <a href="product-detail.html?id=${encodeURIComponent(item.id)}" style="text-decoration:none;color:var(--brand-ink);">
+              <p class="cart-item-name">${escHtml(item.name)}</p>
             </a>
             <p class="cart-item-meta">
-              ${item.color ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${item.color};vertical-align:middle;margin-right:4px;border:1px solid rgba(0,0,0,0.12)"></span>${item.colorName && item.colorName !== item.color ? item.colorName : ''}` : ''}
-              ${item.size  ? `　サイズ：${item.size}` : ''}
-              ${item.moq && item.moq > 1 ? `<br><span style="color:#b08948;font-size:10px;">MOQ：${item.moq}点〜</span>` : ''}
+              ${item.color ? `<span aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${escHtml(item.color)};vertical-align:middle;margin-right:4px;border:1px solid rgba(0,0,0,0.12)"></span>${item.colorName && item.colorName !== item.color ? escHtml(item.colorName) : ''}` : ''}
+              ${item.size  ? `　サイズ：${escHtml(item.size)}` : ''}
+              ${itemMoq > 1 ? `<br><span style="color:#b08948;font-size:10px;">最低注文数量：${itemMoq}点</span>` : ''}
+              ${pd && pd.madeToOrder ? '<br><span style="color:#9c2b1b;font-size:11px;">受注生産のため、カートではご注文いただけません。</span>' : (pdStock !== null && !(pdStock > 0) ? '<br><span style="color:#9c2b1b;font-size:11px;">在庫がございません。削除してください。</span>' : (pdStock !== null && Number(item.qty) > pdStock ? `<br><span style="color:#9c2b1b;font-size:11px;">在庫は${pdStock}点です。数量をご調整ください。</span>` : ''))}
             </p>
             <div class="cart-item-bottom">
               <div class="qty-control">
-                <button class="qty-btn" data-action="dec" data-index="${index}">−</button>
-                <input class="qty-num" type="number" value="${item.qty}" min="${item.moq || 1}" data-index="${index}" data-moq="${item.moq || 1}">
-                <button class="qty-btn" data-action="inc" data-index="${index}">+</button>
+                <button type="button" class="qty-btn" data-action="dec" data-index="${index}" aria-label="${escHtml(item.name)}の数量を減らす">−</button>
+                <input class="qty-num" type="number" inputmode="numeric" step="1" value="${Number(item.qty) || itemMoq}" min="${itemMoq}" ${pdStock !== null && pdStock > 0 ? `max="${pdStock}"` : ''} data-index="${index}" data-moq="${itemMoq}" aria-label="${escHtml(item.name)}の数量">
+                <button type="button" class="qty-btn" data-action="inc" data-index="${index}" aria-label="${escHtml(item.name)}の数量を増やす">+</button>
               </div>
-              <span class="cart-item-price">¥${(item.price * item.qty).toLocaleString()}</span>
+              <span class="cart-item-price">¥${(Number(item.price) * Number(item.qty)).toLocaleString()}</span>
             </div>
           </div>
-          <button class="delete-btn" data-index="${index}" title="削除">×</button>
+          <button type="button" class="delete-btn" data-index="${index}" title="削除" aria-label="${escHtml(item.name)}をショッピングバッグから削除">×</button>
         `;
         container.appendChild(el);
       });
@@ -478,13 +535,18 @@
         btn.addEventListener('click', () => {
           const items = loadCart();
           const i     = parseInt(btn.dataset.index);
-          const minQty = items[i].moq || 1;
+          const pd = masterOf(items[i]);
+          const minQty = Math.max(1, Number(items[i].moq || (pd && pd.moq)) || 1);
           if (btn.dataset.action === 'inc') {
-            items[i].qty++;
-          } else if (items[i].qty > minQty) {
-            items[i].qty--;
+            if (pd && typeof pd.stock === 'number' && Number(items[i].qty) + 1 > pd.stock) {
+              alert('在庫が不足しております。当該商品の在庫は' + pd.stock + '点です。');
+              return;
+            }
+            items[i].qty = (Number(items[i].qty) || minQty) + 1;
+          } else if (Number(items[i].qty) > minQty) {
+            items[i].qty = Number(items[i].qty) - 1;
           } else {
-            alert(`この商品の最低注文数量（MOQ）は${minQty}点です。${minQty}点未満にはできません。`);
+            alert(`当該商品の最低注文数量は${minQty}点です。${minQty}点未満には設定できません。`);
             return;
           }
           saveCart(items);
@@ -497,11 +559,16 @@
         input.addEventListener('change', () => {
           const items = loadCart();
           const i = parseInt(input.dataset.index);
+          const pd = masterOf(items[i]);
           const minQty = parseInt(input.dataset.moq) || 1;
-          let val = parseInt(input.value);
+          let val = parseInt(input.value, 10);
           if (isNaN(val) || val < minQty) {
             val = minQty;
-            alert(`この商品の最低注文数量（MOQ）は${minQty}点です。`);
+            alert(`数量は${minQty}点以上でご入力ください。当該商品の最低注文数量は${minQty}点です。`);
+          }
+          if (pd && typeof pd.stock === 'number' && pd.stock > 0 && val > pd.stock) {
+            val = pd.stock;
+            alert('在庫が不足しております。当該商品の在庫は' + pd.stock + '点のため、数量を在庫数に調整いたしました。');
           }
           if (val > 9999) val = 9999;
           items[i].qty = val;
@@ -524,6 +591,7 @@
       });
 
       updateSummary(subtotal);
+      applyCheckoutState(items);
     }
 
     function updateSummary(subtotal) {

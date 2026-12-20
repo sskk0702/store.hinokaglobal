@@ -72,6 +72,12 @@
         </div>
       </div>
 
+      <div class="menu-footer-links">
+        <a href="product-list.html">商品一覧</a>
+        <a href="b2b.html">法人向けサービス</a>
+        <a href="help.html">ヘルプ・よくある質問</a>
+        <a href="mailto:info@hinokaglobal.com">お問い合わせ</a>
+      </div>
       <div class="menu-footer-deco"><div class="menu-footer-deco-line"></div><p>COPYRIGHT &copy; HINOKA Co., Ltd.</p></div>
     </div>
   </aside>
@@ -106,6 +112,22 @@
         <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         ショッピングバッグ
         <span class="drawer-badge" id="drawerCartBadge">0</span>
+      </a>
+      <a class="right-drawer-item" href="product-list.html">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        商品一覧
+      </a>
+      <a class="right-drawer-item" href="b2b.html">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>
+        法人向けサービス
+      </a>
+      <a class="right-drawer-item" href="help.html">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        ヘルプ・よくある質問
+      </a>
+      <a class="right-drawer-item" href="mailto:info@hinokaglobal.com">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+        お問い合わせ
       </a>
     </div>
     <div class="menu-footer-deco"><div class="menu-footer-deco-line"></div><p>COPYRIGHT &copy; HINOKA Co., Ltd.</p></div>
@@ -215,6 +237,20 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { closeAll(); closeSearch(); }
   });
+
+  // 現在のページに該当するナビゲーション項目を強調表示する。
+  (function markCurrent() {
+    var page = location.pathname.split('/').pop() || 'index.html';
+    var cat = new URLSearchParams(location.search).get('category') || '';
+    document.querySelectorAll('#sideMenu a[href], #rightDrawer a[href]').forEach(function (a) {
+      var href = a.getAttribute('href') || '';
+      if (/^(https?:|mailto:|tel:|#)/.test(href)) return;
+      var parts = href.split('?');
+      var linkCat = new URLSearchParams(parts[1] || '').get('category') || '';
+      var isCurrent = parts[0] === page && (!linkCat || linkCat === cat) && !(page === 'product-list.html' && !linkCat && cat);
+      if (isCurrent) { a.classList.add('nav-current'); a.setAttribute('aria-current', 'page'); }
+    });
+  })();
 
   // マイアカウントは単一入口。個人／法人は同一アカウント内で切り替える。
   // 法人モードへの切替は、法人会員として承認済みの場合のみ表示する。

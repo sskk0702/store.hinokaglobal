@@ -3,7 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HINOKA | Official Store</title>
+  <title>HINOKA | 公式オンラインストア</title>
+  <meta name="description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
+  <link rel="canonical" href="https://store.hinokaglobal.com/store.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | 公式オンラインストア">
+  <meta property="og:description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/store.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | 公式オンラインストア">
+  <meta name="twitter:description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
@@ -11,7 +26,7 @@
     /* ── Hero Slider ── */
     .hero-slider {
       position: relative;
-      width: 100vw;
+      width: 100%; max-width: 100%;
       /* PC：画面いっぱい、スマホ：56vwの高さ */
       height: 100vh;
       overflow: hidden;
@@ -128,6 +143,7 @@
     }
 
     .category-card {
+      display: block; text-decoration: none; min-width: 0;
       position: relative;
       overflow: hidden;
       cursor: pointer;
@@ -206,34 +222,34 @@
   <section class="section-featured">
     <h2 class="section-title">コレクション</h2>
     <div class="category-grid">
-      <div class="category-card" onclick="location.href='product-list.html?category=for-business'">
-        <img src="assets/images/cat-business.jpg" alt="For Business" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-daily.jpg'">
+      <a class="category-card" href="product-list.html?category=for-business" aria-label="ビジネス向け商品の一覧を見る">
+        <img src="assets/images/cat-business.jpg" alt="ビジネス向け商品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-daily.jpg'">
         <div class="category-card-label">
           <span>ビジネス向け</span>
           <h3>ビジネスソリューション</h3>
         </div>
-      </div>
-      <div class="category-card" onclick="location.href='product-list.html?category=for-life'">
-        <img src="assets/images/cat-daily.jpg" alt="For Life" loading="eager" decoding="async">
+      </a>
+      <a class="category-card" href="product-list.html?category=for-life" aria-label="暮らしを豊かにする商品の一覧を見る">
+        <img src="assets/images/cat-daily.jpg" alt="日用品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
         <div class="category-card-label">
           <span>日用品</span>
           <h3>暮らしを豊かにする商品</h3>
         </div>
-      </div>
-      <div class="category-card" onclick="location.href='product-list.html?category=pet'">
-        <img src="assets/images/cat-pet.jpg" alt="Pet Supplies" loading="eager" decoding="async">
+      </a>
+      <a class="category-card" href="product-list.html?category=pet" aria-label="ペット用品の一覧を見る">
+        <img src="assets/images/cat-pet.jpg" alt="ペット用品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
         <div class="category-card-label">
           <span>ペット用品</span>
           <h3>ペット用品</h3>
         </div>
-      </div>
-      <div class="category-card" onclick="location.href='product-list.html?category=featured'">
-        <img src="assets/images/cat-fashion.jpg" alt="Featured Collection" loading="eager" decoding="async">
+      </a>
+      <a class="category-card" href="product-list.html?category=featured" aria-label="特集商品の一覧を見る">
+        <img src="assets/images/cat-fashion.jpg" alt="特集商品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
         <div class="category-card-label">
           <span>特集コレクション</span>
           <h3>特集商品</h3>
         </div>
-      </div>
+      </a>
     </div>
   </section>
 
@@ -241,8 +257,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -268,6 +286,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -298,7 +317,7 @@
       slides.forEach((_, i) => {
         const dot = document.createElement('button');
         dot.className = 'dot' + (i === 0 ? ' active' : '');
-        dot.setAttribute('aria-label', `スライド ${i + 1}`);
+        dot.type = 'button'; dot.setAttribute('aria-label', `メインビジュアル ${i + 1} を表示`); if (i === 0) dot.setAttribute('aria-current', 'true');
         dot.addEventListener('click', () => goTo(i));
         dotsContainer.appendChild(dot);
       });
@@ -306,9 +325,11 @@
       function goTo(index) {
         slides[current].classList.remove('active');
         dotsContainer.children[current].classList.remove('active');
+        dotsContainer.children[current].removeAttribute('aria-current');
         current = index;
         slides[current].classList.add('active');
         dotsContainer.children[current].classList.add('active');
+        dotsContainer.children[current].setAttribute('aria-current', 'true');
         resetTimer();
       }
 

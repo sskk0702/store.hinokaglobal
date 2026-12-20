@@ -317,6 +317,15 @@ service cloud.firestore {
     match /settings/{docId} {
       allow read, write: if isAdmin();
     }
+    // 商品上書き（上下架・価格）：公開読み取り、管理者のみ書き込み
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // 管理操作ログ：管理者のみ
+    match /admin_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
 
     // ── その他は全て拒否 ─────────────────────────────────────
     match /{document=**} {

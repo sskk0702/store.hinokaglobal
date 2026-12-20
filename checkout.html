@@ -3,7 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HINOKA | Checkout</title>
+  <title>HINOKA | ご注文手続き</title>
+  <meta name="description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/checkout.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | ご注文手続き">
+  <meta property="og:description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/checkout.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | ご注文手続き">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -70,7 +86,7 @@
       max-width: 1100px; margin: 0 auto;
       padding: 24px 28px 100px;
       display: grid;
-      grid-template-columns: 1fr 360px;
+      grid-template-columns: minmax(0, 1fr) 360px;
       gap: 28px;
       align-items: start;
     }
@@ -321,7 +337,7 @@
     .summary-toggle-btn:hover { color: var(--co-gold-dark); }
 
     .summary-items-wrap { overflow: hidden; transition: max-height 0.35s ease; max-height: 0; }
-    .summary-items-wrap.open { max-height: 600px; }
+    .summary-items-wrap.open { max-height: none; }
 
     .summary-item {
       display: flex; gap: 13px;
@@ -503,6 +519,9 @@
       .co-steps { display: none; }
     }
     @media (max-width: 480px) {
+      .pay-tabs { grid-template-columns: 1fr; }
+      .success-box { padding: 36px 20px; }
+      .summary-item-name, .summary-item-meta { overflow-wrap: anywhere; }
       .postal-wrap { flex-direction: column; align-items: stretch; }
       .postal-wrap .form-input { max-width: 100%; }
     }
@@ -528,7 +547,7 @@
 
   <!-- 未受取クーポンバナー（JSで動的に表示） -->
   <div class="unclaimed-coupon-banner" id="unclaimedBanner" style="display:none;">
-    <span id="unclaimedBannerText">🎟️ 未受取のクーポンがあります</span>
+    <span id="unclaimedBannerText">未受取のクーポンがございます</span>
     <a href="account.html#assets">マイページで受け取る →</a>
   </div>
 
@@ -551,33 +570,33 @@
           送料は配送先に応じて決済ページで確定いたします（通常配送550円／北海道・沖縄・離島1,500円、いずれも税込）。
         </div>
         <div id="addressFields" style="display:none;">
-        <div class="form-error" id="form-error"></div>
+        <div class="form-error" id="form-error" role="alert" aria-live="assertive" style="display:none;"></div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">姓 <span class="required">*</span></label>
-            <input type="text" class="form-input" id="last-name" placeholder="山田" autocomplete="family-name">
+            <label class="form-label" for="last-name">姓 <span class="required">*</span></label>
+            <input type="text" class="form-input" id="last-name" required aria-describedby="form-error" placeholder="山田" autocomplete="family-name">
           </div>
           <div class="form-group">
-            <label class="form-label">名 <span class="required">*</span></label>
-            <input type="text" class="form-input" id="first-name" placeholder="花子" autocomplete="given-name">
+            <label class="form-label" for="first-name">名 <span class="required">*</span></label>
+            <input type="text" class="form-input" id="first-name" required aria-describedby="form-error" placeholder="花子" autocomplete="given-name">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">メールアドレス <span class="required">*</span></label>
-          <input type="email" class="form-input" id="email" placeholder="example@email.com" autocomplete="email">
+          <label class="form-label" for="email">メールアドレス <span class="required">*</span></label>
+          <input type="email" class="form-input" id="email" required aria-describedby="form-error" placeholder="example@email.com" autocomplete="email">
         </div>
 
         <div class="form-group">
-          <label class="form-label">電話番号 <span class="required">*</span></label>
-          <input type="tel" class="form-input" id="phone" placeholder="090-0000-0000" autocomplete="tel">
+          <label class="form-label" for="phone">電話番号 <span class="required">*</span></label>
+          <input type="tel" inputmode="tel" class="form-input" id="phone" required aria-describedby="form-error" placeholder="090-0000-0000" autocomplete="tel">
         </div>
 
         <div class="form-group">
-          <label class="form-label">郵便番号 <span class="required">*</span></label>
+          <label class="form-label" for="postal">郵便番号 <span class="required">*</span></label>
           <div class="postal-wrap">
-            <input type="text" class="form-input" id="postal" placeholder="000-0000" maxlength="8" autocomplete="postal-code">
+            <input type="text" inputmode="numeric" class="form-input" id="postal" required aria-describedby="form-error" placeholder="000-0000" maxlength="8" autocomplete="postal-code">
             <button class="postal-lookup-btn" id="postalLookupBtn" type="button">住所を自動入力</button>
           </div>
           <p class="postal-hint" id="postalHint">7桁の郵便番号を入力すると住所が自動で入力されます</p>
@@ -585,8 +604,8 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">都道府県 <span class="required">*</span></label>
-            <select class="form-input" id="prefecture" autocomplete="address-level1">
+            <label class="form-label" for="prefecture">都道府県 <span class="required">*</span></label>
+            <select class="form-input" id="prefecture" required aria-describedby="form-error" autocomplete="address-level1">
               <option value="" disabled selected>選択してください</option>
               <option>北海道</option><option>青森県</option><option>岩手県</option><option>宮城県</option>
               <option>秋田県</option><option>山形県</option><option>福島県</option><option>茨城県</option>
@@ -603,17 +622,17 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">市区町村 <span class="required">*</span></label>
-            <input type="text" class="form-input" id="city" placeholder="大阪市浪速区" autocomplete="address-level2">
+            <label class="form-label" for="city">市区町村 <span class="required">*</span></label>
+            <input type="text" class="form-input" id="city" required aria-describedby="form-error" placeholder="大阪市浪速区" autocomplete="address-level2">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">番地 <span class="required">*</span></label>
-          <input type="text" class="form-input" id="address" placeholder="〇番〇号" autocomplete="address-line1">
+          <label class="form-label" for="address">番地 <span class="required">*</span></label>
+          <input type="text" class="form-input" id="address" required aria-describedby="form-error" placeholder="〇番〇号" autocomplete="address-line1">
         </div>
         <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">建物名・部屋番号</label>
+          <label class="form-label" for="address2">建物名・部屋番号</label>
           <input type="text" class="form-input" id="address2" placeholder="〇〇マンション 101号室" autocomplete="address-line2">
         </div>
         </div><!-- /#addressFields -->
@@ -621,7 +640,7 @@
 
       <!-- クーポン・ポイント割引 -->
       <div class="discount-section" id="discountSection">
-        <div class="card-title">🎁 クーポン・ポイント・残高</div>
+        <div class="card-title">クーポン・ポイント・残高</div>
         <!-- クーポン・ポイント・残高の核銷はサーバー側検証が未実装のため無効化中。
              フロントエンド（localStorage）だけでは残高の偽造・再利用を防げない。
              サーバー側で残高確認と使用済み処理ができるようになるまで「準備中」とする。 -->
@@ -629,10 +648,10 @@
 
         <!-- クーポン -->
         <div class="discount-row" id="couponRow">
-          <div class="discount-label">クーポン</div>
+          <label class="discount-label" for="couponSelect">クーポン</label>
           <div id="couponApplied" style="display:none;" class="discount-applied">
             <span class="discount-applied-name" id="couponAppliedName"></span>
-            <button class="discount-remove-btn" id="couponRemoveBtn" disabled>削除</button>
+            <button type="button" class="discount-remove-btn" id="couponRemoveBtn" disabled>削除</button>
           </div>
           <div id="couponInput">
             <select class="discount-input" id="couponSelect" style="appearance:auto;" disabled>
@@ -643,17 +662,17 @@
 
         <!-- ポイント -->
         <div class="discount-row" id="pointsRow">
-          <div class="discount-label">ポイント利用（1pt = ¥1）</div>
+          <label class="discount-label" for="pointsInput">ポイント利用（1pt = ¥1）</label>
           <div class="discount-input-row">
             <input class="pts-input" type="number" id="pointsInput" min="0" placeholder="準備中" disabled>
             <span id="pointsAvailLabel" class="discount-avail" style="font-size:10px;"></span>
-            <button class="discount-apply-btn" id="pointsApplyBtn" disabled>適用</button>
+            <button type="button" class="discount-apply-btn" id="pointsApplyBtn" disabled>適用</button>
           </div>
         </div>
 
         <!-- 残高 -->
         <div class="discount-row" id="balanceRow">
-          <div class="discount-label">残高を使う</div>
+          <div class="discount-label">残高のご利用</div>
           <div class="discount-input-row">
             <label style="font-size:12px;display:flex;align-items:center;gap:8px;">
               <input type="checkbox" id="balanceUseChk" style="accent-color:#111;" disabled>
@@ -670,17 +689,17 @@
         </div>
 
         <div class="pay-tabs">
-          <button class="pay-tab active" data-tab="stripe">
-            <span class="tab-icon">💳</span>クレジットカード
+          <button type="button" aria-pressed="true" class="pay-tab active" data-tab="stripe">
+            クレジットカード
           </button>
-          <button class="pay-tab" data-tab="credit">
-            <span class="tab-icon">💳</span>PayPal
+          <button type="button" aria-pressed="false" class="pay-tab" data-tab="credit">
+            PayPal
           </button>
-          <button class="pay-tab" data-tab="bank">
-            <span class="tab-icon">🏦</span>銀行振込
+          <button type="button" aria-pressed="false" class="pay-tab" data-tab="bank">
+            銀行振込
           </button>
-          <button class="pay-tab" data-tab="invoice" id="invoiceTab" style="display:none;">
-            <span class="tab-icon">📄</span>請求書払い
+          <button type="button" aria-pressed="false" class="pay-tab" data-tab="invoice" id="invoiceTab" style="display:none;">
+            請求書払い
           </button>
         </div>
 
@@ -720,7 +739,7 @@
             </div>
           </div>
           <div id="paypal-button-container"></div>
-          <div id="paypal-error" style="display:none;background:#fff0f0;border:1px solid #ffd0d0;color:#bf0000;font-size:11px;padding:10px 14px;margin-top:10px;"></div>
+          <div id="paypal-error" role="alert" style="display:none;background:#fff0f0;border:1px solid #ffd0d0;color:#bf0000;font-size:11px;padding:10px 14px;margin-top:10px;"></div>
         </div>
 
         <!-- クレジットカード（Stripe） -->
@@ -752,29 +771,29 @@
     <!-- 振込先口座は注文確定後に表示する（下の #bankAccountInfo）。
          ただし静的サイトのため口座情報はソース（CONFIG.bank）から参照可能であり、
          完全な秘匿にはサーバー側での注文後表示が必要。 -->
-    <p id="bankAccountHiddenNote">🏦 振込先口座は、ご注文確定後にこの画面と確認メールでご案内します。</p>
+    <p id="bankAccountHiddenNote">振込先口座は、ご注文確定後にこの画面と確認メールでご案内いたします。</p>
     <div id="bankAccountInfo" style="display:none;">
-    🏦 <strong>振込先口座</strong><br>
+    <strong>振込先口座</strong><br>
     　銀行名：<strong id="bank-name-display"></strong><br>
     　支店名：<strong id="bank-branch-display"></strong><br>
     　口座種別：普通　口座番号：<strong id="bank-number-display"></strong><br>
     　口座名義：<strong id="bank-holder-display"></strong><br>
     </div><br>
-    📝 <strong>振込時の重要事項</strong><br>
+    <strong>お振込み時の重要事項</strong><br>
     <ul style="padding-left:16px;margin:8px 0;font-size:12px;line-height:2;">
       <li>振込依頼人名欄（備考欄）に必ず <strong>「注文番号 + お名前」</strong> を入力してください</li>
       <li>例：<code style="background:#f5f0e8;padding:2px 6px;">ORDER12345 ヤマダタロウ</code></li>
     </ul>
-    ⏰ <strong>お振込期限：ご注文日より3営業日以内</strong><br>
+    <strong>お振込期限：ご注文日より3営業日以内</strong><br>
     振込手数料はお客様ご負担となります。<br><br>
-    ✅ <strong>お支払い確認後の流れ</strong><br>
+    <strong>お支払い確認後の流れ</strong><br>
     <ul style="padding-left:16px;margin:8px 0;font-size:12px;line-height:2;">
       <li>ご入金確認後、<strong>1営業日以内</strong>にメールにてご連絡します</li>
       <li>確認後、発送手続きを開始いたします</li>
       <li>発送後、追跡番号をメールにてお知らせします</li>
     </ul>
     <div class="info-highlight">
-      ✉️ ご注文確定後の自動返信メールに振込先の詳細情報が記載されます。<br>
+      ご注文確定後の自動返信メールに振込先の詳細情報が記載されます。<br>
       　　メールが届かない場合は迷惑メールフォルダをご確認の上、<a href="mailto:info@hinokaglobal.com" style="color:#8b6f47;">info@hinokaglobal.com</a> までご連絡ください。
     </div>
   </div>
@@ -785,27 +804,27 @@
           <div class="info-box">
             <strong>【請求書払い（月末締め翌月末払い）】</strong><br><br>
             法人会員限定のお支払い方法です。<br><br>
-            📄 <strong>お支払いの流れ</strong><br>
+            <strong>お支払いの流れ</strong><br>
             <ul style="padding-left:16px;margin:8px 0;font-size:12px;line-height:2;">
               <li>ご注文確定後、商品を先に発送いたします</li>
               <li>月末締めで請求書を発行し、翌月初にメールでお送りします</li>
               <li>お支払い期限：<strong>翌月末日</strong></li>
             </ul>
-            💼 <strong>請求書について</strong><br>
+            <strong>請求書について</strong><br>
             <ul style="padding-left:16px;margin:8px 0;font-size:12px;line-height:2;">
               <li>PDF形式の請求書をメールにてお送りします</li>
               <li>宛名は登録されている会社名で発行します</li>
               <li>郵送をご希望の場合はカスタマーサポートにご連絡ください</li>
             </ul>
             <div class="info-highlight">
-              📝 請求書払いは法人会員（B2B）のみご利用いただけます。<br>
+              請求書払いは法人会員（B2B）のみご利用いただけます。<br>
               　　ご不明な点は <a href="mailto:info@hinokaglobal.com" style="color:#8b6f47;">info@hinokaglobal.com</a> までお問い合わせください。
             </div>
           </div>
         </div>
 
-<button class="pay-btn" id="payBtn" style="display:none;">注文を確定する</button>
-        <div id="pay-loading">処理中... しばらくお待ちください</div>
+<button type="button" class="pay-btn" id="payBtn" style="display:none;">注文を確定する</button>
+        <div id="pay-loading" role="status" aria-live="polite">処理中です。しばらくお待ちください。</div>
       </div>
     </div>
 
@@ -817,7 +836,7 @@
           <h3>
             ご注文内容
           </h3>
-          <button class="summary-toggle-btn" id="summaryToggleBtn">
+          <button type="button" class="summary-toggle-btn" id="summaryToggleBtn" aria-expanded="true" aria-controls="summaryItemsWrap">
             <span id="summaryToggleIcon">▲</span> 閉じる
           </button>
         </div>
@@ -832,6 +851,7 @@
           </div>
         </div>
 
+        <p id="cartWarning" role="alert" style="display:none;margin:0 0 12px;padding:12px;background:#fff3f0;color:#9c2b1b;font-size:12px;line-height:1.8;"></p>
         <!-- 小計・送料・税 -->
         <div class="summary-totals">
           <div class="summary-row"><span>商品小計</span><span id="sumSubtotal">—</span></div>
@@ -849,7 +869,7 @@
 
         <!-- 送料注記 -->
         <div class="summary-shipping-note" id="shippingNote">
-          🚚 送料：通常550円（税込）／北海道・沖縄・離島は1,500円（税込）
+          送料：通常550円（税込）／北海道・沖縄・離島は1,500円（税込）
         </div>
 
         <div class="stripe-badge">
@@ -893,13 +913,13 @@
   </div>
 
   <!-- 成功モーダル（銀行・コンビニ用） -->
-  <div class="success-modal" id="successModal">
+  <div class="success-modal" id="successModal" role="dialog" aria-modal="true" aria-labelledby="successTitle">
     <div class="success-box">
-      <div class="success-icon">✅</div>
-      <div class="success-title">ご注文ありがとうございます</div>
+      <div class="success-icon" aria-hidden="true">✓</div>
+      <div class="success-title" id="successTitle">ご注文ありがとうございます</div>
       <p class="success-msg" id="successMsg"></p>
       <p id="successOrderRef" style="font-size:15px;font-weight:600;letter-spacing:0.08em;margin:12px 0 0;color:#333;"></p>
-      <button class="success-btn" id="successBtn">ショッピングを続ける</button>
+      <button type="button" class="success-btn" id="successBtn">ショッピングを続ける</button>
     </div>
   </div>
 
@@ -907,8 +927,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -934,6 +956,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -1002,6 +1025,7 @@
   </script>
   <script>
   (() => {
+    const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     // ════════════════════════════════
     //  設定
     // ════════════════════════════════
@@ -1078,7 +1102,7 @@
         postalHint.className = 'postal-hint err';
         return;
       }
-      postalHint.textContent = '検索中...';
+      postalHint.textContent = '検索中です…';
       postalHint.className = 'postal-hint loading';
       lookupBtn.disabled = true;
 
@@ -1096,7 +1120,7 @@
           document.getElementById('city').value    = r.address2 + r.address3;
           document.getElementById('city').classList.add('filled');
           prefSelect.classList.add('filled');
-          postalHint.textContent = `✓ ${r.address1}${r.address2}${r.address3}`;
+          postalHint.textContent = `住所を入力いたしました：${r.address1}${r.address2}${r.address3}`;
           postalHint.className = 'postal-hint ok';
           // 送料再計算
           renderSummary();
@@ -1106,7 +1130,7 @@
           postalHint.className = 'postal-hint err';
         }
       } catch(e) {
-        postalHint.textContent = '住所の検索に失敗しました。手動で入力してください。';
+        postalHint.textContent = '住所の検索に失敗いたしました。お手数ですが、手動でご入力ください。';
         postalHint.className = 'postal-hint err';
       } finally {
         lookupBtn.disabled = false;
@@ -1126,14 +1150,14 @@
     // ════════════════════════════════
     let currentMethod = 'stripe';
     const METHOD_LABELS = {
-      credit: '💳 PayPal',
-      stripe: '💳 クレジットカード（Stripe）',
-      bank:   '🏦 銀行振込',
-      invoice: '📄 請求書払い（月末締め翌月末払い）'
+      credit: 'PayPal',
+      stripe: 'クレジットカード（Stripe）',
+      bank:   '銀行振込',
+      invoice: '請求書払い（月末締め翌月末払い）'
     };
     const PAY_BTN_LABELS = {
-      bank: '🏦 注文を確定する（銀行振込）',
-      invoice: '📄 注文を確定する（請求書払い）'
+      bank: '注文を確定する（銀行振込）',
+      invoice: '注文を確定する（請求書払い）'
     };
 
     const payBtn = document.getElementById('payBtn');
@@ -1144,9 +1168,9 @@
         method = 'stripe';
       }
       currentMethod = method;
-      document.querySelectorAll('.pay-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.pay-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-pressed', 'false'); });
       document.querySelectorAll('.pay-panel').forEach(p => p.classList.remove('active'));
-      document.querySelector(`[data-tab="${method}"]`).classList.add('active');
+      const activeTab = document.querySelector(`[data-tab="${method}"]`); activeTab.classList.add('active'); activeTab.setAttribute('aria-pressed', 'true');
       document.getElementById(`panel-${method}`).classList.add('active');
       if (method === 'credit' || method === 'stripe') {
         payBtn.style.display = 'none';
@@ -1178,6 +1202,7 @@
       document.getElementById('summaryItemsWrap').classList.toggle('open', summaryOpen);
       document.getElementById('summaryToggleIcon').textContent = summaryOpen ? '▲' : '▼';
       document.getElementById('summaryToggleBtn').lastChild.textContent = summaryOpen ? ' 閉じる' : ' 商品を見る';
+      document.getElementById('summaryToggleBtn').setAttribute('aria-expanded', String(summaryOpen));
     });
 
     // ════════════════════════════════
@@ -1198,7 +1223,7 @@
         if (!pd) return item;
         const price = (pd.priceBySize && item.size && pd.priceBySize[item.size] !== undefined)
           ? pd.priceBySize[item.size] : pd.price;
-        return { ...item, price: price, name: pd.name, moq: item.moq || pd.moq || 1 };
+        return { ...item, price: price, name: pd.name, moq: Math.max(1, Number(item.moq || pd.moq) || 1), stock: pd.stock, madeToOrder: !!pd.madeToOrder };
       });
     }
 
@@ -1233,7 +1258,22 @@
     //  サマリー描画
     // ════════════════════════════════
     // 空カート時は全てのお支払いボタンを無効化し、案内を表示する
-    function applyEmptyCartState(isEmpty) {
+    function cartViolation(cart) {
+      for (const item of cart) {
+        const qty = Number(item.qty) || 0;
+        const moq = Math.max(1, Number(item.moq) || 1);
+        if (item.madeToOrder) return '「' + item.name + '」は受注生産のため、カートではご注文いただけません。お問い合わせください。';
+        if (typeof item.stock === 'number' && !(item.stock > 0)) return '「' + item.name + '」は在庫がございません。ショッピングバッグから削除してください。';
+        if (typeof item.stock === 'number' && qty > item.stock) return '「' + item.name + '」の在庫は' + item.stock + '点です。ショッピングバッグで数量をご調整ください。';
+        if (qty < moq) return '「' + item.name + '」の最低注文数量は' + moq + '点です。ショッピングバッグで数量をご調整ください。';
+        if (!(Number(item.price) > 0)) return '「' + item.name + '」は価格が確定していないため、ご注文いただけません。';
+      }
+      return '';
+    }
+    function applyEmptyCartState(isEmpty, violation) {
+      const warn = document.getElementById('cartWarning');
+      if (warn) { warn.textContent = violation || ''; warn.style.display = violation ? '' : 'none'; }
+      isEmpty = isEmpty || !!violation;
       var notice = document.getElementById('emptyCartNotice');
       if (notice) notice.style.display = isEmpty ? '' : 'none';
       ['payBtn', 'stripeCartBtn'].forEach(function (id) {
@@ -1252,22 +1292,23 @@
       let subtotal = 0;
 
       cart.forEach(item => {
-        subtotal += item.price * item.qty;
+        subtotal += (Number(item.price) || 0) * (Number(item.qty) || 0);
         const el = document.createElement('div');
         el.className = 'summary-item';
         el.innerHTML = `
-          <img src="${(function(){ const allP=window.HINOKA_PRODUCTS||[]; const pd=allP.find(p=>p.id===item.id); if(pd&&pd.colorOptions&&pd.images){const co=pd.colorOptions.find(c=>c.hex===item.color); if(co&&typeof co.imgIndex==='number'&&pd.images[co.imgIndex])return pd.images[co.imgIndex];} return item.img||'assets/images/placeholder.jpg'; })()}" alt="${item.name}"
-               onerror="this.src='assets/images/placeholder.jpg'">
+          <img src="${escHtml((function(){ const allP=window.HINOKA_PRODUCTS||[]; const pd=allP.find(p=>p.id===item.id); if(pd&&pd.colorOptions&&pd.images){const co=pd.colorOptions.find(c=>c.hex===item.color); if(co&&typeof co.imgIndex==='number'&&pd.images[co.imgIndex])return pd.images[co.imgIndex];} return item.img||'assets/images/placeholder.jpg'; })())}" alt="${escHtml(item.name)}"
+               onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
           <div class="summary-item-info">
-            <p class="summary-item-name">${item.name}</p>
-            <p class="summary-item-meta">${item.colorName && item.colorName !== item.color ? `カラー：${item.colorName} / ` : ''}${item.size ? `サイズ：${item.size} / ` : ''}単価 ¥${Number(item.price).toLocaleString()} × ${item.qty}点</p>
-            <p class="summary-item-price">¥${(item.price * item.qty).toLocaleString()}</p>
+            <p class="summary-item-name">${escHtml(item.name)}</p>
+            <p class="summary-item-meta">${item.colorName && item.colorName !== item.color ? `カラー：${escHtml(item.colorName)} / ` : ''}${item.size ? `サイズ：${escHtml(item.size)} / ` : ''}単価 ¥${Number(item.price).toLocaleString()} × ${Number(item.qty) || 0}点</p>
+            <p class="summary-item-price">¥${(Number(item.price) * Number(item.qty)).toLocaleString()}</p>
           </div>`;
         container.appendChild(el);
       });
 
       const isEmpty = cart.length === 0 || subtotal === 0;
-      applyEmptyCartState(isEmpty);
+      const violation = isEmpty ? '' : cartViolation(cart);
+      applyEmptyCartState(isEmpty, violation);
       const shipping = isEmpty ? 0 : calcShipping();
       // クレジットカード（Stripe）は送料が決済ページで確定するため、
       // 当ページでは送料を金額に含めず「決済ページで確定」と表示する。
@@ -1280,13 +1321,13 @@
 
       const shippingNote = document.getElementById('shippingNote');
       if (stripeShippingPending && !isEmpty) {
-        shippingNote.innerHTML = `🚚 送料は決済ページで確定いたします（通常配送550円／北海道・沖縄・離島1,500円、いずれも税込）。下記の合計は送料を除く金額です。`;
+        shippingNote.textContent = '送料は決済ページで確定いたします（通常配送550円／北海道・沖縄・離島1,500円、いずれも税込）。下記の合計は送料を除く金額です。';
         shippingNote.style.color = '';
       } else if (shipping > 550) {
-        shippingNote.innerHTML = `⚠️ <strong>送料：¥${shipping.toLocaleString()}（税込）</strong><br>北海道・沖縄・離島への配送のため、送料は1,500円（税込）となります。`;
+        shippingNote.textContent = `送料：¥${shipping.toLocaleString()}（税込）。北海道・沖縄・離島への配送のため、送料は1,500円（税込）となります。`;
         shippingNote.style.color = '#e65100';
       } else {
-        shippingNote.innerHTML  = `🚚 送料：通常550円（税込）／北海道・沖縄・離島は1,500円（税込）`;
+        shippingNote.textContent = '送料：通常550円（税込）／北海道・沖縄・離島は1,500円（税込）';
         shippingNote.style.color = '';
       }
 
@@ -1335,11 +1376,12 @@
       // 内税：表示合計（割引後）の 10/110。Stripe時は送料分の内税は決済ページで確定。
       document.getElementById('sumTax').textContent =
         isEmpty ? '—' : '¥' + Math.round(displayTotal / 11).toLocaleString();
-      return { cart, subtotal, shipping, total: isEmpty ? 0 : finalTotal,
+      return { cart, subtotal, shipping, violation, total: (isEmpty || violation) ? 0 : finalTotal,
                discount: totalDiscount, b2bDiscountAmount: b2bAmount,
                mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal' };
     }
 
+    window.addEventListener('cartUpdated', renderSummary);
     document.getElementById('prefecture').addEventListener('change', renderSummary);
     document.getElementById('city').addEventListener('input', renderSummary);
     renderSummary();
@@ -1559,8 +1601,7 @@
           var ov = document.createElement('div');
           ov.id = 'discountLoginOverlay';
           ov.style.cssText = 'position:absolute;inset:0;background:rgba(253,248,240,0.82);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:2px;z-index:5;text-align:center;padding:20px;';
-          ov.innerHTML = '<span style="font-size:22px;">🔒</span>'
-            + '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイント・残高のご利用には<br>ログインが必要です</p>'
+          ov.innerHTML = '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイント・残高のご利用には、ログインが必要です。</p>'
             + '<a href="account.html" style="margin-top:6px;display:inline-block;padding:10px 28px;background:linear-gradient(135deg,#2a1c0e,#1a1208);color:#e8d5a8;font-size:11px;letter-spacing:0.18em;border-radius:2px;text-decoration:none;">ログインする</a>';
           section.appendChild(ov);
         } else {
@@ -1607,7 +1648,7 @@
         var banner = document.getElementById('unclaimedBanner');
         var text   = document.getElementById('unclaimedBannerText');
         if (banner && text) {
-          text.textContent = '🎟️ ' + unclaimed.length + '枚の未受取クーポンがあります。受け取るとここで使えます。';
+          text.textContent = unclaimed.length + '枚の未受取クーポンがございます。お受け取りいただくと、こちらでご利用いただけます。';
           banner.style.display = 'flex';
         }
       }
@@ -1616,7 +1657,10 @@
     // ════════════════════════════════
     //  PayPal ボタン初期化
     // ════════════════════════════════
-    paypal.Buttons({
+    if (typeof paypal === 'undefined' || !paypal.Buttons) {
+      const ppErr = document.getElementById('paypal-error');
+      if (ppErr) { ppErr.textContent = 'PayPal決済を読み込めませんでした。ページを再読み込みいただくか、他のお支払い方法をお選びください。'; ppErr.style.display = 'block'; }
+    } else paypal.Buttons({
       style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'paypal', height: 44 },
 
       // 【警告】PayPal の請求額はブラウザ計算の total をそのまま送っている。
@@ -1624,9 +1668,15 @@
       // マスター価格×数量＋送料の照合を発送前に必ず行うこと（冒頭の警告参照）。
       createOrder: function(data, actions) {
         if (!validate()) return Promise.reject(new Error('validation'));
-        const { total } = renderSummary();
+        const summary = renderSummary();
+        const { total } = summary;
+        if (summary.violation) {
+          document.getElementById('paypal-error').textContent = summary.violation;
+          document.getElementById('paypal-error').style.display = 'block';
+          return Promise.reject(new Error('cart violation'));
+        }
         if (total === 0) {
-          document.getElementById('paypal-error').textContent = 'カートに商品がありません。';
+          document.getElementById('paypal-error').textContent = 'ショッピングバッグに商品が入っておりません。';
           document.getElementById('paypal-error').style.display = 'block';
           return Promise.reject(new Error('empty cart'));
         }
@@ -1663,7 +1713,7 @@
             isDefault: true
           };
           localStorage.setItem('hinoka_pending_order', JSON.stringify({
-            ref: orderRef, name, email, addr,
+            ref: orderRef, name, email, phone: document.getElementById('phone').value, addr,
             subtotal, shipping, total, discount,
             appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
             appliedPoints,
@@ -1680,7 +1730,7 @@
       },
 
       onError: function(err) {
-        document.getElementById('paypal-error').textContent = '決済処理中にエラーが発生しました。再度お試しください。';
+        document.getElementById('paypal-error').textContent = '決済処理中にエラーが発生いたしました。お手数ですが、再度お試しください。';
         document.getElementById('paypal-error').style.display = 'block';
       }
     }).render('#paypal-button-container');
@@ -1699,20 +1749,42 @@
         { id:'city',       label:'市区町村' },
         { id:'address',    label:'番地' },
       ];
+      const fail = (id, msg) => {
+        fields.concat([{ id:'prefecture' }]).forEach(f => {
+          const el = document.getElementById(f.id);
+          if (el) el.setAttribute('aria-invalid', String(f.id === id));
+        });
+        errEl.textContent = msg;
+        errEl.style.display = 'block';
+        const target = document.getElementById(id);
+        if (target) { target.focus(); target.scrollIntoView({ behavior:'smooth', block:'center' }); }
+        return false;
+      };
       for (const f of fields) {
         if (!document.getElementById(f.id).value.trim()) {
-          errEl.textContent = `「${f.label}」を入力してください。`;
-          errEl.style.display = 'block';
-          document.getElementById(f.id).focus();
-          document.getElementById(f.id).scrollIntoView({ behavior:'smooth', block:'center' });
-          return false;
+          return fail(f.id, '「' + f.label + '」をご入力ください。');
         }
       }
-      if (!document.getElementById('prefecture').value) {
-        errEl.textContent = '「都道府県」を選択してください。';
-        errEl.style.display = 'block';
-        return false;
+      const email = document.getElementById('email').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return fail('email', 'メールアドレスの形式をご確認ください。');
       }
+      const phoneDigits = document.getElementById('phone').value.replace(/[\s\-()]/g, '');
+      if (!/^0\d{9,10}$/.test(phoneDigits)) {
+        return fail('phone', '電話番号は、0から始まる10桁または11桁の数字でご入力ください（ハイフンは省略可能です）。');
+      }
+      const postalDigits = document.getElementById('postal').value.replace(/\D/g, '');
+      if (!/^\d{7}$/.test(postalDigits)) {
+        return fail('postal', '郵便番号は7桁の数字でご入力ください。');
+      }
+      if (!document.getElementById('prefecture').value) {
+        return fail('prefecture', '「都道府県」をお選びください。');
+      }
+      fields.concat([{ id:'prefecture' }]).forEach(f => {
+        const el = document.getElementById(f.id);
+        if (el) el.removeAttribute('aria-invalid');
+      });
+      errEl.textContent = '';
       errEl.style.display = 'none';
       return true;
     }
@@ -1753,19 +1825,18 @@
     payBtn.addEventListener('click', async () => {
       if (!validate()) return;
 
-      const { cart, subtotal, shipping, total, discount } = renderSummary();
+      const summary = renderSummary();
+      const { cart, subtotal, shipping, total, discount } = summary;
       if (cart.length === 0) {
         const e = document.getElementById('form-error');
-        e.textContent = 'カートに商品がありません。';
+        e.textContent = 'ショッピングバッグに商品が入っておりません。';
         e.style.display = 'block';
         return;
       }
-
-      // MOQ（最低注文数量）チェック — 未満の商品があれば決済不可
-      const moqViolation = cart.find(item => item.moq && item.qty < item.moq);
-      if (moqViolation) {
+      // 在庫・最低注文数量・価格の事前確認（最終確定はサーバー／入金照合時）
+      if (summary.violation) {
         const e = document.getElementById('form-error');
-        e.textContent = `「${moqViolation.name}」の最低注文数量（MOQ）は${moqViolation.moq}点です。カートで数量をご調整ください。`;
+        e.textContent = summary.violation;
         e.style.display = 'block';
         e.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
@@ -1840,7 +1911,8 @@
         };
         const bankOrders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]');
         bankOrders.push({
-          ref: bankOrderRef, id: bankOrderRef, name, email, addr,
+          ref: bankOrderRef, id: bankOrderRef, name, email,
+          phone: document.getElementById('phone').value, addr,
           subtotal, shipping, total, discount,
           appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
           appliedPoints,
@@ -1898,7 +1970,8 @@
               paymentMethod: METHOD_LABELS[currentMethod],
               items: cart.map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
               status: currentMethod === 'bank' ? 'お支払い待ち' : currentMethod === 'invoice' ? '請求書払い' : '処理中',
-              userId: (firebase.auth().currentUser || {}).uid || null
+              userId: (firebase.auth().currentUser || {}).uid || null,
+              uid: (firebase.auth().currentUser || {}).uid || null
             });
           }
         } catch(globalErr) { console.log('Global order save skipped:', globalErr.message); }
@@ -1922,7 +1995,7 @@
         payBtn.disabled = false;
         payBtn.style.display = '';
         const e = document.getElementById('form-error');
-        e.textContent = '送信エラーが発生しました。再度お試しいただくか、メールにてご連絡ください。';
+        e.textContent = '送信エラーが発生いたしました。再度お試しいただくか、メールにてご連絡ください。';
         e.style.display = 'block';
       }
     });
@@ -1951,7 +2024,7 @@
     }
     btn.addEventListener('click', function () {
       if (typeof firebase === 'undefined' || !firebase.auth || !firebase.functions) {
-        setNote('決済システムを読み込めませんでした。ページを再読み込みしてください。');
+        setNote('決済システムを読み込めませんでした。ページを再読み込みいただくか、他のお支払い方法をお選びください。');
         return;
       }
       var user = firebase.auth().currentUser;
@@ -1961,6 +2034,17 @@
       }
       var cart = readCart();
       if (!cart.length) { setNote('ショッピングバッグに商品が入っておりません。'); return; }
+      var master = window.HINOKA_PRODUCTS || [];
+      for (var ci = 0; ci < cart.length; ci++) {
+        var pd = master.find(function (p) { return p.id === cart[ci].id; });
+        if (!pd) continue;
+        var qty = Number(cart[ci].qty) || 0;
+        var moq = Math.max(1, Number(pd.moq) || 1);
+        if (pd.madeToOrder) { setNote('「' + pd.name + '」は受注生産のため、カートではご注文いただけません。お問い合わせください。'); return; }
+        if (!(pd.stock > 0)) { setNote('「' + pd.name + '」は在庫がございません。ショッピングバッグから削除してください。'); return; }
+        if (qty > pd.stock) { setNote('「' + pd.name + '」の在庫は' + pd.stock + '点です。ショッピングバッグで数量をご調整ください。'); return; }
+        if (qty < moq) { setNote('「' + pd.name + '」の最低注文数量は' + moq + '点です。ショッピングバッグで数量をご調整ください。'); return; }
+      }
       // お届け先・送料は決済ページで入力・確定するため、当ページでは住所を求めない。
       btn.disabled = true;
       btn.textContent = '決済ページへ移動中…';

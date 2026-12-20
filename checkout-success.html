@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | ご注文完了</title>
+  <meta name="description" content="HINOKA公式オンラインストアのご注文完了ページです。ご注文ありがとうございます。">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://store.hinokaglobal.com/checkout-success.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HINOKA">
+  <meta property="og:title" content="HINOKA | ご注文完了">
+  <meta property="og:description" content="HINOKA公式オンラインストアのご注文完了ページです。ご注文ありがとうございます。">
+  <meta property="og:url" content="https://store.hinokaglobal.com/checkout-success.html">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HINOKA | ご注文完了">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのご注文完了ページです。ご注文ありがとうございます。">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="theme-color" content="#1a1710">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
@@ -57,13 +73,15 @@
     }
 
     .order-row {
-      display: flex; justify-content: space-between;
+      display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
       font-size: 13px; padding: 8px 0;
       border-bottom: 1px solid var(--gray-light);
       letter-spacing: 0.03em;
     }
     .order-row:last-child { border-bottom: none; }
     .order-row span:first-child { color: var(--gray-dark); }
+    .order-row span:last-child, .order-item-row span { overflow-wrap: anywhere; text-align: right; }
+    @media (max-width: 480px) { .order-card { padding: 24px 18px; } .success-page { padding: 48px 16px 64px; } .btn-primary { padding: 16px 24px; max-width: 100%; box-sizing: border-box; } }
 
     .order-items {
       margin-bottom: 16px;
@@ -118,11 +136,11 @@
 <body>
 
   <div class="success-page" id="successPage">
-    <span class="success-icon">✅</span>
+    <span class="success-icon" aria-hidden="true">✓</span>
     <h1 class="success-title">ご注文ありがとうございます</h1>
     <p class="success-sub">
-      お支払いが完了しました。<br>
-      ご登録のメールアドレスに確認メールをお送りします。
+      ご注文を承りました。<br>
+      ご登録のメールアドレスへ確認メールをお送りいたします。
     </p>
 
     <div class="order-card" id="orderCard" style="display:none;">
@@ -132,8 +150,8 @@
     </div>
 
     <div class="success-note">
-      📦 お届け予定：ご注文から最短翌々日<br>
-      📧 ご不明な点は <a href="mailto:info@hinokaglobal.com" style="color:var(--black);">info@hinokaglobal.com</a> までご連絡ください
+      お届け予定：ご注文から最短翌々日（在庫・配送状況により変動する場合がございます）<br>
+      ご不明な点がございましたら、<a href="mailto:info@hinokaglobal.com" style="color:var(--black);">info@hinokaglobal.com</a> までご連絡ください。
     </div>
 
     <div class="success-actions">
@@ -146,8 +164,10 @@
     <div class="store-footer-grid">
       <div>
         <a href="store.html" class="footer-brand-logo" style="text-decoration:none;color:inherit;">HINOKA</a>
-        <div class="footer-brand-sub">株式会社 · HINOKA Co., Ltd.</div>
-        <div class="footer-tagline">洞察から、行動へ</div>
+        <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
+        <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+        電話：<a href="tel:+81671669902">06-7166-9902</a><br>
+        メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
       </div>
       <div class="footer-col">
         <h4>ショップ</h4>
@@ -173,6 +193,7 @@
       </div>
       <div class="footer-col">
         <h4>カスタマーサービス</h4>
+        <a href="help.html">ヘルプセンター</a>
         <a href="legal.html#faq">よくある質問（FAQ）</a>
         <a href="legal.html#shipping">配送について</a>
         <a href="legal.html#return">返品ポリシー</a>
@@ -193,6 +214,7 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script>
   (function () {
+    var escHtml = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
     // Stripe Payment Link 決済後のリダイレクト先として
     // checkout-success.html?payment=stripe を想定。
     // 【注意】静的サイトでは Stripe の入金を検証できない（Webhook が必要）。
@@ -201,30 +223,50 @@
     var isStripeReturn = new URLSearchParams(location.search).get('payment') === 'stripe';
     if (isStripeReturn) {
       var sub = document.querySelector('.success-sub');
-      if (sub) sub.innerHTML = 'Stripeでのお支払いありがとうございます。<br>入金確認後、発送手続きを開始いたします。確認メールをお送りします。';
+      if (sub) sub.innerHTML = 'クレジットカードでのお支払い手続きが完了いたしました。<br>入金確認後、発送手続きを開始いたします。確認メールをお送りいたします。';
     }
     var raw = localStorage.getItem('hinoka_pending_order');
-    if (!raw) return;
+    var fromPending = !!raw;
+    if (!raw) {
+      // 再読み込み時は、同一セッションで完了した注文のみ再表示する
+      try {
+        var lastRef = sessionStorage.getItem('hinoka_last_order_ref');
+        var savedOrders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]');
+        var found = lastRef && savedOrders.find(function (o) { return (o.ref || o.id) === lastRef; });
+        if (found) raw = JSON.stringify(found);
+      } catch (e) {}
+    }
+    if (!raw) {
+      var subEl = document.querySelector('.success-sub');
+      if (subEl) subEl.innerHTML = '表示できるご注文情報がございません。<br>ご注文内容は、マイアカウントの注文履歴、または確認メールをご確認ください。';
+      var titleEl = document.querySelector('.success-title');
+      if (titleEl) titleEl.textContent = 'ご注文情報が見つかりませんでした';
+      return;
+    }
 
     var order;
     try { order = JSON.parse(raw); } catch(e) { return; }
 
     // ステータスを設定
     var isBankTransfer = order.paymentMethod && order.paymentMethod.indexOf('銀行振込') !== -1;
-    order.status     = isBankTransfer ? 'pay' : 'done';
-    order.statusText = isBankTransfer ? 'お支払い待ち' : '注文完了';
-    order.date       = new Date().toLocaleDateString('ja-JP');
+    if (fromPending) {
+      order.status     = isBankTransfer ? 'pay' : 'done';
+      order.statusText = isBankTransfer ? 'お支払い待ち' : '注文完了';
+      order.date       = new Date().toLocaleDateString('ja-JP');
+    }
     if (!order.id) order.id = order.ref || ('HNK-' + Date.now().toString().slice(-8));
+    try { sessionStorage.setItem('hinoka_last_order_ref', order.ref || order.id); } catch (e) {}
 
     // 注文履歴に保存（重複除去）
-    var orders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]');
+    var orders = [];
+    try { orders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]'); if (!Array.isArray(orders)) orders = []; } catch (e) { orders = []; }
     var key = order.ref || order.id;
     var exists = orders.some(function(o) { return (o.ref || o.id) === key; });
     if (!exists) orders.push(order);
     localStorage.setItem('hinoka_orders', JSON.stringify(orders));
 
     // デフォルト住所を保存
-    if (order.defaultAddress) {
+    if (fromPending && order.defaultAddress) {
       var addresses = JSON.parse(localStorage.getItem('hinoka_addresses') || '[]');
       var da = order.defaultAddress;
       da.id = da.id || ('addr-' + Date.now());
@@ -239,7 +281,7 @@
 
     // ── 全注文をFirestore globalに保存 ──
     try {
-      if (typeof firebase !== 'undefined' && firebase.firestore) {
+      if (fromPending && typeof firebase !== 'undefined' && firebase.firestore) {
         firebase.firestore().collection('orders').add({
           orderNumber: order.id,
           date: firebase.firestore.FieldValue.serverTimestamp(),
@@ -262,7 +304,7 @@
     refRow.className = 'order-row';
     refRow.style.fontWeight = '600';
     refRow.style.fontSize = '14px';
-    refRow.innerHTML = '<span>注文番号</span><span>' + order.id + '</span>';
+    refRow.innerHTML = '<span>注文番号</span><span>' + escHtml(order.id) + '</span>';
     document.getElementById('orderItems').before(refRow);
 
     // Order items
@@ -270,13 +312,13 @@
     (order.items || []).forEach(function(item) {
       var row = document.createElement('div');
       row.className = 'order-item-row';
-      row.innerHTML = '<span>'+item.name+(item.size?' ['+item.size+']':'')+' × '+item.qty+'</span><span>¥'+(item.price*item.qty).toLocaleString()+'</span>';
+      row.innerHTML = '<span style="text-align:left;">'+escHtml(item.name)+(item.size?' ['+escHtml(item.size)+']':'')+(item.colorName && item.colorName !== item.color ? '（'+escHtml(item.colorName)+'）':'')+' × '+(Number(item.qty)||0)+'点</span><span>¥'+(Number(item.price)*Number(item.qty)).toLocaleString()+'</span>';
       itemsEl.appendChild(row);
     });
 
     // Totals
     var totalsEl = document.getElementById('orderTotals');
-    var shipping = order.shipping || 550;
+    var shipping = typeof order.shipping === 'number' ? order.shipping : 550;
     var discount = order.discount || 0;
     var taxIncluded = Math.round((order.total || 0) / 11); // 内税（送料含む合計の10/110）
     totalsEl.innerHTML =
@@ -284,15 +326,22 @@
       '<div class="order-row"><span>送料</span><span>¥'+shipping.toLocaleString()+'</span></div>'+
       (discount > 0 ? '<div class="order-row"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
       '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
-      '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:300px;">'+(order.addr||'')+'</span></div>'+
-      '<div class="total-row"><span>合計（税込）</span><span>¥'+(order.total||0).toLocaleString()+'</span></div>';
+      '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'決済ページでご入力いただいた住所')+'</span></div>'+
+      (order.name ? '<div class="order-row"><span>お名前</span><span>'+escHtml(order.name)+' 様</span></div>' : '')+
+      (order.email ? '<div class="order-row"><span>メールアドレス</span><span>'+escHtml(order.email)+'</span></div>' : '')+
+      ((order.phone || (order.defaultAddress && order.defaultAddress.phone)) ? '<div class="order-row"><span>電話番号</span><span>'+escHtml(order.phone || order.defaultAddress.phone)+'</span></div>' : '')+
+      (order.paymentMethod ? '<div class="order-row"><span>お支払い方法</span><span>'+escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, ''))+'</span></div>' : '')+
+      '<div class="order-row"><span>お届け予定</span><span>ご注文から最短翌々日</span></div>'+
+      '<div class="total-row"><span>合計（税込）</span><span>¥'+(Number(order.total)||0).toLocaleString()+'</span></div>';
 
-    // Clear pending order and cart
-    localStorage.removeItem('hinoka_pending_order');
-    if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart();
-    else { localStorage.removeItem('hinoka_cart'); window.dispatchEvent(new Event('cartUpdated')); }
-    window.dispatchEvent(new Event('orderUpdated'));
-    if (window.hinokaSyncSave) window.hinokaSyncSave();
+    // Clear pending order and cart（再表示時は実行しない）
+    if (fromPending) {
+      localStorage.removeItem('hinoka_pending_order');
+      if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart();
+      else { localStorage.removeItem('hinoka_cart'); window.dispatchEvent(new Event('cartUpdated')); }
+      window.dispatchEvent(new Event('orderUpdated'));
+      if (window.hinokaSyncSave) window.hinokaSyncSave();
+    }
   })();
   </script>
 </body>
