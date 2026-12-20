@@ -18,7 +18,7 @@
       '.add-action-btn{font-size:11px;letter-spacing:.1em;color:#fff;background:linear-gradient(135deg,#8b6f47,#c9a96e);border:none;padding:9px 18px;border-radius:6px;cursor:pointer;box-shadow:0 4px 12px rgba(139,111,71,.25);transition:transform .2s,box-shadow .2s;}',
       '.add-action-btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(139,111,71,.35);}',
       /* ── 会員特典カード 3D ── */
-      '.member-benefit-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}',
+      '.member-benefit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}',
       '.mbc{background:linear-gradient(145deg,#fdf8f3,#f0e6d6);border-radius:14px;padding:18px 12px;text-align:center;color:#3d2c1e;box-shadow:0 4px 16px rgba(139,111,71,.1),inset 0 1px 0 rgba(255,255,255,.9);border:1px solid rgba(201,169,110,.18);transition:transform .2s,box-shadow .2s;}',
       '.mbc:hover{transform:translateY(-4px);box-shadow:0 10px 28px rgba(139,111,71,.18);}',
       '.mbc-icon{font-size:20px;margin-bottom:8px;color:#8b6f47;}',
@@ -744,10 +744,10 @@
   //  ポイント・会員ランク ヘルパー
   // ══════════════════════════════════
   var RANK_TABLE = [
-    { name: 'BRONZE',  label: 'ブロンズ', min: 0,       max: 9999,    rate: 1.0, discount: 0,  freeShip: 0 },
-    { name: 'SILVER',  label: 'シルバー', min: 10000,   max: 49999,   rate: 1.2, discount: 3,  freeShip: 2 },
-    { name: 'GOLD',    label: 'ゴールド', min: 50000,   max: 149999,  rate: 1.5, discount: 5,  freeShip: 5 },
-    { name: 'DIAMOND', label: 'ダイヤ',   min: 150000,  max: Infinity, rate: 2.0, discount: 10, freeShip: 999 }
+    { name: 'BRONZE',  label: 'ブロンズ', min: 0,       max: 9999,    rate: 1.0, discount: 0 },
+    { name: 'SILVER',  label: 'シルバー', min: 10000,   max: 49999,   rate: 1.2, discount: 3 },
+    { name: 'GOLD',    label: 'ゴールド', min: 50000,   max: 149999,  rate: 1.5, discount: 5 },
+    { name: 'DIAMOND', label: 'ダイヤ',   min: 150000,  max: Infinity, rate: 2.0, discount: 10 }
   ];
 
   function calcTotalSpend() {
@@ -1962,7 +1962,6 @@
       '<div class="member-benefit-grid">' +
         '<div class="mbc"><div class="mbc-icon">✦</div><div class="mbc-val">' + rank.rate + 'x</div><div class="mbc-label">ポイント倍率</div></div>' +
         '<div class="mbc"><div class="mbc-icon">◈</div><div class="mbc-val">' + rank.discount + '%</div><div class="mbc-label">会員割引</div></div>' +
-        '<div class="mbc"><div class="mbc-icon">◉</div><div class="mbc-val">' + (rank.freeShip === 999 ? '∞' : rank.freeShip) + '</div><div class="mbc-label">送料無料回数/月</div></div>' +
         '<div class="mbc"><div class="mbc-icon">❋</div><div class="mbc-val">' + (rank.name === 'BRONZE' ? '—' : '🎁') + '</div><div class="mbc-label">誕生日特典</div></div>' +
       '</div>' +
       '<div class="rank-table-wrap"><div class="section-title-row"><h3 class="section-title" style="color:#c9a96e;letter-spacing:.12em;">ランク別特典一覧</h3></div>' +
@@ -1973,7 +1972,6 @@
               '<th style="padding:12px 14px;text-align:center;font-weight:600;color:#c9a96e;letter-spacing:.08em;">昇格条件</th>' +
               '<th style="padding:12px 14px;text-align:center;font-weight:600;color:#c9a96e;letter-spacing:.08em;">会員割引</th>' +
               '<th style="padding:12px 14px;text-align:center;font-weight:600;color:#c9a96e;letter-spacing:.08em;">ポイント倍率</th>' +
-              '<th style="padding:12px 14px;text-align:center;font-weight:600;color:#c9a96e;letter-spacing:.08em;">送料無料</th>' +
             '</tr></thead><tbody>' +
             RANK_TABLE.map(function (r) {
               var isCurrent = r.name === rank.name;
@@ -1983,7 +1981,6 @@
                 '<td style="padding:10px 14px;text-align:center;color:#aaa;">¥' + Number(r.min).toLocaleString() + '〜</td>' +
                 '<td style="padding:10px 14px;text-align:center;font-weight:600;">' + r.discount + '%</td>' +
                 '<td style="padding:10px 14px;text-align:center;font-weight:600;">' + r.rate + 'x</td>' +
-                '<td style="padding:10px 14px;text-align:center;">' + (r.freeShip === 999 ? '無制限' : r.freeShip + '回/月') + '</td>' +
               '</tr>';
             }).join('') +
             '</tbody></table>' +
