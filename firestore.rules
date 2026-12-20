@@ -310,6 +310,14 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // ── 在庫・設定（管理者のみ） ─────────────────────────────
+    match /inventory/{productId} {
+      allow read, write: if isAdmin();
+    }
+    match /settings/{docId} {
+      allow read, write: if isAdmin();
+    }
+
     // ── その他は全て拒否 ─────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;

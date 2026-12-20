@@ -15,6 +15,8 @@
 | `onOrderStatusChange` | Firestore トリガー（`orders/{orderId}` 更新）。`status` 遷移時に顧客へ自動メール：→`発送済み` で発送通知（配送業者・追跡番号・追跡URL）、`お支払い待ち`→`処理中`（admin の入金確認）で入金確認通知、→`キャンセル` でキャンセル通知。送信後 `lastStatusEmailAt`/`statusEmailLog` を刻み重複送信を防ぐ |
 | `functions/products.json` | 在售 17 件产品主数据副本，由脚本从 `js/products.js` 生成 |
 | `inventory/{productId}` | Firestore 库存集合。文档不存在时以 products.json 的 `stock` 为种子值，首次扣减时自动建档 |
+| `onInventoryChange` | Firestore トリガー（`inventory/{productId}` 更新）。在庫が補充閾値（`settings/inventory`、初期値 通常20点／整箱5箱、通常商品は MOQ×2 との大きい方）を下回った時に info@ へ「在庫補充のお知らせ」を自動送信。同一商品は24時間に1回まで（`lastLowStockAlertAt`） |
+| `settings/inventory` | 補充閾値設定（`threshold` / `boxThreshold`）。admin.html「在庫管理」で変更、后端と共有 |
 
 区域：`asia-northeast1`（东京），Node 20，2nd gen。
 
@@ -165,3 +167,31 @@ firebase deploy --only functions:onOrderStatusChange --project hinoka-0304 --for
 追跡番号を入れて「発送済み」→「商品発送のお知らせ」（追跡URL付き）；
 「キャンセル」→「ご注文キャンセルのお知らせ」。orders 文档出现
 `lastStatusEmailAt` / `statusEmailLog`，同一状态重复保存不重复发信。
+
+
+### 在庫管理・補充アラート（onInventoryChange）部署
+
+`BREVO_API_KEY` は既存メールと共用（追加作業なし）。
+
+```bash
+firebase deploy --only functions:onInventoryChange --project hinoka-0304 --force
+```
+
+（`retry: true` のため `--force` が必要。）
+前提：admin.html から `inventory` / `settings` を読み書きするには
+Firestore ルールで管理者（isAdmin）への許可が必要（現行ルール未対応の場合は
+先にルールへ下記を追加して公開すること）。
+
+```
+match /inventory/{productId} {
+  allow read, write: if isAdmin();
+}
+match /settings/{docId} {
+  allow read, write: if isAdmin();
+}
+```
+
+验证：admin.html「在庫管理」でテスト商品の在庫を閾値以下に保存 →
+info@ 收到「在庫補充のお知らせ」、inventory 文档出现
+`lastLowStockAlertAt`；24時間以内の再保存では再送されない。
+在庫を閾値より上に戻してから再び下回ると（24時間経過後）再通知。

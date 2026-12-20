@@ -44,6 +44,12 @@
  *    lastStatusEmailEventId / statusEmailLog を刻んで再試行・刻印更新での
  *    重複送信を防ぐ。
  *
+ * 6. onInventoryChange (Firestore onDocumentWritten inventory/{productId})
+ *    在庫が補充閾値（settings/inventory、初期値 通常20点／整箱5箱、
+ *    通常商品は MOQ×2 との大きい方）を上から下へ跨いだ時に、
+ *    info@ へ「在庫補充のお知らせ」を自動送信。同一商品は
+ *    lastLowStockAlertAt により24時間に1回まで。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
@@ -945,6 +951,90 @@ exports.onOrderStatusChange = onDocumentWritten(
       lastStatusEmailAt: admin.firestore.FieldValue.serverTimestamp(),
       lastStatusEmailEventId: event.id || '',
       statusEmailLog: { [nextStatus]: admin.firestore.FieldValue.serverTimestamp() },
+    }, { merge: true });
+  }
+);
+
+
+// ════════════════════════════════════════════════════════════
+// 在庫補充アラートメール
+// 閾値は admin.html と共有する settings/inventory
+// （threshold / boxThreshold）。未設定時は初期値を使う。
+// ════════════════════════════════════════════════════════════
+const BOX_PRODUCT_IDS = ['P031', 'P032', 'P033'];
+const LOW_STOCK_DEFAULTS = { threshold: 20, boxThreshold: 5 };
+
+async function lowStockThresholdFor(product) {
+  let settings = LOW_STOCK_DEFAULTS;
+  try {
+    const snap = await db.collection('settings').doc('inventory').get();
+    if (snap.exists) {
+      const d = snap.data() || {};
+      settings = {
+        threshold: typeof d.threshold === 'number' ? d.threshold : LOW_STOCK_DEFAULTS.threshold,
+        boxThreshold: typeof d.boxThreshold === 'number' ? d.boxThreshold : LOW_STOCK_DEFAULTS.boxThreshold,
+      };
+    }
+  } catch (e) {
+    console.warn('onInventoryChange: settings read failed, using defaults:', e.message);
+  }
+  if (BOX_PRODUCT_IDS.includes(product.id)) return settings.boxThreshold;
+  return Math.max(settings.threshold, (product.moq || 1) * 2);
+}
+
+exports.onInventoryChange = onDocumentWritten(
+  { document: 'inventory/{productId}', secrets: [BREVO_API_KEY], retry: true },
+  async (event) => {
+    const product = BY_ID.get(event.params.productId);
+    if (!product) return; // 在售17件以外は対象外
+    const before = event.data && event.data.before && event.data.before.exists
+      ? event.data.before.data() : null;
+    const afterSnap = event.data && event.data.after && event.data.after.exists
+      ? event.data.after : null;
+    if (!afterSnap) return; // 削除時は何もしない
+    const after = afterSnap.data() || {};
+    if (typeof after.stock !== 'number') return;
+    // ドキュメント新規作成時は初期在庫（シード値）からの遷移として扱う
+    const prevStock = before && typeof before.stock === 'number'
+      ? before.stock : product.stock;
+    const nextStock = after.stock;
+    if (prevStock === nextStock) return; // 刻印更新等では送らない
+    if (event.id && after.lastLowStockAlertEventId === event.id) return;
+
+    const threshold = await lowStockThresholdFor(product);
+    // 閾値を上から下へ跨いだ時のみ（既に閾値以下での増減では送らない）
+    if (!(prevStock > threshold && nextStock <= threshold)) return;
+    // 同一商品は24時間に1回まで
+    const last = after.lastLowStockAlertAt;
+    const lastMs = last && typeof last.toMillis === 'function' ? last.toMillis() : 0;
+    if (lastMs && Date.now() - lastMs < 24 * 60 * 60 * 1000) return;
+
+    const unit = BOX_PRODUCT_IDS.includes(product.id) ? '箱' : '点';
+    const row = (label, value) =>
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' + label +
+      '</td><td style="padding:6px 0;">' + escHtml(value) + '</td></tr>';
+    await sendBrevoMail(
+      ADMIN_NOTIFY_EMAIL,
+      '株式会社HINOKA',
+      '【HINOKA】在庫補充のお知らせ（' + product.id + ' ' + product.name + '）',
+      mailLayout(
+        '<p>在庫補充のお知らせです。下記商品の在庫が補充閾値を下回りました。' +
+        'お早めに補充をご検討ください。</p>' +
+        '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+        row('商品ID', product.id) +
+        row('商品名', product.name) +
+        row('現在庫', nextStock + unit) +
+        row('補充閾値', threshold + unit + '以下') +
+        row('最低注文数量（MOQ）', (product.moq || 1) + unit) +
+        '</table>' +
+        '<p>在庫の確認・補充後の在庫数更新は、管理ダッシュボード「在庫管理」から行えます。<br>' +
+        '<a href="' + SITE + '/admin.html">' + SITE + '/admin.html</a></p>'
+      )
+    );
+    // 送信記録を刻む（Admin SDK）。stock 不変のため再送されない。
+    await afterSnap.ref.set({
+      lastLowStockAlertAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastLowStockAlertEventId: event.id || '',
     }, { merge: true });
   }
 );

@@ -65,6 +65,24 @@
     .b2b-actions button.reject { color:#c00; border-color:#c00; }
     .b2b-actions button.reject:hover { background:#fff5f5; }
     .b2b-actions button:disabled { opacity:0.4; cursor:default; }
+    .inventory-section { margin-bottom:32px; }
+    .inventory-controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:12px; background:#fff; padding:14px 16px; box-shadow:0 1px 4px rgba(0,0,0,.06); font-size:12px; }
+    .inventory-controls label { color:#666; }
+    .inventory-controls input { width:72px; padding:6px 8px; border:1px solid #ddd; font-size:12px; font-family:inherit; margin:0 4px; }
+    .inventory-controls button { padding:7px 16px; font-size:11px; cursor:pointer; font-family:inherit; background:#1a1a1a; color:#fff; border:none; }
+    .inventory-note { font-size:11px; color:#999; line-height:1.8; margin-bottom:12px; }
+    .inventory-warn { background:#fff5f5; border:1px solid #f0c0c0; color:#a00; font-size:12px; padding:12px 16px; margin-bottom:12px; line-height:1.8; }
+    .orders-table tr.low-stock { background:#fff5f5; }
+    .orders-table tr.low-stock:hover { background:#ffecec; }
+    .stock-input { width:84px; padding:6px 8px; border:1px solid #ddd; font-size:12px; font-family:inherit; }
+    .stock-save { padding:6px 14px; font-size:11px; cursor:pointer; font-family:inherit; border:1px solid #ddd; background:#fff; }
+    .stock-save:hover { border-color:#c9a96e; background:#faf5eb; }
+    .stock-save:disabled { opacity:0.4; cursor:default; }
+    .seed-label { font-size:10px; color:#999; }
+    .status-badge.low { background:#f8d7da; color:#721c24; font-weight:700; }
+    .status-badge.ok { background:#d4edda; color:#155724; }
+    .status-badge.paid { background:#d4edda; color:#155724; font-weight:700; }
+    .status-badge.unpaid { background:#fff3cd; color:#856404; font-weight:700; }
     @media(max-width:768px) {
       .stats-row { grid-template-columns:repeat(2,1fr); }
       .orders-table { font-size:11px; }
@@ -104,6 +122,20 @@
       </div>
     </div>
 
+    <div class="inventory-section">
+      <h2 class="section-title">在庫管理<span class="count-badge" id="lowStockCount" style="display:none;">0</span></h2>
+      <div class="inventory-controls">
+        <label>補充アラート閾値（通常商品）<input type="number" id="invThreshold" min="0" step="1" value="20">点以下</label>
+        <label>整箱商品（P031〜P033）<input type="number" id="invBoxThreshold" min="0" step="1" value="5">箱以下</label>
+        <button id="invSettingsSave">閾値を保存</button>
+        <span style="color:#999;">※通常商品は「閾値」と「MOQ×2」の大きい方以下で要補充となります</span>
+      </div>
+      <p class="inventory-note">在庫は注文確定時（Stripe決済完了時）に自動で差し引かれます。補充した際は「現在庫」を実数に書き換えて保存してください。閾値を下回ると、この画面で赤く表示されるほか、info@hinokaglobal.com へ「在庫補充のお知らせ」メールが自動送信されます（同一商品は24時間に1回まで）。</p>
+      <div id="inventoryArea">
+        <div class="loading">読み込み中...</div>
+      </div>
+    </div>
+
     <h2 class="section-title">注文一覧</h2>
     <div class="filter-bar">
       <select id="filterStatus">
@@ -127,6 +159,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/products.js"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -183,6 +216,7 @@
       document.getElementById('adminEmail').textContent = user.email;
       loadOrders();
       loadB2BApplications();
+      loadInventory();
     }
 
     async function loadOrders() {
@@ -237,7 +271,7 @@
         return;
       }
 
-      var html = '<table class="orders-table"><thead><tr><th>日付</th><th>注文番号</th><th>顧客名</th><th>金額</th><th>支払方法</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table>';
+      var html = '<table class="orders-table"><thead><tr><th>日付</th><th>注文番号</th><th>顧客名</th><th>金額</th><th>支払方法</th><th>支払い状況</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table>';
       document.getElementById('ordersArea').innerHTML = html;
       var tbody = document.getElementById('ordersTbody');
 
@@ -254,15 +288,17 @@
         else if (o.status === '請求書払い') statusClass = 'invoice';
         else if (o.status === 'キャンセル') statusClass = 'cancel';
 
+        var pay = paymentStatus(o);
         var tr = document.createElement('tr');
         tr.style.cursor = 'pointer';
         tr.innerHTML =
           '<td>' + dateStr + '</td>' +
-          '<td style="font-weight:500;">' + (o.orderNumber || '—') + '</td>' +
-          '<td>' + (o.name || '—') + '<br><span style="font-size:10px;color:#999;">' + (o.email || '') + '</span></td>' +
+          '<td style="font-weight:500;">' + esc(o.orderNumber || '—') + '</td>' +
+          '<td>' + esc(o.name || '—') + '<br><span style="font-size:10px;color:#999;">' + esc(o.email || '') + '</span></td>' +
           '<td>¥' + (o.total || 0).toLocaleString() + '</td>' +
-          '<td style="font-size:11px;">' + (o.paymentMethod || '—') + '</td>' +
-          '<td><span class="status-badge ' + statusClass + '">' + (o.status || '処理中') + '</span></td>';
+          '<td style="font-size:11px;">' + esc(o.paymentMethod || '—') + '</td>' +
+          '<td><span class="status-badge ' + pay.cls + '">' + pay.label + '</span></td>' +
+          '<td><span class="status-badge ' + statusClass + '">' + esc(o.status || '処理中') + '</span></td>';
         tbody.appendChild(tr);
 
         var detailTr = document.createElement('tr');
@@ -271,7 +307,15 @@
         var items = (o.items || []).map(function(it) {
           return (it.name || '—') + ' × ' + (it.qty || 1) + '  ¥' + ((it.price || 0) * (it.qty || 1)).toLocaleString();
         }).join('<br>');
-        detailTr.innerHTML = '<td colspan="6">' +
+        detailTr.innerHTML = '<td colspan="7">' +
+          '<div class="detail-section"><h4>お支払い・金額</h4><div style="font-size:12px;line-height:2;">' +
+          '支払方法：' + esc(o.paymentMethod || '—') + '　支払い状況：<strong>' + pay.label + '</strong><br>' +
+          '商品小計 ¥' + (o.subtotal || 0).toLocaleString() +
+          (o.discount ? '　割引 −¥' + o.discount.toLocaleString() : '') +
+          '　送料 ¥' + (o.shipping || 0).toLocaleString() +
+          '　<strong>合計（税込） ¥' + (o.total || 0).toLocaleString() + '</strong>' +
+          (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
+          '</div></div>' +
           '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
           (o.trackingNumber
             ? '<div class="detail-section"><h4>配送情報</h4><div style="font-size:12px;">' +
@@ -392,6 +436,179 @@
     document.getElementById('refreshBtn').addEventListener('click', function() {
       loadOrders();
       loadB2BApplications();
+      loadInventory();
+    });
+
+
+    // ── 支払い状況の判定 ────────────────────────────────────
+    // Stripe（クレジットカード）注文は決済完了後にのみ作成されるため
+    // 「注文完了」＝支払い完了。PayPal は決済捕捉後に「処理中」で作成。
+    // 銀行振込は「お支払い待ち」→入金確認ボタンで「処理中」になる。
+    function paymentStatus(o) {
+      var m = String(o.paymentMethod || '');
+      if (o.status === 'キャンセル') return { label: 'キャンセル済み', cls: 'cancel' };
+      if (m.indexOf('銀行振込') !== -1) {
+        return o.status === 'お支払い待ち'
+          ? { label: '入金待ち', cls: 'unpaid' }
+          : { label: '入金確認済み', cls: 'paid' };
+      }
+      if (m.indexOf('請求書') !== -1) {
+        return { label: '請求書発行待ち', cls: 'invoice' };
+      }
+      if (m.indexOf('Stripe') !== -1 || m.indexOf('クレジットカード') !== -1 ||
+          m.indexOf('PayPal') !== -1) {
+        return o.status === 'お支払い待ち'
+          ? { label: '支払い確認中', cls: 'unpaid' }
+          : { label: '支払い完了', cls: 'paid' };
+      }
+      return o.status === 'お支払い待ち'
+        ? { label: '入金待ち', cls: 'unpaid' }
+        : { label: '支払い完了', cls: 'paid' };
+    }
+
+    // ── 在庫管理 ────────────────────────────────────────────
+    // 在庫の正は Firestore inventory/{productId}（注文確定時に
+    // Cloud Functions が自動で差し引く）。ドキュメントが無い商品は
+    // js/products.js の初期在庫（シード値）を表示し、保存時に建档する。
+    // 閾値は settings/inventory に保存し、后端 onInventoryChange と共有。
+    var BOX_PRODUCT_IDS = ['P031', 'P032', 'P033'];
+    var invSettings = { threshold: 20, boxThreshold: 5 };
+    var invStock = {}; // id -> { stock, seeded }
+
+    function sellableProducts() {
+      return (window.HINOKA_PRODUCTS || []).filter(function(p) { return p.stock > 0; });
+    }
+    function thresholdFor(p) {
+      if (BOX_PRODUCT_IDS.indexOf(p.id) !== -1) return invSettings.boxThreshold;
+      return Math.max(invSettings.threshold, (p.moq || 1) * 2);
+    }
+    function isPermissionError(e) {
+      return e && (e.code === 'permission-denied' ||
+        String(e.message || '').indexOf('permission') !== -1);
+    }
+
+    async function loadInventory() {
+      var area = document.getElementById('inventoryArea');
+      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      var warn = '';
+      try {
+        var setSnap = await db.collection('settings').doc('inventory').get();
+        if (setSnap.exists) {
+          var sd = setSnap.data() || {};
+          if (typeof sd.threshold === 'number') invSettings.threshold = sd.threshold;
+          if (typeof sd.boxThreshold === 'number') invSettings.boxThreshold = sd.boxThreshold;
+        }
+      } catch(e) {
+        if (isPermissionError(e)) {
+          warn = '閾値設定（settings/inventory）を読み込めませんでした。Firestore ルールで管理者への読み書き許可が必要です（初期値 20点／5箱 で表示中）。';
+        }
+      }
+      document.getElementById('invThreshold').value = invSettings.threshold;
+      document.getElementById('invBoxThreshold').value = invSettings.boxThreshold;
+      try {
+        var snap = await db.collection('inventory').get();
+        var docs = {};
+        snap.forEach(function(doc) { docs[doc.id] = doc.data() || {}; });
+        invStock = {};
+        sellableProducts().forEach(function(p) {
+          var d = docs[p.id];
+          invStock[p.id] = (d && typeof d.stock === 'number')
+            ? { stock: d.stock, seeded: false }
+            : { stock: p.stock, seeded: true };
+        });
+        renderInventory(warn);
+      } catch(e) {
+        var msg = isPermissionError(e)
+          ? '在庫データ（inventory）を読み込めませんでした。Firestore ルールで管理者への読み書き許可が必要です。'
+          : '在庫データの読み込みに失敗しました: ' + e.message;
+        area.innerHTML = '<div class="inventory-warn">' + esc(msg) + '</div>';
+      }
+    }
+
+    function renderInventory(warn) {
+      var area = document.getElementById('inventoryArea');
+      var products = sellableProducts();
+      var lowCount = 0;
+      var rows = products.map(function(p) {
+        var cur = invStock[p.id] || { stock: p.stock, seeded: true };
+        var thr = thresholdFor(p);
+        var low = cur.stock <= thr;
+        if (low) lowCount++;
+        var unit = BOX_PRODUCT_IDS.indexOf(p.id) !== -1 ? '箱' : '点';
+        return '<tr' + (low ? ' class="low-stock"' : '') + '>' +
+          '<td style="font-weight:500;">' + esc(p.id) + '</td>' +
+          '<td>' + esc(p.name) + '</td>' +
+          '<td><input type="number" class="stock-input" min="0" step="1" value="' + cur.stock +
+            '" data-stock-id="' + esc(p.id) + '"> ' + unit +
+            (cur.seeded ? '<br><span class="seed-label">初期在庫（未登録）</span>' : '') + '</td>' +
+          '<td>' + (p.moq || 1) + unit + '</td>' +
+          '<td>' + thr + unit + '以下</td>' +
+          '<td>' + (low
+            ? '<span class="status-badge low">要補充</span>'
+            : '<span class="status-badge ok">在庫あり</span>') + '</td>' +
+          '<td><button class="stock-save" data-save-id="' + esc(p.id) + '">保存</button></td>' +
+          '</tr>';
+      }).join('');
+      area.innerHTML =
+        (warn ? '<div class="inventory-warn">' + esc(warn) + '</div>' : '') +
+        '<table class="orders-table"><thead><tr>' +
+        '<th>商品ID</th><th>商品名</th><th>現在庫</th><th>MOQ</th><th>補充閾値</th><th>状態</th><th></th>' +
+        '</tr></thead><tbody id="inventoryTbody">' + rows + '</tbody></table>';
+      var badge = document.getElementById('lowStockCount');
+      badge.textContent = '要補充 ' + lowCount + '件';
+      badge.style.display = lowCount ? '' : 'none';
+      var tbody = document.getElementById('inventoryTbody');
+      tbody.addEventListener('click', function(e) {
+        var btn = e.target.closest('button[data-save-id]');
+        if (!btn || btn.disabled) return;
+        saveStock(btn.dataset.saveId, btn);
+      });
+    }
+
+    async function saveStock(id, btn) {
+      var input = document.querySelector('input[data-stock-id="' + id + '"]');
+      var val = Number(input && input.value);
+      if (!Number.isInteger(val) || val < 0) {
+        alert('在庫数は0以上の整数で入力してください。');
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await db.collection('inventory').doc(id).set({
+          stock: val,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        invStock[id] = { stock: val, seeded: false };
+        renderInventory('');
+        alert(id + ' の在庫を ' + val + ' に更新しました。');
+      } catch(e) {
+        btn.disabled = false;
+        alert(isPermissionError(e)
+          ? '保存できませんでした。Firestore ルールで inventory への管理者書き込み許可が必要です。'
+          : '保存に失敗しました: ' + e.message);
+      }
+    }
+
+    document.getElementById('invSettingsSave').addEventListener('click', async function() {
+      var t = Number(document.getElementById('invThreshold').value);
+      var b = Number(document.getElementById('invBoxThreshold').value);
+      if (!Number.isInteger(t) || t < 0 || !Number.isInteger(b) || b < 0) {
+        alert('閾値は0以上の整数で入力してください。');
+        return;
+      }
+      try {
+        await db.collection('settings').doc('inventory').set({
+          threshold: t, boxThreshold: b,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        invSettings = { threshold: t, boxThreshold: b };
+        renderInventory('');
+        alert('補充アラート閾値を保存しました（通常 ' + t + '点以下／整箱 ' + b + '箱以下）。');
+      } catch(e) {
+        alert(isPermissionError(e)
+          ? '保存できませんでした。Firestore ルールで settings への管理者書き込み許可が必要です。'
+          : '保存に失敗しました: ' + e.message);
+      }
     });
 
     // ── 法人申請の審査 ──────────────────────────────────────
