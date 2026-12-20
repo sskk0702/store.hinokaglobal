@@ -253,7 +253,7 @@ service cloud.firestore {
              'uid', 'userId', 'orderNumber', 'date', 'name', 'email',
              'addr', 'subtotal', 'shipping', 'total', 'discount',
              'appliedCoupon', 'appliedPoints', 'paymentMethod',
-             'items', 'status'
+             'items', 'status', 'mode', 'receiptName'
            ])
         && d.orderNumber is string
         && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
@@ -270,7 +270,9 @@ service cloud.firestore {
         // 作成直後のステータスのみ許可（発送済み等の自己申告を防ぐ）
         && d.status in ['お支払い待ち', '請求書払い', '処理中', '注文完了', 'pending']
         && optStr(d, 'addr', 500)
-        && optStr(d, 'appliedCoupon', 64);
+        && optStr(d, 'appliedCoupon', 64)
+        && optStr(d, 'mode', 20)
+        && optStr(d, 'receiptName', 100);
     }
 
     match /orders/{orderId} {

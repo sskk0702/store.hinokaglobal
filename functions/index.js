@@ -136,6 +136,8 @@ exports.createCheckoutSession = onCall(
     const uid = request.auth.uid;
     const email = request.auth.token.email || undefined;
     const { cart, mode } = request.data || {}; // prefecture/city は旧前端互換のため受け付けても無視する
+    // 請求書・領収書の宛名（任意。個人購入で会社名宛て等）。metadata 経由で注文に保存する
+    const receiptName = String((request.data && request.data.receiptName) || '').trim().slice(0, 100);
 
     if (!Array.isArray(cart) || cart.length === 0 || cart.length > 100) {
       throw new HttpsError('invalid-argument', 'カートが空です。');
@@ -256,6 +258,7 @@ exports.createCheckoutSession = onCall(
         mode: effectiveMode,
         tier: tier ? tier.name : '',
         discountAmount: String(discountAmount),
+        receiptName,
         cart: JSON.stringify(cartSummary).slice(0, 500),
       },
       success_url: `${SITE}/checkout-success.html?payment=stripe&session_id={CHECKOUT_SESSION_ID}`,
@@ -408,6 +411,7 @@ async function fulfillOrder(stripe, session) {
         (session.total_details && session.total_details.amount_discount) ||
         Number((session.metadata && session.metadata.discountAmount) || 0),
       mode: (session.metadata && session.metadata.mode) || 'personal',
+      receiptName: (session.metadata && session.metadata.receiptName) || '',
       tier: (session.metadata && session.metadata.tier) || null,
       appliedCoupon: null,
       appliedPoints: 0,

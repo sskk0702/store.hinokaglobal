@@ -289,6 +289,7 @@
           subtotal: order.subtotal, shipping: order.shipping, total: order.total,
           discount: order.discount || 0,
           paymentMethod: order.paymentMethod,
+          receiptName: order.receiptName || '',
           items: (order.items || []).map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
           status: isBankTransfer ? 'お支払い待ち' : '注文完了',
           userId: (firebase.auth().currentUser || {}).uid || null
@@ -328,6 +329,7 @@
       '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
       '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'決済ページでご入力いただいた住所')+'</span></div>'+
       (order.name ? '<div class="order-row"><span>お名前</span><span>'+escHtml(order.name)+' 様</span></div>' : '')+
+      (order.receiptName ? '<div class="order-row"><span>請求書・領収書の宛名</span><span>'+escHtml(order.receiptName)+'</span></div>' : '')+
       (order.email ? '<div class="order-row"><span>メールアドレス</span><span>'+escHtml(order.email)+'</span></div>' : '')+
       ((order.phone || (order.defaultAddress && order.defaultAddress.phone)) ? '<div class="order-row"><span>電話番号</span><span>'+escHtml(order.phone || order.defaultAddress.phone)+'</span></div>' : '')+
       (order.paymentMethod ? '<div class="order-row"><span>お支払い方法</span><span>'+escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, ''))+'</span></div>' : '')+

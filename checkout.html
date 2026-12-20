@@ -682,6 +682,17 @@
         </div>
       </div>
 
+      <!-- 請求書・領収書の宛名（任意。お届け先情報の表示切替とは独立し、
+           クレジットカード決済時も当ページで入力する） -->
+      <div class="form-card" id="receiptNameCard">
+        <div class="card-title">請求書・領収書の宛名（任意）</div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="receipt-name">宛名</label>
+          <input type="text" class="form-input" id="receipt-name" maxlength="100" placeholder="例：株式会社〇〇" autocomplete="organization">
+          <p class="postal-hint" style="min-height:0;">会社名等への変更をご希望の場合にご入力ください。空欄の場合は、ご注文者様のお名前で発行いたします。</p>
+        </div>
+      </div>
+
       <!-- お支払い方法 -->
       <div class="form-card">
         <div class="card-title">
@@ -813,7 +824,7 @@
             <strong>請求書について</strong><br>
             <ul style="padding-left:16px;margin:8px 0;font-size:12px;line-height:2;">
               <li>PDF形式の請求書をメールにてお送りします</li>
-              <li>宛名は登録されている会社名で発行します</li>
+              <li>宛名は、上記「請求書・領収書の宛名」にご指定がある場合はその宛名で、空欄の場合は登録されている会社名で発行します</li>
               <li>郵送をご希望の場合はカスタマーサポートにご連絡ください</li>
             </ul>
             <div class="info-highlight">
@@ -1721,6 +1732,7 @@
             appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
             appliedPoints,
             paymentMethod: METHOD_LABELS.credit, items: cart,
+            receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
             defaultAddress
           }));
           if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart(); else localStorage.removeItem('hinoka_cart');
@@ -1873,6 +1885,7 @@
         shipping_address: addr,
         total_amount: `¥${total.toLocaleString()}`,
         payment_type: METHOD_LABELS[currentMethod],
+        receipt_name: document.getElementById('receipt-name').value.trim().slice(0, 100),
         cart_items_invoice: invoice
       };
 
@@ -1920,6 +1933,7 @@
           appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
           appliedPoints,
           paymentMethod: METHOD_LABELS[currentMethod], items: cart,
+          receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
           status: currentMethod === 'invoice' ? 'done' : 'pay', statusText: currentMethod === 'invoice' ? '請求書払い' : 'お支払い待ち',
           date: new Date().toLocaleDateString('ja-JP'),
           defaultAddress: bankDefaultAddress
@@ -1949,7 +1963,8 @@
                     amount: total,
                     status: '処理中',
                     items: cart.map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
-                    paymentMethod: METHOD_LABELS[currentMethod]
+                    paymentMethod: METHOD_LABELS[currentMethod],
+                    receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100)
                   });
                 var prevSpent = b2bData.totalSpent || 0;
                 await firebase.firestore().collection('users').doc(b2bUser.uid)
@@ -1971,6 +1986,7 @@
               appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
               appliedPoints,
               paymentMethod: METHOD_LABELS[currentMethod],
+              receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
               items: cart.map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
               status: currentMethod === 'bank' ? 'お支払い待ち' : currentMethod === 'invoice' ? '請求書払い' : '処理中',
               userId: (firebase.auth().currentUser || {}).uid || null,
@@ -2054,8 +2070,11 @@
       var createCheckoutSession = firebase.app()
         .functions('asia-northeast1')
         .httpsCallable('createCheckoutSession');
+      var receiptNameEl = document.getElementById('receipt-name');
       createCheckoutSession({
         cart: cart,
+        // 請求書・領収書の宛名（任意・空欄可）。サーバー経由で注文に保存される
+        receiptName: receiptNameEl ? receiptNameEl.value.trim().slice(0, 100) : '',
         // 法人会員割引の適用可否はサーバー側で承認状態を確認して判定する
         mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
       })

@@ -174,6 +174,8 @@
       #printArea .receipt .sign { display:flex; gap:36px; margin-top:10px; }
       #printArea .receipt .sign div { border-bottom:1px solid #111; min-width:200px; }
       #printArea .small { font-size:9.5px; color:#666; }
+      #printArea .revenue-stamp { float:right; width:96px; border:1px dashed #999; padding:8px 6px; margin:0 0 10px 16px; text-align:center; font-size:9.5px; line-height:1.7; color:#555; }
+      #printArea .revenue-stamp .box { height:52px; display:flex; align-items:center; justify-content:center; color:#999; }
       @page { size:A4; margin:14mm 15mm; }
     }
     @media(max-width:900px) {
@@ -634,7 +636,7 @@
         if (filterSearch) {
           var haystack = normalizeSearch(
             (o.orderNumber || '') + ' ' + (o._id || '') + ' ' +
-            (o.name || '') + ' ' + (o.email || '') + ' ' + (o.phone || ''));
+            (o.name || '') + ' ' + (o.receiptName || '') + ' ' + (o.email || '') + ' ' + (o.phone || ''));
           if (haystack.indexOf(filterSearch) === -1) return false;
         }
         return true;
@@ -690,6 +692,9 @@
       }
       btns.push('<button data-print="delivery" data-id="' + id + '">納品書を印刷</button>');
       btns.push('<button data-print="invoice" data-id="' + id + '">請求書を印刷</button>');
+      if (isPaidOrder(o)) {
+        btns.push('<button data-print="receipt" data-id="' + id + '">領収書を印刷</button>');
+      }
       return btns.join('');
     }
     function renderOrders() {
@@ -748,6 +753,11 @@
           (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
           (o.refundId ? '<br><span style="color:#2e7d32;font-weight:700;">返金済み：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '（返金ID：' + esc(o.refundId) + '）</span>' : '') +
           (o.refundStatus === 'manual-required' ? '<br><span style="color:#c00;font-weight:700;">⚠ 手動返金が必要です（返金予定額：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '）。返金完了後はStripe／PayPal／銀行の記録をご確認ください。</span>' : '') +
+          '</div></div>' +
+          '<div class="detail-section"><h4>請求書・領収書の宛名</h4><div style="font-size:12px;">' +
+          (o.receiptName
+            ? '<strong>' + esc(o.receiptName) + '</strong>（お客様指定）'
+            : '指定なし（注文者名「' + esc(o.name || '—') + '」で発行）') +
           '</div></div>' +
           '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
           (o.trackingNumber
@@ -1082,20 +1092,28 @@
       downloadCsv('hinoka-sales-' + salesMode + '-' + csvDateStamp() + '.csv', rows);
     });
 
-    // ── 納品書・請求書の印刷（正式様式）────────────────────
+    // ── 納品書・請求書・領収書の印刷（正式様式）──────────────
     function printOrderDocument(docId, kind) {
       var o = allOrders.find(function(x) { return x._id === docId; });
       if (!o) { alert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return; }
       var isInvoice = kind === 'invoice';
-      var title = isInvoice ? '請求書' : '納品書';
+      var isReceipt = kind === 'receipt';
+      if (isReceipt && !isPaidOrder(o)) {
+        alert('領収書は、入金確認済みの注文にのみ発行できます。');
+        return;
+      }
+      var title = isReceipt ? '領収書' : (isInvoice ? '請求書' : '納品書');
       var today = new Date();
       var fmtD = function(d) { return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
       // 支払期限：発行日の翌月末日
       var due = new Date(today.getFullYear(), today.getMonth() + 2, 0);
       var orderNo = o.orderNumber || o._id || '—';
-      var docNo = (isInvoice ? 'INV-' : 'DLV-') + orderNo;
+      var docNo = (isReceipt ? 'RCP-' : (isInvoice ? 'INV-' : 'DLV-')) + orderNo;
       var isB2B = o.mode === 'b2b' || /請求書/.test(o.paymentMethod || '');
-      var honorific = isB2B ? '　御中' : '　様';
+      var addressee = String(o.receiptName || '').trim() || o.name || 'お客様';
+      var companyLike = /(株式会社|有限会社|合同会社|合資会社|合名会社|一般社団法人|一般財団法人|公益社団法人|公益財団法人|学校法人|医療法人|社会福祉法人|宗教法人|特定非営利活動法人|NPO法人|協同組合|信用金庫|商会|商店|事務所|医院|クリニック|大学|学校|幼稚園|保育園|市役所|区役所|町役場|村役場)/.test(addressee);
+      var honorific = /(御中|様)$/.test(addressee) ? ''
+        : (o.receiptName ? (companyLike ? '　御中' : '　様') : (isB2B ? '　御中' : '　様'));
       var subtotal = Number(o.subtotal) || 0;
       var discount = Number(o.discount) || 0;
       var shipping = Number(o.shipping) || 0;
@@ -1117,24 +1135,27 @@
       document.getElementById('printArea').innerHTML =
         '<h1>' + title + '</h1>' +
         '<div class="doc-head"><div class="doc-to-wrap">' +
-          '<div class="doc-to">' + esc(o.name || 'お客様') + honorific + '</div>' +
-          (o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：' + esc(o.addr) + '</div>' : '') +
-          '<div class="doc-greet">' + (isInvoice
-            ? '下記のとおりご請求申し上げます。'
-            : '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。') + '</div>' +
+          '<div class="doc-to">' + esc(addressee) + honorific + '</div>' +
+          (!isReceipt && o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：' + esc(o.addr) + '</div>' : '') +
+          '<div class="doc-greet">' + (isReceipt
+            ? '下記の金額を領収いたしました。'
+            : (isInvoice
+              ? '下記のとおりご請求申し上げます。'
+              : '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。')) + '</div>' +
         '</div><div class="doc-from">' +
-          '<div>' + (isInvoice ? '請求書番号' : '納品書番号') + '：' + esc(docNo) + '</div>' +
+          '<div>' + (isReceipt ? '領収書番号' : (isInvoice ? '請求書番号' : '納品書番号')) + '：' + esc(docNo) + '</div>' +
           '<div>発行日：' + fmtD(today) + '</div>' +
           '<div>注文番号：' + esc(orderNo) + '</div>' +
           '<div>注文日：' + esc(fmtDate(o) || '—') + '</div>' +
-          (!isInvoice ? '<div>納品日：' + fmtD(today) + '</div>' : '') +
+          (!isInvoice && !isReceipt ? '<div>納品日：' + fmtD(today) + '</div>' : '') +
           '<div class="co">株式会社HINOKA<span class="stamp">押印</span></div>' +
           '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
           '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
           '<div>メール：info@hinokaglobal.com</div>' +
         '</div></div>' +
-        '<div class="doc-amount"><span class="lbl">' + (isInvoice ? 'ご請求金額' : '合計金額') +
+        '<div class="doc-amount"><span class="lbl">' + (isReceipt ? '領収金額' : (isInvoice ? 'ご請求金額' : '合計金額')) +
           '（税込）</span><span class="val">' + yen(total) + '</span></div>' +
+        (isReceipt ? '<div style="font-size:12px;margin-bottom:6px;">但し書き：<strong>商品代金として</strong>（注文番号：' + esc(orderNo) + '）</div>' : '') +
         (isInvoice ? '<div style="font-size:12px;margin-bottom:6px;">お支払期限：<strong>' + fmtD(due) + '</strong>（発行日の翌月末日）</div>' : '') +
         '<table><thead><tr><th style="width:36px;">No.</th><th>品名</th><th style="width:70px;">数量</th>' +
         '<th style="width:110px;">単価（税込）</th><th style="width:120px;">金額（税込）</th></tr></thead>' +
@@ -1143,20 +1164,26 @@
           '<tr><td>商品小計（税込）</td><td class="num">' + yen(subtotal) + '</td></tr>' +
           (discount ? '<tr><td>法人割引</td><td class="num">−' + yen(discount) + '</td></tr>' : '') +
           '<tr><td>送料（税込）</td><td class="num">' + yen(shipping) + '</td></tr>' +
-          '<tr class="grand"><td>' + (isInvoice ? 'ご請求金額' : '合計金額') + '（税込）</td><td class="num">' + yen(total) + '</td></tr>' +
+          '<tr class="grand"><td>' + (isReceipt ? '領収金額' : (isInvoice ? 'ご請求金額' : '合計金額')) + '（税込）</td><td class="num">' + yen(total) + '</td></tr>' +
           '<tr><td class="small">（内訳）10%対象（税抜）</td><td class="num small">' + yen(taxBase) + '</td></tr>' +
           '<tr><td class="small">（内訳）消費税額（10%）</td><td class="num small">' + yen(tax) + '</td></tr>' +
         '</tbody></table>' +
         '<div class="doc-note">' +
+          (isReceipt
+            ? '<div class="revenue-stamp"><div class="box">収入印紙</div>5万円以上は<br>収入印紙が必要</div>'
+            : '') +
           'お支払い方法：' + esc(o.paymentMethod || '—') + '（' + esc(paymentStatus(o).label) + '）<br>' +
-          (isInvoice
+          (isReceipt
+            ? '上記金額を領収いたしました。ご利用ありがとうございました。<br>' +
+              '<span class="small">※金額が5万円以上の紙の領収書には、収入印紙の貼付が必要です。当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</span>'
+            : (isInvoice
             ? '<div class="bank">【お振込先】GMOあおぞらネット銀行　法人営業部　普通預金　2569980<br>' +
               '口座名義：カ）ヒノカ<br>' +
               '※振込手数料はお客様のご負担となります。お振込みの際は、注文番号（' + esc(orderNo) + '）を明記ください。</div>'
             : '商品に不備等ございましたら、商品到着後7日以内に上記連絡先までご連絡ください。<br>') +
-          '<span class="small">※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</span>' +
+          '<span class="small">※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</span>') +
         '</div>' +
-        (!isInvoice
+        (!isInvoice && !isReceipt
           ? '<div class="receipt">受領確認欄（上記商品を確かに受領いたしました）' +
             '<div class="sign"><div>受領日：　　年　　月　　日</div><div>ご署名：</div><div style="min-width:90px;">印</div></div></div>'
           : '');
@@ -1457,6 +1484,20 @@
     // Stripe（クレジットカード）注文は決済完了後にのみ作成されるため
     // 「注文完了」＝支払い完了。PayPal は決済捕捉後に「処理中」で作成。
     // 銀行振込は「お支払い待ち」→入金確認ボタンで「処理中」になる。
+    // 領収書は入金確認済みの注文にのみ発行する。
+    // 請求書払いは入金状態を保持していないため対象外（入金確認後に
+    // 別途発行する運用とし、誤発行を防ぐ）。
+    function isPaidOrder(o) {
+      if (!o || o.status === 'キャンセル') return false;
+      var m = String(o.paymentMethod || '');
+      if (m.indexOf('請求書') !== -1) return false;
+      if (m.indexOf('銀行振込') !== -1) return o.status !== 'お支払い待ち';
+      if (m.indexOf('Stripe') !== -1 || m.indexOf('クレジットカード') !== -1 ||
+          m.indexOf('PayPal') !== -1) {
+        return o.status !== 'お支払い待ち';
+      }
+      return ['処理中', '発送済み', '注文完了', '完了'].indexOf(o.status) !== -1;
+    }
     function paymentStatus(o) {
       var m = String(o.paymentMethod || '');
       if (o.status === 'キャンセル') {
