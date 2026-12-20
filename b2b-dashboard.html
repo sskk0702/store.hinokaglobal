@@ -1028,7 +1028,7 @@
           window.location.href = 'account.html';
           return;
         }
-        sessionStorage.setItem('hinoka_mode', 'b2b');
+        if (typeof HinokaMode !== 'undefined') { HinokaMode.setB2BEligible(true); HinokaMode.set('b2b'); }
 
         // Company info from registration data
         _profileData = data;
@@ -1167,7 +1167,7 @@
     });
 
     document.getElementById('logoutBtn').addEventListener('click', function() {
-      sessionStorage.removeItem('hinoka_mode');
+      if (typeof HinokaMode !== 'undefined') HinokaMode.clearEligibility();
       firebase.auth().signOut().then(function(){
         window.location.href = 'account.html';
       });
@@ -1343,7 +1343,7 @@
           var idx = parseInt(btn.dataset.orderIndex);
           var order = completedOrders[idx];
           if (!order || !order.items) return;
-          var cartKey = 'b2bCartItems';
+          var cartKey = 'hinoka_cart'; // 統一カート（個人／法人共通）
           var cart = JSON.parse(localStorage.getItem(cartKey) || '[]');
           order.items.forEach(function(item) {
             var existing = cart.find(function(c) { return c.id === item.id && c.color === item.color && c.size === item.size; });
@@ -1354,6 +1354,7 @@
             }
           });
           localStorage.setItem(cartKey, JSON.stringify(cart));
+          window.dispatchEvent(new Event('cartUpdated'));
           btn.textContent = '✓ カートに追加しました';
           btn.style.background = 'var(--gold-dark)';
           btn.style.color = '#fff';
@@ -1403,7 +1404,7 @@
           var favId = btn.dataset.favId;
           var fav = _bsFavorites.find(function(f) { return f.id === favId; });
           if (!fav) return;
-          var cartKey = 'b2bCartItems';
+          var cartKey = 'hinoka_cart'; // 統一カート（個人／法人共通）
           var cart = JSON.parse(localStorage.getItem(cartKey) || '[]');
           var existing = cart.find(function(c) { return c.id === fav.productId || c.id === fav.id; });
           if (existing) {
@@ -1412,6 +1413,7 @@
             cart.push({ id: fav.productId || fav.id, name: fav.name, price: fav.price, qty: 1, image: fav.image || '', moq: fav.moq || 1 });
           }
           localStorage.setItem(cartKey, JSON.stringify(cart));
+          window.dispatchEvent(new Event('cartUpdated'));
           btn.textContent = '✓';
           setTimeout(function() { btn.textContent = 'カートへ'; }, 1500);
         });

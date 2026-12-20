@@ -97,6 +97,11 @@
         <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         マイアカウント
       </a>
+      <div id="navModeBlock" style="padding:10px 20px 14px;border-bottom:1px solid rgba(0,0,0,.08);font-size:12px;line-height:1.8;">
+        <div id="navModeLabel" style="color:#5a4a3a;letter-spacing:.06em;">個人モードでご利用中です</div>
+        <button type="button" id="navModeSwitchBtn" style="display:none;margin-top:6px;background:#111827;color:#fff;border:none;padding:7px 14px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;">法人モードへ切り替える</button>
+        <a id="navB2BApplyLink" href="account.html#register-b2b" style="display:inline-block;margin-top:6px;color:#8b6f47;text-decoration:underline;">法人会員のお申し込み</a>
+      </div>
       <a class="right-drawer-item" href="cart.html">
         <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         ショッピングバッグ
@@ -187,17 +192,15 @@
     try { return JSON.parse(localStorage.getItem(key) || '[]'); }
     catch (e) { return []; }
   }
-  function currentCartKey() {
-    return (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems';
-  }
   function updateBadges() {
-    var cart = readJson(currentCartKey()).reduce(function (s, i) { return s + (i.qty || 1); }, 0);
+    var items = (typeof HinokaMode !== 'undefined')
+      ? HinokaMode.loadCart() : readJson('hinoka_cart');
+    var cart = items.reduce(function (s, i) { return s + (Number(i.qty) || 1); }, 0);
     var cartBadge = document.getElementById('drawerCartBadge');
     if (cartBadge) { cartBadge.textContent = cart; cartBadge.classList.toggle('visible', cart > 0); }
   }
   updateBadges();
   window.addEventListener('cartUpdated', updateBadges);
-  window.addEventListener('b2bCartUpdated', updateBadges);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') updateBadges(); });
   window.addEventListener('pageshow', updateBadges);
 
@@ -213,9 +216,28 @@
     if (e.key === 'Escape') { closeAll(); closeSearch(); }
   });
 
-  // マイアカウントは単一入口。ログイン後にアカウント区分で自動振り分けする。
+  // マイアカウントは単一入口。個人／法人は同一アカウント内で切り替える。
+  // 法人モードへの切替は、法人会員として承認済みの場合のみ表示する。
   function applyModeNav() {
     updateBadges();
+    var b2b = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
+    var canB2B = typeof HinokaMode !== 'undefined' && HinokaMode.canUseB2B();
+    var badge = document.getElementById('navB2BBadge');
+    if (badge) badge.style.display = b2b ? '' : 'none';
+    var label = document.getElementById('navModeLabel');
+    if (label) label.textContent = b2b
+      ? '法人会員モードでご利用中です'
+      : '個人モードでご利用中です';
+    var btn = document.getElementById('navModeSwitchBtn');
+    if (btn) {
+      btn.style.display = canB2B ? '' : 'none';
+      btn.textContent = b2b ? '個人モードへ切り替える' : '法人モードへ切り替える';
+      btn.onclick = function () {
+        HinokaMode.switchAndReload(b2b ? 'personal' : 'b2b');
+      };
+    }
+    var apply = document.getElementById('navB2BApplyLink');
+    if (apply) apply.style.display = canB2B ? 'none' : '';
   }
   function initModeNav() {
     try { applyModeNav(); } catch(e) {}
@@ -223,4 +245,5 @@
   if (document.readyState === 'complete') initModeNav();
   else window.addEventListener('load', initModeNav);
   window.addEventListener('hinokaModeChanged', applyModeNav);
+  window.addEventListener('hinokaEligibilityChanged', applyModeNav);
 })();

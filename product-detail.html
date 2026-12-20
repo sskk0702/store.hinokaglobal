@@ -541,7 +541,7 @@
   <script src="js/firebase-sync.js"></script>
   <script>
   (function () {
-    function _ck() { return (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems'; }
+    function _ck() { return 'hinoka_cart'; } // 統一カート（個人／法人共通）
     // 【非推奨・旧データ】Legacy fallback products (001〜018)
     // 価格の正（マスター）は js/products.js（window.HINOKA_PRODUCTS）であり、
     // 下記の旧データは products.js に存在しない旧ID（?id=001 等）のリンクを

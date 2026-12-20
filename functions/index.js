@@ -3,10 +3,14 @@
  * functions/index.js — HINOKA 网店后端（Firebase Cloud Functions 2nd gen）
  *
  * 1. createCheckoutSession (onCall, 需登录)
- *    入参 { cart: [{id, qty, size?}], prefecture, city? }
+ *    入参 { cart: [{id, qty, size?}], prefecture, city?, mode? }
  *    服务端按 functions/products.json 主数据校验价格/MOQ/库存，
  *    按都道府县算运费，创建 Stripe Checkout Session，返回 { url }。
  *    前端传来的价格一律不采信。
+ *    法人会员折扣：仅当 mode==='b2b' 且 users/{uid}.accountType==='b2b'
+ *    （已审批）时，按 totalSpent 等级在服务器端扣减，金额与前端一致
+ *    Math.round(subtotal * discount / 100)，用 Stripe amount_off coupon
+ *    精确扣减（不扣运费）。
  *
  * 2. stripeWebhook (onRequest)
  *    Stripe 验签后，checkout.session.completed 时：
@@ -46,6 +50,19 @@ function shippingFor(prefecture, city) {
   return remote ? SHIPPING_REMOTE : SHIPPING_NORMAL;
 }
 
+// 法人会员等级（与 checkout.html / cart.html 保持一致）
+const B2B_TIERS = [
+  { name: 'STANDARD', discount: 5, min: 0 },
+  { name: 'GOLD', discount: 10, min: 500000 },
+  { name: 'PLATINUM', discount: 15, min: 2000000 },
+];
+function b2bTierFor(totalSpent) {
+  const spent = Number(totalSpent) || 0;
+  let tier = B2B_TIERS[0];
+  for (const t of B2B_TIERS) if (spent >= t.min) tier = t;
+  return tier;
+}
+
 function unitPrice(product, size) {
   if (product.priceBySize) {
     if (size && product.priceBySize[size] !== undefined) return product.priceBySize[size];
@@ -72,7 +89,7 @@ exports.createCheckoutSession = onCall(
     }
     const uid = request.auth.uid;
     const email = request.auth.token.email || undefined;
-    const { cart, prefecture, city } = request.data || {};
+    const { cart, prefecture, city, mode } = request.data || {};
 
     if (!Array.isArray(cart) || cart.length === 0 || cart.length > 100) {
       throw new HttpsError('invalid-argument', 'カートが空です。');
@@ -134,9 +151,42 @@ exports.createCheckoutSession = onCall(
 
     const shipping = shippingFor(prefecture, city);
     const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+
+    // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
+    // mode 只是用户当前选择的身份；是否已审批法人以 users 文档为准。
+    let effectiveMode = 'personal';
+    let tier = null;
+    let discountAmount = 0;
+    if (mode === 'b2b') {
+      const userSnap = await db.collection('users').doc(uid).get();
+      const userData = userSnap.exists ? userSnap.data() : {};
+      if (userData.accountType === 'b2b') {
+        effectiveMode = 'b2b';
+        tier = b2bTierFor(userData.totalSpent);
+        // 与前端 checkout.html 完全一致的取整
+        discountAmount = Math.round((subtotal * tier.discount) / 100);
+      }
+      // 未审批法人请求 b2b 时按个人模式结算（不报错、不扣折扣）
+    }
+
+    // amount_off coupon 精确扣减折扣额（percent_off 的逐行取整可能与
+    // 前端 Math.round(subtotal*率/100) 差 1 円，故不用）。
+    let discounts;
+    if (discountAmount > 0) {
+      const coupon = await stripe.coupons.create({
+        amount_off: discountAmount,
+        currency: 'jpy',
+        duration: 'once',
+        name: `法人会員割引（${tier.name} ${tier.discount}%OFF）`,
+        metadata: { uid, tier: tier.name },
+      });
+      discounts = [{ coupon: coupon.id }];
+    }
+
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: lineItems,
+      discounts,
       customer_email: email,
       client_reference_id: uid,
       shipping_address_collection: { allowed_countries: ['JP'] },
@@ -155,13 +205,24 @@ exports.createCheckoutSession = onCall(
       metadata: {
         uid,
         prefecture,
+        mode: effectiveMode,
+        tier: tier ? tier.name : '',
+        discountAmount: String(discountAmount),
         cart: JSON.stringify(cartSummary).slice(0, 500),
       },
       success_url: `${SITE}/checkout-success.html?payment=stripe&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${SITE}/checkout-cancel.html`,
     });
 
-    return { url: session.url, subtotal, shipping, total: subtotal + shipping };
+    return {
+      url: session.url,
+      subtotal,
+      discount: discountAmount,
+      shipping,
+      total: subtotal - discountAmount + shipping,
+      mode: effectiveMode,
+      tier: tier ? tier.name : null,
+    };
   }
 );
 
@@ -281,7 +342,12 @@ async function fulfillOrder(stripe, session) {
       subtotal: session.amount_subtotal || 0,
       shipping: (session.total_details && session.total_details.amount_shipping) || 0,
       total: session.amount_total || 0,
-      discount: 0,
+      // 折扣以 Stripe 实际扣减额为准，mode/tier 来自 session metadata
+      discount:
+        (session.total_details && session.total_details.amount_discount) ||
+        Number((session.metadata && session.metadata.discountAmount) || 0),
+      mode: (session.metadata && session.metadata.mode) || 'personal',
+      tier: (session.metadata && session.metadata.tier) || null,
       appliedCoupon: null,
       appliedPoints: 0,
       paymentMethod: 'クレジットカード（Stripe）',
@@ -296,12 +362,16 @@ async function fulfillOrder(stripe, session) {
       createdAt: now,
     });
 
-    // ── 累加用户累计消费（B2B 等级判定用，商品小计口径）──
+    // ── 累加用户累计消费（B2B 等级判定用）──
+    // 口径：折扣后的商品金额（实际支付的商品款，不含运费）
     if (uid) {
+      const discountPaid =
+        (session.total_details && session.total_details.amount_discount) || 0;
+      const goodsPaid = Math.max(0, (session.amount_subtotal || 0) - discountPaid);
       tx.set(
         db.collection('users').doc(uid),
         {
-          totalSpent: admin.firestore.FieldValue.increment(session.amount_subtotal || 0),
+          totalSpent: admin.firestore.FieldValue.increment(goodsPaid),
           updatedAt: now,
         },
         { merge: true }

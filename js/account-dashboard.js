@@ -244,7 +244,10 @@
     assetFilter: 'coupons',
     reviewFilter: 'pending',
     messageFilter: 'all',
-    editingAddressId: null
+    editingAddressId: null,
+    b2bEligible: false,   // 法人会員として承認済みか
+    b2bPending: false,    // 法人会員を審査中か
+    b2bData: {}
   };
 
   var NAV_ICONS = {
@@ -318,7 +321,6 @@
   // 混ざらないため）。分離対象外のキー（_hinoka_known_<uid> 等、
   // 既に uid を含むもの）はそのまま使う。
   var USER_SCOPED_KEYS = {
-    'cartItems': true, 'b2bCartItems': true,
     'hinoka_orders': true, 'hinoka_addresses': true,
     'hinoka_coupons': true, 'hinoka_points_log': true,
     'hinoka_balance': true, 'hinoka_wishlist': true,
@@ -418,6 +420,11 @@
   // 端末識別キー（_hinoka_device_id / _hinoka_known_<uid>）は残す。
   function clearAccountLocalData(uid) {
     if (!uid) return;
+    try { localStorage.removeItem('hinoka_cart'); } catch (e) {}
+    ['cartItems', 'b2bCartItems'].forEach(function (base) {
+      try { localStorage.removeItem(scopedLocalKey(base, uid)); } catch (e) {}
+      try { localStorage.removeItem(base); } catch (e) {}
+    });
     Object.keys(USER_SCOPED_KEYS).forEach(function (base) {
       try { localStorage.removeItem(scopedLocalKey(base, uid)); } catch (e) {}
       try { localStorage.removeItem(base); } catch (e) {}
@@ -498,8 +505,18 @@
     return [];
   }
 
-  function _cartKey() { return (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems'; }
-  function getCartItems() { return getLS(_cartKey(), []); }
+  // 統一カート: 個人／法人モード共通で 'hinoka_cart' のみを使う
+  // （uid 分離・同期は firebase-sync.js が担当する）
+  function getCartItems() {
+    if (typeof HinokaMode !== 'undefined') return HinokaMode.loadCart();
+    try { return JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); }
+    catch (e) { return []; }
+  }
+  function setCartItems(items) {
+    if (typeof HinokaMode !== 'undefined') { HinokaMode.saveCart(items); return; }
+    try { localStorage.setItem('hinoka_cart', JSON.stringify(items || [])); } catch (e) {}
+    window.dispatchEvent(new Event('cartUpdated'));
+  }
   function getAddresses() { return getLS('hinoka_addresses', []); }
   function getMessages()  { return getLS('hinoka_messages', []); }
 
@@ -828,13 +845,13 @@
     if (!order && action !== 'delete-order') return;
 
     if (action === 'pay-now') {
-      var cart = getLS(_cartKey(), []);
+      var cart = getCartItems();
       (order.items || []).forEach(function (item) {
         var found = cart.find(function (c) { return c.id === item.id; });
         if (found) found.qty = Math.max(found.qty, Number(item.qty || 1));
         else cart.push({ id: item.id, name: item.name, price: item.price, img: item.img || 'assets/images/placeholder.jpg', qty: Number(item.qty || 1), color: '', size: item.spec || '' });
       });
-      setLS(_cartKey(), cart);
+      setCartItems(cart);
       setLS('hinoka_repay_ref', orderId);
       window.dispatchEvent(new Event('cartUpdated'));
       location.href = 'checkout.html';
@@ -848,8 +865,8 @@
       setLS('hinoka_orders', stored);
       if (order) {
         var itemIds = (order.items || []).map(function (i) { return i.id; });
-        var newCart = getLS(_cartKey(), []).filter(function (c) { return itemIds.indexOf(c.id) === -1; });
-        setLS(_cartKey(), newCart);
+        var newCart = getCartItems().filter(function (c) { return itemIds.indexOf(c.id) === -1; });
+        setCartItems(newCart);
         window.dispatchEvent(new Event('cartUpdated'));
       }
       window.dispatchEvent(new Event('orderUpdated'));
@@ -878,13 +895,13 @@
       state.reviewFilter = 'pending'; switchView('reviews');
 
     } else if (action === 'rebuy') {
-      var cart2 = getLS(_cartKey(), []);
+      var cart2 = getCartItems();
       (order.items || []).forEach(function (item) {
         var found = cart2.find(function (c) { return c.id === item.id; });
         if (found) found.qty += Number(item.qty || 1);
         else cart2.push({ id: item.id, name: item.name, price: item.price, img: item.img || 'assets/images/placeholder.jpg', qty: Number(item.qty || 1), color: '', size: item.spec || '' });
       });
-      setLS(_cartKey(), cart2);
+      setCartItems(cart2);
       window.dispatchEvent(new Event('cartUpdated'));
       location.href = 'cart.html';
 
@@ -911,6 +928,86 @@
   // ══════════════════════════════════
   //  OVERVIEW（プレミアムUI）
   // ══════════════════════════════════
+  // ── 個人／法人モード切替カード ─────────────────────────────
+  // アカウントは1つ。法人会員として承認済みの場合のみ法人モードへ
+  // 切り替えられる。未承認の場合は法人会員のお申し込みを表示する。
+  function modeCardHtml() {
+    var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
+    var wrap = 'background:#fff;border:1px solid rgba(201,169,110,.35);border-radius:12px;padding:18px 20px;margin:16px 0;box-shadow:0 4px 20px rgba(139,111,71,.08);';
+    var btn = 'background:#111827;color:#fff;border:none;padding:10px 18px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;';
+    var ghost = 'background:transparent;color:#5a4a3a;border:1px solid rgba(90,74,58,.4);padding:10px 18px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;text-decoration:none;display:inline-block;';
+    var html = '<div style="' + wrap + '">' +
+      '<div style="font-size:13px;font-weight:600;letter-spacing:.06em;margin-bottom:6px;">ご利用モード</div>';
+    if (state.b2bEligible) {
+      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0 0 12px;">現在は' +
+        (b2bMode ? '<strong>法人会員モード</strong>でご利用中です。法人会員割引および請求書払いをご利用いただけます。'
+                 : '<strong>個人モード</strong>でご利用中です。') + '</p>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+        (b2bMode
+          ? '<button type="button" id="modeToPersonalBtn" style="' + btn + '">個人モードへ切り替える</button>' +
+            '<a href="b2b-dashboard.html" style="' + ghost + '">法人会員ポータルを開く</a>'
+          : '<button type="button" id="modeToB2BBtn" style="' + btn + '">法人モードへ切り替える</button>') +
+        '</div>';
+    } else if (state.b2bPending) {
+      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0;">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員モードへの切替、法人会員割引および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。</p>';
+    } else {
+      var d = state.b2bData || {};
+      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0 0 12px;">法人会員としてご登録いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。</p>' +
+        '<div style="display:grid;gap:10px;max-width:480px;">' +
+        '<label style="font-size:12px;">会社名 <span style="color:#b05a4a;">*</span><input id="b2bApplyCompany" type="text" value="' + esc(d.companyName || '') + '" style="display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #ddd;font-family:inherit;box-sizing:border-box;"></label>' +
+        '<label style="font-size:12px;">ご担当者名 <span style="color:#b05a4a;">*</span><input id="b2bApplyContact" type="text" value="' + esc(d.contactName || '') + '" style="display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #ddd;font-family:inherit;box-sizing:border-box;"></label>' +
+        '<label style="font-size:12px;">電話番号 <span style="color:#b05a4a;">*</span><input id="b2bApplyPhone" type="tel" value="' + esc(d.phone || '') + '" style="display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #ddd;font-family:inherit;box-sizing:border-box;"></label>' +
+        '<div><button type="button" id="b2bApplyBtn" style="' + btn + '">法人会員を申し込む</button></div>' +
+        '<p id="b2bApplyMsg" style="font-size:12px;margin:0;display:none;"></p>' +
+        '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function bindModeCard() {
+    var toB2B = document.getElementById('modeToB2BBtn');
+    if (toB2B) toB2B.addEventListener('click', function () { HinokaMode.switchAndReload('b2b'); });
+    var toPersonal = document.getElementById('modeToPersonalBtn');
+    if (toPersonal) toPersonal.addEventListener('click', function () { HinokaMode.switchAndReload('personal'); });
+    var applyBtn = document.getElementById('b2bApplyBtn');
+    if (!applyBtn) return;
+    applyBtn.addEventListener('click', function () {
+      var company = document.getElementById('b2bApplyCompany').value.trim();
+      var contact = document.getElementById('b2bApplyContact').value.trim();
+      var phone = document.getElementById('b2bApplyPhone').value.trim();
+      var msg = document.getElementById('b2bApplyMsg');
+      function showMsg(text, ok) {
+        msg.textContent = text;
+        msg.style.display = 'block';
+        msg.style.color = ok ? '#2e7d32' : '#b05a4a';
+      }
+      if (!company || !contact || !phone) {
+        showMsg('会社名、ご担当者名、電話番号をすべてご入力ください。', false);
+        return;
+      }
+      if (!state.user) return;
+      applyBtn.disabled = true;
+      var ref = db.collection('users').doc(state.user.uid);
+      var fields = { companyName: company, contactName: contact, phone: phone };
+      // b2bStatus の自己更新は現行の Firestore ルールで許可されていない
+      // ため、まず審査中ステータス付きで試し、拒否された場合は会社情報
+      // のみ保存する（ルール側で ''→'pending' の遷移を許可すれば
+      // ステータスも保存されるようになる）。
+      ref.update(Object.assign({ b2bStatus: 'pending' }, fields))
+        .catch(function () { return ref.update(fields); })
+        .then(function () {
+          state.b2bPending = true;
+          state.b2bData = Object.assign({}, state.b2bData, fields);
+          renderOverview();
+          showToast('法人会員のお申し込みを受け付けました。');
+        })
+        .catch(function () {
+          applyBtn.disabled = false;
+          showMsg('お申し込みの送信に失敗しました。恐れ入りますが、時間をおいて再度お試しください。', false);
+        });
+    });
+  }
+
   function renderOverview() {
     var orders     = getOrders();
     var wish       = getWishlistProducts();
@@ -993,7 +1090,8 @@
 
     document.getElementById('view-overview').innerHTML =
       head(biHead('OVERVIEW', 'ホーム'), '会員情報、ご注文状況、保有資産をまとめて確認できます。') +
-      hero + quickGrid + statsRow + sections;
+      hero + modeCardHtml() + quickGrid + statsRow + sections;
+    bindModeCard();
 
     // bind hero stat clicks
     document.querySelectorAll('[data-hero-go]').forEach(function(el) {
@@ -1302,10 +1400,10 @@
           var products = window.HINOKA_PRODUCTS || [];
           var p = products.find(function (x) { return x.id === id; });
           if (p) {
-            var items = getLS(_cartKey(), []);
+            var items = getCartItems();
             var found = items.find(function (i) { return i.id === id; });
             if (found) found.qty++; else items.push({ id: id, name: p.name, price: p.price, img: (p.images && p.images[0]) || p.mainImg || '', qty: 1, color: '', size: '' });
-            setLS(_cartKey(), items);
+            setCartItems(items);
             window.dispatchEvent(new Event('cartUpdated'));
           }
           showToast('ショッピングバッグに追加しました');
@@ -1352,10 +1450,10 @@
       document.getElementById('cartToCheckoutBtn').addEventListener('click', function () { location.href = 'checkout.html'; });
     }
     document.querySelectorAll('[data-cart-inc]').forEach(function (b) {
-      b.addEventListener('click', function () { var cart = getLS(_cartKey(), []); cart[+b.dataset.cartInc].qty = Number(cart[+b.dataset.cartInc].qty || 1) + 1; setLS(_cartKey(), cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
+      b.addEventListener('click', function () { var cart = getCartItems(); cart[+b.dataset.cartInc].qty = Number(cart[+b.dataset.cartInc].qty || 1) + 1; setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
     });
     document.querySelectorAll('[data-cart-dec]').forEach(function (b) {
-      b.addEventListener('click', function () { var i = +b.dataset.cartDec; var cart = getLS(_cartKey(), []); if (cart[i].qty > 1) cart[i].qty--; else cart.splice(i, 1); setLS(_cartKey(), cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
+      b.addEventListener('click', function () { var i = +b.dataset.cartDec; var cart = getCartItems(); if (cart[i].qty > 1) cart[i].qty--; else cart.splice(i, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
     });
   }
 
@@ -1906,7 +2004,7 @@
   }
 
   function showLogin() {
-    sessionStorage.removeItem('hinoka_mode');
+    if (typeof HinokaMode !== 'undefined') HinokaMode.clearEligibility();
     var load = document.getElementById('loadingSection');
     var auth_ = document.getElementById('authSection');
     var shell = document.getElementById('accountShell');
@@ -1972,24 +2070,29 @@
     });
   }
 
-  // 統一ログイン: ログイン後にアカウント種別を確認し、
-  // 法人会員は法人ポータルへ、個人会員はマイページへ振り分ける。
+  // 統一アカウント: ログイン後は常にマイアカウントを表示する。
+  // 法人会員として承認済み（accountType === 'b2b'）の場合のみ
+  // 法人モードへ切り替えられる。既定は個人モードで、法人ポータルへ
+  // 強制遷移はしない。
   function _showAccountUI(user) {
-    function goPersonal() {
-      sessionStorage.setItem('hinoka_mode', 'personal');
-      _renderAccountUI(user);
-    }
+    function done() { _renderAccountUI(user); }
     if (typeof firebase !== 'undefined' && firebase.firestore) {
       firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
-        if (doc.exists && doc.data().accountType === 'b2b') {
-          sessionStorage.setItem('hinoka_mode', 'b2b');
-          window.location.href = 'b2b-dashboard.html';
-          return;
+        var data = doc.exists ? doc.data() : {};
+        state.b2bData = data;
+        state.b2bEligible = data.accountType === 'b2b';
+        state.b2bPending = !state.b2bEligible && data.b2bStatus === 'pending';
+        if (typeof HinokaMode !== 'undefined') {
+          HinokaMode.setB2BEligible(state.b2bEligible);
+          // 希望モードが法人で承認済みの場合のみ法人モードを維持する
+          if (!(state.b2bEligible && HinokaMode.desiredMode() === 'b2b')) {
+            HinokaMode.set('personal');
+          }
         }
-        goPersonal();
-      }).catch(goPersonal);
+        done();
+      }).catch(done);
     } else {
-      goPersonal();
+      done();
     }
   }
 
@@ -2004,8 +2107,7 @@
     document.body.classList.add('is-logged-in');
     window.scrollTo(0, 0);
 
-    // 個人アカウントページに来たらモードを個人に設定
-    sessionStorage.setItem('hinoka_mode', 'personal');
+    // モードは _showAccountUI が承認状態に応じて確定する（ここでは変更しない）
 
     recordLogin();
     checkBirthdayCoupon();

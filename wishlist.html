@@ -223,7 +223,7 @@
 
         card.querySelector('.add-wish-cart').addEventListener('click', e => {
           e.stopPropagation();
-          const _ck = (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems';
+          const _ck = 'hinoka_cart'; // 統一カート（個人／法人共通）
           const items = JSON.parse(localStorage.getItem(_ck) || '[]');
           const found = items.find(i => i.id === id);
           if (found) { found.qty++; } else {

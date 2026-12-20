@@ -532,6 +532,9 @@
     <a href="account.html#assets">マイページで受け取る →</a>
   </div>
 
+  <!-- 個人／法人モード表示（JSで内容を確定） -->
+  <div id="checkoutModeBanner" style="display:none;max-width:1200px;margin:16px auto 0;padding:12px 20px;border:1px solid #e0d5c5;background:#f9f4ec;color:#5a4a3a;font-size:12px;line-height:1.8;align-items:center;gap:14px;flex-wrap:wrap;"></div>
+
   <!-- ── メインコンテンツ ── -->
   <div class="checkout-wrap">
 
@@ -661,11 +664,11 @@
         </div>
 
         <div class="pay-tabs">
-          <button class="pay-tab active" data-tab="credit">
-            <span class="tab-icon">💳</span>PayPal / カード
+          <button class="pay-tab active" data-tab="stripe">
+            <span class="tab-icon">💳</span>クレジットカード
           </button>
-          <button class="pay-tab" data-tab="stripe">
-            <span class="tab-icon">💳</span>クレジットカード（Stripe）
+          <button class="pay-tab" data-tab="credit">
+            <span class="tab-icon">💳</span>PayPal
           </button>
           <button class="pay-tab" data-tab="bank">
             <span class="tab-icon">🏦</span>銀行振込
@@ -675,8 +678,8 @@
           </button>
         </div>
 
-        <!-- ① クレジットカード / PayPal -->
-        <div class="pay-panel active" id="panel-credit">
+        <!-- PayPal -->
+        <div class="pay-panel" id="panel-credit">
           <div class="paypal-panel-box">
             <p class="paypal-panel-desc">
               PayPalまたはクレジット・デビットカードでお支払いいただけます。<br>
@@ -714,8 +717,8 @@
           <div id="paypal-error" style="display:none;background:#fff0f0;border:1px solid #ffd0d0;color:#bf0000;font-size:11px;padding:10px 14px;margin-top:10px;"></div>
         </div>
 
-        <!-- ② クレジットカード（Stripe Payment Link） -->
-        <div class="pay-panel" id="panel-stripe">
+        <!-- クレジットカード（Stripe） -->
+        <div class="pay-panel active" id="panel-stripe">
           <div class="paypal-panel-box">
             <p class="paypal-panel-desc">
               クレジットカードでお支払いいただけます（Stripeの安全な決済ページへ移動します）。<br>
@@ -728,8 +731,8 @@
             <!-- カート一括決済（Cloud Functions createCheckoutSession）。
                  金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
                  複数商品も可。ログイン必須。単品Payment Linkボタンとは併存。 -->
-            <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">カートの商品をクレジットカードで購入</button>
-            <p class="stripe-pay-note" id="stripeCartNote">複数商品まとめて決済できます（ログインが必要です）。法人会員割引は適用されません。</p>
+            <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">クレジットカードでお支払いへ進む</button>
+            <p class="stripe-pay-note" id="stripeCartNote">お支払い金額は、商品小計・法人会員割引（法人会員モード時）・送料を含め、サーバー側で確定いたします。決済にはログインが必要です。</p>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -813,21 +816,26 @@
             ご注文内容
           </h3>
           <button class="summary-toggle-btn" id="summaryToggleBtn">
-            <span id="summaryToggleIcon">▼</span> 商品を見る
+            <span id="summaryToggleIcon">▲</span> 閉じる
           </button>
         </div>
 
-        <!-- 商品リスト（折りたたみ） -->
-        <div class="summary-items-wrap" id="summaryItemsWrap">
+        <!-- 商品リスト（既定で展開表示） -->
+        <div class="summary-items-wrap open" id="summaryItemsWrap">
           <div id="summaryItems"></div>
+          <div id="emptyCartNotice" style="display:none;padding:24px 4px;text-align:center;">
+            <p style="font-size:13px;line-height:1.9;margin:0 0 14px;">ショッピングバッグに商品が入っておりません。<br>商品をお選びのうえ、改めてお手続きください。</p>
+            <a href="cart.html" style="display:inline-block;padding:10px 20px;border:1px solid #8b6f47;color:#8b6f47;text-decoration:none;font-size:12px;letter-spacing:.08em;margin-right:8px;">ショッピングバッグへ戻る</a>
+            <a href="store.html" style="display:inline-block;padding:10px 20px;background:#111827;color:#fff;text-decoration:none;font-size:12px;letter-spacing:.08em;">お買い物を続ける</a>
+          </div>
         </div>
 
         <!-- 小計・送料・税 -->
         <div class="summary-totals">
           <div class="summary-row"><span>商品小計</span><span id="sumSubtotal">—</span></div>
+          <div class="summary-row" id="sumB2BRow" style="display:none;color:#a8884f;"><span id="sumB2BLabel">法人会員割引</span><span id="sumB2BDiscount">-¥0</span></div>
           <div class="summary-row"><span>送料</span><span id="sumShipping">—</span></div>
           <div class="summary-row"><span>うち消費税（10%・内税）</span><span id="sumTax">—</span></div>
-          <div class="summary-row" id="sumB2BRow" style="display:none;color:#a8884f;"><span id="sumB2BLabel">法人会員割引</span><span id="sumB2BDiscount">-¥0</span></div>
           <div class="summary-row" id="sumDiscountRow" style="display:none;color:#2e7d32;"><span>クーポン・ポイント割引</span><span id="sumDiscount">-¥0</span></div>
         </div>
 
@@ -857,16 +865,23 @@
       // 通常550円で仮表示し、北海道・沖縄・離島（1,500円）は renderSummary() で反映する。
       (function () {
         try {
-          var key = (sessionStorage.getItem('hinoka_mode') === 'b2b') ? 'b2bCartItems' : 'cartItems';
-          var cart = JSON.parse(localStorage.getItem(key) || '[]');
-          if (!cart.length) cart = JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
+          var cart = (typeof HinokaMode !== 'undefined')
+            ? HinokaMode.loadCart()
+            : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
           var subtotal = cart.reduce(function (sum, item) {
             return sum + (Number(item.price) || 0) * (Number(item.qty) || 1);
           }, 0);
-          var shipping = subtotal === 0 ? 0 : 550;
+          if (!cart.length || subtotal === 0) {
+            // 空カートでは送料だけの合計を表示しない
+            ['sumSubtotal','sumShipping','sumTax','sumTotal'].forEach(function (id) {
+              document.getElementById(id).textContent = '—';
+            });
+            return;
+          }
+          var shipping = 550;
           var total = subtotal + shipping;
           document.getElementById('sumSubtotal').textContent = '¥' + subtotal.toLocaleString();
-          document.getElementById('sumShipping').textContent = subtotal === 0 ? '−' : '¥' + shipping.toLocaleString();
+          document.getElementById('sumShipping').textContent = '¥' + shipping.toLocaleString();
           document.getElementById('sumTax').textContent = '¥' + Math.round(total / 11).toLocaleString();
           document.getElementById('sumTotal').textContent = '¥' + total.toLocaleString();
         } catch (e) { /* 失敗時は renderSummary() が埋める */ }
@@ -946,7 +961,7 @@
       if (typeof firebase === 'undefined' || !firebase.auth) { resolve(null); return; }
       var unsub = firebase.auth().onAuthStateChanged(function(user) {
         unsub();
-        if (!user) { resolve(null); return; }
+        if (!user) { resolve({ eligible: false }); return; }
         firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
           var data = doc.exists ? doc.data() : {};
           if (data.accountType === 'b2b') {
@@ -960,9 +975,9 @@
             for (var i = TIERS.length - 1; i >= 0; i--) {
               if (spent >= TIERS[i].min) { tier = TIERS[i]; break; }
             }
-            resolve({ tier: tier.name, discount: tier.discount, userData: data, email: user.email });
-          } else { resolve(null); }
-        }).catch(function() { resolve(null); });
+            resolve({ eligible: true, tier: tier.name, discount: tier.discount, userData: data, email: user.email });
+          } else { resolve({ eligible: false, pending: data.b2bStatus === 'pending', userData: data, email: user.email }); }
+        }).catch(function() { resolve(null); }); // 通信失敗時は不明として扱う
       });
       setTimeout(function() { resolve(null); }, 3000);
     });
@@ -1108,9 +1123,9 @@
     // ════════════════════════════════
     //  支払い方法タブ
     // ════════════════════════════════
-    let currentMethod = 'credit';
+    let currentMethod = 'stripe';
     const METHOD_LABELS = {
-      credit: '💳 PayPal / クレジットカード',
+      credit: '💳 PayPal',
       stripe: '💳 クレジットカード（Stripe）',
       bank:   '🏦 銀行振込',
       invoice: '📄 請求書払い（月末締め翌月末払い）'
@@ -1123,6 +1138,10 @@
     const payBtn = document.getElementById('payBtn');
 
     function updatePayMethod(method) {
+      // 請求書払いは法人会員モードでのみ選択可能
+      if (method === 'invoice' && !(typeof HinokaMode !== 'undefined' && HinokaMode.isB2B())) {
+        method = 'stripe';
+      }
       currentMethod = method;
       document.querySelectorAll('.pay-tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.pay-panel').forEach(p => p.classList.remove('active'));
@@ -1143,7 +1162,7 @@
     // ════════════════════════════════
     //  サマリー折りたたみ
     // ════════════════════════════════
-    let summaryOpen = false;
+    let summaryOpen = true; // ご注文内容は既定で展開表示
     document.getElementById('summaryToggleBtn').addEventListener('click', () => {
       summaryOpen = !summaryOpen;
       document.getElementById('summaryItemsWrap').classList.toggle('open', summaryOpen);
@@ -1154,11 +1173,11 @@
     // ════════════════════════════════
     //  カートデータ
     // ════════════════════════════════
-    function _ck() { return (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems'; }
     function getCart() {
-      const a = JSON.parse(localStorage.getItem(_ck()) || '[]');
-      const b = JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
-      const cart = a.length > 0 ? a : b;
+      // 統一カート（個人／法人共通）。旧キーは hinoka-mode.js が移行済み。
+      const cart = (typeof HinokaMode !== 'undefined')
+        ? HinokaMode.loadCart()
+        : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
       // localStorage 内の価格は改ざん可能なため、js/products.js の
       // マスター価格（サイズ別価格があればそちら）で必ず上書きする。
       // マスターに無い商品（旧ID等）はカート価格のままになるため、
@@ -1203,6 +1222,19 @@
     // ════════════════════════════════
     //  サマリー描画
     // ════════════════════════════════
+    // 空カート時は全てのお支払いボタンを無効化し、案内を表示する
+    function applyEmptyCartState(isEmpty) {
+      var notice = document.getElementById('emptyCartNotice');
+      if (notice) notice.style.display = isEmpty ? '' : 'none';
+      ['payBtn', 'stripeCartBtn'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.disabled = isEmpty; el.style.opacity = isEmpty ? '0.45' : ''; el.style.pointerEvents = isEmpty ? 'none' : ''; }
+      });
+      var pp = document.getElementById('paypal-button-container');
+      if (pp) { pp.style.opacity = isEmpty ? '0.45' : ''; pp.style.pointerEvents = isEmpty ? 'none' : ''; }
+      document.querySelectorAll('.pay-tab').forEach(function (t) { t.disabled = isEmpty; });
+    }
+
     function renderSummary() {
       const cart      = getCart();
       const container = document.getElementById('summaryItems');
@@ -1218,16 +1250,18 @@
                onerror="this.src='assets/images/placeholder.jpg'">
           <div class="summary-item-info">
             <p class="summary-item-name">${item.name}</p>
-            <p class="summary-item-meta">${item.colorName && item.colorName !== item.color ? `カラー：${item.colorName} / ` : ''}${item.size ? `サイズ：${item.size} / ` : ''}×${item.qty}</p>
+            <p class="summary-item-meta">${item.colorName && item.colorName !== item.color ? `カラー：${item.colorName} / ` : ''}${item.size ? `サイズ：${item.size} / ` : ''}単価 ¥${Number(item.price).toLocaleString()} × ${item.qty}点</p>
             <p class="summary-item-price">¥${(item.price * item.qty).toLocaleString()}</p>
           </div>`;
         container.appendChild(el);
       });
 
-      const shipping = calcShipping();
+      const isEmpty = cart.length === 0 || subtotal === 0;
+      applyEmptyCartState(isEmpty);
+      const shipping = isEmpty ? 0 : calcShipping();
 
-      document.getElementById('sumSubtotal').textContent = `¥${subtotal.toLocaleString()}`;
-      document.getElementById('sumShipping').textContent = subtotal === 0 ? '−' : `¥${shipping.toLocaleString()}`;
+      document.getElementById('sumSubtotal').textContent = isEmpty ? '—' : `¥${subtotal.toLocaleString()}`;
+      document.getElementById('sumShipping').textContent = isEmpty ? '—' : `¥${shipping.toLocaleString()}`;
       // 内税（送料含む）は割引確定後の合計から算出するため後段で表示する
 
       const shippingNote = document.getElementById('shippingNote');
@@ -1241,7 +1275,10 @@
 
       // B2B法人会員割引
       var b2bAmount = 0;
-      if (isB2BUser && b2bDiscount > 0) {
+      // 法人会員割引は法人会員モード時のみ。計算式はサーバー側
+      // （functions/index.js）と同一: Math.round(小計 × 割引率 / 100)
+      if (isB2BUser && b2bDiscount > 0 &&
+          typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) {
         b2bAmount = Math.round(subtotal * b2bDiscount / 100);
       }
       var b2bRow = document.getElementById('sumB2BRow');
@@ -1270,13 +1307,16 @@
         if (otherDiscount > 0) { discRow.style.display = ''; discEl.textContent = '-¥' + otherDiscount.toLocaleString(); }
         else { discRow.style.display = 'none'; }
       }
-      document.getElementById('sumTotal').textContent = '¥' + finalTotal.toLocaleString();
+      document.getElementById('sumTotal').textContent =
+        isEmpty ? '—' : '¥' + finalTotal.toLocaleString();
 
       // 内税：送料を含む合計（割引後）の 10/110
       document.getElementById('sumTax').textContent =
-        '¥' + Math.round(finalTotal / 11).toLocaleString();
+        isEmpty ? '—' : '¥' + Math.round(finalTotal / 11).toLocaleString();
       renderStripeEntry(cart);
-      return { cart, subtotal, shipping, total: finalTotal, discount: totalDiscount };
+      return { cart, subtotal, shipping, total: isEmpty ? 0 : finalTotal,
+               discount: totalDiscount, b2bDiscountAmount: b2bAmount,
+               mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal' };
     }
 
     document.getElementById('prefecture').addEventListener('change', renderSummary);
@@ -1298,19 +1338,21 @@
         btn.setAttribute('data-stripe-link', '');
         note.textContent = msg;
       }
-      if (!cart.length) { hide('カートに商品がありません。'); return; }
+      if (!cart.length) { hide('ショッピングバッグに商品が入っておりません。'); return; }
       if (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) {
-        hide('法人会員割引はStripe決済には適用されません。PayPal・銀行振込・請求書払いをご利用ください。');
+        // 単品Payment Linkは金額固定のため法人会員割引を反映できない。
+        // 割引は下記のカート一括クレジットカード決済でサーバー側に適用される。
+        hide('法人会員割引は、下記のクレジットカード決済に適用されます。');
         return;
       }
       if (cart.length > 1) {
-        hide('複数商品のご注文ではクレジットカード（Stripe）決済はご利用いただけません。PayPalまたは銀行振込をご利用ください。');
+        hide('複数商品のご注文は、下記のクレジットカード決済をご利用ください。');
         return;
       }
       var item = cart[0];
       var link = (window.HINOKA_STRIPE_LINKS || {})[item.id] || '';
       if (!/^https:\/\/buy\.stripe\.com\//.test(link)) {
-        hide('クレジットカード（Stripe）決済は準備中です。PayPalまたは銀行振込をご利用ください。');
+        hide('クレジットカード決済は、下記のボタンからお手続きいただけます。');
         return;
       }
       btn.href = link;
@@ -1466,21 +1508,49 @@
     }
     initDiscounts();
 
-    // B2B法人会員割引の自動適用（B2Bモード時のみ）
-    var _isB2BMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-    if (_isB2BMode && window._b2bReady) {
+    // ── 個人／法人モードの確定と表示 ─────────────────────────
+    // 法人会員として承認済み（accountType === 'b2b'）の場合のみ
+    // 法人モードが有効になる。法人モード時のみ法人会員割引と
+    // 請求書払いを表示し、個人モードではどちらも表示しない。
+    function renderModeBanner(info) {
+      var banner = document.getElementById('checkoutModeBanner');
+      if (!banner) return;
+      var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
+      var btnStyle = 'background:#111827;color:#fff;border:none;padding:7px 14px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;';
+      banner.style.display = 'flex';
+      if (info && info.eligible && b2bMode) {
+        banner.style.background = 'linear-gradient(135deg,#1a1710,#2a241a)';
+        banner.style.color = '#e6d5b3';
+        banner.style.borderColor = '#c9a96e';
+        banner.innerHTML = '<span>法人会員モードでご利用中です。法人会員割引（' +
+          info.tier + ' ' + info.discount + '%OFF）が適用されます。</span>' +
+          '<button type="button" id="modeSwitchBtn" style="' + btnStyle + '">個人モードへ切り替える</button>';
+      } else if (info && info.eligible) {
+        banner.innerHTML = '<span>個人モードでご利用中です。法人会員割引および請求書払いをご利用の場合は、法人会員モードへ切り替えてください。</span>' +
+          '<button type="button" id="modeSwitchBtn" style="' + btnStyle + '">法人モードへ切り替える</button>';
+      } else if (info && info.pending) {
+        banner.innerHTML = '<span>個人モードでご利用中です。法人会員のお申し込みは現在審査中です。審査完了後、法人会員モードをご利用いただけます。</span>';
+      } else {
+        banner.innerHTML = '<span>個人モードでご利用中です。</span>' +
+          '<a href="account.html#register-b2b" style="color:#8b6f47;text-decoration:underline;">法人会員のお申し込み</a>';
+      }
+      var btn = document.getElementById('modeSwitchBtn');
+      if (btn) btn.addEventListener('click', function () {
+        HinokaMode.switchAndReload(b2bMode ? 'personal' : 'b2b');
+      });
+    }
+
+    if (window._b2bReady) {
       window._b2bReady.then(function(info) {
-        if (info) {
+        if (!info) { renderModeBanner(null); return; } // 確認不能時は個人表示
+        if (typeof HinokaMode !== 'undefined') HinokaMode.setB2BEligible(!!info.eligible);
+        var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
+        renderModeBanner(info);
+        if (info.eligible && b2bMode) {
           isB2BUser = true;
           b2bDiscount = info.discount;
           b2bTierName = info.tier;
-          // B2Bバナー表示
-          var banner = document.createElement('div');
-          banner.style.cssText = 'background:linear-gradient(135deg,#1a1710,#2a241a);color:#e6d5b3;padding:12px 20px;margin-bottom:16px;border:1px solid #c9a96e;font-size:12px;display:flex;align-items:center;gap:10px;';
-          banner.innerHTML = '<span style="font-size:10px;letter-spacing:0.12em;background:#c9a96e;color:#1a1710;padding:2px 8px;">B2B ' + info.tier + '</span> 法人会員割引 <strong>' + info.discount + '%OFF</strong> が自動適用されています';
-          var form = document.querySelector('.co-form');
-          if (form) form.insertBefore(banner, form.firstChild);
-          // B2Bモード：個人クーポン・ポイント・残高セクションを非表示
+          // 法人モード：個人向けクーポン・ポイント・残高は表示しない
           var discSec = document.getElementById('discountSection');
           if (discSec) {
             discSec.style.display = 'none';
@@ -1488,13 +1558,13 @@
             appliedPoints = 0;
             useBalance = false;
           }
-          // 請求書払いタブを表示（B2Bのみ）
+          // 請求書払いは法人会員モードでのみ表示
           var invoiceTab = document.getElementById('invoiceTab');
           if (invoiceTab) {
             invoiceTab.style.display = '';
-            document.querySelector('.pay-tabs').style.gridTemplateColumns = 'repeat(4,1fr)'; // PayPal/Stripe/銀行振込/請求書払い
+            document.querySelector('.pay-tabs').style.gridTemplateColumns = 'repeat(4,1fr)';
           }
-          // B2Bユーザー情報で自動入力
+          // ご登録情報で自動入力（未入力の項目のみ）
           var ud = info.userData || {};
           var contactParts = (ud.contactName || '').split(/\s+/);
           if (contactParts.length >= 2) {
@@ -1509,8 +1579,16 @@
           if (!document.getElementById('prefecture').value && ud.prefecture) document.getElementById('prefecture').value = ud.prefecture;
           if (!document.getElementById('city').value && ud.city) document.getElementById('city').value = ud.city;
           if (!document.getElementById('address').value && ud.address) document.getElementById('address').value = ud.address;
-          renderSummary();
+        } else {
+          // 個人モード：法人会員割引・請求書払いは適用しない
+          isB2BUser = false;
+          b2bDiscount = 0;
+          b2bTierName = '';
+          var inv = document.getElementById('invoiceTab');
+          if (inv) inv.style.display = 'none';
+          if (currentMethod === 'invoice') updatePayMethod('stripe');
         }
+        renderSummary();
       });
     }
 
@@ -1660,8 +1738,7 @@
             paymentMethod: METHOD_LABELS.credit, items: cart,
             defaultAddress
           }));
-          localStorage.removeItem(_ck());
-          localStorage.removeItem('hinoka_cart');
+          if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart(); else localStorage.removeItem('hinoka_cart');
           location.href = 'checkout-success.html';
         });
       },
@@ -1734,8 +1811,7 @@
     };
 
     document.getElementById('successBtn').addEventListener('click', () => {
-      localStorage.removeItem(_ck());
-      localStorage.removeItem('hinoka_cart');
+      if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart(); else localStorage.removeItem('hinoka_cart');
       location.href = 'store.html';
     });
 
@@ -1884,6 +1960,7 @@
               date: firebase.firestore.FieldValue.serverTimestamp(),
               name, email, addr,
               subtotal, shipping, total, discount,
+              mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal',
               appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
               appliedPoints,
               paymentMethod: METHOD_LABELS[currentMethod],
@@ -1894,9 +1971,8 @@
           }
         } catch(globalErr) { console.log('Global order save skipped:', globalErr.message); }
 
-        localStorage.removeItem(_ck());
-        localStorage.removeItem('hinoka_cart');
-        window.dispatchEvent(new Event('cartUpdated'));
+        if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart();
+        else { localStorage.removeItem('hinoka_cart'); window.dispatchEvent(new Event('cartUpdated')); }
         document.getElementById('pay-loading').style.display = 'none';
         if (currentMethod === 'bank') {
           // 注文確定後に初めて振込先口座を表示する
@@ -1931,12 +2007,9 @@
     if (!btn) return;
     function setNote(msg) { if (note) note.textContent = msg; }
     function readCart() {
-      var key = (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems';
-      var cart = [];
-      try { cart = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
-      if (!cart.length) {
-        try { cart = JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); } catch (e) {}
-      }
+      var cart = (typeof HinokaMode !== 'undefined')
+        ? HinokaMode.loadCart()
+        : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
       // 価格は送らない（サーバーが主データで確定）。id/qty/size のみ。
       return cart.map(function (item) {
         var out = { id: item.id, qty: item.qty };
@@ -1955,7 +2028,7 @@
         return;
       }
       var cart = readCart();
-      if (!cart.length) { setNote('カートに商品がありません。'); return; }
+      if (!cart.length) { setNote('ショッピングバッグに商品が入っておりません。'); return; }
       var prefecture = document.getElementById('prefecture').value;
       if (!prefecture) {
         setNote('送料計算のため、都道府県を選択してください。');
@@ -1968,7 +2041,11 @@
       var createCheckoutSession = firebase.app()
         .functions('asia-northeast1')
         .httpsCallable('createCheckoutSession');
-      createCheckoutSession({ cart: cart, prefecture: prefecture, city: city })
+      createCheckoutSession({
+        cart: cart, prefecture: prefecture, city: city,
+        // 法人会員割引の適用可否はサーバー側で承認状態を確認して判定する
+        mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
+      })
         .then(function (result) {
           if (result.data && result.data.url) {
             window.location.href = result.data.url;
@@ -1978,7 +2055,7 @@
         })
         .catch(function (err) {
           btn.disabled = false;
-          btn.textContent = 'カートの商品をクレジットカードで購入';
+          btn.textContent = 'クレジットカードでお支払いへ進む';
           // サーバーからの日本語エラーメッセージ（MOQ/在庫不足等）をそのまま表示
           setNote((err && err.message) || '決済ページを作成できませんでした。時間をおいて再度お試しください。');
         });

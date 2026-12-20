@@ -395,17 +395,16 @@
   (function () {
     const SHIPPING_FEE = 550;
 
-    function _cartKey() {
-      return (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) ? 'b2bCartItems' : 'cartItems';
-    }
+    // 統一カート: 個人／法人モードで分けず 'hinoka_cart' のみを使う
     function loadCart() {
-      return JSON.parse(localStorage.getItem(_cartKey()) || '[]');
+      return (typeof HinokaMode !== 'undefined')
+        ? HinokaMode.loadCart()
+        : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
     }
-
     function saveCart(items) {
-      localStorage.setItem(_cartKey(), JSON.stringify(items));
+      if (typeof HinokaMode !== 'undefined') { HinokaMode.saveCart(items); return; }
+      localStorage.setItem('hinoka_cart', JSON.stringify(items));
       window.dispatchEvent(new Event('cartUpdated'));
-      window.dispatchEvent(new Event('b2bCartUpdated'));
     }
 
     function render() {
@@ -544,7 +543,7 @@
             discEl = document.createElement('div');
             discEl.className = shipRow.className;
             discEl.id = 'b2bDiscountRow';
-            discEl.innerHTML = '<span>法人割引 <span id="b2bDiscountLabel"></span></span><span id="b2bDiscountVal"></span>';
+            discEl.innerHTML = '<span>法人会員割引 <span id="b2bDiscountLabel"></span></span><span id="b2bDiscountVal"></span>';
             shipRow.parentNode.insertBefore(discEl, shipRow.nextSibling);
           }
         }
@@ -553,10 +552,12 @@
           firebase.firestore().collection('users').doc(uid).get().then(function(doc) {
             if (!doc.exists) return;
             var d = doc.data();
+            if (d.accountType !== 'b2b') return; // 法人承認済みのみ
             var spent = d.totalSpent || 0;
-            if (spent >= 500000) b2bDiscountRate = 15;
-            else if (spent >= 200000) b2bDiscountRate = 10;
-            else b2bDiscountRate = 5;
+            // 等級は checkout.html / functions/index.js と同一
+            if (spent >= 2000000) b2bDiscountRate = 15;      // PLATINUM
+            else if (spent >= 500000) b2bDiscountRate = 10;  // GOLD
+            else b2bDiscountRate = 5;                        // STANDARD
             b2bDiscount = Math.round(subtotal * b2bDiscountRate / 100);
             var total = subtotal - b2bDiscount + shipping;
             if (document.getElementById('b2bDiscountLabel')) {
@@ -589,16 +590,18 @@
         var mb = document.createElement('div');
         if (isB2B) {
           mb.style.cssText = 'background:linear-gradient(135deg,#1a1710,#2a241a);color:#e6d5b3;padding:10px 16px;margin-bottom:16px;border:1px solid #c9a96e;font-size:12px;letter-spacing:0.06em;display:flex;align-items:center;gap:8px;';
-          mb.innerHTML = '<span style="background:#c9a96e;color:#1a1710;padding:2px 8px;font-size:10px;letter-spacing:0.1em;font-weight:600;">B2B</span> 法人アカウントのショッピングバッグです';
+          mb.innerHTML = '<span style="background:#c9a96e;color:#1a1710;padding:2px 8px;font-size:10px;letter-spacing:0.1em;font-weight:600;">B2B</span> 法人会員モードでご利用中です。法人会員割引が適用されます。';
         } else {
           mb.style.cssText = 'background:#f9f4ec;color:#5a4a3a;padding:10px 16px;margin-bottom:16px;border:1px solid #e0d5c5;font-size:12px;letter-spacing:0.06em;display:flex;align-items:center;gap:8px;';
-          mb.innerHTML = '<span style="background:#5a4a3a;color:#fff;padding:2px 8px;font-size:10px;letter-spacing:0.1em;font-weight:600;">個人</span> 個人アカウントのショッピングバッグです';
+          mb.innerHTML = '<span style="background:#5a4a3a;color:#fff;padding:2px 8px;font-size:10px;letter-spacing:0.1em;font-weight:600;">個人</span> 個人モードでご利用中です。';
         }
         cartHeader.parentNode.insertBefore(mb, cartHeader.nextSibling);
       }
     })();
 
     render();
+    window.addEventListener('hinokaEligibilityChanged', render);
+    window.addEventListener('cartUpdated', render); // 他ページ／同期からの更新を反映
   })();
   </script>
 </body>

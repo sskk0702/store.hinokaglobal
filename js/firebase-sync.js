@@ -1,7 +1,13 @@
 // firebase-sync.js — Last-Write-Wins 同期
 //
-// localStorage キーは全て uid で分離する:  <baseKey>_<uid>
-//   例: hinoka_orders_<uid> / hinoka_addresses_<uid> / cartItems_<uid>
+// カートは例外: 個人／法人共通の単一キー 'hinoka_cart' を全ページで
+// 使い、Firestore users/{uid}/sync/cart へ同期する。旧・個人／法人
+// 分離カート（cartItems / b2bCartItems、uid 分離キーおよび
+// sync/b2b_cart）はログイン時に数量合算して統一カートへ移行する。
+// ログアウト時は hinoka_cart も削除する（共有端末での漏洩防止）。
+//
+// その他の localStorage キーは全て uid で分離する:  <baseKey>_<uid>
+//   例: hinoka_orders_<uid> / hinoka_addresses_<uid>
 // 未ログイン時はアカウント系データを読み書きしない（ゲストの旧キーと
 // 前ユーザーのデータが混ざらないため）。ログアウト時は本人の分離キーを
 // 全て削除する（再ログイン時に Firestore sync から復元される）。
@@ -36,8 +42,6 @@
   // ── 同期対象 ─────────────────────────────────────────────────
   // key は旧・無 uid キー名（ベース名）。実キーは key + '_' + uid。
   var TARGETS = [
-    { key: 'cartItems',               doc: 'cart',      field: 'items', event: 'cartUpdated'     },
-    { key: 'b2bCartItems',            doc: 'b2b_cart',  field: 'items', event: 'b2bCartUpdated'  },
     { key: 'hinoka_wishlist',         doc: 'wishlist',  field: 'ids',   event: 'wishlistUpdated' },
     { key: 'hinoka_orders',           doc: 'orders',    field: 'items', event: 'orderUpdated'    },
     { key: 'hinoka_addresses',        doc: 'addresses', field: 'items', event: 'addressUpdated'  },
@@ -99,6 +103,140 @@
     return Array.isArray(v) ? v.length > 0
       : (v && typeof v === 'object' ? Object.keys(v).length > 0 : false);
   }
+
+  // ── 統一カート同期 ───────────────────────────────────────────
+  var CART_KEY = 'hinoka_cart';
+  var LEGACY_CART_BASES = ['cartItems', 'b2bCartItems'];
+  var _cartTimer = null;
+  var _applyingCart = false;
+
+  function readCart() {
+    try {
+      var v = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function writeCart(items) {
+    _applyingCart = true;
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(items || []));
+      window.dispatchEvent(new Event('cartUpdated'));
+    } catch (e) {} finally { _applyingCart = false; }
+  }
+  function mergeCarts(lists) {
+    if (typeof HinokaMode !== 'undefined' && HinokaMode.mergeCartItems) {
+      return HinokaMode.mergeCartItems(lists);
+    }
+    var byKey = {}; var out = [];
+    lists.forEach(function (list) {
+      (list || []).forEach(function (item) {
+        if (!item || item.id == null) return;
+        var key = String(item.id) + '|' + (item.size || '') + '|' +
+          (item.colorName || item.color || '');
+        if (byKey[key]) byKey[key].qty = (Number(byKey[key].qty) || 1) + (Number(item.qty) || 1);
+        else { var c = Object.assign({}, item); c.qty = Number(item.qty) || 1; byKey[key] = c; out.push(c); }
+      });
+    });
+    return out;
+  }
+  // 旧・分離カート（uid 分離キー）を統一カートへ合算して削除する
+  function migrateLegacyCarts(uid) {
+    var lists = [readCart()];
+    var found = false;
+    LEGACY_CART_BASES.forEach(function (base) {
+      [scopedKey(base, uid), base].forEach(function (key) {
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw === null) return;
+          found = true;
+          var v = JSON.parse(raw);
+          if (Array.isArray(v)) lists.push(v);
+          localStorage.removeItem(key);
+        } catch (e) {}
+      });
+    });
+    if (found) writeCart(mergeCarts(lists));
+    return readCart();
+  }
+  function saveCartRemote() {
+    if (!_uid) return Promise.resolve();
+    var uid = _uid;
+    var now = Date.now();
+    setLocalTs('cart', now, uid);
+    return db.collection('users').doc(uid).collection('sync').doc('cart')
+      .set({ ts: now, server: firebase.firestore.FieldValue.serverTimestamp(), items: readCart() })
+      .catch(function (e) { console.warn('[hinoka-sync] cart upload failed:', e && e.code); });
+  }
+  function debounceSaveCart() {
+    if (!_uid) return;
+    setLocalTs('cart', Date.now());
+    clearTimeout(_cartTimer);
+    _cartTimer = setTimeout(saveCartRemote, 600);
+  }
+  // ログイン時: ローカル（旧カート移行済み）とリモート cart / 旧 b2b_cart を収束させる
+  function downloadCart() {
+    if (!_uid) return;
+    var uid = _uid;
+    var local = migrateLegacyCarts(uid);
+    var localTs = getLocalTs('cart', uid);
+    var syncCol = db.collection('users').doc(uid).collection('sync');
+    Promise.all([
+      syncCol.doc('cart').get({ source: 'server' }).catch(function () { return null; }),
+      syncCol.doc('b2b_cart').get({ source: 'server' }).catch(function () { return null; })
+    ]).then(function (snaps) {
+      if (_uid !== uid) return;
+      var remoteLists = [];
+      var remoteTs = 0;
+      var hadB2B = false;
+      snaps.forEach(function (snap, i) {
+        if (!snap || !snap.exists) return;
+        var d = snap.data();
+        var ts = typeof d.ts === 'number' ? d.ts : 0;
+        var items = Array.isArray(d.items) ? d.items : [];
+        if (i === 1 && items.length) hadB2B = true;
+        // ローカルより新しいリモートだけを取り込む（注文後の空カートを
+        // 古いリモートで復活させない）。未同期のゲストカート
+        // （localTs=0）は合算して引き継ぐ。
+        if (ts > localTs || localTs === 0) {
+          if (items.length) remoteLists.push(items);
+          if (ts > remoteTs) remoteTs = ts;
+        }
+      });
+      var merged = mergeCarts([local].concat(remoteLists));
+      if (JSON.stringify(merged) !== JSON.stringify(local)) writeCart(merged);
+      if (remoteTs > localTs) setLocalTs('cart', remoteTs, uid);
+      if (hadB2B || JSON.stringify(merged) !== JSON.stringify(remoteLists[0] || [])) {
+        saveCartRemote();
+      }
+      if (hadB2B) {
+        // 旧法人カートは統一済みのため空にして二重合算を防ぐ
+        syncCol.doc('b2b_cart').set({
+          ts: Date.now(),
+          server: firebase.firestore.FieldValue.serverTimestamp(),
+          items: []
+        }).catch(function () {});
+      }
+    });
+  }
+  function listenCart() {
+    if (!_uid) return;
+    var uid = _uid;
+    var unsub = db.collection('users').doc(uid).collection('sync').doc('cart')
+      .onSnapshot({ includeMetadataChanges: false }, function (snap) {
+        if (_uid !== uid || !snap.exists) return;
+        var d = snap.data();
+        var ts = typeof d.ts === 'number' ? d.ts : 0;
+        if (ts <= getLocalTs('cart', uid)) return;
+        var items = Array.isArray(d.items) ? d.items : [];
+        setLocalTs('cart', ts, uid);
+        if (JSON.stringify(items) !== JSON.stringify(readCart())) writeCart(items);
+      }, function (e) { console.warn('[hinoka-sync] cart snapshot error:', e && e.code); });
+    _unsubs.push(unsub);
+  }
+  window.addEventListener('cartUpdated', function () {
+    if (!_uid || _applyingCart) return;
+    debounceSaveCart();
+  });
 
   // ── 旧キー移行 ───────────────────────────────────────────────
   // 配列: id/ref で重複除去してマージ（分離キー側を優先し、旧キー側の
@@ -207,7 +345,8 @@
   function flushAll() {
     if (!_uid) return Promise.resolve();
     TARGETS.forEach(function (t) { clearTimeout(_timers[t.doc]); });
-    return Promise.all(TARGETS.map(function (t) { return save(t); }));
+    clearTimeout(_cartTimer);
+    return Promise.all(TARGETS.map(function (t) { return save(t); }).concat([saveCartRemote()]));
   }
 
   // ── リモートデータ適用（LWW: 新しい方を採用）────────────────
@@ -231,6 +370,7 @@
   // アップロードして収束させる。
   function downloadAll() {
     if (!_uid) return;
+    downloadCart();
     var uid = _uid;
     TARGETS.forEach(function (t) {
       db.collection('users').doc(uid).collection('sync').doc(t.doc)
@@ -256,6 +396,7 @@
   // ── リアルタイム監視 ─────────────────────────────────────────
   function startListening() {
     if (!_uid) return;
+    listenCart();
     var uid = _uid;
     TARGETS.forEach(function (t) {
       var unsub = db.collection('users').doc(uid).collection('sync').doc(t.doc)
@@ -277,6 +418,7 @@
     _unsubs = [];
     Object.keys(_timers).forEach(function (k) { clearTimeout(_timers[k]); });
     _timers = {};
+    clearTimeout(_cartTimer);
   }
 
   // ── ページ非表示時に即時保存・表示時に再取得 ─────────────────
@@ -304,6 +446,7 @@
   // 他タブの localStorage 変更も検知（分離キーと旧キーの両方）
   window.addEventListener('storage', function (e) {
     if (!_uid || !e.key) return;
+    if (e.key === CART_KEY) { debounceSaveCart(); return; }
     if (e.key === tsKey(_uid)) return;
     var t = TARGETS.find(function (x) {
       return e.key === scopedKey(x.key, _uid) || e.key === x.key;
@@ -326,6 +469,13 @@
       try { localStorage.removeItem(scopedKey(base, uid)); } catch (e) {}
       try { localStorage.removeItem(base); } catch (e) {}
     });
+    // 統一カートと旧・分離カートも残さない
+    try { localStorage.removeItem(CART_KEY); } catch (e) {}
+    LEGACY_CART_BASES.forEach(function (base) {
+      try { localStorage.removeItem(scopedKey(base, uid)); } catch (e) {}
+      try { localStorage.removeItem(base); } catch (e) {}
+    });
+    if (typeof HinokaMode !== 'undefined') HinokaMode.clearEligibility();
     try { localStorage.removeItem(tsKey(uid)); } catch (e) {}
     try { localStorage.removeItem('_hinoka_sync_ts'); } catch (e) {}
     // _hinoka_last_uid は旧キー帰属判定のため残す（uid のみで個人データ無し）。
