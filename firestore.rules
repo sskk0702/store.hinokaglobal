@@ -32,6 +32,14 @@
 //     サーバー側（Admin SDK）で行うこと。
 //   - points_log: 本人（uid 一致）と管理者のみ読み取り可。クライアント
 //     からの書き込みは全面禁止。付与・利用・失効はサーバー側のみ記録する。
+//   - reviews: 公開済み（status='published'）のみ誰でも読み取り可。
+//     投稿はログイン済み本人が status='pending' で作成し、公開・非公開は
+//     staff 以上、削除は admin のみ。本人による自己公開は不可。
+//   - announcements: 公開中（published=true）のみ誰でも読み取り可。
+//     作成・編集・公開切替は staff 以上、削除は admin のみ。
+//   - search_logs: 匿名記録のため誰でも作成可。ただしキーワード・
+//     正規化キーワード・結果件数・作成日時のみを許可し、uid 等の
+//     個人識別情報は保存できない。読み取りは管理者のみ。
 //
 //  注意（デプロイ前に必読）:
 //   - 管理者判定は次のいずれか：custom claim {admin: true}、検証済み
@@ -473,6 +481,110 @@ service cloud.firestore {
                                || ('userId' in resource.data
                                    && resource.data.userId == request.auth.uid)));
       allow create, update, delete: if false;
+    }
+
+    // ── レビュー ─────────────────────────────────────────────
+    // reviews/{reviewId}: 投稿直後は pending。公開済みのみ前台表示。
+    function validReviewCreate() {
+      let d = request.resource.data;
+      return isSignedIn()
+        && d.keys().hasAll([
+             'productId', 'productName', 'rating', 'text',
+             'displayName', 'uid', 'status', 'createdAt', 'updatedAt'
+           ])
+        && d.keys().hasOnly([
+             'productId', 'productName', 'rating', 'text',
+             'displayName', 'uid', 'orderId', 'status',
+             'createdAt', 'updatedAt'
+           ])
+        && d.uid == request.auth.uid
+        && d.status == 'pending'
+        && d.productId is string
+        && d.productId.size() > 0 && d.productId.size() <= 100
+        && d.productName is string && d.productName.size() <= 200
+        && d.rating is int && d.rating >= 1 && d.rating <= 5
+        && d.text is string && d.text.size() <= 2000
+        && d.displayName is string && d.displayName.size() <= 100
+        && optStr(d, 'orderId', 100)
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+    function validReviewModeration() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['status', 'reviewedAt', 'reviewedBy', 'updatedAt'])
+        && d.status in ['pending', 'published', 'hidden']
+        && (!('reviewedBy' in changed) || optStr(d, 'reviewedBy', 200))
+        && (!('updatedAt' in changed) || d.updatedAt == request.time);
+    }
+    match /reviews/{reviewId} {
+      allow get, list: if resource.data.status == 'published'
+                       || isAdmin()
+                       || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if validReviewCreate();
+      // 公開・非公開の審査は staff 以上。本人は自己公開できない。
+      allow update: if isStaffOrAbove() && validReviewModeration();
+      allow delete: if isFullAdmin();
+    }
+
+    // ── お知らせ ─────────────────────────────────────────────
+    function validAnnouncementWrite() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+             'title', 'body', 'linkUrl', 'linkText', 'priority',
+             'published', 'startsAt', 'endsAt', 'updatedAt', 'updatedBy'
+           ])
+        && d.keys().hasOnly([
+             'title', 'body', 'linkUrl', 'linkText', 'priority',
+             'published', 'startsAt', 'endsAt',
+             'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+           ])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 1000
+        && d.linkUrl is string && d.linkUrl.size() <= 500
+        && d.linkText is string && d.linkText.size() <= 40
+        && d.priority is int && d.priority >= 0 && d.priority <= 999
+        && d.published is bool
+        && d.startsAt is timestamp
+        && d.endsAt is timestamp
+        && d.endsAt >= d.startsAt
+        && d.updatedAt == request.time
+        && optStr(d, 'createdBy', 200)
+        && optStr(d, 'updatedBy', 200);
+    }
+    match /announcements/{announcementId} {
+      // 公開中のみ前台読み取り可。表示期間の判定は前台で行う。
+      allow get, list: if resource.data.published == true || isAdmin();
+      allow create: if isStaffOrAbove() && validAnnouncementWrite()
+                    && request.resource.data.createdAt == request.time;
+      allow update: if isStaffOrAbove() && validAnnouncementWrite();
+      allow delete: if isFullAdmin();
+    }
+
+    // ── 検索キーワード匿名ログ ───────────────────────────────
+    // 個人識別情報を保存しないため、許可フィールドを厳密に限定する。
+    function validSearchLogCreate() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+               'keyword', 'normalizedKeyword', 'resultCount', 'createdAt'
+             ])
+        && d.keys().hasAll([
+             'keyword', 'normalizedKeyword', 'resultCount', 'createdAt'
+           ])
+        && d.keyword is string
+        && d.keyword.size() > 0 && d.keyword.size() <= 100
+        && d.normalizedKeyword is string
+        && d.normalizedKeyword.size() > 0
+        && d.normalizedKeyword.size() <= 100
+        && d.resultCount is int
+        && d.resultCount >= 0 && d.resultCount <= 100000
+        && d.createdAt == request.time;
+    }
+    match /search_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if validSearchLogCreate();
+      allow update: if false;
+      allow delete: if isFullAdmin();
     }
 
     // ── その他は全て拒否 ─────────────────────────────────────

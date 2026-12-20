@@ -540,15 +540,110 @@
       '<th>区分</th><th>注文件数</th><th>件数割合</th><th>売上（税込）</th><th>売上割合</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }
+  var searchLogs = null; // null=未取得
+  var searchLogsError = '';
+  async function loadSearchLogs() {
+    try {
+      var snap = await db.collection('search_logs')
+        .orderBy('createdAt', 'desc').limit(1000).get();
+      searchLogs = [];
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        d._dateObj = toDate(d.createdAt);
+        searchLogs.push(d);
+      });
+      searchLogsError = '';
+    } catch (e) {
+      searchLogs = [];
+      searchLogsError = permissionHint(e);
+    }
+    renderAnalytics();
+  }
+  function searchAnalyticsHtml(C) {
+    if (searchLogs === null) {
+      return '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">検索キーワード分析</h3></div>' +
+        '<div class="loading" style="padding:28px;">検索ログを読み込み中...</div></div>';
+    }
+    if (searchLogsError) {
+      return '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">検索キーワード分析</h3></div>' +
+        '<div class="error-box"><strong>検索ログを読み込めませんでした。</strong><br>' +
+        esc(searchLogsError) + '</div></div>';
+    }
+    if (!searchLogs.length) {
+      return '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">検索キーワード分析</h3>' +
+        '<span class="chart-card-note">匿名記録（キーワードと結果件数のみ）</span></div>' +
+        C.empty('検索ログはまだありません。店舗で商品検索が行われると、人気キーワードと結果なしキーワードが表示されます。') + '</div>';
+    }
+    var byKeyword = {};
+    searchLogs.forEach(function (log) {
+      var keyword = String(log.normalizedKeyword || log.keyword || '').trim();
+      if (!keyword) return;
+      if (!byKeyword[keyword]) {
+        byKeyword[keyword] = { label: keyword, searches: 0, zero: 0, results: 0 };
+      }
+      byKeyword[keyword].searches++;
+      byKeyword[keyword].results += Number(log.resultCount) || 0;
+      if (!(Number(log.resultCount) > 0)) byKeyword[keyword].zero++;
+    });
+    var all = Object.keys(byKeyword).map(function (k) { return byKeyword[k]; });
+    var popular = all.slice().sort(function (a, b) { return b.searches - a.searches; })
+      .slice(0, 10).map(function (r) {
+        return { label: r.label, value: r.searches, qty: r.zero };
+      });
+    var zero = all.filter(function (r) { return r.zero > 0; })
+      .sort(function (a, b) { return b.zero - a.zero; }).slice(0, 10)
+      .map(function (r) { return { label: r.label, value: r.zero, qty: r.searches }; });
+    function keywordBars(rows, zeroMode) {
+      if (!rows.length) return C.empty(zeroMode
+        ? '結果なしの検索キーワードはありません。'
+        : '検索キーワードはまだありません。');
+      var max = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
+      return '<div class="hbar-chart">' + rows.map(function (r, i) {
+        var tip = (i + 1) + '位「' + r.label + '」｜' +
+          (zeroMode ? '結果なし ' + num(r.value) + '回／検索 ' + num(r.qty) + '回'
+                    : '検索 ' + num(r.value) + '回／結果なし ' + num(r.qty) + '回');
+        return '<div class="hbar-row" tabindex="0" role="img" aria-label="' + esc(tip) +
+          '" data-chart-tip="' + esc(tip) + '">' +
+          '<span class="hbar-rank">' + (i + 1) + '</span>' +
+          '<span class="hbar-label" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+          '<span class="hbar-track"><span class="hbar-fill" style="width:' +
+          Math.max(2, r.value / max * 100).toFixed(1) + '%;background:linear-gradient(90deg,#101623,' +
+          (zeroMode ? '#b3261e' : '#8a6420') + ')"></span></span>' +
+          '<span class="hbar-value">' + num(r.value) + '回<small>' +
+          (zeroMode ? '検索 ' + num(r.qty) + '回' : '結果なし ' + num(r.qty) + '回') +
+          '</small></span></div>';
+      }).join('') + '</div>';
+    }
+    var zeroTotal = searchLogs.filter(function (l) { return !(Number(l.resultCount) > 0); }).length;
+    return '<div class="chart-card"><div class="chart-card-head">' +
+      '<h3 class="section-title">検索キーワード分析</h3>' +
+      '<span class="chart-card-note">直近' + num(searchLogs.length) + '件／結果なし ' +
+      num(zeroTotal) + '件（' + (searchLogs.length ? (zeroTotal / searchLogs.length * 100).toFixed(1) : '0.0') +
+      '%）・匿名記録</span></div>' +
+      '<div class="chart-grid-2"><div><h4 class="section-title">人気キーワード</h4>' +
+      keywordBars(popular, false) + '</div>' +
+      '<div><h4 class="section-title">結果なしキーワード</h4>' +
+      keywordBars(zero, true) + '</div></div>' +
+      '<p class="note-text" style="margin:14px 0 0;">結果なしキーワードは、商品追加・商品名の見直し・同義語対応の候補です。</p></div>';
+  }
+
   function renderAnalytics() {
     var area = $('analyticsArea');
     if (!area) return;
+    var C = window.HINOKA_CHARTS;
     var orders = validOrders();
     if (!orders.length) {
-      area.innerHTML = '<div class="empty">集計対象の注文はまだありません。</div>';
+      area.innerHTML = '<div class="chart-card">' +
+        (C ? C.empty('集計対象の注文はまだありません。注文が入ると、商品ランキング・支払方法・客単価推移などが表示されます。')
+           : '<div class="empty">集計対象の注文はまだありません。</div>') + '</div>' +
+        (C ? searchAnalyticsHtml(C) : '');
       return;
     }
-    var totalSales = orders.reduce(function (s, o) { return s + (Number(o.total) || 0); }, 0);
+    var totalSales = orders.reduce(function (sum, o) { return sum + (Number(o.total) || 0); }, 0);
 
     // 商品別売上ランキング
     var byProduct = {};
@@ -563,7 +658,6 @@
     var ranking = Object.keys(byProduct).map(function (k) { return byProduct[k]; })
       .sort(function (a, b) { return b.sales - a.sales; }).slice(0, 10);
 
-    // 支払方法・法人／個人の割合
     function paymentLabel(o) {
       var m = String(o.paymentMethod || '');
       if (m.indexOf('Stripe') !== -1 || m.indexOf('クレジットカード') !== -1) return 'クレジットカード（Stripe）';
@@ -600,33 +694,46 @@
     var repeaters = customerKeys.filter(function (k) { return byCustomer[k] >= 2; }).length;
     var repeatRate = customerKeys.length ? (repeaters / customerKeys.length * 100) : 0;
 
-    // 客単価推移（月別・直近12か月）
-    var byMonth = {};
+    // 客単価推移（直近12か月、注文のない月は欠測）
+    var months = [];
+    var monthMap = {};
+    var now = new Date();
+    for (var mi = 11; mi >= 0; mi--) {
+      var md = new Date(now.getFullYear(), now.getMonth() - mi, 1);
+      var mkey = md.getFullYear() + '/' + pad(md.getMonth() + 1);
+      var month = {
+        key: mkey, label: md.getFullYear() + '年' + (md.getMonth() + 1) + '月',
+        shortLabel: pad(md.getMonth() + 1) + '月', count: 0, sales: 0, value: null
+      };
+      months.push(month); monthMap[mkey] = month;
+    }
     orders.forEach(function (o) {
       if (!o._dateObj) return;
       var key = o._dateObj.getFullYear() + '/' + pad(o._dateObj.getMonth() + 1);
-      if (!byMonth[key]) byMonth[key] = { label: key, count: 0, sales: 0 };
-      byMonth[key].count++;
-      byMonth[key].sales += Number(o.total) || 0;
+      if (monthMap[key]) {
+        monthMap[key].count++;
+        monthMap[key].sales += Number(o.total) || 0;
+      }
     });
-    var months = Object.keys(byMonth).sort().slice(-12)
-      .map(function (k) {
-        var m = byMonth[k];
-        m.value = m.count ? Math.round(m.sales / m.count) : 0;
-        return m;
-      });
+    months.forEach(function (m) {
+      m.value = m.count ? Math.round(m.sales / m.count) : null;
+    });
 
-    // 注文件数推移（日別・直近14日、注文のない日も表示）
+    // 注文件数推移（直近14日）
     var days = [];
-    var today = new Date();
-    today.setHours(0, 0, 0, 0);
-    for (var i = 13; i >= 0; i--) {
-      var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-      var key = d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
-      days.push({ label: key.slice(5), key: key, value: 0, sales: 0 });
-    }
     var dayMap = {};
-    days.forEach(function (x) { dayMap[x.key] = x; });
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    for (var di = 13; di >= 0; di--) {
+      var dd = new Date(today.getFullYear(), today.getMonth(), today.getDate() - di);
+      var dkey = dd.getFullYear() + '/' + pad(dd.getMonth() + 1) + '/' + pad(dd.getDate());
+      var day = {
+        key: dkey, label: dd.getFullYear() + '年' + (dd.getMonth() + 1) + '月' + dd.getDate() + '日',
+        shortLabel: (dd.getMonth() + 1) + '/' + dd.getDate(), value: 0, sales: 0
+      };
+      days.push(day); dayMap[dkey] = day;
+    }
+    // 曜日（月曜始まり）×2時間帯ヒートマップ
+    var heat = Array.from({ length: 7 }, function () { return Array(12).fill(0); });
     orders.forEach(function (o) {
       if (!o._dateObj) return;
       var key = o._dateObj.getFullYear() + '/' + pad(o._dateObj.getMonth() + 1) +
@@ -635,8 +742,15 @@
         dayMap[key].value++;
         dayMap[key].sales += Number(o.total) || 0;
       }
+      var weekday = (o._dateObj.getDay() + 6) % 7; // 月=0
+      var slot = Math.min(11, Math.floor(o._dateObj.getHours() / 2));
+      heat[weekday][slot]++;
     });
 
+    if (!C) {
+      area.innerHTML = '<div class="error-box"><strong>グラフ部品を読み込めませんでした。</strong><br>ページを再読み込みしてください。</div>';
+      return;
+    }
     area.innerHTML =
       '<div class="kpi-row">' +
         '<div class="stat-card"><div class="stat-label">集計対象注文（キャンセル除く）</div>' +
@@ -646,27 +760,46 @@
         '<div class="stat-card"><div class="stat-label">平均客単価</div>' +
           '<div class="stat-val">' + yen(orders.length ? Math.round(totalSales / orders.length) : 0) + '</div></div>' +
         '<div class="stat-card"><div class="stat-label">リピート率（2回以上購入）</div>' +
-          '<div class="stat-val">' + repeatRate.toFixed(1) + '％</div>' +
-          '<div class="kpi-sub">' + num(repeaters) + '名／購入顧客 ' + num(customerKeys.length) + '名</div></div>' +
+          C.gauge(repeatRate, {
+            label: 'リピート率',
+            detail: num(repeaters) + '名／購入顧客 ' + num(customerKeys.length) + '名'
+          }) + '</div>' +
       '</div>' +
-      '<div class="admin-section"><h3 class="section-title">商品別売上ランキング（上位10件）</h3>' +
-        '<div class="bar-chart">' + barRows(ranking.map(function (r) {
+      '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">商品別売上ランキング（上位10件）</h3>' +
+        '<span class="chart-card-note">横棒は売上金額、右側は数量です。</span></div>' +
+        C.horizontalBars(ranking.map(function (r) {
           return { label: r.label, value: r.sales, qty: r.qty };
-        }), function (r) { return yen(r.value) + '（' + num(r.qty) + '点）'; }) + '</div></div>' +
-      shareTable('支払方法別の割合', paymentGroups, orders.length, totalSales) +
-      shareTable('法人・個人別の割合', segmentGroups, orders.length, totalSales) +
-      '<div class="admin-section"><h3 class="section-title">客単価の推移（月別）</h3>' +
-        '<div class="bar-chart">' + barRows(months, function (r) {
-          return yen(r.value) + '（' + num(r.count) + '件）';
-        }) + '</div></div>' +
-      '<div class="admin-section"><h3 class="section-title">注文件数の推移（直近14日）</h3>' +
-        '<div class="bar-chart">' + barRows(days, function (r) {
-          return num(r.value) + '件（' + yen(r.sales) + '）';
-        }) + '</div></div>' +
+        })) + '</div>' +
+      '<div class="chart-grid-2">' +
+        '<div class="chart-card"><div class="chart-card-head">' +
+          '<h3 class="section-title">支払方法別の構成</h3>' +
+          '<span class="chart-card-note">売上金額ベース</span></div>' +
+          C.donut(paymentGroups, { title: '支払方法別の売上構成' }) + '</div>' +
+        '<div class="chart-card"><div class="chart-card-head">' +
+          '<h3 class="section-title">法人・個人別の構成</h3>' +
+          '<span class="chart-card-note">売上金額ベース</span></div>' +
+          C.donut(segmentGroups, { title: '法人・個人別の売上構成' }) + '</div>' +
+      '</div>' +
+      shareTable('支払方法別の割合（明細）', paymentGroups, orders.length, totalSales) +
+      shareTable('法人・個人別の割合（明細）', segmentGroups, orders.length, totalSales) +
+      '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">客単価の推移（直近12か月）</h3>' +
+        '<span class="chart-card-note">注文のない月は線を結びません。</span></div>' +
+        C.lineChart(months, { title: '月別平均客単価の推移', valueLabel: '平均客単価' }) + '</div>' +
+      '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">注文件数の推移（直近14日）</h3>' +
+        '<span class="chart-card-note">棒にカーソルを合わせると売上も表示されます。</span></div>' +
+        C.columnChart(days, { title: '直近14日の注文件数推移', valueLabel: '注文件数' }) + '</div>' +
+      '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">曜日・時間帯別の注文分布</h3>' +
+        '<span class="chart-card-note">濃いほど注文が多い時間帯です。</span></div>' +
+        C.heatmap(heat) + '</div>' +
+      searchAnalyticsHtml(C) +
       '<div class="security-card"><strong>アクセス数・転換率について</strong><br>' +
         'Google アナリティクス（GA4）が未導入のため、アクセス数・転換率は現在表示できません。' +
         'GA4開通後に表示いたします。</div>' +
-      '<p class="note-text">読み込み済み注文（最大200件、キャンセル注文を除く）に基づく集計です。</p>';
+      '<p class="note-text">読み込み済み注文（最大200件、キャンセル注文を除く）と、検索ログ直近1,000件に基づく集計です。</p>';
   }
 
   // ── 入金・対照（Stripe）────────────────────────────────
@@ -968,6 +1101,497 @@
     }
   }
 
+  // ── レビュー管理 ────────────────────────────────────────
+  var adminReviews = [];
+  var reviewsLoaded = false;
+  function reviewStatusLabel(status) {
+    return { pending: '審査中', published: '公開中', hidden: '非公開' }[status] || status || '審査中';
+  }
+  async function loadAdminReviews() {
+    var area = $('reviewsAdminArea');
+    if (area && !reviewsLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
+    try {
+      var snap = await db.collection('reviews')
+        .orderBy('createdAt', 'desc').limit(500).get();
+      adminReviews = [];
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        d._dateObj = toDate(d.createdAt);
+        adminReviews.push(d);
+      });
+      reviewsLoaded = true;
+      renderAdminReviews();
+    } catch (e) {
+      if (area) {
+        area.innerHTML = '<div class="error-box"><strong>レビューを読み込めませんでした。</strong><br>' +
+          esc(permissionHint(e)) + '</div>';
+      }
+    }
+  }
+  function renderAdminReviews() {
+    var area = $('reviewsAdminArea');
+    if (!area) return;
+    var pending = adminReviews.filter(function (r) {
+      return (r.status || 'pending') === 'pending';
+    }).length;
+    var badge = $('reviewPendingCount');
+    if (badge) {
+      badge.textContent = pending;
+      badge.style.display = pending > 0 ? 'inline-block' : 'none';
+    }
+    var navBadge = $('navReviewsBadge');
+    if (navBadge) {
+      navBadge.textContent = pending;
+      navBadge.style.display = pending > 0 ? 'inline-flex' : 'none';
+    }
+    var filter = $('reviewStatusFilter') ? $('reviewStatusFilter').value : '';
+    var q = String(($('reviewSearch') && $('reviewSearch').value) || '')
+      .toLowerCase().replace(/[\s\-ー]/g, '');
+    var list = adminReviews.filter(function (r) {
+      var status = r.status || 'pending';
+      if (filter && status !== filter) return false;
+      if (!q) return true;
+      var haystack = [r.productName, r.productId, r.displayName, r.text, r.body, r.orderId]
+        .join(' ').toLowerCase().replace(/[\s\-ー]/g, '');
+      return haystack.indexOf(q) !== -1;
+    });
+    if (!list.length) {
+      area.innerHTML = '<div class="empty" style="padding:36px;">' +
+        (adminReviews.length ? '条件に該当するレビューはありません。'
+          : 'レビューはまだ投稿されておりません。') + '</div>';
+      return;
+    }
+    var canModerate = !isAccountant();
+    var rows = list.map(function (r) {
+      var status = r.status || 'pending';
+      var badgeCls = status === 'published' ? 'ok' : status === 'hidden' ? 'cancel' : 'unpaid';
+      var rating = Math.max(0, Math.min(5, Number(r.rating) || 0));
+      var stars = '★★★★★'.slice(0, rating) + '☆☆☆☆☆'.slice(0, 5 - rating);
+      var actions = '';
+      if (canModerate && status !== 'published') {
+        actions += '<button type="button" class="stock-save" data-review-publish="' + esc(r._id) + '">公開する</button> ';
+      }
+      if (canModerate && status !== 'hidden') {
+        actions += '<button type="button" class="stock-save" data-review-hide="' + esc(r._id) + '">非公開にする</button> ';
+      }
+      if (isAdmin()) {
+        actions += '<button type="button" class="stock-save" data-review-delete="' + esc(r._id) + '">削除</button>';
+      }
+      if (!actions) actions = '<span class="seed-label">閲覧のみ</span>';
+      return '<tr><td>' + fmtDate(r._dateObj) + '</td>' +
+        '<td><strong>' + esc(r.productName || r.productId || '—') + '</strong>' +
+          (r.productId ? '<br><span class="seed-label">' + esc(r.productId) + '</span>' : '') + '</td>' +
+        '<td style="white-space:nowrap;color:#8a6420;">' + stars + ' ' + rating + '.0</td>' +
+        '<td style="min-width:220px;overflow-wrap:anywhere;line-height:1.8;">' +
+          esc(r.text || r.body || '（コメントなし）') + '</td>' +
+        '<td>' + esc(r.displayName || 'お客様') +
+          (r.orderId ? '<br><span class="seed-label">注文：' + esc(r.orderId) + '</span>' : '') + '</td>' +
+        '<td><span class="status-badge ' + badgeCls + '">' + esc(reviewStatusLabel(status)) + '</span></td>' +
+        '<td style="white-space:nowrap;">' + actions + '</td></tr>';
+    }).join('');
+    area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+      '<th>投稿日</th><th>商品</th><th>評価</th><th>レビュー本文</th><th>投稿者</th><th>状態</th><th>操作</th>' +
+      '</tr></thead><tbody id="reviewsAdminTbody">' + rows + '</tbody></table></div>' +
+      '<p class="note-text" style="margin-top:8px;">直近500件を表示しています。公開中のレビューのみ商品詳細ページに表示されます。</p>';
+    $('reviewsAdminTbody').addEventListener('click', function (e) {
+      var pub = e.target.closest('button[data-review-publish]');
+      if (pub) { moderateReview(pub.dataset.reviewPublish, 'published', pub); return; }
+      var hide = e.target.closest('button[data-review-hide]');
+      if (hide) { moderateReview(hide.dataset.reviewHide, 'hidden', hide); return; }
+      var del = e.target.closest('button[data-review-delete]');
+      if (del) deleteReview(del.dataset.reviewDelete, del);
+    });
+  }
+  async function moderateReview(id, status, btn) {
+    if (isAccountant()) { alert('経理権限ではレビューを審査できません。'); return; }
+    var r = adminReviews.find(function (x) { return x._id === id; });
+    var label = status === 'published' ? '公開' : '非公開';
+    if (!confirm('このレビューを' + label + 'にしますか？\n商品：' +
+      ((r && (r.productName || r.productId)) || '—'))) return;
+    btn.disabled = true;
+    try {
+      await db.collection('reviews').doc(id).update({
+        status: status,
+        reviewedAt: serverTs(),
+        reviewedBy: actorEmail(),
+        updatedAt: serverTs()
+      });
+      A.writeAdminLog('レビューを' + label, id, (r && (r.productName || r.productId)) || '');
+      await loadAdminReviews();
+    } catch (e) {
+      btn.disabled = false;
+      alert('レビューを更新できませんでした。' + permissionHint(e));
+    }
+  }
+  async function deleteReview(id, btn) {
+    if (!isAdmin()) { alert('レビューの削除は管理者のみ可能です。'); return; }
+    var r = adminReviews.find(function (x) { return x._id === id; });
+    if (!confirm('このレビューを削除しますか？この操作は取り消せません。\n商品：' +
+      ((r && (r.productName || r.productId)) || '—'))) return;
+    btn.disabled = true;
+    try {
+      await db.collection('reviews').doc(id).delete();
+      A.writeAdminLog('レビューを削除', id, (r && (r.productName || r.productId)) || '');
+      await loadAdminReviews();
+    } catch (e) {
+      btn.disabled = false;
+      alert('レビューを削除できませんでした。' + permissionHint(e));
+    }
+  }
+
+  // ── お知らせ管理 ────────────────────────────────────────
+  var announcements = [];
+  var editingAnnouncementId = '';
+  async function loadAnnouncements() {
+    var area = $('announcementsArea');
+    if (area) area.innerHTML = '<div class="loading">読み込み中...</div>';
+    try {
+      var snap = await db.collection('announcements')
+        .orderBy('createdAt', 'desc').limit(200).get();
+      announcements = [];
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        d._createdObj = toDate(d.createdAt);
+        d._startsObj = toDate(d.startsAt);
+        d._endsObj = toDate(d.endsAt);
+        announcements.push(d);
+      });
+      renderAnnouncements();
+    } catch (e) {
+      if (area) {
+        area.innerHTML = '<div class="error-box"><strong>お知らせを読み込めませんでした。</strong><br>' +
+          esc(permissionHint(e)) + '</div>';
+      }
+    }
+  }
+  function announcementState(a) {
+    var now = new Date();
+    if (!a.published) return { label: '下書き', cls: 'cancel' };
+    if (a._startsObj && a._startsObj.getTime() > now.getTime()) {
+      return { label: '公開予定', cls: 'unpaid' };
+    }
+    if (a._endsObj && a._endsObj.getTime() < now.getTime()) {
+      return { label: '終了', cls: 'cancel' };
+    }
+    return { label: '公開中', cls: 'ok' };
+  }
+  function renderAnnouncements() {
+    var area = $('announcementsArea');
+    if (!area) return;
+    if (!announcements.length) {
+      area.innerHTML = '<div class="empty" style="padding:36px;">お知らせはまだ作成されておりません。</div>';
+      return;
+    }
+    var rows = announcements.map(function (a) {
+      var state = announcementState(a);
+      var period = fmtDate(a._startsObj) + ' 〜 ' + fmtDate(a._endsObj);
+      var actions = '';
+      if (!isAccountant()) {
+        actions += '<button type="button" class="stock-save" data-announcement-edit="' + esc(a._id) + '">編集</button> ' +
+          '<button type="button" class="stock-save" data-announcement-toggle="' + esc(a._id) + '">' +
+          (a.published ? '下書きに戻す' : '公開する') + '</button> ';
+      }
+      if (isAdmin()) {
+        actions += '<button type="button" class="stock-save" data-announcement-delete="' + esc(a._id) + '">削除</button>';
+      }
+      if (!actions) actions = '<span class="seed-label">閲覧のみ</span>';
+      return '<tr><td><strong>' + esc(a.title || '—') + '</strong>' +
+        '<br><span class="seed-label" style="overflow-wrap:anywhere;">' + esc(a.body || '') + '</span>' +
+        (a.linkUrl ? '<br><span class="seed-label">リンク：' + esc(a.linkUrl) + '</span>' : '') + '</td>' +
+        '<td><span class="status-badge ' + state.cls + '">' + state.label + '</span></td>' +
+        '<td>' + num(a.priority) + '</td><td>' + esc(period) + '</td>' +
+        '<td>' + fmtDate(a._createdObj) + '</td>' +
+        '<td style="white-space:nowrap;">' + actions + '</td></tr>';
+    }).join('');
+    area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+      '<th>タイトル・本文</th><th>状態</th><th>優先度</th><th>表示期間</th><th>作成日</th><th>操作</th>' +
+      '</tr></thead><tbody id="announcementsTbody">' + rows + '</tbody></table></div>';
+    $('announcementsTbody').addEventListener('click', function (e) {
+      var edit = e.target.closest('button[data-announcement-edit]');
+      if (edit) { fillAnnouncementForm(edit.dataset.announcementEdit); return; }
+      var toggle = e.target.closest('button[data-announcement-toggle]');
+      if (toggle) { toggleAnnouncement(toggle.dataset.announcementToggle, toggle); return; }
+      var del = e.target.closest('button[data-announcement-delete]');
+      if (del) deleteAnnouncement(del.dataset.announcementDelete, del);
+    });
+  }
+  function dateInputValue(d) {
+    return d ? d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) : '';
+  }
+  function fillAnnouncementForm(id) {
+    var a = announcements.find(function (x) { return x._id === id; });
+    if (!a) return;
+    editingAnnouncementId = id;
+    $('announcementFormTitle').textContent = 'お知らせの編集';
+    $('anTitle').value = a.title || '';
+    $('anBody').value = a.body || '';
+    $('anLinkUrl').value = a.linkUrl || '';
+    $('anLinkText').value = a.linkText || '';
+    $('anPriority').value = Number(a.priority) || 0;
+    $('anStartsAt').value = dateInputValue(a._startsObj);
+    $('anEndsAt').value = dateInputValue(a._endsObj);
+    $('anPublished').checked = !!a.published;
+    $('anSubmit').textContent = 'お知らせを更新する';
+    $('announcementForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function resetAnnouncementForm() {
+    editingAnnouncementId = '';
+    $('announcementForm').reset();
+    $('anPriority').value = 0;
+    $('announcementFormTitle').textContent = 'お知らせの新規作成';
+    $('anSubmit').textContent = 'お知らせを作成する';
+  }
+  function validAnnouncementLink(url) {
+    if (!url) return true;
+    if (/^https?:\/\/[^\s]+$/i.test(url)) return true;
+    return /^[A-Za-z0-9][A-Za-z0-9._~!$&'()*+,;=:@%/-]*(\?[^\s#]*)?(#[^\s]*)?$/.test(url) &&
+      url.indexOf('//') !== 0;
+  }
+  async function submitAnnouncementForm(e) {
+    e.preventDefault();
+    if (isAccountant()) { alert('経理権限ではお知らせを変更できません。'); return; }
+    var title = $('anTitle').value.trim();
+    var body = $('anBody').value.trim();
+    var linkUrl = $('anLinkUrl').value.trim();
+    var priority = Number($('anPriority').value);
+    var startsRaw = $('anStartsAt').value;
+    var endsRaw = $('anEndsAt').value;
+    if (!title || !body) { alert('タイトルと本文をご入力ください。'); return; }
+    if (!validAnnouncementLink(linkUrl)) {
+      alert('リンクURLは https:// から始まるURL、または help.html のようなサイト内ページでご入力ください。');
+      return;
+    }
+    if (!Number.isInteger(priority) || priority < 0 || priority > 999) {
+      alert('優先度は0〜999の整数でご入力ください。');
+      return;
+    }
+    var startsAt = startsRaw ? new Date(startsRaw + 'T00:00:00') : new Date();
+    var endsAt = endsRaw ? new Date(endsRaw + 'T23:59:59') : new Date(2100, 11, 31, 23, 59, 59);
+    if (endsAt.getTime() < startsAt.getTime()) {
+      alert('表示終了日は表示開始日以降の日付をお選びください。');
+      return;
+    }
+    var published = $('anPublished').checked;
+    if (!confirm('お知らせ「' + title + '」を' +
+      (editingAnnouncementId ? '更新' : '作成') + 'しますか？\n状態：' +
+      (published ? '公開' : '下書き'))) return;
+    var btn = $('anSubmit');
+    btn.disabled = true;
+    try {
+      var data = {
+        title: title, body: body, linkUrl: linkUrl,
+        linkText: $('anLinkText').value.trim(),
+        priority: priority, published: published,
+        startsAt: firebase.firestore.Timestamp.fromDate(startsAt),
+        endsAt: firebase.firestore.Timestamp.fromDate(endsAt),
+        updatedAt: serverTs(), updatedBy: actorEmail()
+      };
+      if (editingAnnouncementId) {
+        await db.collection('announcements').doc(editingAnnouncementId).update(data);
+        A.writeAdminLog('お知らせを更新', editingAnnouncementId, title);
+      } else {
+        data.createdAt = serverTs();
+        data.createdBy = actorEmail();
+        var ref = await db.collection('announcements').add(data);
+        A.writeAdminLog('お知らせを作成', ref.id, title);
+      }
+      alert('お知らせを保存いたしました。');
+      resetAnnouncementForm();
+      await loadAnnouncements();
+    } catch (err) {
+      alert('お知らせを保存できませんでした。' + permissionHint(err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  async function toggleAnnouncement(id, btn) {
+    if (isAccountant()) { alert('経理権限ではお知らせを変更できません。'); return; }
+    var a = announcements.find(function (x) { return x._id === id; });
+    if (!a) return;
+    var next = !a.published;
+    if (!confirm('お知らせ「' + (a.title || '') + '」を' +
+      (next ? '公開しますか？' : '下書きに戻しますか？'))) return;
+    btn.disabled = true;
+    try {
+      await db.collection('announcements').doc(id).update({
+        published: next, updatedAt: serverTs(), updatedBy: actorEmail()
+      });
+      A.writeAdminLog(next ? 'お知らせを公開' : 'お知らせを下書きに戻す', id, a.title || '');
+      await loadAnnouncements();
+    } catch (e) {
+      btn.disabled = false;
+      alert('お知らせを更新できませんでした。' + permissionHint(e));
+    }
+  }
+  async function deleteAnnouncement(id, btn) {
+    if (!isAdmin()) { alert('お知らせの削除は管理者のみ可能です。'); return; }
+    var a = announcements.find(function (x) { return x._id === id; });
+    if (!confirm('お知らせ「' + ((a && a.title) || '') + '」を削除しますか？この操作は取り消せません。')) return;
+    btn.disabled = true;
+    try {
+      await db.collection('announcements').doc(id).delete();
+      A.writeAdminLog('お知らせを削除', id, (a && a.title) || '');
+      if (editingAnnouncementId === id) resetAnnouncementForm();
+      await loadAnnouncements();
+    } catch (e) {
+      btn.disabled = false;
+      alert('お知らせを削除できませんでした。' + permissionHint(e));
+    }
+  }
+
+  // ── バックアップ ────────────────────────────────────────
+  function serializeForBackup(value) {
+    if (value == null) return value;
+    if (value.toDate && typeof value.toDate === 'function') {
+      return value.toDate().toISOString();
+    }
+    if (value instanceof Date) return value.toISOString();
+    if (Array.isArray(value)) return value.map(serializeForBackup);
+    if (typeof value === 'object') {
+      var out = {};
+      Object.keys(value).forEach(function (k) {
+        if (k.charAt(0) === '_' && k !== '_id') return;
+        out[k] = serializeForBackup(value[k]);
+      });
+      return out;
+    }
+    return value;
+  }
+  async function fetchAllCollection(name) {
+    var rows = [];
+    var last = null;
+    while (true) {
+      var query = db.collection(name).limit(500);
+      if (last) query = query.startAfter(last);
+      var snap = await query.get();
+      if (snap.empty) break;
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        rows.push(serializeForBackup(d));
+      });
+      last = snap.docs[snap.docs.length - 1];
+      if (snap.size < 500) break;
+    }
+    return rows;
+  }
+  function backupStamp() {
+    var d = new Date();
+    return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' +
+      pad(d.getHours()) + pad(d.getMinutes());
+  }
+  function downloadBlob(filename, content, type) {
+    var blob = new Blob([content], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function rowsToCsv(rows, preferred) {
+    var keys = [];
+    (preferred || []).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
+    rows.forEach(function (row) {
+      Object.keys(row || {}).forEach(function (k) {
+        if (keys.indexOf(k) === -1) keys.push(k);
+      });
+    });
+    if (!keys.length) keys = ['_id'];
+    var csvRows = [keys].concat(rows.map(function (row) {
+      return keys.map(function (k) {
+        var v = row ? row[k] : '';
+        if (v != null && typeof v === 'object') return JSON.stringify(v);
+        return v == null ? '' : v;
+      });
+    }));
+    // A.downloadCsv が BOM・数式インジェクション対策を行うため、
+    // ここでは行配列だけを返す用途にも使えるよう分離している。
+    return csvRows;
+  }
+  async function collectBackupData() {
+    if (!isAdmin()) throw new Error('バックアップは管理者のみ実行できます。');
+    var status = $('backupStatus');
+    if (status) status.textContent = '注文を取得中...';
+    var orders = await fetchAllCollection('orders');
+    if (status) status.textContent = '顧客を取得中...';
+    var customers = await fetchAllCollection('users');
+    if (status) status.textContent = '商品を取得中...';
+    var firestoreProductRows = await fetchAllCollection('products');
+    await loadFirestoreProducts();
+    var products = mergedProducts().map(function (p) {
+      return serializeForBackup(Object.assign({}, p));
+    });
+    return {
+      orders: orders, customers: customers, products: products,
+      firestoreProducts: firestoreProductRows
+    };
+  }
+  async function runBackup(kind, btn) {
+    if (!isAdmin()) { alert('バックアップは管理者のみ実行できます。'); return; }
+    if (btn && btn.disabled) return;
+    var buttons = document.querySelectorAll('#backupSection button');
+    buttons.forEach(function (b) { b.disabled = true; });
+    var status = $('backupStatus');
+    try {
+      var data = await collectBackupData();
+      var stamp = backupStamp();
+      if (kind === 'json') {
+        var payload = {
+          exportedAt: new Date().toISOString(),
+          store: 'HINOKA',
+          counts: {
+            orders: data.orders.length,
+            customers: data.customers.length,
+            products: data.products.length,
+            firestoreProducts: data.firestoreProducts.length
+          },
+          orders: data.orders,
+          customers: data.customers,
+          products: data.products,
+          firestoreProducts: data.firestoreProducts
+        };
+        downloadBlob('hinoka-backup-' + stamp + '.json',
+          JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+      } else {
+        var csvSets = {
+          orders: ['hinoka-orders-backup-' + stamp + '.csv', data.orders,
+            ['_id', 'orderNumber', 'date', 'name', 'email', 'total', 'status', 'paymentMethod']],
+          customers: ['hinoka-customers-backup-' + stamp + '.csv', data.customers,
+            ['_id', 'uid', 'email', 'displayName', 'accountType', 'totalSpent', 'points', 'createdAt']],
+          products: ['hinoka-products-backup-' + stamp + '.csv', data.products,
+            ['id', 'name', 'price', 'moq', 'stock', 'category', 'published', 'source']]
+        };
+        var targets = kind === 'csv-all'
+          ? ['orders', 'customers', 'products'] : [kind.replace('csv-', '')];
+        for (var i = 0; i < targets.length; i++) {
+          var set = csvSets[targets[i]];
+          A.downloadCsv(set[0], rowsToCsv(set[1], set[2]));
+          if (i < targets.length - 1) {
+            await new Promise(function (resolve) { setTimeout(resolve, 450); });
+          }
+        }
+      }
+      if (status) {
+        status.textContent = '完了：注文 ' + num(data.orders.length) + '件／顧客 ' +
+          num(data.customers.length) + '件／商品 ' + num(data.products.length) + '件';
+      }
+      A.writeAdminLog('バックアップを出力', kind,
+        'orders=' + data.orders.length + ', customers=' + data.customers.length +
+        ', products=' + data.products.length);
+    } catch (e) {
+      if (status) status.textContent = 'バックアップに失敗しました。';
+      alert('バックアップを作成できませんでした。' + permissionHint(e) +
+        ((e && e.message) ? '\n' + e.message : ''));
+    } finally {
+      buttons.forEach(function (b) { b.disabled = false; });
+    }
+  }
+
   // ── 配送伝票 ────────────────────────────────────────────
   function updateShippingCount() {
     var count = Object.keys(selectedOrderIds).length;
@@ -1073,7 +1697,21 @@
     $('productSearch').addEventListener('input', renderProductList);
     $('couponForm').addEventListener('submit', submitCouponForm);
     $('couponRefreshBtn').addEventListener('click', loadCoupons);
-    $('analyticsRefreshBtn').addEventListener('click', renderAnalytics);
+    $('analyticsRefreshBtn').addEventListener('click', function () {
+      renderAnalytics();
+      loadSearchLogs();
+    });
+    $('reviewRefreshBtn').addEventListener('click', loadAdminReviews);
+    $('reviewStatusFilter').addEventListener('change', renderAdminReviews);
+    $('reviewSearch').addEventListener('input', renderAdminReviews);
+    $('announcementForm').addEventListener('submit', submitAnnouncementForm);
+    $('anReset').addEventListener('click', resetAnnouncementForm);
+    $('announcementRefreshBtn').addEventListener('click', loadAnnouncements);
+    $('backupJsonBtn').addEventListener('click', function () { runBackup('json', this); });
+    $('backupCsvAllBtn').addEventListener('click', function () { runBackup('csv-all', this); });
+    $('backupOrdersCsvBtn').addEventListener('click', function () { runBackup('csv-orders', this); });
+    $('backupCustomersCsvBtn').addEventListener('click', function () { runBackup('csv-customers', this); });
+    $('backupProductsCsvBtn').addEventListener('click', function () { runBackup('csv-products', this); });
     $('payoutFetchBtn').addEventListener('click', fetchPayouts);
     $('reconCsvBtn').addEventListener('click', exportReconCsv);
     $('adminMemberForm').addEventListener('submit', submitAdminMemberForm);
@@ -1087,7 +1725,9 @@
       b.addEventListener('click', function () {
         if (!shown) return;
         if (b.dataset.view === 'coupons') { loadCoupons(); renderPointsSummary(); }
-        if (b.dataset.view === 'analytics') renderAnalytics();
+        if (b.dataset.view === 'analytics') { renderAnalytics(); loadSearchLogs(); }
+        if (b.dataset.view === 'reviews') loadAdminReviews();
+        if (b.dataset.view === 'announcements') loadAnnouncements();
         if (b.dataset.view === 'reconciliation') renderReconciliation();
         if (b.dataset.view === 'products') renderProductList();
         if (b.dataset.view === 'settings') loadAdminMembers();
@@ -1103,6 +1743,9 @@
     loadCoupons();
     loadAdminMembers();
     renderAnalytics();
+    loadSearchLogs();
+    loadAdminReviews();
+    loadAnnouncements();
     renderReconciliation();
     renderPointsSummary();
     updateShippingCount();

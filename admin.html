@@ -274,7 +274,7 @@
     #loginWrap .login-footer { margin-top:26px; font-size:12px; letter-spacing:.08em; color:rgba(247,242,231,.65); }
     @media (max-width:640px) { #loginWrap .admin-login { padding:38px 24px 30px; } #loginWrap .login-logo { font-size:31px; } }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221b">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221c">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -317,6 +317,8 @@
         <button type="button" data-view="reports">売上レポート</button>
         <button type="button" data-view="coupons">クーポン・ポイント</button>
         <button type="button" data-view="analytics">分析</button>
+        <button type="button" data-view="reviews">レビュー管理<span class="nav-badge" id="navReviewsBadge"></span></button>
+        <button type="button" data-view="announcements">お知らせ管理</button>
         <button type="button" data-view="reconciliation">入金・対照</button>
         <button type="button" data-view="settings">設定</button>
       </nav>
@@ -332,6 +334,10 @@
             <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="処理中"><div class="stat-label">発送待ち</div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub">処理中（発送準備）の注文</div></button>
             <button type="button" class="kpi-card alert" data-goto="products"><div class="stat-label">要補充</div><div class="stat-val" id="kpiLowStock">—</div><div class="kpi-sub">補充閾値以下の商品</div></button>
             <button type="button" class="kpi-card alert" data-goto="b2b"><div class="stat-label">法人申請（審査中）</div><div class="stat-val" id="kpiB2BPending">—</div><div class="kpi-sub">承認・却下をお願いいたします</div></button>
+          </div>
+          <div class="dashboard-trend" id="dashboardTrend" aria-label="直近14日の推移">
+            <div><h3>売上推移（直近14日）</h3><div class="trend-sub" id="trendSalesSub">読み込み中...</div><div id="trendSalesSpark"></div></div>
+            <div><h3>注文件数推移（直近14日）</h3><div class="trend-sub" id="trendOrdersSub">読み込み中...</div><div id="trendOrdersSpark"></div></div>
           </div>
           <div class="todo-card">
             <h3 class="section-title">本日の対応事項</h3>
@@ -459,12 +465,14 @@
         <!-- 売上レポート -->
         <section class="admin-view" id="view-reports">
           <h2 class="view-heading">売上レポート</h2>
-          <div class="sales-toggle">
-            <button type="button" id="salesDailyBtn" class="active">日別（直近14日）</button>
-            <button type="button" id="salesMonthlyBtn">月別（直近12か月）</button>
+          <div class="sales-toggle" role="group" aria-label="集計期間">
+            <button type="button" id="sales7Btn" data-sales-period="7d" class="active" aria-pressed="true">直近7日</button>
+            <button type="button" id="sales30Btn" data-sales-period="30d" aria-pressed="false">直近30日</button>
+            <button type="button" id="sales12mBtn" data-sales-period="12m" aria-pressed="false">直近12か月</button>
             <button type="button" id="salesCsvBtn" class="toolbar-btn">売上CSVを出力</button>
           </div>
-          <p class="note-text">キャンセル注文を除く、読み込み済み注文（最大200件）に基づく集計です。金額は税込合計です。</p>
+          <p class="note-text">キャンセル注文を除く、読み込み済み注文（最大200件）に基づく集計です。金額は税込合計です。注文のない日・月も0として表示します。前期間比・前年同期比は、読み込み範囲外の古い注文がある場合に過小となることがあります。</p>
+          <div class="report-summary" id="salesSummary"></div>
           <div id="salesChartArea"></div>
           <div id="salesArea"><div class="loading">読み込み中...</div></div>
         </section>
@@ -519,6 +527,63 @@
             <span style="font-size:11px;color:#999;">注文データに基づく集計です。アクセス数・転換率はGA4開通後に表示いたします。</span>
           </div>
           <div id="analyticsArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- レビュー管理 -->
+        <section class="admin-view" id="view-reviews">
+          <h2 class="view-heading">レビュー管理<span class="count-badge" id="reviewPendingCount" style="display:none;">0</span></h2>
+          <p class="note-text">お客様のレビューは投稿直後は「審査中」となり、公開するまで店舗画面には表示されません。内容をご確認のうえ、公開・非公開・削除をお選びください。</p>
+          <div class="filter-bar">
+            <select id="reviewStatusFilter" aria-label="レビューの状態">
+              <option value="">全ステータス</option>
+              <option value="pending" selected>審査中</option>
+              <option value="published">公開中</option>
+              <option value="hidden">非公開</option>
+            </select>
+            <input type="text" id="reviewSearch" placeholder="商品名・顧客名・レビュー本文で検索">
+            <button type="button" id="reviewRefreshBtn" class="toolbar-btn">レビューを更新</button>
+          </div>
+          <div id="reviewsAdminArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- お知らせ管理 -->
+        <section class="admin-view" id="view-announcements">
+          <h2 class="view-heading">お知らせ管理</h2>
+          <p class="note-text">公開中のお知らせのうち、表示期間内でもっとも優先度が高く新しいものが、店舗トップページ上部の公告バーに表示されます。</p>
+          <div class="admin-section">
+            <h3 class="section-title" id="announcementFormTitle">お知らせの新規作成</h3>
+            <div class="form-card" data-accountant-hide>
+              <form id="announcementForm">
+                <div class="form-grid">
+                  <div class="form-field wide"><label for="anTitle">タイトル *</label>
+                    <input type="text" id="anTitle" required maxlength="120" placeholder="例：年末年始の配送について"></div>
+                  <div class="form-field"><label for="anPriority">優先度（大きいほど優先）</label>
+                    <input type="number" id="anPriority" min="0" max="999" step="1" value="0"></div>
+                  <div class="form-field full"><label for="anBody">本文 *</label>
+                    <textarea id="anBody" rows="3" required maxlength="1000" placeholder="公告バーに表示する本文をご入力ください"></textarea></div>
+                  <div class="form-field wide"><label for="anLinkUrl">リンクURL（任意）</label>
+                    <input type="text" id="anLinkUrl" placeholder="help.html または https://..."></div>
+                  <div class="form-field"><label for="anLinkText">リンク文言</label>
+                    <input type="text" id="anLinkText" maxlength="40" placeholder="詳しく見る"></div>
+                  <div class="form-field"><label for="anStartsAt">表示開始日</label>
+                    <input type="date" id="anStartsAt"></div>
+                  <div class="form-field"><label for="anEndsAt">表示終了日</label>
+                    <input type="date" id="anEndsAt"></div>
+                  <div class="form-check"><input type="checkbox" id="anPublished">
+                    <label for="anPublished" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">公開する</label></div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="primary" id="anSubmit">お知らせを作成する</button>
+                  <button type="button" class="toolbar-btn" id="anReset">入力をクリア</button>
+                  <span style="font-size:11px;color:#999;">保存先：Firestore「announcements」コレクション。</span>
+                </div>
+              </form>
+            </div>
+            <div class="filter-bar">
+              <button type="button" id="announcementRefreshBtn" class="toolbar-btn">お知らせ一覧を更新</button>
+            </div>
+            <div id="announcementsArea"><div class="loading">読み込み中...</div></div>
+          </div>
         </section>
 
         <!-- 入金・対照 -->
@@ -578,6 +643,18 @@
             </div>
             <div id="adminMembersArea"><div class="loading">読み込み中...</div></div>
           </div>
+          <div class="admin-section" id="backupSection">
+            <h3 class="section-title">データのバックアップ</h3>
+            <p class="note-text">注文・顧客・商品データを全量取得してダウンロードいたします。顧客の個人情報を含むため、管理者（admin）のみ実行できます。ダウンロードしたファイルは安全な場所に保管してください。</p>
+            <div class="filter-bar">
+              <button type="button" id="backupJsonBtn" class="toolbar-btn" data-admin-only>JSON全量バックアップ</button>
+              <button type="button" id="backupCsvAllBtn" class="toolbar-btn" data-admin-only>CSV全量（3ファイル）</button>
+              <button type="button" id="backupOrdersCsvBtn" class="toolbar-btn" data-admin-only>注文CSV</button>
+              <button type="button" id="backupCustomersCsvBtn" class="toolbar-btn" data-admin-only>顧客CSV</button>
+              <button type="button" id="backupProductsCsvBtn" class="toolbar-btn" data-admin-only>商品CSV</button>
+              <span id="backupStatus" style="font-size:12px;color:#666;" role="status"></span>
+            </div>
+          </div>
           <div class="admin-section">
             <h3 class="section-title">操作ログ</h3>
             <p class="note-text" id="adminLogNote">誰が・いつ・何を変更したかを記録します。</p>
@@ -598,6 +675,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/products.js"></script>
+  <script src="js/admin-charts.js?v=20261221c"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -620,7 +698,8 @@
     var ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
     var allOrders = [];
     var allCustomers = [];
-    var salesMode = 'daily';
+    var salesPeriod = '7d'; // 7d | 30d | 12m
+    var orderSort = { key: 'date', dir: -1 };
     var kpiState = { lowStock: null, b2bPending: null };
     var productOverlays = {};      // productId -> {published, price, ...}
     var productOverlaySource = ''; // 'products' | 'settings' | ''
@@ -777,15 +856,25 @@
       document.getElementById('todoArea').innerHTML = rows.map(function(r, i) {
         var countText = r.count == null ? '確認中' : r.count + '件';
         var urgent = r.count > 0;
-        return '<div class="todo-row"><span>' +
+        return '<div class="todo-row" data-todo-row="' + i + '" tabindex="0" role="button" aria-label="' + esc(r.label) + 'を確認する"><span>' +
           (urgent ? '<strong style="color:#c0392b;">●</strong> ' : '<span style="color:#2e7d32;">●</span> ') +
           esc(r.label) + '：<strong>' + countText + '</strong></span>' +
           '<button type="button" data-todo="' + i + '">' + esc(r.action) + '</button></div>';
       }).join('');
+      function goTodo(i) {
+        var r = rows[Number(i)];
+        if (r) switchAdminView(r.view, r.filter);
+      }
       document.querySelectorAll('[data-todo]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-          var r = rows[Number(btn.dataset.todo)];
-          switchAdminView(r.view, r.filter);
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          goTodo(btn.dataset.todo);
+        });
+      });
+      document.querySelectorAll('[data-todo-row]').forEach(function(row) {
+        row.addEventListener('click', function() { goTodo(row.dataset.todoRow); });
+        row.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTodo(row.dataset.todoRow); }
         });
       });
       setNavBadge('navOrdersBadge', (pending || 0) + (shipPending || 0));
@@ -828,7 +917,7 @@
       document.getElementById('settingsAdminEmail').textContent = user.email || '—';
       document.getElementById('settingsEmailVerified').textContent = user.emailVerified ? '確認済み' : '未確認';
       var initialView = (location.hash || '').replace('#', '');
-      if (['dashboard','orders','products','customers','b2b','reports','coupons','analytics','reconciliation','settings'].indexOf(initialView) !== -1) {
+      if (['dashboard','orders','products','customers','b2b','reports','coupons','analytics','reviews','announcements','reconciliation','settings'].indexOf(initialView) !== -1) {
         switchAdminView(initialView);
       }
       document.body.setAttribute('data-admin-role', currentAdminRole);
@@ -895,7 +984,44 @@
       document.getElementById('kpiTodaySales').textContent = '¥' + todaySales.toLocaleString('ja-JP');
       document.getElementById('kpiTodayOrders').textContent = '注文 ' + todayOrders + '件';
       document.getElementById('kpiShipPending').textContent = shipPending;
+      renderDashboardTrend();
       renderTodo(pending, shipPending);
+    }
+
+    function renderDashboardTrend() {
+      var C = window.HINOKA_CHARTS;
+      if (!C) return;
+      var days = [];
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      for (var i = 13; i >= 0; i--) {
+        var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        days.push({
+          key: d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()),
+          label: d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()),
+          sales: 0, count: 0
+        });
+      }
+      var map = {};
+      days.forEach(function(x) { map[x.key] = x; });
+      allOrders.forEach(function(o) {
+        if (!o._dateObj || o.status === 'キャンセル') return;
+        var key = o._dateObj.getFullYear() + '/' + pad(o._dateObj.getMonth() + 1) + '/' + pad(o._dateObj.getDate());
+        if (map[key]) { map[key].sales += Number(o.total) || 0; map[key].count++; }
+      });
+      var totalSales = days.reduce(function(sum, x) { return sum + x.sales; }, 0);
+      var totalOrders = days.reduce(function(sum, x) { return sum + x.count; }, 0);
+      document.getElementById('trendSalesSub').textContent =
+        '14日合計 ¥' + totalSales.toLocaleString('ja-JP') + '（税込・キャンセル除く）';
+      document.getElementById('trendOrdersSub').textContent =
+        '14日合計 ' + totalOrders.toLocaleString('ja-JP') + '件（キャンセル除く）';
+      document.getElementById('trendSalesSpark').innerHTML = C.sparkline(
+        days.map(function(x) { return { label: x.label, value: x.sales, count: x.count }; }),
+        { title: '直近14日の売上推移', valueLabel: '売上' });
+      document.getElementById('trendOrdersSpark').innerHTML = C.sparkline(
+        days.map(function(x) { return { label: x.label, value: x.count, count: x.count }; }),
+        { title: '直近14日の注文件数推移', valueLabel: '注文件数',
+          valueFormat: function(v) { return Number(v).toLocaleString('ja-JP') + '件'; } });
     }
 
     function normalizeSearch(v) {
@@ -904,7 +1030,7 @@
     function filteredOrders() {
       var filterStatus = document.getElementById('filterStatus').value;
       var filterSearch = normalizeSearch(document.getElementById('filterSearch').value);
-      return allOrders.filter(function(o) {
+      var list = allOrders.filter(function(o) {
         if (filterStatus && o.status !== filterStatus) return false;
         if (filterSearch) {
           var haystack = normalizeSearch(
@@ -913,6 +1039,20 @@
           if (haystack.indexOf(filterSearch) === -1) return false;
         }
         return true;
+      });
+      return list.slice().sort(function(a, b) {
+        var av = orderSort.key === 'total'
+          ? (Number(a.total) || 0)
+          : (a._dateObj ? a._dateObj.getTime() : 0);
+        var bv = orderSort.key === 'total'
+          ? (Number(b.total) || 0)
+          : (b._dateObj ? b._dateObj.getTime() : 0);
+        if (av === bv) {
+          var at = a._dateObj ? a._dateObj.getTime() : 0;
+          var bt = b._dateObj ? b._dateObj.getTime() : 0;
+          return bt - at;
+        }
+        return (av - bv) * orderSort.dir;
       });
     }
     // ── 注文ステータスの流れ ────────────────────────────────
@@ -980,8 +1120,28 @@
         return;
       }
 
-      var html = '<div class="table-wrap"><table class="orders-table"><thead><tr><th>日付</th><th>注文番号</th><th>顧客名</th><th>金額</th><th>支払方法</th><th>支払い状況</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table></div>';
+      function sortTh(key, label) {
+        var active = orderSort.key === key;
+        var indicator = active ? (orderSort.dir === 1 ? '▲' : '▼') : '↕';
+        var ariaSort = active ? (orderSort.dir === 1 ? 'ascending' : 'descending') : 'none';
+        return '<th class="sort-th" aria-sort="' + ariaSort + '">' +
+          '<button type="button" class="sort-btn" data-order-sort="' + key + '" aria-label="' +
+          label + 'で並び替える">' + label +
+          '<span class="sort-indicator" aria-hidden="true">' + indicator + '</span></button></th>';
+      }
+      var html = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+        sortTh('date', '注文日') + '<th>注文番号</th><th>顧客名</th>' + sortTh('total', '金額') +
+        '<th>支払方法</th><th>支払い状況</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table></div>';
       document.getElementById('ordersArea').innerHTML = html;
+      document.querySelectorAll('[data-order-sort]').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var key = btn.dataset.orderSort;
+          if (orderSort.key === key) orderSort.dir *= -1;
+          else orderSort = { key: key, dir: key === 'date' ? -1 : -1 };
+          renderOrders();
+        });
+      });
       var tbody = document.getElementById('ordersTbody');
 
       filtered.forEach(function(o) {
@@ -1304,67 +1464,202 @@
       downloadCsv('hinoka-orders-' + csvDateStamp() + '.csv', rows);
     });
 
-    // ── 売上統計（日別／月別、キャンセル除く）────────────────
-    function salesBuckets() {
-      var map = {};
+    // ── 売上統計（7日／30日／12か月、キャンセル除く）────────
+    function salesPad(n) { return n < 10 ? '0' + n : '' + n; }
+    function salesDayKey(d) {
+      return d.getFullYear() + '/' + salesPad(d.getMonth() + 1) + '/' + salesPad(d.getDate());
+    }
+    function salesMonthKey(d) {
+      return d.getFullYear() + '/' + salesPad(d.getMonth() + 1);
+    }
+    function shiftMonthsClamped(date, months) {
+      var day = date.getDate();
+      var target = new Date(date.getFullYear(), date.getMonth() + months, 1,
+        date.getHours(), date.getMinutes(), date.getSeconds());
+      var lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+      target.setDate(Math.min(day, lastDay));
+      return target;
+    }
+    function salesRangeTotals(start, endExclusive) {
+      var count = 0, sales = 0;
       allOrders.forEach(function(o) {
         if (!o._dateObj || o.status === 'キャンセル') return;
-        var d = o._dateObj;
-        var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
-        var key = salesMode === 'daily'
-          ? d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate())
-          : d.getFullYear() + '/' + pad(d.getMonth() + 1);
-        if (!map[key]) map[key] = { key: key, count: 0, sales: 0 };
-        map[key].count++;
-        map[key].sales += Number(o.total) || 0;
+        var t = o._dateObj.getTime();
+        if (t >= start.getTime() && t < endExclusive.getTime()) {
+          count++;
+          sales += Number(o.total) || 0;
+        }
       });
-      var limit = salesMode === 'daily' ? 14 : 12;
-      return Object.keys(map).sort().reverse().slice(0, limit)
-        .map(function(k) { return map[k]; });
+      return { count: count, sales: sales };
+    }
+    function salesBuckets() {
+      var now = new Date();
+      var buckets = [];
+      var map = {};
+      if (salesPeriod === '12m') {
+        for (var i = 11; i >= 0; i--) {
+          var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          var key = salesMonthKey(d);
+          var b = {
+            key: key, label: d.getFullYear() + '年' + (d.getMonth() + 1) + '月',
+            shortLabel: salesPad(d.getMonth() + 1) + '月',
+            start: d, count: 0, sales: 0
+          };
+          buckets.push(b); map[key] = b;
+        }
+        allOrders.forEach(function(o) {
+          if (!o._dateObj || o.status === 'キャンセル') return;
+          var bucket = map[salesMonthKey(o._dateObj)];
+          if (bucket) { bucket.count++; bucket.sales += Number(o.total) || 0; }
+        });
+      } else {
+        var days = salesPeriod === '30d' ? 30 : 7;
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        for (var j = days - 1; j >= 0; j--) {
+          var day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - j);
+          var dkey = salesDayKey(day);
+          var db = {
+            key: dkey,
+            label: day.getFullYear() + '年' + (day.getMonth() + 1) + '月' + day.getDate() + '日',
+            shortLabel: (day.getMonth() + 1) + '/' + day.getDate(),
+            start: day, count: 0, sales: 0
+          };
+          buckets.push(db); map[dkey] = db;
+        }
+        allOrders.forEach(function(o) {
+          if (!o._dateObj || o.status === 'キャンセル') return;
+          var bucket = map[salesDayKey(o._dateObj)];
+          if (bucket) { bucket.count++; bucket.sales += Number(o.total) || 0; }
+        });
+      }
+      var cumulative = 0;
+      buckets.forEach(function(b, idx) {
+        cumulative += b.sales;
+        b.cumulative = cumulative;
+        b.avg = b.count ? Math.round(b.sales / b.count) : 0;
+        var prev = idx > 0 ? buckets[idx - 1] : null;
+        b.changeRate = prev && prev.sales > 0
+          ? (b.sales - prev.sales) / prev.sales * 100
+          : null;
+      });
+      return buckets;
+    }
+    function salesComparison(buckets) {
+      if (!buckets.length) return null;
+      var start = buckets[0].start;
+      var end;
+      if (salesPeriod === '12m') {
+        end = new Date(start.getFullYear(), start.getMonth() + 12, 1);
+      } else {
+        var days = salesPeriod === '30d' ? 30 : 7;
+        end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days);
+      }
+      var current = salesRangeTotals(start, end);
+      var prevStart, prevEnd, yoyStart, yoyEnd, yoyLabel;
+      if (salesPeriod === '12m') {
+        prevStart = shiftMonthsClamped(start, -12);
+        prevEnd = start;
+        yoyStart = prevStart; yoyEnd = prevEnd;
+        yoyLabel = '前年同期比';
+      } else {
+        var spanMs = end.getTime() - start.getTime();
+        prevStart = new Date(start.getTime() - spanMs);
+        prevEnd = start;
+        yoyStart = shiftMonthsClamped(start, -12);
+        yoyEnd = shiftMonthsClamped(end, -12);
+        yoyLabel = '前年同期間比';
+      }
+      function rate(cur, prev) {
+        return prev > 0 ? (cur - prev) / prev * 100 : null;
+      }
+      var prev = salesRangeTotals(prevStart, prevEnd);
+      var yoy = salesRangeTotals(yoyStart, yoyEnd);
+      // 月別表示では最新月の前月比も併記する
+      var latestMonthRate = null;
+      if (salesPeriod === '12m' && buckets.length >= 2) {
+        latestMonthRate = buckets[buckets.length - 1].changeRate;
+      }
+      return {
+        current: current, prev: prev, yoy: yoy,
+        prevRate: rate(current.sales, prev.sales),
+        yoyRate: rate(current.sales, yoy.sales),
+        yoyLabel: yoyLabel,
+        latestMonthRate: latestMonthRate
+      };
+    }
+    function deltaHtml(rate) {
+      if (rate == null || !isFinite(rate)) {
+        return '<span class="delta flat">—（比較対象なし）</span>';
+      }
+      var cls = rate > 0.05 ? 'up' : rate < -0.05 ? 'down' : 'flat';
+      var arrow = rate > 0.05 ? '▲' : rate < -0.05 ? '▼' : '―';
+      return '<span class="delta ' + cls + '">' + arrow + ' ' +
+        (rate > 0 ? '+' : '') + rate.toFixed(1) + '%</span>';
     }
     function renderSales() {
+      var C = window.HINOKA_CHARTS;
       var area = document.getElementById('salesArea');
-      document.getElementById('salesDailyBtn').classList.toggle('active', salesMode === 'daily');
-      document.getElementById('salesMonthlyBtn').classList.toggle('active', salesMode === 'monthly');
+      document.querySelectorAll('[data-sales-period]').forEach(function(btn) {
+        var active = btn.dataset.salesPeriod === salesPeriod;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
       var buckets = salesBuckets();
-      if (!buckets.length) {
-        document.getElementById('salesChartArea').innerHTML = '';
-        area.innerHTML = '<div class="empty" style="padding:32px;">集計対象の売上はまだありません。</div>';
-        return;
-      }
-      var maxSales = Math.max.apply(null, buckets.map(function(b) { return b.sales; }).concat([1]));
+      var cmp = salesComparison(buckets);
+      var totalSales = buckets.reduce(function(sum, b) { return sum + b.sales; }, 0);
+      var totalCount = buckets.reduce(function(sum, b) { return sum + b.count; }, 0);
+      var periodLabel = salesPeriod === '12m' ? '直近12か月'
+        : salesPeriod === '30d' ? '直近30日' : '直近7日';
+      document.getElementById('salesSummary').innerHTML =
+        '<div class="stat-card"><div class="stat-label">' + periodLabel + 'の売上（税込）</div>' +
+          '<div class="stat-val">¥' + totalSales.toLocaleString('ja-JP') + '</div>' +
+          '<div class="kpi-sub">注文 ' + totalCount.toLocaleString('ja-JP') + '件</div></div>' +
+        '<div class="stat-card"><div class="stat-label">平均客単価</div>' +
+          '<div class="stat-val">¥' + (totalCount ? Math.round(totalSales / totalCount) : 0).toLocaleString('ja-JP') + '</div>' +
+          '<div class="kpi-sub">売上合計 ÷ 注文件数</div></div>' +
+        '<div class="stat-card"><div class="stat-label">前期間比</div>' +
+          '<div class="stat-val">' + deltaHtml(cmp && cmp.prevRate) + '</div>' +
+          '<div class="kpi-sub">前期間 ¥' + (cmp ? cmp.prev.sales : 0).toLocaleString('ja-JP') + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">' + (cmp ? cmp.yoyLabel : '前年同期比') + '</div>' +
+          '<div class="stat-val">' + deltaHtml(cmp && cmp.yoyRate) + '</div>' +
+          '<div class="kpi-sub">比較期間 ¥' + (cmp ? cmp.yoy.sales : 0).toLocaleString('ja-JP') +
+          (salesPeriod === '12m' && cmp && cmp.latestMonthRate != null
+            ? '<br>最新月の前月比 ' + deltaHtml(cmp.latestMonthRate) : '') + '</div></div>';
       document.getElementById('salesChartArea').innerHTML =
-        '<div class="bar-chart"><h3 class="section-title">' +
-        (salesMode === 'daily' ? '日別売上' : '月別売上') + '</h3>' +
-        buckets.slice().reverse().map(function(b) {
-          var pct = Math.max(1, Math.round(b.sales / maxSales * 100));
-          return '<div class="bar-row"><span>' + esc(b.key) + '</span>' +
-            '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + pct + '%;"></span></span>' +
-            '<span style="text-align:right;">¥' + b.sales.toLocaleString('ja-JP') + '</span></div>';
-        }).join('') + '</div>';
-      var rows = buckets.map(function(b) {
-        return '<tr><td>' + esc(b.key) + '</td><td>' + b.count + '件</td>' +
+        '<div class="chart-card"><div class="chart-card-head">' +
+        '<h3 class="section-title">' + (salesPeriod === '12m' ? '月別売上推移' : '日別売上推移') + '</h3>' +
+        '<span class="chart-card-note">棒・破線は左軸、累計の実線は右軸です。各点にカーソルを合わせると詳細が表示されます。</span></div>' +
+        (C ? C.salesCombo(buckets, { title: periodLabel + 'の売上推移' })
+           : '<div class="empty">グラフを読み込めませんでした。</div>') + '</div>';
+      var changeLabel = salesPeriod === '12m' ? '前月比' : '前日比';
+      var rows = buckets.slice().reverse().map(function(b) {
+        return '<tr><td>' + esc(b.key) + '</td><td>' + b.count.toLocaleString('ja-JP') + '件</td>' +
           '<td>¥' + b.sales.toLocaleString('ja-JP') + '</td>' +
-          '<td>¥' + Math.round(b.sales / b.count).toLocaleString('ja-JP') + '</td></tr>';
+          '<td>' + (b.count ? '¥' + b.avg.toLocaleString('ja-JP') : '—') + '</td>' +
+          '<td>¥' + b.cumulative.toLocaleString('ja-JP') + '</td>' +
+          '<td>' + deltaHtml(b.changeRate) + '</td></tr>';
       }).join('');
       area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>' + (salesMode === 'daily' ? '日付' : '年月') + '</th><th>注文件数</th><th>売上（税込）</th><th>平均注文額</th>' +
+        '<th>' + (salesPeriod === '12m' ? '年月' : '日付') + '</th><th>注文件数</th><th>売上（税込）</th>' +
+        '<th>平均客単価</th><th>累計売上</th><th>' + changeLabel + '</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>';
     }
-    document.getElementById('salesDailyBtn').addEventListener('click', function() {
-      salesMode = 'daily'; renderSales();
-    });
-    document.getElementById('salesMonthlyBtn').addEventListener('click', function() {
-      salesMode = 'monthly'; renderSales();
+    document.querySelectorAll('[data-sales-period]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        salesPeriod = btn.dataset.salesPeriod;
+        renderSales();
+      });
     });
     document.getElementById('salesCsvBtn').addEventListener('click', function() {
       var buckets = salesBuckets();
-      if (!buckets.length) { alert('出力対象の売上データがありません。'); return; }
-      var rows = [[salesMode === 'daily' ? '日付' : '年月', '注文件数', '売上税込（円）', '平均注文額（円）']];
+      var rows = [[salesPeriod === '12m' ? '年月' : '日付', '注文件数', '売上税込（円）',
+        '平均客単価（円）', '累計売上（円）',
+        (salesPeriod === '12m' ? '前月比（%）' : '前日比（%）')]];
       buckets.forEach(function(b) {
-        rows.push([b.key, b.count, b.sales, Math.round(b.sales / b.count)]);
+        rows.push([b.key, b.count, b.sales, b.avg, b.cumulative,
+          b.changeRate == null ? '' : Math.round(b.changeRate * 10) / 10]);
       });
-      downloadCsv('hinoka-sales-' + salesMode + '-' + csvDateStamp() + '.csv', rows);
+      downloadCsv('hinoka-sales-' + salesPeriod + '-' + csvDateStamp() + '.csv', rows);
     });
 
     // ── 納品書・請求書・領収書の印刷（正式様式）──────────────
@@ -2080,6 +2375,6 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js"></script>
+  <script src="js/admin-extras.js?v=20261221c"></script>
 </body>
 </html>

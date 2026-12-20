@@ -88,11 +88,17 @@
   <link rel="stylesheet" href="css/design-system.css">
 </head>
 <body>
+  <div data-announcement-bar hidden></div>
   <a class="entry-wrapper" id="entryWrapper" href="store.html" aria-label="HINOKA 公式ストアへ進む">
     <h1 class="brand-name">HINOKA</h1>
     <p class="entry-hint">公式ストアへ進む</p>
   </a>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/public-content.js?v=20261221c"></script>
   <script>
     document.getElementById('entryWrapper').addEventListener('click', function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

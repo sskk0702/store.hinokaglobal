@@ -610,7 +610,7 @@
       (o.items || []).forEach(function (item, i) {
         var rid = 'rev-' + (o.ref || o.id) + '-' + i;
         if (reviewIds.indexOf(rid) !== -1) return;
-        stored.push({ id: rid, orderId: o.ref || o.id, status: 'pending', product: item.name || item.id, rating: 0, body: '', hasPhoto: false });
+        stored.push({ id: rid, orderId: o.ref || o.id, productId: item.id || item.productId || '', status: 'pending', product: item.name || item.id, rating: 0, body: '', hasPhoto: false });
         reviewIds.push(rid);
       });
     });
@@ -1799,7 +1799,9 @@
     });
     document.getElementById('closeReviewModal').addEventListener('click', function () { div.remove(); });
     div.addEventListener('click', function (e) { if (e.target === div) div.remove(); });
-    document.getElementById('submitReviewBtn').addEventListener('click', function () {
+    document.getElementById('submitReviewBtn').addEventListener('click', async function () {
+      var submitBtn = this;
+      if (submitBtn.disabled) return;
       var body = document.getElementById('reviewBody').value.trim();
       if (!selectedRating) return showToast('評価を選択してください');
       if (!body) return showToast('レビュー内容を入力してください');
@@ -1810,9 +1812,36 @@
       }
 
       var isFirstSubmission = r.status === 'pending';
+      // Firestore reviews へ審査中として投稿する。成功した場合のみ
+      // ローカル表示と特典付与へ進む（公開は管理者審査後）。
+      submitBtn.disabled = true;
+      try {
+        var productId = r.productId || '';
+        if (!productId) {
+          var matched = (window.HINOKA_PRODUCTS || []).find(function (p) {
+            return p.name === r.product || p.id === r.product;
+          });
+          productId = matched ? matched.id : '';
+        }
+        if (!window.HINOKA_PUBLIC || !productId) {
+          throw new Error('product not found');
+        }
+        await window.HINOKA_PUBLIC.submitReview({
+          productId: productId,
+          productName: r.product || '',
+          rating: selectedRating,
+          text: body,
+          displayName: (auth.currentUser && auth.currentUser.displayName) || 'お客様',
+          orderId: r.orderId || ''
+        });
+      } catch (e) {
+        submitBtn.disabled = false;
+        showToast('レビューを投稿できませんでした。時間をおいて再度お試しください。');
+        return;
+      }
       var list = getLS('hinoka_reviews', []);
       var idx  = list.findIndex(function (x) { return x.id === reviewId; });
-      var updated = { id: reviewId, orderId: r.orderId, product: r.product, rating: selectedRating, body: body, status: 'done', hasPhoto: false, time: new Date().toLocaleString('ja-JP') };
+      var updated = { id: reviewId, orderId: r.orderId, productId: r.productId || '', product: r.product, moderationStatus: 'pending', rating: selectedRating, body: body, status: 'done', hasPhoto: false, time: new Date().toLocaleString('ja-JP') };
       if (idx >= 0) list[idx] = updated; else list.push(updated);
       setLS('hinoka_reviews', list);
       window.dispatchEvent(new Event('reviewUpdated'));
@@ -1842,16 +1871,16 @@
         div.remove();
         state.reviewFilter = 'done';
         renderReviews(); buildNavigation();
-        showToast('レビューを投稿しました！50pt＋¥100OFFクーポンをプレゼント🎁');
+        showToast('レビューを受け付けました。審査後に公開いたします。50pt＋¥100OFFクーポンをプレゼント🎁');
         setTimeout(function(){ state.assetFilter = 'coupons'; switchView('assets'); }, 1800);
       } else {
         div.remove();
         state.reviewFilter = 'done';
         renderReviews(); buildNavigation();
         if (isFirstSubmission && selectedRating < 3) {
-          showToast('レビューを投稿しました。ご意見ありがとうございます。');
+          showToast('レビューを受け付けました。審査後に公開いたします。ご意見ありがとうございます。');
         } else {
-          showToast('レビューを投稿しました。');
+          showToast('レビューを受け付けました。審査後に公開いたします。');
         }
       }
     });

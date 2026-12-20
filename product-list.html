@@ -371,6 +371,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script src="js/firestore-products.js"></script>
+  <script src="js/public-content.js?v=20261221c"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -589,6 +590,22 @@
     });
 
     renderProducts();
+
+    // 検索キーワードを匿名記録する（キーワードと結果件数のみ。
+    // Firestore商品マージ後の件数で記録するため ready を待つ）。
+    if (query && window.HINOKA_PUBLIC) {
+      var logSearchResult = function () {
+        var resultCount = ALL_PRODUCTS.filter(function (p) {
+          return String(p.name || '').includes(query) || String(p.id || '').includes(query);
+        }).length;
+        window.HINOKA_PUBLIC.logSearch(query, resultCount);
+      };
+      if (window.HINOKA_FS && window.HINOKA_FS.ready) {
+        window.HINOKA_FS.ready.then(logSearchResult).catch(logSearchResult);
+      } else {
+        logSearchResult();
+      }
+    }
 
     // Firestore商品マージ完了後に再描画する（価格・在庫・新規商品・
     // 非表示（active=false）を反映）。読み込み失敗時は静的商品のまま。
