@@ -20,7 +20,7 @@
   <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
   <meta name="theme-color" content="#1a1710">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family:'Noto Sans JP',sans-serif; background:#f5f5f5; color:#333; }
@@ -264,12 +264,30 @@
     </div>
   </div>
 
+  <div class="admin-login-wrap" id="loginWrap">
   <div class="admin-login" id="loginSection">
+    <div class="login-brand">
+      <div class="login-logo" aria-label="HINOKA">HINOKA</div>
+      <div class="login-company">株式会社HINOKA</div>
+      <div class="login-subtitle">オンラインストア管理画面</div>
+    </div>
     <h2>管理者ログイン</h2>
-    <input type="email" id="adminEmailInput" placeholder="管理者メールアドレス" autocomplete="email" inputmode="email">
-    <input type="password" id="adminPassInput" placeholder="パスワード" autocomplete="current-password">
+    <p class="login-lead">管理者アカウントのメールアドレスとパスワードをご入力ください。</p>
+    <label class="login-label" for="adminEmailInput">メールアドレス</label>
+    <input type="email" id="adminEmailInput" placeholder="例：info@hinokaglobal.com" autocomplete="email" inputmode="email">
+    <label class="login-label" for="adminPassInput">パスワード</label>
+    <div class="login-pass-wrap">
+      <input type="password" id="adminPassInput" placeholder="パスワードをご入力ください" autocomplete="current-password">
+      <button type="button" class="login-pass-toggle" id="passToggleBtn" aria-label="パスワードを表示" aria-pressed="false">表示</button>
+    </div>
     <button id="adminLoginBtn">ログイン</button>
     <div class="error" id="loginError" role="alert" aria-live="polite"></div>
+    <p class="login-note">管理者専用画面です。お客様用アカウントではログインできません。</p>
+  </div>
+  <div class="login-footer">
+    <a href="store.html">ストアへ戻る</a>
+    <span>© 株式会社HINOKA</span>
+  </div>
   </div>
 
   <div class="admin-body" id="adminBody">
@@ -678,6 +696,16 @@
       });
     });
 
+    document.getElementById('passToggleBtn').addEventListener('click', function() {
+      var input = document.getElementById('adminPassInput');
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      this.textContent = show ? '非表示' : '表示';
+      this.setAttribute('aria-pressed', show ? 'true' : 'false');
+      this.setAttribute('aria-label', show ? 'パスワードを非表示' : 'パスワードを表示');
+      input.focus();
+    });
+
     document.getElementById('adminLogout').addEventListener('click', function() {
       if (this.disabled) return;
       this.disabled = true;
@@ -754,6 +782,7 @@
       adminShownForUid = user.uid;
       currentUser = user;
       document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('loginWrap').style.display = 'none';
       document.getElementById('adminHeader').style.display = 'flex';
       document.getElementById('adminBody').style.display = 'block';
       document.getElementById('adminEmail').textContent = user.email;
