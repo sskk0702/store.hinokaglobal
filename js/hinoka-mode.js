@@ -173,31 +173,46 @@
 
     injectModeBanner: function () {
       var existing = document.getElementById('hinokaModeBanner');
-      var b2b = this.isB2B();
-      if (!b2b) {
+      // checkout / cart はページ内に専用モード表示があるため重ねない。
+      // b2b-dashboard / account もページ上部に専用切替バーを置く。
+      var page = (window.location.pathname || '').split('/').pop();
+      if (['checkout.html', 'cart.html', 'b2b-dashboard.html', 'account.html'].indexOf(page) !== -1) {
         if (existing) existing.remove();
         return;
       }
-      if (existing) return;
+      // 法人承認済みの場合のみ、個人／法人どちらのモードでも
+      // 画面最上部に現在モードと切替ボタンを常時表示する
+      // （抽屉メニュー内だけでは切替入口に気づけないため）。
+      if (!eligible()) {
+        if (existing) {
+          existing.remove();
+          document.body.style.paddingTop = '';
+          var nav0 = document.getElementById('main-nav');
+          if (nav0) nav0.style.top = '';
+        }
+        return;
+      }
       if (!document.body) return;
-      var banner = document.createElement('div');
+      var b2b = this.isB2B();
+      var banner = existing || document.createElement('div');
       banner.id = 'hinokaModeBanner';
-      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10001;background:linear-gradient(90deg,#111827,#1e293b,#0f2040);color:rgba(255,255,255,.92);text-align:center;font-size:11px;letter-spacing:0.14em;padding:6px 12px;font-family:"Noto Sans JP",sans-serif;font-weight:500;display:flex;align-items:center;justify-content:center;gap:14px;';
+      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10001;background:linear-gradient(90deg,#111827,#1e293b,#0f2040);color:rgba(255,255,255,.92);text-align:center;font-size:12px;letter-spacing:0.1em;padding:7px 12px;font-family:"Noto Sans JP",sans-serif;font-weight:500;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;';
+      banner.innerHTML = '';
       var label = document.createElement('span');
-      label.textContent = '法人会員モードでご利用中です';
+      label.textContent = b2b ? '法人モードでご利用中です' : '個人モードでご利用中です';
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = '個人モードへ切り替える';
-      btn.style.cssText = 'background:transparent;border:1px solid rgba(255,255,255,.55);color:#fff;font-size:11px;letter-spacing:0.08em;padding:2px 10px;cursor:pointer;font-family:inherit;';
+      btn.textContent = b2b ? '個人モードに切り替える' : '法人モードに切り替える';
+      btn.style.cssText = 'background:#c9a96e;border:none;color:#1a1710;font-size:12px;font-weight:600;letter-spacing:0.08em;padding:4px 14px;cursor:pointer;font-family:inherit;border-radius:2px;';
       btn.addEventListener('click', function () {
-        window.HinokaMode.switchAndReload('personal');
+        window.HinokaMode.switchAndReload(b2b ? 'personal' : 'b2b');
       });
       banner.appendChild(label);
       banner.appendChild(btn);
-      document.body.prepend(banner);
-      document.body.style.paddingTop = 'calc(var(--nav-height, 64px) + 30px)';
+      if (!existing) document.body.prepend(banner);
+      document.body.style.paddingTop = 'calc(var(--nav-height, 64px) + 34px)';
       var nav = document.getElementById('main-nav');
-      if (nav) nav.style.top = '30px';
+      if (nav) nav.style.top = '34px';
     }
   };
 
@@ -211,6 +226,7 @@
     setTimeout(function () { window.HinokaMode.verifyEligibility(); }, 800);
   }
   window.addEventListener('hinokaModeChanged', function () { window.HinokaMode.injectModeBanner(); });
+  window.addEventListener('hinokaEligibilityChanged', function () { window.HinokaMode.injectModeBanner(); });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

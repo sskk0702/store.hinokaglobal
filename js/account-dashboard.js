@@ -933,20 +933,22 @@
   // 切り替えられる。未承認の場合は法人会員のお申し込みを表示する。
   function modeCardHtml() {
     var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-    var wrap = 'background:#fff;border:1px solid rgba(201,169,110,.35);border-radius:12px;padding:18px 20px;margin:16px 0;box-shadow:0 4px 20px rgba(139,111,71,.08);';
-    var btn = 'background:#111827;color:#fff;border:none;padding:10px 18px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;';
-    var ghost = 'background:transparent;color:#5a4a3a;border:1px solid rgba(90,74,58,.4);padding:10px 18px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;text-decoration:none;display:inline-block;';
+    var wrap = state.b2bEligible
+      ? 'background:linear-gradient(90deg,#111827,#1e293b,#0f2040);color:#fff;border-radius:12px;padding:16px 20px;margin:0 0 20px;'
+      : 'background:#fff;border:1px solid rgba(201,169,110,.35);border-radius:12px;padding:18px 20px;margin:0 0 20px;box-shadow:0 4px 20px rgba(139,111,71,.08);';
+    var btn = 'background:#c9a96e;color:#1a1710;border:none;padding:10px 20px;font-size:13px;font-weight:600;letter-spacing:.08em;cursor:pointer;font-family:inherit;border-radius:2px;';
+    var ghost = 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);padding:10px 18px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;text-decoration:none;display:inline-block;';
     var html = '<div style="' + wrap + '">' +
-      '<div style="font-size:13px;font-weight:600;letter-spacing:.06em;margin-bottom:6px;">ご利用モード</div>';
+      '<div style="font-size:13px;font-weight:600;letter-spacing:.06em;margin-bottom:6px;">ご利用モード（個人／法人切替）</div>';
     if (state.b2bEligible) {
-      html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0 0 12px;">現在は' +
-        (b2bMode ? '<strong>法人会員モード</strong>でご利用中です。法人会員割引および請求書払いをご利用いただけます。'
+      html += '<p style="font-size:13px;line-height:1.8;margin:0 0 12px;">現在は' +
+        (b2bMode ? '<strong>法人モード</strong>でご利用中です。法人会員割引および請求書払いをご利用いただけます。'
                  : '<strong>個人モード</strong>でご利用中です。') + '</p>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
         (b2bMode
-          ? '<button type="button" id="modeToPersonalBtn" style="' + btn + '">個人モードへ切り替える</button>' +
+          ? '<button type="button" id="modeToPersonalBtn" style="' + btn + '">個人モードに切り替える</button>' +
             '<a href="b2b-dashboard.html" style="' + ghost + '">法人会員ポータルを開く</a>'
-          : '<button type="button" id="modeToB2BBtn" style="' + btn + '">法人モードへ切り替える</button>') +
+          : '<button type="button" id="modeToB2BBtn" style="' + btn + '">法人モードに切り替える</button>') +
         '</div>';
     } else if (state.b2bPending) {
       html += '<p style="font-size:12px;color:#5a4a3a;line-height:1.8;margin:0;">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員モードへの切替、法人会員割引および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。</p>';
@@ -1092,7 +1094,7 @@
 
     document.getElementById('view-overview').innerHTML =
       head(biHead('OVERVIEW', 'ホーム'), '会員情報、ご注文状況、保有資産をまとめて確認できます。') +
-      hero + modeCardHtml() + quickGrid + statsRow + sections;
+      modeCardHtml() + hero + quickGrid + statsRow + sections;
     bindModeCard();
 
     // bind hero stat clicks
