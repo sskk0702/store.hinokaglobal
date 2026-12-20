@@ -985,14 +985,16 @@
         showMsg('会社名、ご担当者名、電話番号をすべてご入力ください。', false);
         return;
       }
+      if (!/^0\d{9,10}$/.test(phone.replace(/[-\s()]/g, ''))) {
+        showMsg('電話番号の形式をご確認ください（例：06-7166-9902）。', false);
+        return;
+      }
       if (!state.user) return;
       applyBtn.disabled = true;
       var ref = db.collection('users').doc(state.user.uid);
       var fields = { companyName: company, contactName: contact, phone: phone };
-      // b2bStatus の自己更新は現行の Firestore ルールで許可されていない
-      // ため、まず審査中ステータス付きで試し、拒否された場合は会社情報
-      // のみ保存する（ルール側で ''→'pending' の遷移を許可すれば
-      // ステータスも保存されるようになる）。
+      // b2bStatus ''→'pending' の自己更新は Firestore ルールで許可済み。
+      // 遷移を Cloud Functions が検知し、管理者通知＋受付確認メールを送る。
       ref.update(Object.assign({ b2bStatus: 'pending' }, fields))
         .catch(function () { return ref.update(fields); })
         .then(function () {
@@ -2295,6 +2297,9 @@
       if (!company) return showError('reg-error', '会社名をご入力ください。');
       if (!contact) return showError('reg-error', 'ご担当者名をご入力ください。');
       if (!phone)   return showError('reg-error', '電話番号をご入力ください。');
+      if (!/^0\d{9,10}$/.test(phone.replace(/[-\s()]/g, ''))) {
+        return showError('reg-error', '電話番号の形式をご確認ください（例：06-7166-9902）。');
+      }
     } else if (!last || !first) {
       return showError('reg-error', 'お名前をご入力ください。');
     }

@@ -10,6 +10,7 @@
 |---|---|
 | `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], prefecture, city?}`，服务端按 `functions/products.json` 校验价格/MOQ/库存、按都道府县算运费（北海道/沖縄/離島 ¥1,500，其余 ¥550），创建 Stripe Checkout Session 返回 `{url}` |
 | `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、累加 `users.totalSpent`（商品小计口径） |
+| `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
 | `functions/products.json` | 在售 17 件产品主数据副本，由脚本从 `js/products.js` 生成 |
 | `inventory/{productId}` | Firestore 库存集合。文档不存在时以 products.json 的 `stock` 为种子值，首次扣减时自动建档 |
 
@@ -102,3 +103,37 @@ firebase deploy --only functions:stripeWebhook
 - **密钥轮换**：Stripe 后台滚动密钥后，重新 `secrets:set` + 部署即可。
 - 单品 Payment Link（js/stripe-links.js）与本后端并存：单品链接订单不走 webhook
   自动落单，仍需在 Stripe 后台核对入金；购物车 Checkout 订单自动落单。
+
+## 法人申請の自動通知メール（Brevo）
+
+客人提交法人申请（`b2bStatus='pending'`）→ 管理者 info@hinokaglobal.com 收到
+通知邮件 + 客人收到受付确认邮件；admin.html「法人申請」区点承認/却下 →
+客人自动收到審査結果邮件。发信走 Brevo API，发件人
+info@hinokaglobal.com（株式会社HINOKA カスタマーサービス）。
+
+### 设置 BREVO_API_KEY（只需一次，用户本人操作）
+
+1. Brevo 后台 → 右上角账号 → **SMTP & API** → **API Keys** →
+   **Generate a new API key**，名字填 `hinoka-functions`。
+   注意：这是 **API key**（`xkeysib-...` 开头），不是 SMTP key，
+   两者不通用。
+2. 复制生成的 key（只显示一次），**不要发到聊天里**，直接粘贴到
+   Secret Manager：打开
+   https://console.cloud.google.com/security/secret-manager?project=hinoka-0304
+   → **シークレットを作成** → 名前填 `BREVO_API_KEY` → 值粘贴 key → 作成。
+   （或本机终端运行 `firebase functions:secrets:set BREVO_API_KEY`
+   后在终端粘贴。）
+3. 部署新函数：
+
+```bash
+firebase deploy --only functions:onUserB2BStatusChange --project hinoka-0304
+```
+
+4. 验证：用测试账号在账号中心提交法人申请 →
+   info@ 收到「法人会員のお申し込みがありました」、申请人邮箱收到
+   「法人会員申請受付のお知らせ」→ admin.html 出现该申请 →
+   点承認 → 申请人收到「法人会員審査完了のお知らせ」，
+   且账号可切换法人模式。
+
+注意：secret 未设置时部署会失败（defineSecret 要求 secret 存在），
+先设 secret 再部署。key 轮换时在 Secret Manager 加新版本后重新部署函数。

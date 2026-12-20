@@ -55,6 +55,16 @@
     .ship-form button { padding:6px 14px; font-size:10px; background:#2b6cb0; color:#fff; border:none; cursor:pointer; font-family:inherit; }
     .empty { text-align:center; padding:60px; color:#999; font-size:13px; }
     .loading { text-align:center; padding:60px; color:#999; }
+    .section-title { font-size:14px; font-weight:500; letter-spacing:0.08em; margin:0 0 12px; }
+    .section-title .count-badge { display:inline-block; background:#c9a96e; color:#fff; font-size:10px; padding:2px 8px; border-radius:8px; margin-left:8px; vertical-align:2px; }
+    .b2b-section { margin-bottom:32px; }
+    .b2b-actions { display:flex; gap:8px; }
+    .b2b-actions button { padding:6px 16px; font-size:11px; cursor:pointer; font-family:inherit; letter-spacing:0.06em; border:1px solid #ddd; background:#fff; }
+    .b2b-actions button.approve { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+    .b2b-actions button.approve:hover { background:#333; }
+    .b2b-actions button.reject { color:#c00; border-color:#c00; }
+    .b2b-actions button.reject:hover { background:#fff5f5; }
+    .b2b-actions button:disabled { opacity:0.4; cursor:default; }
     @media(max-width:768px) {
       .stats-row { grid-template-columns:repeat(2,1fr); }
       .orders-table { font-size:11px; }
@@ -87,6 +97,14 @@
       <div class="stat-card"><div class="stat-label">全注文数</div><div class="stat-val" id="statTotal">0</div></div>
     </div>
 
+    <div class="b2b-section">
+      <h2 class="section-title">法人申請（審査中）<span class="count-badge" id="b2bCount" style="display:none;">0</span></h2>
+      <div id="b2bArea">
+        <div class="loading">読み込み中...</div>
+      </div>
+    </div>
+
+    <h2 class="section-title">注文一覧</h2>
     <div class="filter-bar">
       <select id="filterStatus">
         <option value="">全ステータス</option>
@@ -164,6 +182,7 @@
       document.getElementById('adminBody').style.display = '';
       document.getElementById('adminEmail').textContent = user.email;
       loadOrders();
+      loadB2BApplications();
     }
 
     async function loadOrders() {
@@ -345,7 +364,107 @@
 
     document.getElementById('filterStatus').addEventListener('change', renderOrders);
     document.getElementById('filterSearch').addEventListener('input', renderOrders);
-    document.getElementById('refreshBtn').addEventListener('click', loadOrders);
+    document.getElementById('refreshBtn').addEventListener('click', function() {
+      loadOrders();
+      loadB2BApplications();
+    });
+
+    // ── 法人申請の審査 ──────────────────────────────────────
+    // 承認/却下は users ドキュメントの更新のみ行う。通知メールは
+    // Cloud Functions（onUserB2BStatusChange）が b2bStatus の遷移を
+    // 検知して自動送信する。
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    async function loadB2BApplications() {
+      var area = document.getElementById('b2bArea');
+      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      try {
+        var snap = await db.collection('users').where('b2bStatus', '==', 'pending').get();
+        var apps = [];
+        snap.forEach(function(doc) {
+          var d = doc.data();
+          d._uid = doc.id;
+          var ts = d.b2bAppliedAt || d.updatedAt || d.createdAt;
+          d._appliedObj = (ts && ts.toDate) ? ts.toDate() : null;
+          apps.push(d);
+        });
+        apps.sort(function(a, b) {
+          return (a._appliedObj ? a._appliedObj.getTime() : 0) -
+                 (b._appliedObj ? b._appliedObj.getTime() : 0);
+        });
+        var badge = document.getElementById('b2bCount');
+        badge.textContent = apps.length;
+        badge.style.display = apps.length ? '' : 'none';
+        if (apps.length === 0) {
+          area.innerHTML = '<div class="empty" style="padding:32px;">審査中の法人申請はありません</div>';
+          return;
+        }
+        var html = '<table class="orders-table"><thead><tr>' +
+          '<th>申請日</th><th>会社名</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査</th>' +
+          '</tr></thead><tbody id="b2bTbody"></tbody></table>';
+        area.innerHTML = html;
+        var tbody = document.getElementById('b2bTbody');
+        apps.forEach(function(a) {
+          var dateStr = '—';
+          if (a._appliedObj) {
+            var p = function(n){ return n < 10 ? '0'+n : ''+n; };
+            dateStr = a._appliedObj.getFullYear() + '/' + p(a._appliedObj.getMonth()+1) + '/' + p(a._appliedObj.getDate());
+          }
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td>' + dateStr + '</td>' +
+            '<td style="font-weight:500;">' + esc(a.companyName || a.company || '—') + '</td>' +
+            '<td>' + esc(a.contactName || a.displayName || '—') + '</td>' +
+            '<td>' + esc(a.phone || a.phoneNumber || '—') + '</td>' +
+            '<td style="font-size:11px;">' + esc(a.email || '—') + '</td>' +
+            '<td><div class="b2b-actions">' +
+            '<button class="approve" data-b2b-action="approve" data-uid="' + a._uid + '">承認</button>' +
+            '<button class="reject" data-b2b-action="reject" data-uid="' + a._uid + '">却下</button>' +
+            '</div></td>';
+          tbody.appendChild(tr);
+        });
+        tbody.addEventListener('click', function(e) {
+          var btn = e.target.closest('button[data-b2b-action]');
+          if (!btn || btn.disabled) return;
+          var uid = btn.dataset.uid;
+          var app = apps.find(function(x) { return x._uid === uid; });
+          var company = (app && (app.companyName || app.company)) || 'この申請';
+          if (btn.dataset.b2bAction === 'approve') {
+            if (!confirm('「' + company + '」の法人申請を承認しますか？\n承認後、法人会員割引・請求書払いが利用可能になり、申請者へ承認通知メールが送信されます。')) return;
+            reviewB2BApplication(uid, true, tbody);
+          } else {
+            if (!confirm('「' + company + '」の法人申請を却下しますか？\n申請者へ却下通知メールが送信されます。')) return;
+            reviewB2BApplication(uid, false, tbody);
+          }
+        });
+      } catch(e) {
+        area.innerHTML = '<div class="empty">法人申請データの読み込みに失敗しました: ' + esc(e.message) + '</div>';
+      }
+    }
+
+    async function reviewB2BApplication(uid, approve, tbody) {
+      var btns = tbody.querySelectorAll('button[data-uid="' + uid + '"]');
+      btns.forEach(function(b) { b.disabled = true; });
+      try {
+        var update = approve
+          ? { accountType: 'b2b', b2bStatus: 'approved',
+              b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() }
+          : { b2bStatus: 'rejected',
+              b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        await db.collection('users').doc(uid).update(update);
+        alert(approve
+          ? '承認しました。申請者へ承認通知メールが自動送信されます。'
+          : '却下しました。申請者へ却下通知メールが自動送信されます。');
+        loadB2BApplications();
+      } catch(e) {
+        btns.forEach(function(b) { b.disabled = false; });
+        alert('更新に失敗しました: ' + e.message);
+      }
+    }
   })();
   </script>
 </body>

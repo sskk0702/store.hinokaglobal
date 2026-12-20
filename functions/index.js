@@ -18,11 +18,20 @@
  *    （inventory 集合，不足标记 needsReview）、累加 users.totalSpent。
  *    以 Stripe session id 为订单文档 id，天然幂等（重复投递不重复扣库存）。
  *
+ * 3. onUserB2BStatusChange (Firestore onDocumentWritten users/{uid})
+ *    b2bStatus 遷移時の自動メール（Brevo API、BREVO_API_KEY secret）:
+ *    - →'pending' : 管理者(info@)へ新規申請通知 + 申請者へ受付確認。
+ *      申請日時 b2bAppliedAt を Admin SDK で刻む。
+ *    - →'approved': 申請者へ承認通知（admin.html の承認操作が契機）。
+ *    - →'rejected': 申請者へ却下通知。
+ *    状態が変わらない書き込みでは送信しない（重複防止）。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
  */
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const admin = require('firebase-admin');
@@ -33,6 +42,7 @@ const BY_ID = new Map(PRODUCTS.map((p) => [p.id, p]));
 
 const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY');
 const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
+const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
 
 setGlobalOptions({ region: 'asia-northeast1', maxInstances: 10 });
 admin.initializeApp();
@@ -379,3 +389,177 @@ async function fulfillOrder(stripe, session) {
     }
   });
 }
+
+// ════════════════════════════════════════════════════════════
+// 法人会員申請の自動通知メール
+// ════════════════════════════════════════════════════════════
+const MAIL_FROM = { name: '株式会社HINOKA カスタマーサービス', email: 'info@hinokaglobal.com' };
+const ADMIN_NOTIFY_EMAIL = 'info@hinokaglobal.com';
+
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function mailLayout(bodyHtml) {
+  return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;">' +
+    '<div style="background:#1a1a1a;padding:28px;text-align:center;">' +
+    '<span style="color:#fff;font-size:24px;letter-spacing:8px;font-weight:300;">HINOKA</span></div>' +
+    '<div style="padding:36px 32px;background:#fff;font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
+    '<div style="background:#f8f8f6;padding:20px 32px;font-size:11px;color:#999;line-height:1.9;">' +
+    '――――――――――――――――――――<br>' +
+    '株式会社HINOKA カスタマーサービス<br>' +
+    '〒556-0014 大阪市浪速区大国2丁目12番3号<br>' +
+    'TEL：06-7166-9902<br>' +
+    'E-mail：info@hinokaglobal.com<br>' +
+    SITE + '<br>' +
+    '※本メールは自動送信されております。ご返信いただいても対応いたしかねます。<br>' +
+    '――――――――――――――――――――</div></div>';
+}
+
+async function sendBrevoMail(to, toName, subject, html) {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'api-key': BREVO_API_KEY.value(),
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender: MAIL_FROM,
+      to: [{ email: to, name: toName || to }],
+      replyTo: { email: ADMIN_NOTIFY_EMAIL },
+      subject,
+      htmlContent: html,
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error('Brevo API error ' + res.status + ': ' + text.slice(0, 300));
+  }
+}
+
+function applicantInfo(data) {
+  return {
+    company: data.companyName || data.company || '',
+    contact: data.contactName || data.displayName || '',
+    phone: data.phone || data.phoneNumber || '',
+    email: data.email || '',
+  };
+}
+
+function infoTable(info, appliedAtText) {
+  const row = (label, value) =>
+    '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' + label +
+    '</td><td style="padding:6px 0;">' + escHtml(value || '—') + '</td></tr>';
+  return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+    row('会社名', info.company) +
+    row('ご担当者名', info.contact) +
+    row('電話番号', info.phone) +
+    row('メールアドレス', info.email) +
+    (appliedAtText ? row('申請日時', appliedAtText) : '') +
+    '</table>';
+}
+
+function formatJst(date) {
+  return new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(date) + '（日本時間）';
+}
+
+exports.onUserB2BStatusChange = onDocumentWritten(
+  { document: 'users/{uid}', secrets: [BREVO_API_KEY] },
+  async (event) => {
+    const before = event.data && event.data.before && event.data.before.exists
+      ? event.data.before.data() : null;
+    const after = event.data && event.data.after && event.data.after.exists
+      ? event.data.after.data() : null;
+    if (!after) return; // 削除時は何もしない
+    const prevStatus = (before && before.b2bStatus) || '';
+    const nextStatus = after.b2bStatus || '';
+    // 状態遷移時のみ送信（同一状態への書き込み・b2bAppliedAt 刻印での
+    // 再トリガーでは送らない＝重複防止）
+    if (prevStatus === nextStatus) return;
+    if (!['pending', 'approved', 'rejected'].includes(nextStatus)) return;
+
+    const info = applicantInfo(after);
+    const uid = event.params.uid;
+
+    if (nextStatus === 'pending') {
+      const appliedAt = new Date();
+      // 申請日時を刻む（Admin SDK。失敗してもメールは送る）
+      try {
+        await db.collection('users').doc(uid).update({
+          b2bAppliedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } catch (err) {
+        console.error('b2bAppliedAt stamp failed:', err.message);
+      }
+      const appliedAtText = formatJst(appliedAt);
+      // a) 管理者への新規申請通知
+      await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL,
+        '株式会社HINOKA',
+        '【HINOKA】法人会員のお申し込みがありました（' + (info.company || '会社名未入力') + '）',
+        mailLayout(
+          '<p>法人会員のお申し込みを受け付けました。審査をお願いいたします。</p>' +
+          infoTable(info, appliedAtText) +
+          '<p>審査は管理画面の「法人申請」から行えます。<br>' +
+          '<a href="' + SITE + '/admin.html" style="color:#a8884f;">' + SITE + '/admin.html</a></p>'
+        )
+      );
+      // b) 申請者への受付確認
+      if (info.email) {
+        await sendBrevoMail(
+          info.email,
+          info.contact || info.company,
+          '【HINOKA】法人会員申請受付のお知らせ',
+          mailLayout(
+            '<p>' + escHtml(info.contact || info.company) + ' 様</p>' +
+            '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
+            '下記の内容でお申し込みを受け付けました。現在、審査を行っております。</p>' +
+            infoTable(info, appliedAtText) +
+            '<p>審査結果は、完了次第メールにてご連絡いたします。<br>' +
+            '審査完了後、法人会員割引および請求書払いをご利用いただけます。</p>' +
+            '<p>ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。</p>'
+          )
+        );
+      }
+      return;
+    }
+
+    if (!info.email) return;
+    if (nextStatus === 'approved') {
+      await sendBrevoMail(
+        info.email,
+        info.contact || info.company,
+        '【HINOKA】法人会員審査完了のお知らせ',
+        mailLayout(
+          '<p>' + escHtml(info.contact || info.company) + ' 様</p>' +
+          '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
+          '審査が完了し、法人会員としてご利用いただけるようになりました。</p>' +
+          infoTable(info, '') +
+          '<p>マイアカウントにログイン後、画面上部のモード切替から「法人会員モード」を選択いただきますと、' +
+          '法人会員割引および請求書払いをご利用いただけます。</p>' +
+          '<p><a href="' + SITE + '/account.html" style="color:#a8884f;">マイアカウントへログイン</a></p>' +
+          '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'
+        )
+      );
+    } else if (nextStatus === 'rejected') {
+      await sendBrevoMail(
+        info.email,
+        info.contact || info.company,
+        '【HINOKA】法人会員審査結果のお知らせ',
+        mailLayout(
+          '<p>' + escHtml(info.contact || info.company) + ' 様</p>' +
+          '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
+          '審査の結果、誠に恐れ入りますが、今回は法人会員へのご登録を見送らせていただくこととなりました。</p>' +
+          '<p>なお、個人会員としては引き続きご利用いただけます。<br>' +
+          'ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。</p>'
+        )
+      );
+    }
+  }
+);
