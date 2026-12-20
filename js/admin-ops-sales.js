@@ -135,12 +135,19 @@
   }
   function productOptions(selectedId) {
     var html = '<option value="">商品を選択（手入力も可）</option>';
+    var found = false;
     productsCache.forEach(function (p) {
+      if (p.id === selectedId) found = true;
       html += '<option value="' + esc(p.id) + '"' +
         (p.id === selectedId ? ' selected' : '') + '>' +
         esc(p.id + ' ' + p.name + '（' + yen(p.price) +
           (p.published ? '' : '・非掲載') + '）') + '</option>';
     });
+    // 商品マスターから削除済みの既存見積でも、保存済み商品IDを失わない。
+    if (selectedId && !found) {
+      html += '<option value="' + esc(selectedId) + '" selected>' +
+        esc(selectedId + '（商品マスターにありません）') + '</option>';
+    }
     return html;
   }
   function refreshProductSelects() {
@@ -148,7 +155,10 @@
       var cur = sel.value;
       sel.innerHTML = productOptions(cur);
       sel.value = cur;
+      var tr = sel.closest ? sel.closest('.est-item-row') : null;
+      if (tr) syncEstimatePriceState(tr, { fromMaster: true, inferSpecial: true });
     });
+    recalcEstimate();
   }
   function productById(id) {
     for (var i = 0; i < productsCache.length; i++) {
@@ -169,6 +179,7 @@
     '<div class="admin-section">' +
     '<h3 class="section-title">見積書管理<span class="count-badge" id="estCount" style="display:none;">0</span></h3>' +
     '<p class="note-text">法人・団体のお客様向け見積書の発行・管理を行います。見積番号は EST-発行日-4桁（重複確認済み）で自動採番いたします。' +
+    '商品を選択すると登録済みの単価が自動で入り、通常は変更できません。法人向けの価格交渉等で変更する場合のみ「単価を変更」を有効にしてください（通常価格と異なる行は「特別価格」と表示されます）。' +
     '受注が確定した見積書は「注文を作成」から請求書払いの注文へ連携できます。価格はすべて消費税込みです。</p>' +
     '<div class="form-card" data-accountant-hide>' +
     '<p class="note-text" id="estFormMode">新規見積書を作成します。</p>' +
@@ -180,9 +191,9 @@
     '<div class="form-field wide"><label for="estAddress">住所</label><input type="text" id="estAddress" maxlength="500"></div>' +
     '<div class="form-field"><label for="estValidUntil">有効期限</label><input type="date" id="estValidUntil"></div>' +
     '</div>' +
-    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table ds-detail-table" style="min-width:1000px;">' +
+    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table ds-detail-table est-detail-table" style="min-width:1060px;">' +
     '<thead><tr><th style="width:250px;">商品選択</th><th style="width:220px;">品名</th><th style="width:150px;">数量</th>' +
-    '<th style="width:185px;">単価（税込）</th><th style="width:140px;">金額（税込）</th><th style="width:64px;">操作</th></tr></thead>' +
+    '<th style="width:235px;">単価（税込）</th><th style="width:140px;">金額（税込）</th><th style="width:64px;">操作</th></tr></thead>' +
     '<tbody id="estItemsBody"></tbody></table></div>' +
     '<div class="form-actions"><button type="button" class="toolbar-btn" id="estAddItemBtn">＋ 明細行を追加</button></div>' +
     '<div class="form-grid" style="margin-top:8px;">' +
@@ -210,12 +221,91 @@
 
   var editingEstimateId = null;
 
+  // 商品行の単価は商品マスター（静的商品＋Firestore上書き）の登録価格を
+  // 自動反映し、原則ロックする。「単価を変更」を有効にした場合のみ手入力でき、
+  // 通常価格と異なる場合は特別価格として保存・表示する。手入力行は常時入力可。
+  function syncEstimatePriceState(tr, opts) {
+    if (!tr) return;
+    opts = opts || {};
+    var productSel = tr.querySelector('.est-it-product');
+    var priceInput = tr.querySelector('.est-it-price');
+    var override = tr.querySelector('.est-it-price-override');
+    var badgeEl = tr.querySelector('.est-special-badge');
+    var listEl = tr.querySelector('.est-list-price');
+    if (!productSel || !priceInput || !override) return;
+
+    var productId = productSel.value || '';
+    var product = productId ? productById(productId) : null;
+    var price = Number(priceInput.value) || 0;
+
+    if (!productId) {
+      override.checked = false;
+      override.disabled = true;
+      priceInput.disabled = false;
+      priceInput.readOnly = false;
+      priceInput.removeAttribute('aria-readonly');
+      tr.dataset.listPrice = String(price);
+      tr.dataset.specialPrice = '';
+      if (badgeEl) badgeEl.hidden = true;
+      if (listEl) listEl.textContent = '手入力単価';
+      return;
+    }
+
+    override.disabled = false;
+    var listPrice;
+    if (product) {
+      listPrice = Number(product.price) || 0;
+    } else if (tr.dataset.listPrice != null && tr.dataset.listPrice !== '') {
+      listPrice = Number(tr.dataset.listPrice) || 0;
+    } else {
+      listPrice = price;
+    }
+    tr.dataset.listPrice = String(listPrice);
+
+    // 旧データ（specialPrice未保存）は、通常価格との差で特別価格を判定する。
+    if (opts.inferSpecial && !override.checked && price !== listPrice) {
+      override.checked = true;
+    }
+    if (!override.checked) {
+      priceInput.value = listPrice;
+      price = listPrice;
+      priceInput.disabled = true;
+      priceInput.readOnly = true;
+      priceInput.setAttribute('aria-readonly', 'true');
+    } else {
+      priceInput.disabled = false;
+      priceInput.readOnly = false;
+      priceInput.removeAttribute('aria-readonly');
+    }
+
+    var special = !!override.checked && price !== listPrice;
+    tr.dataset.specialPrice = special ? '1' : '';
+    if (badgeEl) {
+      badgeEl.hidden = !special;
+      badgeEl.textContent = special ? '特別価格' : '';
+    }
+    if (listEl) {
+      listEl.textContent = override.checked
+        ? '通常価格 ' + yen(listPrice)
+        : '登録価格（変更不可）';
+    }
+  }
   function addEstimateItemRow(item) {
     item = item || {};
     var tbody = $('estItemsBody');
     if (!tbody) return;
+    var product = item.productId ? productById(item.productId) : null;
+    var listPrice = item.listPrice != null
+      ? Number(item.listPrice) || 0
+      : (product ? Number(product.price) || 0
+        : (item.price != null ? Number(item.price) || 0 : 0));
+    var price = item.price != null ? Number(item.price) || 0 : listPrice;
+    var override = !!item.productId &&
+      (item.specialPrice === true || price !== listPrice);
     var tr = document.createElement('tr');
     tr.className = 'est-item-row';
+    tr.dataset.listPrice = String(listPrice);
+    tr.dataset.specialPrice = override && price !== listPrice ? '1' : '';
     tr.innerHTML =
       '<td><select class="est-it-product" aria-label="商品を選択">' +
         productOptions(item.productId || '') + '</select></td>' +
@@ -223,13 +313,23 @@
         ' value="' + esc(item.name || '') + '" placeholder="品名を入力"></td>' +
       '<td><input type="number" class="est-it-qty" min="1" step="1" aria-label="数量"' +
         ' value="' + esc(item.qty != null ? item.qty : 1) + '"></td>' +
-      '<td><input type="number" class="est-it-price" min="0" step="1" aria-label="単価（税込）"' +
-        ' value="' + esc(item.price != null ? item.price : 0) + '"></td>' +
+      '<td class="est-price-cell">' +
+        '<input type="number" class="est-it-price" min="0" step="1" aria-label="単価（税込）"' +
+          ' value="' + esc(price) + '">' +
+        '<div class="est-price-controls">' +
+          '<label class="est-price-override-label">' +
+            '<input type="checkbox" class="est-it-price-override"' +
+              (override ? ' checked' : '') + '>単価を変更</label>' +
+          '<span class="est-special-badge" hidden>特別価格</span>' +
+        '</div>' +
+        '<div class="est-list-price"></div>' +
+      '</td>' +
       '<td class="est-it-amount">¥0</td>' +
       '<td><button type="button" class="toolbar-btn est-it-remove ds-row-remove" aria-label="明細行を削除" title="明細行を削除">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7m4 4v6m4-6v6"/></svg>' +
         '</button></td>';
     tbody.appendChild(tr);
+    syncEstimatePriceState(tr, { inferSpecial: true });
     recalcEstimate();
   }
   function readEstimateItems() {
@@ -240,7 +340,17 @@
       var price = Number(tr.querySelector('.est-it-price').value) || 0;
       var productId = tr.querySelector('.est-it-product').value || '';
       if (!name && !productId) return;
-      items.push({ productId: productId, name: name, qty: qty, price: price });
+      var listPrice = productId
+        ? (Number(tr.dataset.listPrice) || price)
+        : price;
+      items.push({
+        productId: productId,
+        name: name,
+        qty: qty,
+        price: price,
+        listPrice: listPrice,
+        specialPrice: !!productId && price !== listPrice
+      });
     });
     return items;
   }
@@ -250,6 +360,7 @@
   }
   function recalcEstimate() {
     document.querySelectorAll('#estItemsBody .est-item-row').forEach(function (tr) {
+      syncEstimatePriceState(tr);
       var qty = Number(tr.querySelector('.est-it-qty').value) || 0;
       var price = Number(tr.querySelector('.est-it-price').value) || 0;
       tr.querySelector('.est-it-amount').textContent = yen(qty * price);
@@ -358,6 +469,23 @@
     return /株式会社|有限会社|合同会社|合資会社|（株）|\(株\)|御中|学校|病院|医院|団体|組合|協会|財団|社団|法人/.test(name || '')
       ? '　御中' : '　様';
   }
+  function sendEstimateMail(e, email) {
+    if (!OPS.isAdmin()) {
+      return Promise.reject(new Error('見積書メールの送信は管理者のみ可能です。'));
+    }
+    var callable = firebase.app().functions('asia-northeast1')
+      .httpsCallable('sendEstimateMail');
+    return callable({ estimateId: e._id, email: email }).then(function (res) {
+      var data = (res && res.data) || {};
+      e.email = email;
+      e.lastEstimateEmailSentTo = email;
+      OPS.log('見積書メールを送信', e.estimateNumber || e._id,
+        email + '／' + yen(e.total));
+      loadEstimates();
+      return data.message ||
+        '見積書メールを送信いたしました。PDFファイルは添付されておりません。';
+    });
+  }
   function previewEstimate(e) {
     var meta = [['有効期限', OPS.fmtJpDate(e.validUntil) + 'まで']];
     if (e.contactName) meta.push(['ご担当者', e.contactName + ' 様']);
@@ -380,10 +508,23 @@
       discountLabel: '割引',
       shipping: Number(e.shipping) || 0,
       items: (e.items || []).map(function (it) {
-        return { name: it.name, qty: it.qty, price: it.price };
+        var special = it.specialPrice === true ||
+          (it.productId && it.listPrice != null &&
+            Number(it.price) !== Number(it.listPrice));
+        return {
+          name: String(it.name || '') + (special ? '（特別価格）' : ''),
+          qty: it.qty,
+          price: it.price
+        };
       }),
       metaRows: meta,
-      noteHtml: note
+      noteHtml: note,
+      mail: OPS.isAdmin() ? {
+        defaultEmail: e.email || '',
+        recipientName: e.contactName || e.customerName || '',
+        note: 'PDFファイルは添付されません。見積明細・有効期限を含むHTML本文を送信いたします。PDFが必要な場合は「PDFとして保存」から保存し、別途添付してください。',
+        onSend: function (email) { return sendEstimateMail(e, email); }
+      } : null
     });
   }
   function saveEstimate(btn) {
@@ -501,6 +642,8 @@
         items: (e.items || []).map(function (it) {
           var row = { name: it.name, qty: it.qty, price: it.price };
           if (it.productId) row.id = it.productId;
+          if (it.listPrice != null) row.listPrice = Number(it.listPrice) || 0;
+          if (it.specialPrice) row.specialPrice = true;
           return row;
         }),
         status: '請求書払い',
@@ -1236,12 +1379,32 @@
         if (ev.target.classList.contains('est-it-product')) {
           var p = productById(ev.target.value);
           var tr = ev.target.closest('.est-item-row');
-          if (p && tr) {
-            tr.querySelector('.est-it-name').value = p.name;
-            tr.querySelector('.est-it-price').value = p.price;
-            tr.querySelector('.est-it-qty').value = Math.max(1, Number(p.moq) || 1);
+          if (tr) {
+            var override = tr.querySelector('.est-it-price-override');
+            if (override) override.checked = false;
+            if (p) {
+              tr.querySelector('.est-it-name').value = p.name;
+              tr.querySelector('.est-it-price').value = p.price;
+              tr.querySelector('.est-it-qty').value = Math.max(1, Number(p.moq) || 1);
+              tr.dataset.listPrice = String(Number(p.price) || 0);
+            } else if (!ev.target.value) {
+              // 商品選択を外した行は手入力行として、現在の品名・単価を保持する。
+              tr.dataset.listPrice = String(
+                Number(tr.querySelector('.est-it-price').value) || 0);
+            }
+            syncEstimatePriceState(tr);
           }
           recalcEstimate();
+          return;
+        }
+        if (ev.target.classList.contains('est-it-price-override')) {
+          var priceRow = ev.target.closest('.est-item-row');
+          syncEstimatePriceState(priceRow);
+          recalcEstimate();
+          if (ev.target.checked && priceRow) {
+            var priceInput = priceRow.querySelector('.est-it-price');
+            if (priceInput) { priceInput.focus(); priceInput.select(); }
+          }
           return;
         }
         if (ev.target.classList.contains('est-status-sel')) {

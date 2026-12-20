@@ -299,7 +299,7 @@
       .admin-header .admin-brand-divider, .admin-header .admin-brand-sub { display:none; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221h">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -1865,6 +1865,19 @@
             '<div class="sign"><div>受領日：　　年　　月　　日</div><div>ご署名：</div><div style="min-width:90px;">印</div></div></div>'
           : '');
     }
+    async function sendInvoiceMail(order, email) {
+      if (currentAdminRole !== 'admin') {
+        throw new Error('請求書メールの送信は管理者のみ可能です。');
+      }
+      var callable = firebase.app().functions('asia-northeast1')
+        .httpsCallable('sendInvoiceMail');
+      var result = await callable({ orderId: order._id, email: email });
+      var data = (result && result.data) || {};
+      order.invoiceEmailSentTo = email;
+      writeAdminLog('請求書メールを送信', order.orderNumber || order._id, email);
+      return data.message ||
+        '請求書メールを送信いたしました。PDFファイルは添付されておりません。';
+    }
     // プレビュー表示。OPS（js/admin-ops-common.js）はこのスクリプトの後に
     // 読み込まれるため、参照はクリック時点で行う。未読込時は直接印刷に
     // フォールバックする（#printArea＋社印読込待ちは従来どおり）。
@@ -1874,7 +1887,18 @@
       var title = (kind === 'receipt' ? '領収書'
         : (kind === 'invoice' ? '請求書' : '納品書')) + 'プレビュー';
       if (window.HINOKA_OPS && window.HINOKA_OPS.previewHtml) {
-        window.HINOKA_OPS.previewHtml(html, title);
+        var order = allOrders.find(function(x) { return x._id === docId; });
+        var mail = null;
+        if (kind === 'invoice' && order && currentAdminRole === 'admin' &&
+            order.status !== 'キャンセル') {
+          mail = {
+            defaultEmail: order.email || '',
+            recipientName: order.receiptName || order.name || '',
+            note: 'PDFファイルは添付されません。請求明細・お支払期限・お振込先を含むHTML本文を送信いたします。PDFが必要な場合は「PDFとして保存」から保存し、別途添付してください。',
+            onSend: function(email) { return sendInvoiceMail(order, email); }
+          };
+        }
+        window.HINOKA_OPS.previewHtml(html, title, { mail: mail });
         return;
       }
       document.getElementById('printArea').innerHTML = html;
@@ -2526,8 +2550,8 @@
   })();
   </script>
   <script src="js/admin-extras.js?v=20261221d"></script>
-  <script src="js/admin-ops-common.js?v=20261221g"></script>
-  <script src="js/admin-ops-sales.js?v=20261221g"></script>
+  <script src="js/admin-ops-common.js?v=20261221h"></script>
+  <script src="js/admin-ops-sales.js?v=20261221h"></script>
   <script src="js/admin-ops-operations.js?v=20261221g"></script>
   <script src="js/admin-ops-security.js?v=20261221f"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>

@@ -85,6 +85,17 @@
  *    管理画面設定からの手動テスト送信。前週分を件名に「テスト」を
  *    付けて送信し、自動送信の有効／無効と送信済み記録には影響しない。
  *
+ * 11. sendEstimateMail (onCall, role=admin のみ)
+ *    入参 { estimateId, email }。Firestore の見積書をサーバー側で読み、
+ *    明細・合計・有効期限を含む HTML 本文を Brevo API で送信する。
+ *    PDF 添付は行わない（現行 Functions 構成に無頭ブラウザ／日本語
+ *    フォント埋め込み PDF 生成基盤が無いため）。送信記録を刻む。
+ *
+ * 12. sendInvoiceMail (onCall, role=admin のみ)
+ *    入参 { orderId, email }。Firestore の注文をサーバー側で読み、
+ *    請求明細・支払期限・振込先を含む HTML 本文を Brevo API で送信する。
+ *    PDF 添付は行わない。送信記録を刻む。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
@@ -787,7 +798,8 @@ function escHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function mailLayout(bodyHtml) {
+function mailLayout(bodyHtml, options) {
+  const autoNotice = !options || options.autoNotice !== false;
   return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;">' +
     '<div style="background:#1a1a1a;padding:28px;text-align:center;">' +
     '<span style="color:#fff;font-size:24px;letter-spacing:8px;font-weight:300;">HINOKA</span></div>' +
@@ -796,10 +808,12 @@ function mailLayout(bodyHtml) {
     '――――――――――――――――――――<br>' +
     '株式会社HINOKA カスタマーサービス<br>' +
     '〒556-0014 大阪市浪速区大国2丁目12番3号<br>' +
-    'TEL：06-7166-9902<br>' +
+    'TEL：06-7166-9902（平日9:00～17:00）<br>' +
     'E-mail：info@hinokaglobal.com<br>' +
     SITE + '<br>' +
-    '※本メールは自動送信されております。ご返信いただいても対応いたしかねます。<br>' +
+    (autoNotice
+      ? '※本メールは自動送信されております。ご返信いただいても対応いたしかねます。<br>'
+      : '※ご不明な点がございましたら、本メールへご返信ください。<br>') +
     '――――――――――――――――――――</div></div>';
 }
 
@@ -2041,4 +2055,315 @@ throw new HttpsError('unavailable',
 err.message + '）');
 }
 }
+);
+
+// ════════════════════════════════════════════════════════════
+// 見積書・請求書メール送信（管理者操作）
+// PDF添付について：現行 Functions 構成には無頭ブラウザも、日本語
+// フォントを埋め込める PDF 生成ライブラリも含まれていない。そのため
+// 本機能では PDF ファイルを添付せず、明細・合計・期限を含む HTML
+// 本文を送信する。正式な PDF が必要な場合は、管理画面プレビューから
+// 「PDFとして保存」で保存し、別途添付する運用とする。
+// ════════════════════════════════════════════════════════════
+function validateDocumentEmail(value) {
+  const email = String(value || '').trim();
+  if (!email || email.length > 200 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpsError('invalid-argument',
+      '送信先メールアドレスの形式をご確認ください。');
+  }
+  return email;
+}
+
+function documentActorEmail(request) {
+  return String(
+    (request.auth && request.auth.token && request.auth.token.email) || '');
+}
+
+function documentHonorific(name) {
+  const value = String(name || '');
+  if (/(御中|様)$/.test(value)) return '';
+  return /(株式会社|有限会社|合同会社|合資会社|合名会社|一般社団法人|一般財団法人|公益社団法人|公益財団法人|学校法人|医療法人|社会福祉法人|宗教法人|特定非営利活動法人|NPO法人|協同組合|信用金庫|商会|商店|事務所|医院|クリニック|大学|学校|幼稚園|保育園|市役所|区役所|町役場|村役場|団体|組合|協会|財団|社団|法人)/.test(value)
+    ? '　御中' : '　様';
+}
+
+function formatDocumentDate(value) {
+  if (!value) return '—';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const parts = value.split('-').map(Number);
+    return parts[0] + '年' + parts[1] + '月' + parts[2] + '日';
+  }
+  const ms = parseDateValue(value);
+  if (ms == null || Number.isNaN(ms)) return '—';
+  return new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric',
+  }).format(new Date(ms));
+}
+
+function invoiceDueDateText(now) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit',
+  }).formatToParts(now || new Date());
+  const year = Number(parts.find((p) => p.type === 'year').value);
+  const month = Number(parts.find((p) => p.type === 'month').value);
+  // 発行月の翌月末日（Date の月は0始まりのため month + 1 が翌々月1日の前日）
+  const due = new Date(Date.UTC(year, month + 1, 0));
+  return due.getUTCFullYear() + '年' + (due.getUTCMonth() + 1) + '月' +
+    due.getUTCDate() + '日';
+}
+
+function normalizeDocumentItems(items) {
+  return (Array.isArray(items) ? items : []).map((it) => {
+    const qty = Number(it && (it.qty != null ? it.qty : it.quantity)) || 0;
+    const price = Number(it && (it.price != null ? it.price : it.unitPrice)) || 0;
+    const listPrice = it && it.listPrice != null
+      ? Number(it.listPrice) || 0 : null;
+    const specialPrice = !!(it && it.specialPrice) ||
+      (listPrice != null && price !== listPrice &&
+        !!(it && (it.productId || it.id)));
+    return {
+      name: String((it && (it.name || it.title)) || '商品') +
+        (it && it.size ? '（' + it.size + '）' : '') +
+        (specialPrice ? '（特別価格）' : ''),
+      qty,
+      price,
+      amount: price * qty,
+    };
+  }).filter((it) => it.name && it.qty > 0);
+}
+
+function documentItemsTable(items, amounts, totalLabel) {
+  const head = '<tr>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;">品名</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">単価（税込）</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">数量</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">金額（税込）</th></tr>';
+  const rows = items.map((it) =>
+    '<tr><td style="padding:8px;border-bottom:1px solid #eee;">' + escHtml(it.name) + '</td>' +
+    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + yen(it.price) + '</td>' +
+    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' +
+      it.qty.toLocaleString('ja-JP') + '</td>' +
+    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' +
+      yen(it.amount) + '</td></tr>'
+  ).join('');
+  const sumRow = (label, value, bold) =>
+    '<tr><td colspan="3" style="padding:6px 8px;text-align:right;' +
+    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' +
+    escHtml(label) + '</td>' +
+    '<td style="padding:6px 8px;text-align:right;' +
+    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' +
+    value + '</td></tr>';
+  const tax = Math.round(amounts.total * 10 / 110);
+  const taxBase = amounts.total - tax;
+  let html = '<table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
+    head + rows +
+    sumRow('商品小計（税込）', yen(amounts.subtotal), false);
+  if (amounts.discount > 0) {
+    html += sumRow('割引', '−' + yen(amounts.discount), false);
+  }
+  html += sumRow('送料（税込）', yen(amounts.shipping), false) +
+    sumRow(totalLabel + '（税込）', yen(amounts.total), true) +
+    sumRow('（内訳）10%対象（税抜）', yen(taxBase), false) +
+    sumRow('（内訳）消費税額（10%）', yen(tax), false) +
+    '</table>';
+  return html;
+}
+
+function documentMetaTable(rows) {
+  return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+    rows.filter((r) => r[1]).map((r) =>
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' +
+      escHtml(r[0]) + '</td><td style="padding:6px 0;">' +
+      escHtml(r[1]) + '</td></tr>').join('') +
+    '</table>';
+}
+
+exports.sendEstimateMail = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE] },
+  async (request) => {
+    await requireAdminRole(request, ['admin']);
+    const estimateId = String((request.data && request.data.estimateId) || '').trim();
+    const email = validateDocumentEmail(request.data && request.data.email);
+    if (!estimateId || estimateId.includes('/')) {
+      throw new HttpsError('invalid-argument', '見積書IDが指定されていません。');
+    }
+
+    const estimateRef = db.collection('estimates').doc(estimateId);
+    const snap = await estimateRef.get();
+    if (!snap.exists) {
+      throw new HttpsError('not-found', '該当する見積書が見つかりませんでした。');
+    }
+    const estimate = snap.data() || {};
+    const items = normalizeDocumentItems(estimate.items);
+    if (!items.length) {
+      throw new HttpsError('failed-precondition',
+        '見積明細が登録されていないため、メールを送信できません。');
+    }
+    const computedSubtotal = items.reduce((sum, it) => sum + it.amount, 0);
+    const amounts = {
+      subtotal: Number(estimate.subtotal) || computedSubtotal,
+      shipping: Number(estimate.shipping) || 0,
+      discount: Number(estimate.discount) || 0,
+      total: Number(estimate.total) || 0,
+    };
+    if (!amounts.total) {
+      amounts.total = Math.max(0,
+        amounts.subtotal + amounts.shipping - amounts.discount);
+    }
+    const estimateNumber = String(estimate.estimateNumber || estimateId);
+    const customerName = String(estimate.customerName || 'お客様');
+    const contactName = String(estimate.contactName || '');
+    const validUntil = formatDocumentDate(estimate.validUntil);
+    const body =
+      '<p>' + escHtml(customerName) + escHtml(documentHonorific(customerName)) + '</p>' +
+      (contactName
+        ? '<p>ご担当者：' + escHtml(contactName) + ' 様</p>' : '') +
+      '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
+      '下記のとおりお見積り申し上げます。ご検討のほど、よろしくお願い申し上げます。</p>' +
+      documentMetaTable([
+        ['見積番号', estimateNumber],
+        ['発行日', formatDocumentDate(estimate.createdAt || new Date())],
+        ['有効期限', validUntil + 'まで'],
+        ['お見積金額（税込）', yen(amounts.total)],
+      ]) +
+      documentItemsTable(items, amounts, 'お見積金額') +
+      (estimate.note
+        ? '<p><strong>備考</strong><br>' +
+          escHtml(estimate.note).replace(/\n/g, '<br>') + '</p>' : '') +
+      '<p>※本見積書の有効期限は' + escHtml(validUntil) + 'までです。<br>' +
+      '納期・お支払い条件につきましては、ご注文確定時に別途ご案内いたします。<br>' +
+      '※本メールにはPDFファイルは添付されておりません。見積内容は本メール本文をご確認ください。<br>' +
+      '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</p>' +
+      '<p>ご不明な点やご希望がございましたら、本メールへご返信ください。<br>' +
+      '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
+
+    try {
+      await sendBrevoMail(
+        email,
+        contactName || customerName,
+        '【HINOKA】お見積書のご送付（見積番号：' + estimateNumber + '）',
+        mailLayout(body, { autoNotice: false })
+      );
+    } catch (err) {
+      console.error('sendEstimateMail failed:', err.message);
+      throw new HttpsError('unavailable',
+        '見積書メールを送信できませんでした。時間をおいて再度お試しください。');
+    }
+
+    try {
+      await estimateRef.update({
+        email,
+        lastEstimateEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastEstimateEmailSentTo: email,
+        lastEstimateEmailSentBy: documentActorEmail(request),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } catch (err) {
+      console.warn('sendEstimateMail: send record stamp failed:', err.message);
+    }
+    return {
+      sent: true,
+      email,
+      estimateNumber,
+      pdfAttached: false,
+      message: '見積書メールを送信いたしました。PDFファイルは添付されておりません。',
+    };
+  }
+);
+
+exports.sendInvoiceMail = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE] },
+  async (request) => {
+    await requireAdminRole(request, ['admin']);
+    const orderId = String((request.data && request.data.orderId) || '').trim();
+    const email = validateDocumentEmail(request.data && request.data.email);
+    if (!orderId || orderId.includes('/')) {
+      throw new HttpsError('invalid-argument', '注文IDが指定されていません。');
+    }
+
+    const orderRef = db.collection('orders').doc(orderId);
+    const snap = await orderRef.get();
+    if (!snap.exists) {
+      throw new HttpsError('not-found', '該当する注文が見つかりませんでした。');
+    }
+    const data = snap.data() || {};
+    if (String(data.status || '') === 'キャンセル') {
+      throw new HttpsError('failed-precondition',
+        'キャンセル済みの注文には請求書メールを送信できません。');
+    }
+    const order = normalizeOrder(orderId, data);
+    const items = normalizeDocumentItems(data.items);
+    if (!items.length) {
+      throw new HttpsError('failed-precondition',
+        '注文明細が登録されていないため、請求書メールを送信できません。');
+    }
+    const invoiceNumber = 'INV-' + order.orderNumber;
+    const addressee = String(data.receiptName || '').trim() || order.name || 'お客様';
+    const dueDate = invoiceDueDateText(new Date());
+    const amounts = {
+      subtotal: order.subtotal,
+      shipping: order.shipping,
+      discount: order.discount,
+      total: order.total,
+    };
+    const body =
+      '<p>' + escHtml(addressee) + escHtml(documentHonorific(addressee)) + '</p>' +
+      '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
+      '下記のとおりご請求申し上げます。お支払期限までにご入金くださいますようお願い申し上げます。</p>' +
+      documentMetaTable([
+        ['請求書番号', invoiceNumber],
+        ['注文番号', order.orderNumber],
+        ['発行日', formatDocumentDate(new Date())],
+        ['お支払期限', dueDate + '（発行日の翌月末日）'],
+        ['ご請求金額（税込）', yen(amounts.total)],
+        ['お支払い方法', order.paymentMethod],
+        ['ご請求先', order.addr],
+      ]) +
+      documentItemsTable(items, amounts, 'ご請求金額') +
+      '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
+      '<strong>【お振込先】</strong><br>' +
+      '銀行名：<strong>' + escHtml(BANK_ACCOUNT.name) + '</strong><br>' +
+      '支店名：<strong>' + escHtml(BANK_ACCOUNT.branch) + '</strong><br>' +
+      '口座種別：' + escHtml(BANK_ACCOUNT.type) + '<br>' +
+      '口座番号：<strong>' + escHtml(BANK_ACCOUNT.number) + '</strong><br>' +
+      '口座名義：<strong>' + escHtml(BANK_ACCOUNT.holder) + '</strong><br>' +
+      'お振込金額：<strong>' + yen(amounts.total) + '</strong></div>' +
+      '<p>※振込手数料はお客様のご負担となります。お振込みの際は、注文番号（' +
+      escHtml(order.orderNumber) + '）を明記ください。<br>' +
+      '※本メールにはPDFファイルは添付されておりません。請求内容は本メール本文をご確認ください。<br>' +
+      '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</p>' +
+      '<p>ご不明な点がございましたら、本メールへご返信ください。<br>' +
+      '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
+
+    try {
+      await sendBrevoMail(
+        email,
+        addressee,
+        '【HINOKA】請求書のご送付（請求書番号：' + invoiceNumber + '）',
+        mailLayout(body, { autoNotice: false })
+      );
+    } catch (err) {
+      console.error('sendInvoiceMail failed:', err.message);
+      throw new HttpsError('unavailable',
+        '請求書メールを送信できませんでした。時間をおいて再度お試しください。');
+    }
+
+    try {
+      await orderRef.update({
+        invoiceEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+        invoiceEmailSentTo: email,
+        invoiceEmailSentBy: documentActorEmail(request),
+      });
+    } catch (err) {
+      console.warn('sendInvoiceMail: send record stamp failed:', err.message);
+    }
+    return {
+      sent: true,
+      email,
+      invoiceNumber,
+      orderNumber: order.orderNumber,
+      pdfAttached: false,
+      message: '請求書メールを送信いたしました。PDFファイルは添付されておりません。',
+    };
+  }
 );

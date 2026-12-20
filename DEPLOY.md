@@ -19,6 +19,8 @@
 | `settings/inventory` | 補充閾値設定（`threshold` / `boxThreshold`）。admin.html「在庫管理」で変更、后端と共有 |
 | `refundOrder` | onCall、管理者のみ（検証済み管理者メール／custom claim）。入参 `{orderId, force?}`。Stripe注文は全額自動返金（冪等キー）＋キャンセル確定＋在庫回補＋`totalSpent`減算。PayPal／銀行振込／請求書払いはキャンセルのみ確定し `refundStatus='manual-required'`（入金済みの場合）で手動返金を案内。発送済みは `force=true`（admin二次確認）時のみ処理 |
 | `getStripePayouts` | onCall、管理者（admin／accountant）のみ。Stripe の入金（Payout）一覧を取得し、管理画面の入金対照に表示する。詳細は末尾「追加機能のデプロイと運用」を参照 |
+| `sendEstimateMail` | onCall、role=admin のみ。入参 `{estimateId, email}`。Firestore の見積書を読み、明細・合計・有効期限を含む HTML 本文を Brevo API で送信する。PDF は添付しない。送信記録 `lastEstimateEmailSentAt/To/By` を刻む |
+| `sendInvoiceMail` | onCall、role=admin のみ。入参 `{orderId, email}`。Firestore の注文を読み、請求明細・支払期限・振込先を含む HTML 本文を Brevo API で送信する。PDF は添付しない。送信記録 `invoiceEmailSentAt/To/By` を刻む |
 
 区域：`asia-northeast1`（东京），Node 20，2nd gen。
 
@@ -487,3 +489,38 @@ admin が行える）。
 - メールアドレス未確認のアカウントではゲートを確認できないため、
 管理画面の未確認警告に従い、先にメール確認を完了すること
 （データ自体はルールで遮断される）。
+### 4. 見積書・請求書メール送信のデプロイ
+
+管理画面の見積書／請求書プレビューにある「メールで送信」から、
+送信先メールアドレスを確認・変更して送信できる。送信は
+role=admin のみ可能で、staff / accountant には送信ボタンが表示されない。
+金額・明細はフロントから受け取らず、Cloud Functions が Firestore の
+`estimates/{estimateId}`／`orders/{orderId}` を読み取って本文を作成する。
+
+```bash
+firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --project hinoka-0304
+```
+
+- `BREVO_API_KEY` は既存の自動メールと共用するため、追加のシークレット
+  設定は不要である（未設定の場合は先に設定すること）。
+- **PDF 添付の制限**：現行 Functions 構成には無頭ブラウザも、日本語
+  フォントを埋め込める PDF 生成ライブラリも含まれていないため、
+  メールには PDF ファイルを添付しない。見積明細・有効期限、または
+  請求明細・支払期限・振込先を含む HTML 本文を送信する。正式な PDF が
+  必要な場合は、管理画面プレビューの「PDFとして保存」で保存し、
+  通常のメールに別途添付すること。
+- 見積書の商品単価は、商品マスター（静的商品＋Firestore `products`
+  上書き）の登録価格を自動反映して通常はロックされる。「単価を変更」を
+  有効にした場合のみ手入力でき、通常価格と異なる行は明細に
+  `listPrice`／`specialPrice: true` を保存して「特別価格」と表示する。
+  手入力品名の行は単価を自由に入力できる。
+- Firestore ルールの追加変更は不要である。既存ルールで staff 以上が
+  `estimates` を作成・更新でき（明細内の追加フィールドも保存可能）、
+  送信記録は Cloud Functions の Admin SDK で書き込むためである。
+  ただし、見積書・請求書メールの送信自体は関数側で role=admin に限定する。
+- 確認手順：admin で見積書プレビューを開き、自分のメールアドレスへ
+  送信して明細・有効期限・特別価格表示を確認する。次に注文の請求書
+  プレビューから自分のメールアドレスへ送信し、請求明細・支払期限・
+  振込先を確認する。staff / accountant で送信ボタンが表示されない
+  ことも確認する。
+

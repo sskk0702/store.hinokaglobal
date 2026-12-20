@@ -244,8 +244,11 @@
       try { st.prevFocus.focus(); } catch (e) {}
     }
   }
-  function previewHtml(html, title) {
+  function previewHtml(html, title, options) {
     closePreview(); // 二重表示防止（既存があれば閉じてから開く）
+    options = options || {};
+    var mail = options.mail && typeof options.mail.onSend === 'function'
+      ? options.mail : null;
     var label = title || '書類プレビュー';
     var overlay = document.createElement('div');
     overlay.className = 'doc-preview-overlay';
@@ -257,11 +260,30 @@
         '<div class="doc-preview-toolbar">' +
           '<div class="doc-preview-title">' + esc(label) + '</div>' +
           '<div class="doc-preview-actions">' +
+            (mail
+              ? '<button type="button" class="doc-preview-btn" data-doc-preview="mail">メールで送信</button>'
+              : '') +
             '<button type="button" class="doc-preview-btn doc-preview-btn-primary" data-doc-preview="pdf">PDFとして保存</button>' +
             '<button type="button" class="doc-preview-btn" data-doc-preview="print">印刷</button>' +
             '<button type="button" class="doc-preview-close" data-doc-preview="close" aria-label="閉じる">×</button>' +
           '</div>' +
         '</div>' +
+        (mail
+          ? '<div class="doc-preview-mail" hidden>' +
+              '<label class="doc-preview-mail-label" for="docPreviewMailTo">送信先メールアドレス</label>' +
+              '<div class="doc-preview-mail-row">' +
+                '<input type="email" id="docPreviewMailTo" class="doc-preview-mail-input" ' +
+                  'autocomplete="email" inputmode="email" maxlength="200" ' +
+                  'placeholder="例：customer@example.co.jp" value="' +
+                  esc(mail.defaultEmail || '') + '">' +
+                '<button type="button" class="doc-preview-mail-send" data-doc-preview="mail-send">送信する</button>' +
+                '<button type="button" class="doc-preview-mail-cancel" data-doc-preview="mail-cancel">キャンセル</button>' +
+              '</div>' +
+              '<p class="doc-preview-mail-note">' + esc(mail.note ||
+                'PDFファイルは添付されません。書類の概要を含むHTML本文を送信いたします。') + '</p>' +
+              '<p class="doc-preview-mail-status" role="status" aria-live="polite"></p>' +
+            '</div>'
+          : '') +
         '<div class="doc-preview-guide">PDFとして保存する場合は、印刷画面で送信先（プリンター）に『PDFに保存』を選択してください</div>' +
         '<div class="doc-preview-scroll"><div class="doc-preview-sheet"></div></div>' +
       '</div>';
@@ -275,6 +297,64 @@
       var act = btn.getAttribute('data-doc-preview');
       if (act === 'close') closePreview();
       else if (act === 'pdf' || act === 'print') printHtml(html);
+      else if (act === 'mail' && mail) {
+        var panel = overlay.querySelector('.doc-preview-mail');
+        if (panel) {
+          panel.hidden = false;
+          var input = panel.querySelector('.doc-preview-mail-input');
+          if (input) { input.focus(); input.select(); }
+        }
+      } else if (act === 'mail-cancel' && mail) {
+        var cancelPanel = overlay.querySelector('.doc-preview-mail');
+        if (cancelPanel) cancelPanel.hidden = true;
+      } else if (act === 'mail-send' && mail && !btn.disabled) {
+        var mailPanel = overlay.querySelector('.doc-preview-mail');
+        var mailInput = mailPanel &&
+          mailPanel.querySelector('.doc-preview-mail-input');
+        var status = mailPanel &&
+          mailPanel.querySelector('.doc-preview-mail-status');
+        var email = mailInput ? mailInput.value.trim() : '';
+        var setStatus = function (message, isError) {
+          if (!status) return;
+          status.textContent = message || '';
+          status.classList.toggle('is-error', !!isError);
+          status.classList.toggle('is-success', !!message && !isError);
+        };
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setStatus('メールアドレスの形式をご確認ください。', true);
+          if (mailInput) mailInput.focus();
+          return;
+        }
+        if (!window.confirm(email + ' へ' +
+            String(label).replace(/プレビュー$/, '') +
+            'メールを送信いたします。PDFファイルは添付されません。よろしいですか。')) {
+          return;
+        }
+        btn.disabled = true;
+        if (mailInput) mailInput.disabled = true;
+        btn.textContent = '送信中...';
+        setStatus('送信しております。しばらくお待ちください。', false);
+        Promise.resolve()
+          .then(function () { return mail.onSend(email); })
+          .then(function (message) {
+            setStatus(message || 'メールを送信いたしました。', false);
+            btn.textContent = '送信済み';
+          })
+          .catch(function (err) {
+            setStatus('メールを送信できませんでした。' +
+              ((err && err.message) || '時間をおいて再度お試しください。'), true);
+            btn.disabled = false;
+            btn.textContent = '送信する';
+            if (mailInput) mailInput.disabled = false;
+          });
+      }
+    });
+    overlay.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || !e.target.classList ||
+          !e.target.classList.contains('doc-preview-mail-input')) return;
+      e.preventDefault();
+      var sendBtn = overlay.querySelector('[data-doc-preview="mail-send"]');
+      if (sendBtn && !sendBtn.disabled) sendBtn.click();
     });
     var onKey = function (e) {
       if (e.key === 'Escape' || e.key === 'Esc') {
@@ -298,7 +378,8 @@
   function previewDocument(opts) {
     opts = opts || {};
     return previewHtml(buildDocumentHtml(opts),
-      (opts.title || '書類') + 'プレビュー');
+      (opts.title || '書類') + 'プレビュー',
+      { mail: opts.mail || null });
   }
   // 互換用：既存モジュール（見積書・発注書）は printDocument を呼ぶため、
   // 名前は残し、動作はプレビュー表示に切り替える。
