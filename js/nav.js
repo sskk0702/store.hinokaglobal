@@ -95,11 +95,7 @@
       </a>
       <a class="right-drawer-item" href="account.html" id="navPersonalLink">
         <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        マイアカウント（個人）
-      </a>
-      <a class="right-drawer-item" href="account.html" id="navB2BLink">
-        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        マイアカウント（法人）
+        マイアカウント
       </a>
       <a class="right-drawer-item" href="cart.html">
         <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -217,26 +213,8 @@
     if (e.key === 'Escape') { closeAll(); closeSearch(); }
   });
 
-  // モードに応じてナビゲーションを切り替え
+  // マイアカウントは単一入口。ログイン後にアカウント区分で自動振り分けする。
   function applyModeNav() {
-    var mode = sessionStorage.getItem('hinoka_mode') || '';
-    var b2bLink = document.getElementById('navB2BLink');
-    var personalLink = document.getElementById('navPersonalLink');
-    var b2bBadge = document.getElementById('navB2BBadge');
-
-    if (mode === 'b2b') {
-      if (b2bLink) { b2bLink.style.display = ''; b2bLink.href = 'b2b-dashboard.html'; }
-      if (personalLink) { personalLink.style.display = 'none'; }
-      if (b2bBadge) { b2bBadge.style.display = ''; }
-    } else if (mode === 'personal') {
-      if (b2bLink) { b2bLink.style.display = 'none'; }
-      if (personalLink) { personalLink.style.display = ''; }
-      if (b2bBadge) { b2bBadge.style.display = 'none'; }
-    } else {
-      if (b2bLink) { b2bLink.style.display = ''; b2bLink.href = 'account.html'; }
-      if (personalLink) { personalLink.style.display = ''; }
-      if (b2bBadge) { b2bBadge.style.display = 'none'; }
-    }
     updateBadges();
   }
   function initModeNav() {
