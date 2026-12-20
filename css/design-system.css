@@ -1189,68 +1189,6 @@ button.kpi-card:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-
   .b2b-cta { width: 100%; }
 }
 
-/* ── 14b. 管理者ログイン（品牌化） ─────────────────────────────── */
-.admin-login-wrap {
-  min-height: 100vh; min-height: 100dvh;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 40px 16px 32px;
-  background:
-    radial-gradient(720px 420px at 50% -80px, rgba(201,169,110,.22), rgba(201,169,110,0) 62%),
-    linear-gradient(168deg, var(--ds-navy-2) 0%, var(--ds-navy) 55%, #0b0f18 100%);
-}
-.admin-login-wrap .admin-login {
-  width: 100%; max-width: 420px; margin: 0; padding: 44px 40px 36px;
-  border: none; border-top: 3px solid var(--ds-gold);
-  border-radius: var(--ds-r-xl); box-shadow: var(--ds-shadow-lg);
-}
-.login-brand { text-align: center; margin-bottom: 28px; }
-.login-logo {
-  font-family: 'Cormorant Garamond', 'Noto Serif JP', serif;
-  font-size: 38px; font-weight: 700; letter-spacing: .34em; text-indent: .34em;
-  color: var(--ds-navy); line-height: 1.15;
-}
-.login-company { margin-top: 8px; font-size: 13px; font-weight: 600; letter-spacing: .18em; color: var(--ds-text-2); }
-.login-subtitle {
-  display: inline-block; margin-top: 12px; padding: 4px 14px;
-  font-size: 12px; font-weight: 600; letter-spacing: .12em;
-  color: var(--ds-gold-deep); background: var(--ds-gold-soft); border-radius: 999px;
-}
-.admin-login-wrap .admin-login h2 { text-align: center; font-size: 19px; margin-bottom: 8px; }
-.login-lead { text-align: center; font-size: 13px; color: var(--ds-text-2); margin-bottom: 24px; }
-.login-label { display: block; font-size: 13px; font-weight: 700; color: var(--ds-ink); margin-bottom: 6px; }
-.admin-login-wrap .admin-login input { margin-bottom: 16px; }
-.login-pass-wrap { position: relative; }
-.login-pass-wrap input { padding-right: 76px; }
-.admin-login-wrap .login-pass-toggle {
-  position: absolute; right: 6px; top: 3px; width: auto; min-height: 44px;
-  padding: 8px 12px; background: transparent; border: none; box-shadow: none;
-  color: var(--ds-gold-deep); font-size: 13px; font-weight: 700; letter-spacing: .06em;
-}
-.admin-login-wrap .login-pass-toggle:hover { background: var(--ds-gold-soft); box-shadow: none; }
-.admin-login-wrap #adminLoginBtn { margin-top: 4px; }
-.admin-login-wrap #adminLoginBtn:disabled { opacity: .55; cursor: wait; box-shadow: none; }
-.admin-login-wrap .admin-login .error:empty { display: none; }
-.admin-login-wrap .admin-login .error {
-  margin-top: 16px; padding: 12px 14px; text-align: left; line-height: 1.6;
-  background: var(--ds-danger-bg); border: 1px solid #f3c6c2; border-radius: var(--ds-r-md);
-}
-.login-note { margin-top: 20px; text-align: center; font-size: 12px; color: var(--ds-text-3); }
-.login-footer {
-  margin-top: 28px; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  font-size: 12.5px; color: rgba(247,242,231,.72); letter-spacing: .06em;
-}
-.login-footer a {
-  color: var(--ds-cream); font-weight: 600; text-decoration: none;
-  padding: 10px 18px; border: 1px solid rgba(247,242,231,.38); border-radius: 999px;
-  transition: background .2s var(--ds-ease), border-color .2s var(--ds-ease);
-}
-.login-footer a:hover { background: rgba(255,255,255,.08); border-color: var(--ds-gold); }
-@media (max-width: 640px) {
-  .admin-login-wrap { padding: 28px 14px 24px; }
-  .admin-login-wrap .admin-login { padding: 36px 24px 30px; }
-  .login-logo { font-size: 32px; }
-}
-
 /* ── 15. 动效减弱 ────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .product-image-wrapper, .store-product-image, .category-card,

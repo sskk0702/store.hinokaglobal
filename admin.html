@@ -251,8 +251,30 @@
       .stat-card .stat-val { overflow-wrap:anywhere; }
       .inventory-controls input { width:64px; }
     }
+
+    /* 管理者ログイン（極簡・自己完結：外部CSSのキャッシュに依存しない） */
+    #loginWrap { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px 16px; background:radial-gradient(720px 420px at 50% -80px, rgba(201,169,110,.20), rgba(201,169,110,0) 62%), linear-gradient(168deg,#1a2233 0%,#101623 55%,#0b0f18 100%); }
+    #loginWrap .admin-login { width:100%; max-width:380px; margin:0; padding:44px 36px 36px; background:#fff; border:none; border-radius:18px; box-shadow:0 24px 56px rgba(0,0,0,.35); }
+    #loginWrap .login-brand { text-align:center; margin-bottom:32px; }
+    #loginWrap .login-logo { font-family:'Cormorant Garamond','Noto Serif JP',serif; font-size:36px; font-weight:700; letter-spacing:.34em; text-indent:.34em; color:#101623; line-height:1.15; }
+    #loginWrap .login-rule { width:44px; height:2px; margin:16px auto 14px; background:#c9a96e; border-radius:2px; }
+    #loginWrap .login-subtitle { font-size:12px; font-weight:600; letter-spacing:.42em; text-indent:.42em; color:#8a6420; }
+    #loginWrap .login-label { display:block; font-size:12px; font-weight:700; letter-spacing:.06em; color:#555b63; margin-bottom:6px; }
+    #loginWrap .admin-login input { width:100%; min-height:50px; padding:12px 14px; margin-bottom:18px; background:#fff; color:#1d1f23; font-size:16px; font-family:inherit; border:1px solid #cfc8b8; border-radius:10px; outline:none; }
+    #loginWrap .admin-login input:focus { border-color:#8a6420; box-shadow:0 0 0 3px rgba(168,132,44,.28); }
+    #loginWrap .login-pass-wrap { position:relative; }
+    #loginWrap .login-pass-wrap input { padding-right:72px; }
+    #loginWrap .login-pass-toggle { position:absolute; right:4px; top:3px; width:auto; min-height:44px; padding:8px 12px; background:transparent; border:none; box-shadow:none; color:#8a6420; font-size:13px; font-weight:700; letter-spacing:.06em; cursor:pointer; font-family:inherit; }
+    #loginWrap .login-pass-toggle:hover { background:#f3ead6; border-radius:8px; }
+    #loginWrap #adminLoginBtn { width:100%; min-height:52px; margin-top:2px; padding:14px 28px; background:#101623; border:1px solid #101623; border-radius:10px; color:#fff; font-size:15px; font-weight:600; letter-spacing:.08em; cursor:pointer; font-family:inherit; }
+    #loginWrap #adminLoginBtn:hover { background:#1a2233; }
+    #loginWrap #adminLoginBtn:disabled { opacity:.55; cursor:wait; }
+    #loginWrap .admin-login .error:empty { display:none; }
+    #loginWrap .admin-login .error { margin-top:16px; padding:12px 14px; text-align:left; font-size:13.5px; line-height:1.6; color:#b3261e; background:#fdecea; border:1px solid #f3c6c2; border-radius:10px; }
+    #loginWrap .login-footer { margin-top:26px; font-size:12px; letter-spacing:.08em; color:rgba(247,242,231,.65); }
+    @media (max-width:640px) { #loginWrap .admin-login { padding:38px 24px 30px; } #loginWrap .login-logo { font-size:31px; } }
   </style>
-  <link rel="stylesheet" href="css/design-system.css">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221b">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -265,29 +287,23 @@
   </div>
 
   <div class="admin-login-wrap" id="loginWrap">
-  <div class="admin-login" id="loginSection">
-    <div class="login-brand">
-      <div class="login-logo" aria-label="HINOKA">HINOKA</div>
-      <div class="login-company">株式会社HINOKA</div>
-      <div class="login-subtitle">オンラインストア管理画面</div>
+    <div class="admin-login" id="loginSection">
+      <div class="login-brand">
+        <div class="login-logo" aria-label="HINOKA">HINOKA</div>
+        <div class="login-rule" aria-hidden="true"></div>
+        <div class="login-subtitle">管理画面</div>
+      </div>
+      <label class="login-label" for="adminEmailInput">メールアドレス</label>
+      <input type="email" id="adminEmailInput" placeholder="info@hinokaglobal.com" autocomplete="email" inputmode="email">
+      <label class="login-label" for="adminPassInput">パスワード</label>
+      <div class="login-pass-wrap">
+        <input type="password" id="adminPassInput" placeholder="パスワード" autocomplete="current-password">
+        <button type="button" class="login-pass-toggle" id="passToggleBtn" aria-label="パスワードを表示" aria-pressed="false">表示</button>
+      </div>
+      <button id="adminLoginBtn">ログイン</button>
+      <div class="error" id="loginError" role="alert" aria-live="polite"></div>
     </div>
-    <h2>管理者ログイン</h2>
-    <p class="login-lead">管理者アカウントのメールアドレスとパスワードをご入力ください。</p>
-    <label class="login-label" for="adminEmailInput">メールアドレス</label>
-    <input type="email" id="adminEmailInput" placeholder="例：info@hinokaglobal.com" autocomplete="email" inputmode="email">
-    <label class="login-label" for="adminPassInput">パスワード</label>
-    <div class="login-pass-wrap">
-      <input type="password" id="adminPassInput" placeholder="パスワードをご入力ください" autocomplete="current-password">
-      <button type="button" class="login-pass-toggle" id="passToggleBtn" aria-label="パスワードを表示" aria-pressed="false">表示</button>
-    </div>
-    <button id="adminLoginBtn">ログイン</button>
-    <div class="error" id="loginError" role="alert" aria-live="polite"></div>
-    <p class="login-note">管理者専用画面です。お客様用アカウントではログインできません。</p>
-  </div>
-  <div class="login-footer">
-    <a href="store.html">ストアへ戻る</a>
-    <span>© 株式会社HINOKA</span>
-  </div>
+    <div class="login-footer">© 株式会社HINOKA</div>
   </div>
 
   <div class="admin-body" id="adminBody">
