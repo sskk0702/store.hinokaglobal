@@ -130,8 +130,14 @@ service cloud.firestore {
                'companyName', 'company', 'contactName',
                'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
                'address', 'paymentMethod', 'marketingConsent',
-               'email', 'emailVerified', 'updatedAt'
+               'email', 'emailVerified', 'updatedAt', 'b2bStatus'
              ])
+        // 法人申請は本人で ''/未設定 → 'pending' の一方向のみ可。
+        // 承認・却下（'approved' 等への変更）は管理者のみ。
+        && (!('b2bStatus' in changed)
+            || (d.b2bStatus == 'pending'
+                && (!('b2bStatus' in resource.data)
+                    || resource.data.b2bStatus in ['', 'pending'])))
         && (!('email' in changed)
             || ('email' in request.auth.token
                 && d.email == request.auth.token.email))
