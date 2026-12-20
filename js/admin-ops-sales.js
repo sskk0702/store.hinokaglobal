@@ -1,0 +1,1382 @@
+/**
+ * js/admin-ops-sales.js — 管理画面 営業系追加モジュール
+ *  1. 見積書管理（view: estimates / Firestore: estimates）
+ *  2. 入金消込（view: payments / Firestore: payments + orders 更新）
+ *  8. 返品受付管理（view: returns / Firestore: returns）
+ * 共通基盤 js/admin-ops-common.js（window.HINOKA_OPS）を利用する。
+ * admin.html 本体・firestore.rules・functions は変更しない。
+ * 経理（accountant）は閲覧のみ（フォーム・書込ボタンは非表示＋JSでも遮断）。
+ */
+(function () {
+  'use strict';
+  var OPS = window.HINOKA_OPS;
+  if (!OPS || window.__HINOKA_OPS_SALES__) return;
+  window.__HINOKA_OPS_SALES__ = true;
+  var A = OPS.A, db = OPS.db, $ = OPS.$, esc = OPS.esc, yen = OPS.yen;
+
+  // ── 共通ヘルパー ──────────────────────────────────────────
+  function pad2(n) { return OPS.pad(n); }
+  function inputDateOf(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function addDaysInput(days) {
+    var d = new Date(); d.setDate(d.getDate() + days);
+    return inputDateOf(d);
+  }
+  function rand4() { return String(Math.floor(1000 + Math.random() * 9000)); }
+  function docNo(prefix) {
+    var d = new Date();
+    return prefix + '-' + d.getFullYear() + pad2(d.getMonth() + 1) +
+      pad2(d.getDate()) + '-' + rand4();
+  }
+  // 番号の唯一性：当日日付＋ランダム4桁を採番し、同一コレクション内に
+  // 同番号が無いことをクエリで確認してから採用する（最大5回再採番）。
+  // 同時採番の競合は理論上残るため、厳密な連番が必要な場合は
+  // カウンタードキュメント方式への移行を検討すること。
+  function uniqueDocNo(collection, field, prefix) {
+    var attempt = function (n) {
+      var no = docNo(prefix);
+      return db.collection(collection).where(field, '==', no).limit(1).get()
+        .then(function (snap) {
+          if (snap.empty || n >= 5) return no;
+          return attempt(n + 1);
+        })
+        .catch(function () { return no; });
+    };
+    return attempt(0);
+  }
+  function val(id) { var el = $(id); return el ? el.value.trim() : ''; }
+  function numVal(id) { var el = $(id); return el ? (Number(el.value) || 0) : 0; }
+  function setVal(id, v) { var el = $(id); if (el) el.value = (v == null ? '' : v); }
+  function badge(cls, label) {
+    return '<span class="status-badge ' + cls + '">' + esc(label) + '</span>';
+  }
+  function btnStyle() { return ' style="padding:4px 10px;font-size:10px;margin:2px 2px 2px 0;"'; }
+  // 連打防止：処理中はボタンを無効化し、完了後に戻す
+  function busy(btn, fn) {
+    if (btn && btn.disabled) return Promise.resolve();
+    if (btn) btn.disabled = true;
+    return Promise.resolve().then(fn).then(function (r) {
+      if (btn) btn.disabled = false; return r;
+    }, function (e) {
+      if (btn) btn.disabled = false; throw e;
+    });
+  }
+  function guardWrite() {
+    if (!OPS.canWrite()) {
+      alert('経理ロールでは閲覧のみ可能です。変更は管理者・スタッフが行ってください。');
+      return false;
+    }
+    return true;
+  }
+  function failAlert(title, e) {
+    alert(title + '\n' + ((e && e.message) || e || '') +
+      ((e && e.code === 'permission-denied')
+        ? '\nFirestore ルールで管理者への読み書き許可が必要です。ルールのデプロイをご確認ください。'
+        : ''));
+  }
+  function orderLabel(o) {
+    return (o.orderNumber || o._id || '—') + '／' + (o.name || '—') + '／' +
+      yen(o.total) + '／' + (o.status || '—');
+  }
+  function findCachedOrder(id) {
+    var list = (A.getOrders && A.getOrders()) || [];
+    for (var i = 0; i < list.length; i++) if (list[i]._id === id) return list[i];
+    return payOrdersMap[id] || null;
+  }
+  function fetchOrderFresh(id) {
+    return db.collection('orders').doc(id).get().then(function (snap) {
+      if (!snap.exists) return null;
+      var d = snap.data(); d._id = snap.id; return d;
+    });
+  }
+  function isStripeOrder(o) {
+    if (!o) return false;
+    var m = String(o.paymentMethod || '');
+    return m.indexOf('Stripe') !== -1 || m.indexOf('クレジットカード') !== -1 ||
+      !!o.stripePaymentIntent || !!o.stripeSessionId;
+  }
+
+  // ── 商品マスター（静的＋Firestore上書きの簡易マージ）──────
+  var productsCache = [];
+  var productsLoaded = false;
+  function loadProducts() {
+    var map = {}, order = [];
+    (window.HINOKA_PRODUCTS || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      map[p.id] = {
+        id: p.id, name: p.name || '', price: Number(p.price) || 0,
+        moq: Number(p.moq) || 1, stock: Number(p.stock) || 0,
+        published: (Number(p.stock) || 0) > 0
+      };
+      order.push(p.id);
+    });
+    var finish = function () {
+      productsCache = order.map(function (id) { return map[id]; });
+      productsLoaded = true;
+      refreshProductSelects();
+    };
+    return db.collection('products').get().then(function (snap) {
+      snap.forEach(function (doc) {
+        var d = doc.data() || {}, base = map[doc.id] || { id: doc.id };
+        map[doc.id] = {
+          id: doc.id,
+          name: d.name != null ? d.name : (base.name || ''),
+          price: d.price != null ? Number(d.price) || 0 : (base.price || 0),
+          moq: d.moq != null ? Number(d.moq) || 1 : (base.moq || 1),
+          stock: d.stock != null ? Number(d.stock) || 0 : (base.stock || 0),
+          published: d.published != null ? !!d.published
+            : (d.active != null ? !!d.active : !!base.published)
+        };
+        if (order.indexOf(doc.id) === -1) order.push(doc.id);
+      });
+      finish();
+    }).catch(function () { finish(); }); // 上書き取得失敗時は静的マスターのみ
+  }
+  function productOptions(selectedId) {
+    var html = '<option value="">商品を選択（手入力も可）</option>';
+    productsCache.forEach(function (p) {
+      html += '<option value="' + esc(p.id) + '"' +
+        (p.id === selectedId ? ' selected' : '') + '>' +
+        esc(p.id + ' ' + p.name + '（' + yen(p.price) +
+          (p.published ? '' : '・非掲載') + '）') + '</option>';
+    });
+    return html;
+  }
+  function refreshProductSelects() {
+    document.querySelectorAll('.est-it-product').forEach(function (sel) {
+      var cur = sel.value;
+      sel.innerHTML = productOptions(cur);
+      sel.value = cur;
+    });
+  }
+  function productById(id) {
+    for (var i = 0; i < productsCache.length; i++) {
+      if (productsCache[i].id === id) return productsCache[i];
+    }
+    return null;
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // 1. 見積書管理
+  // ══════════════════════════════════════════════════════════
+  var estimates = [];
+  var estimatesLoaded = false;
+  var EST_STATUSES = ['発行済', '受注', '失注'];
+
+  OPS.addNav('estimates', '見積書管理');
+  OPS.addView('estimates',
+    '<div class="admin-section">' +
+    '<h3 class="section-title">見積書管理<span class="count-badge" id="estCount" style="display:none;">0</span></h3>' +
+    '<p class="note-text">法人・団体のお客様向け見積書の発行・管理を行います。見積番号は EST-発行日-4桁（重複確認済み）で自動採番いたします。' +
+    '受注が確定した見積書は「注文を作成」から請求書払いの注文へ連携できます。価格はすべて消費税込みです。</p>' +
+    '<div class="form-card" data-accountant-hide>' +
+    '<p class="note-text" id="estFormMode">新規見積書を作成します。</p>' +
+    '<div class="form-grid">' +
+    '<div class="form-field"><label for="estCustomer">会社名／氏名（必須）</label><input type="text" id="estCustomer" maxlength="100" placeholder="例：株式会社〇〇"></div>' +
+    '<div class="form-field"><label for="estContact">ご担当者名</label><input type="text" id="estContact" maxlength="50"></div>' +
+    '<div class="form-field"><label for="estEmail">メールアドレス</label><input type="email" id="estEmail" maxlength="200"></div>' +
+    '<div class="form-field"><label for="estPhone">電話番号</label><input type="text" id="estPhone" maxlength="30"></div>' +
+    '<div class="form-field wide"><label for="estAddress">住所</label><input type="text" id="estAddress" maxlength="500"></div>' +
+    '<div class="form-field"><label for="estValidUntil">有効期限</label><input type="date" id="estValidUntil"></div>' +
+    '</div>' +
+    '<div class="table-wrap" style="margin-top:16px;"><table class="orders-table" style="min-width:760px;">' +
+    '<thead><tr><th style="width:230px;">商品選択</th><th>品名</th><th style="width:80px;">数量</th>' +
+    '<th style="width:120px;">単価（税込）</th><th style="width:120px;">金額（税込）</th><th style="width:70px;">操作</th></tr></thead>' +
+    '<tbody id="estItemsBody"></tbody></table></div>' +
+    '<div class="form-actions"><button type="button" class="toolbar-btn" id="estAddItemBtn">＋ 明細行を追加</button></div>' +
+    '<div class="form-grid" style="margin-top:8px;">' +
+    '<div class="form-field"><label for="estShipping">送料（税込）</label><input type="number" id="estShipping" min="0" step="1" value="0"></div>' +
+    '<div class="form-field"><label for="estDiscount">割引額</label><input type="number" id="estDiscount" min="0" step="1" value="0"></div>' +
+    '<div class="form-field"><label>合計金額（税込）</label>' +
+    '<div style="padding:8px 0;font-size:15px;font-weight:700;color:#101623;" id="estTotalView">¥0</div>' +
+    '<p class="note-text" style="margin:0;" id="estSubtotalView">商品小計 ¥0</p></div>' +
+    '<div class="form-field full"><label for="estNote">備考（見積書に印字されます）</label>' +
+    '<textarea id="estNote" rows="3" maxlength="1000" placeholder="例：納期はご注文確定後7営業日以内。お支払い条件は月末締め翌月末払い。"></textarea></div>' +
+    '</div>' +
+    '<div class="form-actions">' +
+    '<button type="button" class="primary" id="estSaveBtn">見積書を保存する</button>' +
+    '<button type="button" class="toolbar-btn" id="estResetBtn">入力をクリア</button>' +
+    '</div></div>' +
+    '<div class="filter-bar">' +
+    '<input type="text" id="estSearch" placeholder="見積番号・会社名／氏名で検索" style="min-width:220px;">' +
+    '<select id="estStatusFilter"><option value="">すべての状態</option>' +
+    EST_STATUSES.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') +
+    '</select>' +
+    '<button type="button" class="toolbar-btn" id="estRefreshBtn">再読み込み</button>' +
+    '</div>' +
+    '<div id="estListArea">' + OPS.loadingBox() + '</div>' +
+    '</div>');
+
+  var editingEstimateId = null;
+  var estInputStyle = 'width:100%;padding:6px 8px;border:1px solid #ddd;font-size:12px;font-family:inherit;box-sizing:border-box;';
+
+  function addEstimateItemRow(item) {
+    item = item || {};
+    var tbody = $('estItemsBody');
+    if (!tbody) return;
+    var tr = document.createElement('tr');
+    tr.className = 'est-item-row';
+    tr.innerHTML =
+      '<td><select class="est-it-product" style="' + estInputStyle + '">' +
+        productOptions(item.productId || '') + '</select></td>' +
+      '<td><input type="text" class="est-it-name" maxlength="200" style="' + estInputStyle +
+        '" value="' + esc(item.name || '') + '" placeholder="品名を入力"></td>' +
+      '<td><input type="number" class="est-it-qty" min="1" step="1" style="' + estInputStyle +
+        '" value="' + esc(item.qty != null ? item.qty : 1) + '"></td>' +
+      '<td><input type="number" class="est-it-price" min="0" step="1" style="' + estInputStyle +
+        '" value="' + esc(item.price != null ? item.price : 0) + '"></td>' +
+      '<td class="est-it-amount" style="font-weight:500;">¥0</td>' +
+      '<td><button type="button" class="toolbar-btn est-it-remove"' + btnStyle() + '>削除</button></td>';
+    tbody.appendChild(tr);
+    recalcEstimate();
+  }
+  function readEstimateItems() {
+    var items = [];
+    document.querySelectorAll('#estItemsBody .est-item-row').forEach(function (tr) {
+      var name = tr.querySelector('.est-it-name').value.trim();
+      var qty = Number(tr.querySelector('.est-it-qty').value) || 0;
+      var price = Number(tr.querySelector('.est-it-price').value) || 0;
+      var productId = tr.querySelector('.est-it-product').value || '';
+      if (!name && !productId) return;
+      items.push({ productId: productId, name: name, qty: qty, price: price });
+    });
+    return items;
+  }
+  function estimateTotals(items, shipping, discount) {
+    var subtotal = items.reduce(function (s, it) { return s + it.qty * it.price; }, 0);
+    return { subtotal: subtotal, total: subtotal + shipping - discount };
+  }
+  function recalcEstimate() {
+    document.querySelectorAll('#estItemsBody .est-item-row').forEach(function (tr) {
+      var qty = Number(tr.querySelector('.est-it-qty').value) || 0;
+      var price = Number(tr.querySelector('.est-it-price').value) || 0;
+      tr.querySelector('.est-it-amount').textContent = yen(qty * price);
+    });
+    var t = estimateTotals(readEstimateItems(), numVal('estShipping'), numVal('estDiscount'));
+    if ($('estTotalView')) $('estTotalView').textContent = yen(t.total);
+    if ($('estSubtotalView')) {
+      $('estSubtotalView').textContent = '商品小計 ' + yen(t.subtotal) +
+        '／送料 ' + yen(numVal('estShipping')) + '／割引 −' + yen(numVal('estDiscount'));
+    }
+  }
+  function resetEstimateForm() {
+    editingEstimateId = null;
+    ['estCustomer', 'estContact', 'estEmail', 'estPhone', 'estAddress', 'estNote']
+      .forEach(function (id) { setVal(id, ''); });
+    setVal('estShipping', 0); setVal('estDiscount', 0);
+    setVal('estValidUntil', addDaysInput(30));
+    var tbody = $('estItemsBody');
+    if (tbody) tbody.innerHTML = '';
+    addEstimateItemRow();
+    if ($('estFormMode')) $('estFormMode').textContent = '新規見積書を作成します。';
+    if ($('estSaveBtn')) $('estSaveBtn').textContent = '見積書を保存する';
+  }
+  function loadEstimates() {
+    var area = $('estListArea');
+    if (area && !estimatesLoaded) area.innerHTML = OPS.loadingBox();
+    return db.collection('estimates').orderBy('createdAt', 'desc').limit(300).get()
+      .then(function (snap) {
+        estimates = [];
+        snap.forEach(function (doc) {
+          var d = doc.data(); d._id = doc.id; estimates.push(d);
+        });
+        estimatesLoaded = true;
+        renderEstimates();
+      })
+      .catch(function (e) {
+        if (area) area.innerHTML = OPS.errorBox('見積書データを読み込めませんでした。', e);
+      });
+  }
+  function estStatusBadge(s) {
+    if (s === '受注') return badge('paid', s);
+    if (s === '失注') return badge('cancel', s);
+    return badge('invoice', s || '発行済');
+  }
+  function renderEstimates() {
+    var area = $('estListArea');
+    if (!area) return;
+    var q = val('estSearch').toLowerCase();
+    var sf = val('estStatusFilter');
+    var list = estimates.filter(function (e) {
+      if (sf && e.status !== sf) return false;
+      if (!q) return true;
+      return ((e.estimateNumber || '') + ' ' + (e.customerName || '') + ' ' +
+        (e.contactName || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var countEl = $('estCount');
+    if (countEl) {
+      countEl.textContent = list.length;
+      countEl.style.display = list.length ? 'inline-block' : 'none';
+    }
+    if (!list.length) {
+      area.innerHTML = OPS.emptyBox(estimates.length
+        ? '該当する見積書がありません。条件を変更してお試しください。'
+        : '見積書はまだありません。上のフォームから新規作成してください。');
+      return;
+    }
+    var today = OPS.todayInput();
+    var rows = list.map(function (e) {
+      var expired = e.status === '発行済' && e.validUntil && e.validUntil < today;
+      var validCell = esc(OPS.fmtDate(e.validUntil)) +
+        (expired ? ' <span style="color:#c0392b;font-weight:700;">期限切れ</span>' : '');
+      var statusSel = '<select class="est-status-sel" data-id="' + esc(e._id) + '"' +
+        (OPS.canWrite() ? '' : ' disabled') +
+        ' style="padding:4px 6px;border:1px solid #ddd;font-size:11px;font-family:inherit;">' +
+        EST_STATUSES.map(function (s) {
+          return '<option value="' + s + '"' + (e.status === s ? ' selected' : '') + '>' + s + '</option>';
+        }).join('') + '</select>';
+      var orderBtn = e.orderId
+        ? '<span class="note-text" style="margin:0;">注文済：' + esc(e.orderNumber || e.orderId) + '</span>'
+        : '<span data-accountant-hide><button type="button" class="toolbar-btn" data-est-act="order" data-id="' +
+          esc(e._id) + '"' + btnStyle() + '>注文を作成</button></span>';
+      return '<tr>' +
+        '<td style="font-weight:500;">' + esc(e.estimateNumber || '—') +
+          '<br><span class="seed-label">発行 ' + esc(OPS.fmtDate(e.createdAt)) + '</span></td>' +
+        '<td>' + esc(e.customerName || '—') +
+          (e.contactName ? '<br><span class="seed-label">' + esc(e.contactName) + ' 様</span>' : '') + '</td>' +
+        '<td style="font-weight:500;">' + yen(e.total) + '</td>' +
+        '<td' + (expired ? ' style="color:#c0392b;"' : '') + '>' + validCell + '</td>' +
+        '<td>' + estStatusBadge(e.status) + '<br>' + statusSel + '</td>' +
+        '<td style="white-space:normal;min-width:230px;">' +
+          '<button type="button" class="toolbar-btn" data-est-act="print" data-id="' + esc(e._id) + '"' + btnStyle() + '>印刷</button>' +
+          '<span data-accountant-hide><button type="button" class="toolbar-btn" data-est-act="edit" data-id="' + esc(e._id) + '"' + btnStyle() + '>編集</button></span>' +
+          orderBtn +
+          '<span data-admin-only><button type="button" class="toolbar-btn" data-est-act="delete" data-id="' + esc(e._id) + '"' +
+            btnStyle().replace(';"', ';color:#c00;border-color:#e5b4b4;"') + '>削除</button></span>' +
+        '</td></tr>';
+    }).join('');
+    area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:860px;">' +
+      '<thead><tr><th>見積番号</th><th>お客様</th><th>合計金額（税込）</th><th>有効期限</th><th>状態</th><th>操作</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>';
+  }
+  function estimateById(id) {
+    for (var i = 0; i < estimates.length; i++) if (estimates[i]._id === id) return estimates[i];
+    return null;
+  }
+  function honorificFor(name) {
+    return /株式会社|有限会社|合同会社|合資会社|（株）|\(株\)|御中|学校|病院|医院|団体|組合|協会|財団|社団|法人/.test(name || '')
+      ? '　御中' : '　様';
+  }
+  function printEstimate(e) {
+    var meta = [['有効期限', OPS.fmtJpDate(e.validUntil) + 'まで']];
+    if (e.contactName) meta.push(['ご担当者', e.contactName + ' 様']);
+    var note = (e.note ? esc(e.note).replace(/\n/g, '<br>') + '<br>' : '') +
+      '※本見積書の有効期限は' + esc(OPS.fmtJpDate(e.validUntil)) + 'までです。' +
+      '納期・お支払い条件につきましては、ご注文確定時に別途ご案内いたします。';
+    OPS.printDocument({
+      title: '見積書',
+      docNoLabel: '見積番号',
+      docNo: e.estimateNumber || '—',
+      issueDate: OPS.toDate(e.createdAt) || new Date(),
+      addressee: e.customerName || 'お客様',
+      honorific: honorificFor(e.customerName),
+      addresseeAddr: e.address || '',
+      greet: '下記のとおりお見積り申し上げます。ご検討のほど、よろしくお願い申し上げます。',
+      amountLabel: 'お見積金額',
+      total: Number(e.total) || 0,
+      subtotal: Number(e.subtotal) || 0,
+      discount: Number(e.discount) || 0,
+      discountLabel: '割引',
+      shipping: Number(e.shipping) || 0,
+      items: (e.items || []).map(function (it) {
+        return { name: it.name, qty: it.qty, price: it.price };
+      }),
+      metaRows: meta,
+      noteHtml: note
+    });
+  }
+  function saveEstimate(btn) {
+    if (!guardWrite()) return Promise.resolve();
+    var customerName = val('estCustomer');
+    if (!customerName) { alert('会社名／氏名を入力してください。'); return Promise.resolve(); }
+    var items = readEstimateItems().filter(function (it) { return it.name; });
+    if (!items.length) { alert('明細を1行以上入力してください。'); return Promise.resolve(); }
+    for (var i = 0; i < items.length; i++) {
+      if (!(items[i].qty > 0)) { alert('数量は1以上で入力してください（' + items[i].name + '）。'); return Promise.resolve(); }
+      if (items[i].price < 0) { alert('単価は0以上で入力してください（' + items[i].name + '）。'); return Promise.resolve(); }
+    }
+    var shipping = Math.max(0, numVal('estShipping'));
+    var discount = Math.max(0, numVal('estDiscount'));
+    var t = estimateTotals(items, shipping, discount);
+    if (t.total < 0) { alert('割引額が小計と送料の合計を超えています。金額をご確認ください。'); return Promise.resolve(); }
+    var email = val('estEmail');
+    if (email && email.indexOf('@') === -1) { alert('メールアドレスの形式をご確認ください。'); return Promise.resolve(); }
+    var data = {
+      customerName: customerName,
+      contactName: val('estContact'),
+      email: email,
+      phone: val('estPhone'),
+      address: val('estAddress'),
+      items: items,
+      subtotal: t.subtotal,
+      shipping: shipping,
+      discount: discount,
+      total: t.total,
+      validUntil: val('estValidUntil') || addDaysInput(30),
+      note: val('estNote'),
+      updatedBy: OPS.actorEmail(),
+      updatedAt: OPS.serverTs()
+    };
+    var isEdit = !!editingEstimateId;
+    if (!confirm((isEdit ? '見積書を更新いたします。' : '見積書を発行いたします。') +
+      '\nお客様：' + customerName + '\n合計金額：' + yen(t.total) + '（税込）\nよろしいですか。')) {
+      return Promise.resolve();
+    }
+    return busy(btn, function () {
+      var p = isEdit
+        ? db.collection('estimates').doc(editingEstimateId).update(data)
+            .then(function () { return estimateById(editingEstimateId); })
+        : uniqueDocNo('estimates', 'estimateNumber', 'EST').then(function (no) {
+            data.estimateNumber = no;
+            data.status = '発行済';
+            data.orderId = ''; data.orderNumber = '';
+            data.createdBy = OPS.actorEmail();
+            data.createdAt = OPS.serverTs();
+            return db.collection('estimates').add(data)
+              .then(function () { return { estimateNumber: no }; });
+          });
+      return p.then(function (saved) {
+        OPS.log(isEdit ? '見積書を更新' : '見積書を発行',
+          (saved && saved.estimateNumber) || customerName,
+          customerName + '／' + yen(t.total));
+        alert(isEdit ? '見積書を更新いたしました。'
+          : '見積書を発行いたしました（見積番号：' + saved.estimateNumber + '）。一覧の「印刷」から出力できます。');
+        resetEstimateForm();
+        return loadEstimates();
+      }).catch(function (e) { failAlert('見積書を保存できませんでした。', e); });
+    });
+  }
+  function editEstimate(e) {
+    editingEstimateId = e._id;
+    setVal('estCustomer', e.customerName); setVal('estContact', e.contactName);
+    setVal('estEmail', e.email); setVal('estPhone', e.phone);
+    setVal('estAddress', e.address); setVal('estNote', e.note);
+    setVal('estShipping', e.shipping || 0); setVal('estDiscount', e.discount || 0);
+    setVal('estValidUntil', e.validUntil || addDaysInput(30));
+    var tbody = $('estItemsBody');
+    if (tbody) tbody.innerHTML = '';
+    (e.items && e.items.length ? e.items : [{}]).forEach(addEstimateItemRow);
+    recalcEstimate();
+    if ($('estFormMode')) {
+      $('estFormMode').textContent = '見積書 ' + (e.estimateNumber || '') +
+        ' を編集中です。保存すると内容が更新されます（見積番号・状態は変わりません）。';
+    }
+    if ($('estSaveBtn')) $('estSaveBtn').textContent = '見積書を更新する';
+    var view = $('view-estimates');
+    if (view) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function createOrderFromEstimate(e, btn) {
+    if (!guardWrite()) return Promise.resolve();
+    if (e.orderId) { alert('この見積書からは既に注文が作成されています（' + (e.orderNumber || e.orderId) + '）。'); return Promise.resolve(); }
+    if (!e.email || e.email.indexOf('@') === -1) {
+      alert('注文作成にはお客様のメールアドレスが必要です。「編集」からメールアドレスを登録して保存し直してください。');
+      return Promise.resolve();
+    }
+    if (!(Number(e.total) > 0)) { alert('合計金額が0円のため注文を作成できません。金額をご確認ください。'); return Promise.resolve(); }
+    if (!confirm('見積書 ' + (e.estimateNumber || '') + ' から請求書払いの注文を作成いたします。\n' +
+      'お客様：' + e.customerName + '\n合計金額：' + yen(e.total) + '（税込）\n' +
+      '見積書の状態は「受注」に更新されます。よろしいですか。')) return Promise.resolve();
+    return busy(btn, function () {
+      var user = A.auth && A.auth.currentUser;
+      var orderNumber = 'HNK-' + Date.now().toString().slice(-8);
+      // orders の既存フィールド名のみ使用（checkout.html の注文構造に準拠）。
+      // estimateId のみ新規フィールドのため、ルール側の白名单追加が必要。
+      // uid/userId は現行ルールの注文作成条件（本人一致）を満たすため
+      // 操作中の管理者UIDを記録する。ルールで staff 作成を許可する場合は
+      // お客様UIDが判明した時点で差し替えること。
+      var order = {
+        orderNumber: orderNumber,
+        date: OPS.serverTs(),
+        name: String(e.customerName || '').slice(0, 100),
+        email: e.email,
+        addr: String(e.address || '').slice(0, 500),
+        subtotal: Number(e.subtotal) || 0,
+        shipping: Number(e.shipping) || 0,
+        discount: Number(e.discount) || 0,
+        total: Number(e.total) || 0,
+        mode: 'b2b',
+        paymentMethod: '請求書払い',
+        receiptName: String(e.customerName || '').slice(0, 100),
+        items: (e.items || []).map(function (it) {
+          var row = { name: it.name, qty: it.qty, price: it.price };
+          if (it.productId) row.id = it.productId;
+          return row;
+        }),
+        status: '請求書払い',
+        estimateId: e._id,
+        uid: user ? user.uid : null,
+        userId: user ? user.uid : null
+      };
+      return db.collection('orders').add(order).then(function (ref) {
+        return db.collection('estimates').doc(e._id).update({
+          status: '受注', orderId: ref.id, orderNumber: orderNumber,
+          updatedBy: OPS.actorEmail(), updatedAt: OPS.serverTs()
+        }).then(function () {
+          OPS.log('見積書から注文を作成', orderNumber,
+            (e.estimateNumber || '') + '／' + e.customerName + '／' + yen(e.total));
+          alert('注文を作成いたしました（注文番号：' + orderNumber + '）。' +
+            '入金消込画面で請求・入金の管理ができます。');
+          return loadEstimates();
+        }).catch(function (err) {
+          // 注文は作成済み。見積側の更新だけ失敗した場合は再作成させない。
+          alert('注文（' + orderNumber + '）は作成されましたが、見積書側の状態更新に失敗しました。' +
+            '二重作成を防ぐため、再度「注文を作成」は押さず、状態を手動で「受注」に変更してください。\n' +
+            ((err && err.message) || ''));
+          return loadEstimates();
+        });
+      }).catch(function (err) { failAlert('注文を作成できませんでした。', err); });
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // 2. 入金消込
+  // 対象：請求書払い／銀行振込の注文。
+  // 口径：本体の注文一覧（直近200件）に加え、ステータスが
+  // 「お支払い待ち」「請求書払い」の注文を最大200件補完取得する。
+  // それより古い処理中以降の請求書払い注文は対象外となる場合がある。
+  // ══════════════════════════════════════════════════════════
+  var payOrdersMap = {};
+  var payments = [];
+  var paymentsLoaded = false;
+  var payLoadError = null;
+
+  OPS.addNav('payments', '入金消込', 'navPaymentsBadge');
+  OPS.addView('payments',
+    '<div class="admin-section">' +
+    '<h3 class="section-title">入金消込<span class="count-badge" id="payOpenCount" style="display:none;">0</span></h3>' +
+    '<p class="note-text">請求書払い・銀行振込のご注文について、ご入金の登録と消込状況の管理を行います。' +
+    '対象は注文一覧の直近200件に、お支払い待ち・請求書払いステータスの注文（最大200件）を補完した範囲です。' +
+    '消込が完了すると、注文ステータスは自動で「処理中」に更新されます。</p>' +
+    '<p class="note-text" id="paySummary"></p>' +
+    '<div class="form-card" data-accountant-hide>' +
+    '<h3 class="section-title" style="font-size:12px;">入金を登録する</h3>' +
+    '<div class="form-grid">' +
+    '<div class="form-field wide"><label for="payOrderSel">対象注文（未消込のみ表示）</label>' +
+    '<select id="payOrderSel"><option value="">注文を選択してください</option></select></div>' +
+    '<div class="form-field"><label for="payDate">入金日</label><input type="date" id="payDate"></div>' +
+    '<div class="form-field"><label for="payAmount">入金額（円）</label><input type="number" id="payAmount" min="1" step="1"></div>' +
+    '<div class="form-field"><label for="payPayer">振込名義</label><input type="text" id="payPayer" maxlength="100" placeholder="例：カ）〇〇"></div>' +
+    '<div class="form-field"><label for="payNote">備考</label><input type="text" id="payNote" maxlength="500"></div>' +
+    '</div>' +
+    '<p class="note-text" id="payOrderInfo" style="margin-top:10px;"></p>' +
+    '<div class="form-actions"><button type="button" class="primary" id="paySaveBtn">入金を登録する</button></div>' +
+    '</div>' +
+    '<div class="filter-bar">' +
+    '<select id="payStateFilter"><option value="">すべての消込状態</option>' +
+    '<option value="unpaid">未入金</option><option value="partial">一部入金</option>' +
+    '<option value="paid">消込完了</option><option value="overpaid">過入金</option></select>' +
+    '<input type="text" id="paySearch" placeholder="注文番号・お客様名で検索" style="min-width:220px;">' +
+    '<button type="button" class="toolbar-btn" id="payRefreshBtn">再読み込み</button>' +
+    '</div>' +
+    '<div id="payListArea">' + OPS.loadingBox() + '</div>' +
+    '<h3 class="section-title" style="margin-top:28px;">入金記録<span class="count-badge" id="payRecCount" style="display:none;">0</span></h3>' +
+    '<div class="filter-bar"><input type="text" id="payRecSearch" placeholder="注文番号・振込名義で検索" style="min-width:220px;"></div>' +
+    '<div id="payRecArea">' + OPS.loadingBox() + '</div>' +
+    '</div>');
+
+  function mergePayOrders(list) {
+    (list || []).forEach(function (o) { if (o && o._id) payOrdersMap[o._id] = o; });
+  }
+  function isPaymentTarget(o) {
+    if (!o || o.status === 'キャンセル') return false;
+    var m = String(o.paymentMethod || '');
+    return m.indexOf('請求書') !== -1 || m.indexOf('銀行振込') !== -1 ||
+      o.status === 'お支払い待ち' || o.status === '請求書払い';
+  }
+  function paymentsForOrder(orderId) {
+    return payments.filter(function (p) { return p.orderId === orderId; });
+  }
+  function paymentState(o) {
+    var total = Number(o.total) || 0;
+    var recs = paymentsForOrder(o._id);
+    var paid, legacy = false;
+    if (recs.length) {
+      paid = recs.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
+    } else if (typeof o.paidAmount === 'number') {
+      paid = o.paidAmount;
+    } else if (String(o.paymentMethod || '').indexOf('銀行振込') !== -1 &&
+               o.status !== 'お支払い待ち') {
+      // 従来の「入金確認」ボタンで処理済みの銀行振込注文は入金済みとみなす
+      paid = total; legacy = true;
+    } else {
+      paid = 0;
+    }
+    var code = paid > total ? 'overpaid'
+      : paid >= total && total > 0 ? 'paid'
+      : paid > 0 ? 'partial' : 'unpaid';
+    var labels = { unpaid: '未入金', partial: '一部入金', paid: '消込完了', overpaid: '過入金' };
+    var classes = { unpaid: 'unpaid', partial: 'pay', paid: 'paid', overpaid: 'cancel' };
+    return {
+      paid: paid, total: total, residual: total - paid, code: code,
+      label: labels[code], cls: classes[code], legacy: legacy, recCount: recs.length
+    };
+  }
+  function targetOrders() {
+    return Object.keys(payOrdersMap).map(function (id) { return payOrdersMap[id]; })
+      .filter(isPaymentTarget)
+      .sort(function (a, b) {
+        var da = OPS.toDate(a.date), dbd = OPS.toDate(b.date);
+        return (dbd ? dbd.getTime() : 0) - (da ? da.getTime() : 0);
+      });
+  }
+  function loadPayments() {
+    mergePayOrders((A.getOrders && A.getOrders()) || []);
+    payLoadError = null;
+    var supplement = db.collection('orders')
+      .where('status', 'in', ['お支払い待ち', '請求書払い']).limit(200).get()
+      .then(function (snap) {
+        snap.forEach(function (doc) {
+          if (!payOrdersMap[doc.id]) {
+            var d = doc.data(); d._id = doc.id; payOrdersMap[doc.id] = d;
+          }
+        });
+      })
+      .catch(function (e) { payLoadError = payLoadError || e; });
+    var recs = db.collection('payments').orderBy('createdAt', 'desc').limit(500).get()
+      .then(function (snap) {
+        payments = [];
+        snap.forEach(function (doc) {
+          var d = doc.data(); d._id = doc.id; payments.push(d);
+        });
+        paymentsLoaded = true;
+      })
+      .catch(function (e) { payLoadError = payLoadError || e; });
+    return Promise.all([supplement, recs]).then(function () {
+      renderPayments();
+    });
+  }
+  function renderPayments() {
+    renderPaymentList();
+    renderPaymentRecords();
+    renderPaymentOrderOptions();
+    updatePaymentBadge();
+  }
+  function updatePaymentBadge() {
+    if (!paymentsLoaded && payLoadError) return;
+    var open = targetOrders().filter(function (o) {
+      var st = paymentState(o);
+      return st.code === 'unpaid' || st.code === 'partial' || st.code === 'overpaid';
+    }).length;
+    OPS.setBadge('navPaymentsBadge', open);
+    var el = $('payOpenCount');
+    if (el) { el.textContent = open; el.style.display = open ? 'inline-block' : 'none'; }
+  }
+  function renderPaymentList() {
+    var area = $('payListArea');
+    if (!area) return;
+    var list = targetOrders();
+    var openResidual = 0, overCount = 0;
+    list.forEach(function (o) {
+      var st = paymentState(o);
+      if (st.residual > 0) openResidual += st.residual;
+      if (st.code === 'overpaid') overCount++;
+    });
+    if ($('paySummary')) {
+      $('paySummary').textContent = '対象注文 ' + list.length + ' 件／未消込残額合計 ' +
+        yen(openResidual) + (overCount ? '／過入金 ' + overCount + ' 件（返金等の対応をご確認ください）' : '');
+    }
+    var sf = val('payStateFilter');
+    var q = val('paySearch').toLowerCase();
+    var rowsData = list.filter(function (o) {
+      var st = paymentState(o);
+      if (sf && st.code !== sf) return false;
+      if (q && ((o.orderNumber || '') + ' ' + (o.name || '')).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    var errHtml = payLoadError
+      ? OPS.errorBox('入金記録の一部を読み込めませんでした。表示は注文側の入金済額に基づく場合があります。', payLoadError)
+      : '';
+    if (!rowsData.length) {
+      area.innerHTML = errHtml + OPS.emptyBox(list.length
+        ? '該当する注文がありません。条件を変更してお試しください。'
+        : '請求書払い・銀行振込の注文はまだありません。');
+      return;
+    }
+    var rows = rowsData.map(function (o) {
+      var st = paymentState(o);
+      return '<tr>' +
+        '<td style="font-weight:500;">' + esc(o.orderNumber || o._id) +
+          '<br><span class="seed-label">' + esc(OPS.fmtDate(o.date)) + '／' +
+          esc(o.paymentMethod || '—') + '／' + esc(o.status || '—') + '</span></td>' +
+        '<td>' + esc(o.name || '—') + '</td>' +
+        '<td>' + yen(st.total) + '</td>' +
+        '<td>' + yen(st.paid) +
+          (st.legacy ? '<br><span class="seed-label">従来の入金確認済み（入金記録なし）</span>' : '') +
+          (st.recCount ? '<br><span class="seed-label">入金記録 ' + st.recCount + ' 件</span>' : '') + '</td>' +
+        '<td style="font-weight:500;' + (st.residual < 0 ? 'color:#c0392b;' : '') + '">' +
+          (st.residual < 0 ? '超過 ' + yen(-st.residual) : yen(st.residual)) + '</td>' +
+        '<td>' + badge(st.cls, st.label) + '</td></tr>';
+    }).join('');
+    area.innerHTML = errHtml +
+      '<div class="table-wrap"><table class="orders-table" style="min-width:820px;">' +
+      '<thead><tr><th>注文番号</th><th>お客様</th><th>請求額</th><th>入金済額</th><th>残額</th><th>消込状態</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>';
+  }
+  function renderPaymentRecords() {
+    var area = $('payRecArea');
+    if (!area) return;
+    var q = val('payRecSearch').toLowerCase();
+    var list = payments.filter(function (p) {
+      if (!q) return true;
+      return ((p.orderNumber || '') + ' ' + (p.payerName || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var el = $('payRecCount');
+    if (el) { el.textContent = list.length; el.style.display = list.length ? 'inline-block' : 'none'; }
+    if (!list.length) {
+      area.innerHTML = OPS.emptyBox(payments.length
+        ? '該当する入金記録がありません。'
+        : '入金記録はまだありません。上のフォームから登録してください。');
+      return;
+    }
+    var rows = list.map(function (p) {
+      return '<tr>' +
+        '<td>' + esc(OPS.fmtDate(p.paidDate)) + '</td>' +
+        '<td style="font-weight:500;">' + esc(p.orderNumber || p.orderId || '—') + '</td>' +
+        '<td style="font-weight:500;">' + yen(p.amount) + '</td>' +
+        '<td>' + esc(p.payerName || '—') + '</td>' +
+        '<td>' + esc(p.note || '—') + '</td>' +
+        '<td><span class="seed-label">' + esc(p.createdBy || '—') + '<br>' +
+          esc(OPS.fmtDateTime(p.createdAt)) + '</span></td>' +
+        '<td><span data-admin-only><button type="button" class="toolbar-btn" data-pay-act="cancel" data-id="' +
+          esc(p._id) + '"' + btnStyle().replace(';"', ';color:#c00;border-color:#e5b4b4;"') +
+          '>取消</button></span></td></tr>';
+    }).join('');
+    area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:820px;">' +
+      '<thead><tr><th>入金日</th><th>注文番号</th><th>入金額</th><th>振込名義</th><th>備考</th><th>登録者</th><th>操作</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<p class="note-text" style="margin-top:8px;">入金記録の取消は管理者のみ可能です。取消すると注文の入金済額・消込状態が再計算されます。</p>';
+  }
+  function renderPaymentOrderOptions() {
+    var sel = $('payOrderSel');
+    if (!sel) return;
+    var cur = sel.value;
+    var open = targetOrders().filter(function (o) {
+      var st = paymentState(o);
+      return !st.legacy && st.residual > 0;
+    });
+    sel.innerHTML = '<option value="">注文を選択してください</option>' + open.map(function (o) {
+      var st = paymentState(o);
+      return '<option value="' + esc(o._id) + '">' +
+        esc(orderLabel(o) + '／残額 ' + yen(st.residual)) + '</option>';
+    }).join('');
+    if (cur && open.some(function (o) { return o._id === cur; })) sel.value = cur;
+    updatePaymentOrderInfo(false);
+  }
+  function updatePaymentOrderInfo(fillAmount) {
+    var id = val('payOrderSel');
+    var info = $('payOrderInfo');
+    if (!id) { if (info) info.textContent = ''; return; }
+    var o = payOrdersMap[id];
+    if (!o) { if (info) info.textContent = ''; return; }
+    var st = paymentState(o);
+    if (info) {
+      info.textContent = '請求額 ' + yen(st.total) + '／入金済額 ' + yen(st.paid) +
+        '／残額 ' + yen(st.residual) + '（' + st.label + '）';
+    }
+    if (fillAmount && st.residual > 0) setVal('payAmount', st.residual);
+  }
+  // 注文側の paidAmount / paymentStatus（および必要に応じ status）を
+  // 入金記録の合計から再計算して書き戻す。
+  function syncOrderPayment(orderId, opts) {
+    opts = opts || {};
+    return Promise.all([
+      fetchOrderFresh(orderId),
+      db.collection('payments').where('orderId', '==', orderId).get()
+    ]).then(function (res) {
+      var order = res[0];
+      if (!order) throw new Error('対象注文が見つかりませんでした。');
+      var paid = 0;
+      res[1].forEach(function (doc) { paid += Number(doc.data().amount) || 0; });
+      var total = Number(order.total) || 0;
+      var code = paid > total ? 'overpaid'
+        : paid >= total && total > 0 ? 'paid'
+        : paid > 0 ? 'partial' : 'unpaid';
+      var update = { paidAmount: paid, paymentStatus: code };
+      var statusChanged = '';
+      if (paid >= total && total > 0 &&
+          (order.status === 'お支払い待ち' || order.status === '請求書払い')) {
+        // お支払い待ち→処理中 は入金確認メールが自動送信される。
+        // 請求書払い→処理中 は現行 functions の通知対象外（メールなし）。
+        update.status = '処理中';
+        statusChanged = order.status + ' → 処理中';
+      } else if (opts.revertStatus && paid < total && order.status === '処理中') {
+        update.status = String(order.paymentMethod || '').indexOf('請求書') !== -1
+          ? '請求書払い' : 'お支払い待ち';
+        statusChanged = '処理中 → ' + update.status;
+      }
+      return db.collection('orders').doc(orderId).update(update).then(function () {
+        var cached = payOrdersMap[orderId];
+        if (cached) {
+          cached.paidAmount = paid; cached.paymentStatus = code;
+          if (update.status) cached.status = update.status;
+        }
+        return { order: order, paid: paid, total: total, code: code, statusChanged: statusChanged };
+      });
+    });
+  }
+  function registerPayment(btn) {
+    if (!guardWrite()) return Promise.resolve();
+    var orderId = val('payOrderSel');
+    if (!orderId) { alert('対象注文を選択してください。'); return Promise.resolve(); }
+    var amount = Math.floor(numVal('payAmount'));
+    if (!(amount > 0)) { alert('入金額を1円以上で入力してください。'); return Promise.resolve(); }
+    var paidDate = val('payDate') || OPS.todayInput();
+    var o = payOrdersMap[orderId];
+    var st = o ? paymentState(o) : null;
+    var overWarn = (st && amount > st.residual)
+      ? '\n※残額（' + yen(st.residual) + '）を超える入金のため、過入金として記録されます。返金等の対応をご確認ください。'
+      : '';
+    if (!confirm('入金を登録いたします。\n注文：' + (o ? orderLabel(o) : orderId) +
+      '\n入金日：' + paidDate + '\n入金額：' + yen(amount) + overWarn + '\nよろしいですか。')) {
+      return Promise.resolve();
+    }
+    return busy(btn, function () {
+      var rec = {
+        orderId: orderId,
+        orderNumber: o ? (o.orderNumber || '') : '',
+        amount: amount,
+        payerName: val('payPayer'),
+        paidDate: paidDate,
+        note: val('payNote'),
+        createdBy: OPS.actorEmail(),
+        createdAt: OPS.serverTs()
+      };
+      return db.collection('payments').add(rec).then(function () {
+        return syncOrderPayment(orderId).then(function (r) {
+          OPS.log('入金を登録', rec.orderNumber || orderId,
+            yen(amount) + '／入金済合計 ' + yen(r.paid) + '／' + r.code +
+            (r.statusChanged ? '／' + r.statusChanged : ''));
+          alert('入金を登録いたしました。入金済合計は ' + yen(r.paid) + ' です。' +
+            (r.code === 'paid' ? '消込が完了いたしました。' : '') +
+            (r.code === 'overpaid' ? '過入金となっています。超過分への対応をご確認ください。' : '') +
+            (r.statusChanged ? '注文ステータスを「処理中」に更新いたしました。' : ''));
+          setVal('payAmount', ''); setVal('payPayer', ''); setVal('payNote', '');
+          return loadPayments();
+        });
+      }).catch(function (e) {
+        failAlert('入金を登録できませんでした。入金記録一覧で二重登録になっていないかご確認ください。', e);
+        return loadPayments();
+      });
+    });
+  }
+  function cancelPayment(recId, btn) {
+    if (!OPS.isAdmin()) { alert('入金記録の取消は管理者のみ可能です。'); return Promise.resolve(); }
+    var rec = null;
+    payments.forEach(function (p) { if (p._id === recId) rec = p; });
+    if (!rec) return Promise.resolve();
+    if (!confirm('入金記録を取り消しいたします。\n注文：' + (rec.orderNumber || rec.orderId) +
+      '\n入金日：' + OPS.fmtDate(rec.paidDate) + '\n入金額：' + yen(rec.amount) +
+      '\n注文の入金済額・消込状態は再計算され、消込完了で「処理中」に進んでいた注文は元のステータスに戻る場合があります。よろしいですか。')) {
+      return Promise.resolve();
+    }
+    return busy(btn, function () {
+      return db.collection('payments').doc(recId).delete().then(function () {
+        return syncOrderPayment(rec.orderId, { revertStatus: true }).then(function (r) {
+          OPS.log('入金記録を取消', rec.orderNumber || rec.orderId,
+            yen(rec.amount) + '／入金済合計 ' + yen(r.paid) + '／' + r.code +
+            (r.statusChanged ? '／' + r.statusChanged : ''));
+          alert('入金記録を取り消しいたしました。入金済合計は ' + yen(r.paid) + ' です。');
+          return loadPayments();
+        });
+      }).catch(function (e) {
+        failAlert('入金記録を取り消せませんでした。', e);
+        return loadPayments();
+      });
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // 8. 返品受付管理
+  // 状態：受付 → 返送待ち → 検品中 → 返金済（→完了）／却下
+  // Stripe注文の原路返金は既存 callable refundOrder（全額返金・
+  // 注文キャンセル・在庫回補）を呼ぶ。非Stripeは手動返金の記録のみ。
+  // ══════════════════════════════════════════════════════════
+  var returnsList = [];
+  var returnsLoaded = false;
+  var RET_REASONS = ['不良品', '破損', '誤配送', 'サイズ違い', 'お客様都合', 'その他'];
+  var RET_METHODS = ['原路返金', '銀行振込', '返金なし（交換）'];
+  var RET_STATUSES = ['受付', '返送待ち', '検品中', '返金済', '却下', '完了'];
+  var RET_NEXT = { '受付': '返送待ち', '返送待ち': '検品中' };
+
+  OPS.addNav('returns', '返品受付', 'navReturnsBadge');
+  OPS.addView('returns',
+    '<div class="admin-section">' +
+    '<h3 class="section-title">返品受付管理<span class="count-badge" id="retOpenCount" style="display:none;">0</span></h3>' +
+    '<p class="note-text">返品・交換の受付から検品・返金までの進捗を管理いたします。' +
+    '返品は商品到着後7日以内のご連絡が条件です（お客様都合は未使用・未洗濯で再販売可能な状態に限ります）。' +
+    '受付番号（RTN-受付日-4桁）を発行し、お客様へご案内ください。事前のご連絡なく返送された商品は対象外となる場合があります。</p>' +
+    '<div class="form-card" data-accountant-hide>' +
+    '<h3 class="section-title" style="font-size:12px;">返品を受け付ける</h3>' +
+    '<div class="form-grid">' +
+    '<div class="form-field"><label for="retOrderSearch">注文番号・お客様名で検索</label>' +
+    '<input type="text" id="retOrderSearch" placeholder="例：HNK-12345678"></div>' +
+    '<div class="form-field wide"><label for="retOrderSel">対象注文</label>' +
+    '<select id="retOrderSel"><option value="">注文を選択してください</option></select></div>' +
+    '<div class="form-field"><label for="retReason">返品理由</label><select id="retReason">' +
+    RET_REASONS.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="form-field wide"><label for="retReasonDetail">理由の詳細（「その他」の場合は必須）</label>' +
+    '<input type="text" id="retReasonDetail" maxlength="500"></div>' +
+    '<div class="form-field wide"><label for="retItems">対象商品</label>' +
+    '<input type="text" id="retItems" maxlength="500" placeholder="注文選択時に自動入力されます（編集可）"></div>' +
+    '<div class="form-field"><label for="retCondition">商品状態</label>' +
+    '<input type="text" id="retCondition" maxlength="200" placeholder="例：未開封／開封済み未使用"></div>' +
+    '<div class="form-field"><label for="retMethod">返金方法</label><select id="retMethod">' +
+    RET_METHODS.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="form-field"><label for="retAmount">返金予定額（円）</label>' +
+    '<input type="number" id="retAmount" min="0" step="1"></div>' +
+    '<div class="form-field full"><label for="retNote">備考</label>' +
+    '<textarea id="retNote" rows="2" maxlength="1000"></textarea></div>' +
+    '</div>' +
+    '<p class="note-text" id="retOrderInfo" style="margin-top:10px;"></p>' +
+    '<div class="form-actions"><button type="button" class="primary" id="retSaveBtn">返品を受け付ける</button></div>' +
+    '</div>' +
+    '<div class="filter-bar">' +
+    '<select id="retStatusFilter"><option value="">すべての状態</option>' +
+    RET_STATUSES.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') +
+    '</select>' +
+    '<input type="text" id="retSearch" placeholder="受付番号・注文番号・お客様名で検索" style="min-width:240px;">' +
+    '<button type="button" class="toolbar-btn" id="retRefreshBtn">再読み込み</button>' +
+    '</div>' +
+    '<div id="retListArea">' + OPS.loadingBox() + '</div>' +
+    '</div>');
+
+  function loadReturns() {
+    var area = $('retListArea');
+    if (area && !returnsLoaded) area.innerHTML = OPS.loadingBox();
+    return db.collection('returns').orderBy('createdAt', 'desc').limit(300).get()
+      .then(function (snap) {
+        returnsList = [];
+        snap.forEach(function (doc) {
+          var d = doc.data(); d._id = doc.id; returnsList.push(d);
+        });
+        returnsLoaded = true;
+        renderReturns();
+      })
+      .catch(function (e) {
+        if (area) area.innerHTML = OPS.errorBox('返品受付データを読み込めませんでした。', e);
+      });
+  }
+  function retStatusBadge(s) {
+    var cls = { '受付': 'pay', '返送待ち': 'processing', '検品中': 'invoice',
+      '返金済': 'paid', '却下': 'cancel', '完了': 'done' }[s] || 'pay';
+    return badge(cls, s || '受付');
+  }
+  function returnById(id) {
+    for (var i = 0; i < returnsList.length; i++) if (returnsList[i]._id === id) return returnsList[i];
+    return null;
+  }
+  function renderReturns() {
+    var open = returnsList.filter(function (r) {
+      return ['返金済', '却下', '完了'].indexOf(r.status) === -1;
+    }).length;
+    OPS.setBadge('navReturnsBadge', open);
+    var el = $('retOpenCount');
+    if (el) { el.textContent = open; el.style.display = open ? 'inline-block' : 'none'; }
+    var area = $('retListArea');
+    if (!area) return;
+    var sf = val('retStatusFilter');
+    var q = val('retSearch').toLowerCase();
+    var list = returnsList.filter(function (r) {
+      if (sf && r.status !== sf) return false;
+      if (!q) return true;
+      return ((r.returnNumber || '') + ' ' + (r.orderNumber || '') + ' ' +
+        (r.customerName || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    if (!list.length) {
+      area.innerHTML = OPS.emptyBox(returnsList.length
+        ? '該当する返品受付がありません。条件を変更してお試しください。'
+        : '返品受付はまだありません。上のフォームから受け付けてください。');
+      return;
+    }
+    var rows = list.map(function (r) {
+      var actions = '';
+      if (OPS.canWrite()) {
+        if (RET_NEXT[r.status]) {
+          actions += '<button type="button" class="toolbar-btn" data-ret-act="advance" data-id="' +
+            esc(r._id) + '"' + btnStyle() + '>' + esc(RET_NEXT[r.status]) + 'にする</button>';
+        }
+        if (r.status === '検品中') {
+          var cached = findCachedOrder(r.orderId);
+          var stripeAuto = r.refundMethod === '原路返金' && cached && isStripeOrder(cached);
+          if (r.refundMethod === '返金なし（交換）') {
+            actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
+              esc(r._id) + '"' + btnStyle() + '>交換完了として記録</button>';
+          } else if (stripeAuto && !OPS.isAdmin()) {
+            actions += '<span class="note-text" style="margin:0;">返金処理は管理者のみ</span>';
+          } else {
+            actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
+              esc(r._id) + '"' + btnStyle() + '>' +
+              (stripeAuto ? '返金処理（Stripe全額返金）' : '返金処理') + '</button>';
+          }
+        }
+        if (r.status === '返金済') {
+          actions += '<button type="button" class="toolbar-btn" data-ret-act="complete" data-id="' +
+            esc(r._id) + '"' + btnStyle() + '>完了にする</button>';
+        }
+        if (['受付', '返送待ち', '検品中'].indexOf(r.status) !== -1) {
+          actions += '<button type="button" class="toolbar-btn" data-ret-act="reject" data-id="' +
+            esc(r._id) + '"' + btnStyle().replace(';"', ';color:#c00;border-color:#e5b4b4;"') + '>却下</button>';
+        }
+      }
+      return '<tr>' +
+        '<td style="font-weight:500;">' + esc(r.returnNumber || '—') +
+          '<br><span class="seed-label">受付 ' + esc(OPS.fmtDate(r.createdAt)) + '</span></td>' +
+        '<td>' + esc(r.orderNumber || '—') +
+          '<br><span class="seed-label">' + esc(r.customerName || '—') + '／' +
+          esc(r.paymentMethod || '—') + '</span></td>' +
+        '<td>' + esc(r.reason || '—') +
+          (r.reasonDetail ? '<br><span class="seed-label">' + esc(r.reasonDetail) + '</span>' : '') +
+          '<br><span class="seed-label">' + esc(r.targetItems || '') + '</span></td>' +
+        '<td>' + esc(r.refundMethod || '—') + '<br>' + yen(r.refundAmount) +
+          (r.refundId ? '<br><span class="seed-label">返金ID：' + esc(r.refundId) + '</span>' : '') +
+          (r.manualRefund ? '<br><span class="seed-label">手動返金</span>' : '') + '</td>' +
+        '<td>' + retStatusBadge(r.status) + '</td>' +
+        '<td style="white-space:normal;min-width:210px;"><span data-accountant-hide>' + actions + '</span></td></tr>';
+    }).join('');
+    area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:920px;">' +
+      '<thead><tr><th>受付番号</th><th>注文／お客様</th><th>理由・対象商品</th><th>返金方法・予定額</th><th>状態</th><th>操作</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<p class="note-text" style="margin-top:8px;">流れ：受付 → 返送待ち → 検品中 → 返金処理（返金済）→ 完了。' +
+      '検品の結果、返品条件を満たさない場合は「却下」としてお客様へご案内ください。</p>';
+  }
+  function renderReturnOrderOptions() {
+    var sel = $('retOrderSel');
+    if (!sel) return;
+    var cur = sel.value;
+    var q = val('retOrderSearch').toLowerCase();
+    var list = ((A.getOrders && A.getOrders()) || []).filter(function (o) {
+      if (!q) return true;
+      return ((o.orderNumber || '') + ' ' + (o.name || '') + ' ' + (o.email || ''))
+        .toLowerCase().indexOf(q) !== -1;
+    });
+    sel.innerHTML = '<option value="">注文を選択してください</option>' + list.map(function (o) {
+      return '<option value="' + esc(o._id) + '">' + esc(orderLabel(o)) + '</option>';
+    }).join('');
+    if (cur && list.some(function (o) { return o._id === cur; })) sel.value = cur;
+  }
+  function onReturnOrderChange() {
+    var id = val('retOrderSel');
+    var info = $('retOrderInfo');
+    if (!id) { if (info) info.textContent = ''; return; }
+    var o = findCachedOrder(id);
+    if (!o) return;
+    if (info) {
+      info.textContent = 'お客様：' + (o.name || '—') + '／注文合計 ' + yen(o.total) +
+        '／お支払い方法：' + (o.paymentMethod || '—') + '／ステータス：' + (o.status || '—') +
+        (isStripeOrder(o) ? '（Stripe決済のため原路返金が可能です）' : '');
+    }
+    setVal('retAmount', Number(o.total) || 0);
+    var itemsText = (o.items || []).map(function (it) {
+      return it.name + ' × ' + (it.qty || 1);
+    }).join('、');
+    setVal('retItems', itemsText);
+  }
+  function saveReturn(btn) {
+    if (!guardWrite()) return Promise.resolve();
+    var orderId = val('retOrderSel');
+    if (!orderId) { alert('対象注文を選択してください。'); return Promise.resolve(); }
+    var o = findCachedOrder(orderId);
+    if (!o) { alert('注文情報を取得できませんでした。再読み込みしてお試しください。'); return Promise.resolve(); }
+    var reason = val('retReason');
+    var detail = val('retReasonDetail');
+    if (reason === 'その他' && !detail) { alert('理由「その他」の場合は詳細を入力してください。'); return Promise.resolve(); }
+    var targetItems = val('retItems');
+    if (!targetItems) { alert('対象商品を入力してください。'); return Promise.resolve(); }
+    var method = val('retMethod');
+    var amount = Math.max(0, Math.floor(numVal('retAmount')));
+    if (method !== '返金なし（交換）' && !(amount > 0)) {
+      alert('返金予定額を1円以上で入力してください（交換の場合は「返金なし（交換）」を選択してください）。');
+      return Promise.resolve();
+    }
+    if (!confirm('返品を受け付けいたします。\n注文：' + orderLabel(o) +
+      '\n理由：' + reason + '\n返金方法：' + method +
+      (method === '返金なし（交換）' ? '' : '\n返金予定額：' + yen(amount)) +
+      '\nよろしいですか。')) return Promise.resolve();
+    return busy(btn, function () {
+      return uniqueDocNo('returns', 'returnNumber', 'RTN').then(function (no) {
+        var data = {
+          returnNumber: no,
+          orderId: orderId,
+          orderNumber: o.orderNumber || '',
+          customerName: o.name || '',
+          email: o.email || '',
+          orderTotal: Number(o.total) || 0,
+          paymentMethod: o.paymentMethod || '',
+          reason: reason,
+          reasonDetail: detail,
+          targetItems: targetItems,
+          itemCondition: val('retCondition'),
+          refundMethod: method,
+          refundAmount: method === '返金なし（交換）' ? 0 : amount,
+          note: val('retNote'),
+          status: '受付',
+          refundId: '',
+          manualRefund: false,
+          createdBy: OPS.actorEmail(),
+          createdAt: OPS.serverTs(),
+          updatedBy: OPS.actorEmail(),
+          updatedAt: OPS.serverTs()
+        };
+        return db.collection('returns').add(data).then(function () {
+          OPS.log('返品を受付', no, (o.orderNumber || orderId) + '／' + reason + '／' + method);
+          alert('返品を受け付けいたしました（受付番号：' + no + '）。' +
+            'お客様へ受付番号と返送方法をご案内ください。');
+          setVal('retReasonDetail', ''); setVal('retCondition', ''); setVal('retNote', '');
+          return loadReturns();
+        });
+      }).catch(function (e) { failAlert('返品受付を保存できませんでした。', e); });
+    });
+  }
+  function updateReturnStatus(r, next, btn, extra) {
+    if (!guardWrite()) return Promise.resolve();
+    return busy(btn, function () {
+      var update = {
+        status: next,
+        updatedBy: OPS.actorEmail(),
+        updatedAt: OPS.serverTs()
+      };
+      Object.keys(extra || {}).forEach(function (k) { update[k] = extra[k]; });
+      return db.collection('returns').doc(r._id).update(update).then(function () {
+        OPS.log('返品の状態を変更', r.returnNumber || r._id,
+          (r.status || '') + ' → ' + next);
+        return loadReturns();
+      }).catch(function (e) { failAlert('状態を更新できませんでした。', e); });
+    });
+  }
+  function processReturnRefund(r, btn) {
+    if (!guardWrite()) return Promise.resolve();
+    if (r.refundMethod === '返金なし（交換）') {
+      if (!confirm('交換商品の発送が完了したものとして、この返品受付を「完了」にいたします。よろしいですか。')) {
+        return Promise.resolve();
+      }
+      return updateReturnStatus(r, '完了', btn, { completedAt: OPS.serverTs() });
+    }
+    return busy(btn, function () {
+      // 返金可否の判定は最新の注文ドキュメントで行う
+      return fetchOrderFresh(r.orderId).then(function (order) {
+        if (!order) throw new Error('対象注文が見つかりませんでした。');
+        var stripeAuto = r.refundMethod === '原路返金' && isStripeOrder(order);
+        if (!stripeAuto) {
+          // 非Stripe／銀行振込指定：自動返金は行わず、手動返金済みとして記録する。
+          // refundOrder は非Stripeでも注文をキャンセルしてしまうため呼ばない。
+          if (!confirm('手動返金の記録を行います。\n受付番号：' + (r.returnNumber || '') +
+            '\n返金方法：' + r.refundMethod + '\n返金額：' + yen(r.refundAmount) +
+            '\n実際の振込・返金手続きが完了していることをご確認のうえ、' +
+            '状態を「返金済」に更新いたします。よろしいですか。')) return null;
+          return db.collection('returns').doc(r._id).update({
+            status: '返金済', manualRefund: true,
+            actualRefundAmount: Number(r.refundAmount) || 0,
+            refundedAt: OPS.serverTs(),
+            updatedBy: OPS.actorEmail(), updatedAt: OPS.serverTs()
+          }).then(function () {
+            OPS.log('返品の手動返金を記録', r.returnNumber || r._id,
+              yen(r.refundAmount) + '／' + r.refundMethod);
+            alert('手動返金済みとして記録いたしました。');
+            return loadReturns();
+          });
+        }
+        if (!OPS.isAdmin()) {
+          alert('Stripe返金処理は管理者のみ可能です。管理者アカウントで実行してください。');
+          return null;
+        }
+        var total = Number(order.total) || 0;
+        var diffWarn = (Number(r.refundAmount) || 0) !== total
+          ? '\n※返金予定額（' + yen(r.refundAmount) + '）と注文合計（' + yen(total) +
+            '）が異なります。refundOrder は部分返金に対応しておらず、常に注文全額が返金されます。' +
+            '一部返品の場合は実行せず、Stripeダッシュボードでの部分返金をご検討ください。'
+          : '';
+        if (!confirm('Stripe決済へ原路返金を実行いたします。\n受付番号：' + (r.returnNumber || '') +
+          '\n注文：' + (order.orderNumber || r.orderId) + '\n返金額：注文全額 ' + yen(total) +
+          diffWarn +
+          '\n実行すると注文は「キャンセル」となり、在庫が回補され、お客様へキャンセル通知メールが送信されます。' +
+          '検品が完了し、返品条件を満たしていることをご確認ください。よろしいですか。')) return null;
+        if (!confirm('最終確認です。全額返金を実行してよろしいですか。この操作は取り消せません。')) return null;
+        var callable = firebase.functions().region('asia-northeast1').httpsCallable('refundOrder');
+        return callable({ orderId: r.orderId, force: true }).then(function (res) {
+          var d = (res && res.data) || {};
+          return db.collection('returns').doc(r._id).update({
+            status: '返金済',
+            refundId: d.refundId || '',
+            manualRefund: !!d.manual,
+            actualRefundAmount: Number(d.refundAmount) || total,
+            refundedAt: OPS.serverTs(),
+            updatedBy: OPS.actorEmail(), updatedAt: OPS.serverTs()
+          }).then(function () {
+            OPS.log('返品の返金処理を実行', r.returnNumber || r._id,
+              yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—'));
+            alert(d.message || '返金処理が完了いたしました。');
+            return loadReturns();
+          }).catch(function (e) {
+            alert('返金は実行されました（返金ID：' + (d.refundId || '不明') +
+              '）が、返品受付側の状態更新に失敗しました。二重返金を防ぐため再度実行せず、' +
+              '返金IDを控えて管理者へご連絡ください。\n' + ((e && e.message) || ''));
+            return loadReturns();
+          });
+        });
+      }).catch(function (e) { failAlert('返金処理を実行できませんでした。', e); });
+    });
+  }
+
+  // ── イベント配線 ──────────────────────────────────────────
+  function bindEvents() {
+    var estView = $('view-estimates');
+    if (estView) {
+      estView.addEventListener('input', function (ev) {
+        if (ev.target.id === 'estSearch') { renderEstimates(); return; }
+        if (ev.target.closest && ev.target.closest('#estItemsBody') ||
+            ev.target.id === 'estShipping' || ev.target.id === 'estDiscount') {
+          recalcEstimate();
+        }
+      });
+      estView.addEventListener('change', function (ev) {
+        if (ev.target.id === 'estStatusFilter') { renderEstimates(); return; }
+        if (ev.target.classList.contains('est-it-product')) {
+          var p = productById(ev.target.value);
+          var tr = ev.target.closest('.est-item-row');
+          if (p && tr) {
+            tr.querySelector('.est-it-name').value = p.name;
+            tr.querySelector('.est-it-price').value = p.price;
+            var qtyEl = tr.querySelector('.est-it-qty');
+            if ((Number(qtyEl.value) || 0) < p.moq) qtyEl.value = p.moq;
+          }
+          recalcEstimate();
+          return;
+        }
+        if (ev.target.classList.contains('est-status-sel')) {
+          var e = estimateById(ev.target.dataset.id);
+          var next = ev.target.value;
+          if (!e || e.status === next) return;
+          if (!guardWrite() ||
+              !confirm('見積書 ' + (e.estimateNumber || '') + ' の状態を「' + next + '」に変更いたします。よろしいですか。')) {
+            renderEstimates(); return;
+          }
+          ev.target.disabled = true;
+          db.collection('estimates').doc(e._id).update({
+            status: next, updatedBy: OPS.actorEmail(), updatedAt: OPS.serverTs()
+          }).then(function () {
+            OPS.log('見積書の状態を変更', e.estimateNumber || e._id,
+              (e.status || '') + ' → ' + next);
+            return loadEstimates();
+          }).catch(function (err) {
+            failAlert('状態を更新できませんでした。', err);
+            renderEstimates();
+          });
+        }
+      });
+      estView.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t.id === 'estAddItemBtn') { addEstimateItemRow(); return; }
+        if (t.id === 'estSaveBtn') { saveEstimate(t); return; }
+        if (t.id === 'estResetBtn') {
+          if (confirm('入力内容をクリアいたします。よろしいですか。')) resetEstimateForm();
+          return;
+        }
+        if (t.id === 'estRefreshBtn') { busy(t, loadEstimates); return; }
+        if (t.classList.contains('est-it-remove')) {
+          var tr = t.closest('.est-item-row');
+          if (tr) tr.remove();
+          if (!document.querySelector('#estItemsBody .est-item-row')) addEstimateItemRow();
+          recalcEstimate();
+          return;
+        }
+        var act = t.dataset && t.dataset.estAct;
+        if (!act) return;
+        var e = estimateById(t.dataset.id);
+        if (!e) return;
+        if (act === 'print') printEstimate(e);
+        else if (act === 'edit') { if (guardWrite()) editEstimate(e); }
+        else if (act === 'order') createOrderFromEstimate(e, t);
+        else if (act === 'delete') {
+          if (!OPS.isAdmin()) { alert('見積書の削除は管理者のみ可能です。'); return; }
+          if (!confirm('見積書 ' + (e.estimateNumber || '') + '（' + (e.customerName || '') +
+            '）を削除いたします。この操作は取り消せません。よろしいですか。')) return;
+          busy(t, function () {
+            return db.collection('estimates').doc(e._id).delete().then(function () {
+              OPS.log('見積書を削除', e.estimateNumber || e._id, e.customerName || '');
+              if (editingEstimateId === e._id) resetEstimateForm();
+              return loadEstimates();
+            }).catch(function (err) { failAlert('見積書を削除できませんでした。', err); });
+          });
+        }
+      });
+    }
+
+    var payView = $('view-payments');
+    if (payView) {
+      payView.addEventListener('input', function (ev) {
+        if (ev.target.id === 'paySearch') renderPaymentList();
+        else if (ev.target.id === 'payRecSearch') renderPaymentRecords();
+      });
+      payView.addEventListener('change', function (ev) {
+        if (ev.target.id === 'payStateFilter') renderPaymentList();
+        else if (ev.target.id === 'payOrderSel') updatePaymentOrderInfo(true);
+      });
+      payView.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t.id === 'paySaveBtn') { registerPayment(t); return; }
+        if (t.id === 'payRefreshBtn') { busy(t, loadPayments); return; }
+        if (t.dataset && t.dataset.payAct === 'cancel') cancelPayment(t.dataset.id, t);
+      });
+    }
+
+    var retView = $('view-returns');
+    if (retView) {
+      retView.addEventListener('input', function (ev) {
+        if (ev.target.id === 'retSearch') renderReturns();
+        else if (ev.target.id === 'retOrderSearch') renderReturnOrderOptions();
+      });
+      retView.addEventListener('change', function (ev) {
+        if (ev.target.id === 'retStatusFilter') renderReturns();
+        else if (ev.target.id === 'retOrderSel') onReturnOrderChange();
+      });
+      retView.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t.id === 'retSaveBtn') { saveReturn(t); return; }
+        if (t.id === 'retRefreshBtn') { busy(t, loadReturns); return; }
+        var act = t.dataset && t.dataset.retAct;
+        if (!act) return;
+        var r = returnById(t.dataset.id);
+        if (!r) return;
+        if (act === 'advance') {
+          var next = RET_NEXT[r.status];
+          if (next && confirm('受付番号 ' + (r.returnNumber || '') + ' を「' + next + '」に進めます。よろしいですか。')) {
+            updateReturnStatus(r, next, t);
+          }
+        } else if (act === 'complete') {
+          if (confirm('受付番号 ' + (r.returnNumber || '') + ' を「完了」にいたします。よろしいですか。')) {
+            updateReturnStatus(r, '完了', t, { completedAt: OPS.serverTs() });
+          }
+        } else if (act === 'reject') {
+          if (confirm('受付番号 ' + (r.returnNumber || '') + ' を「却下」にいたします。' +
+            'お客様へのご案内をお忘れなくご対応ください。よろしいですか。')) {
+            updateReturnStatus(r, '却下', t);
+          }
+        } else if (act === 'refund') {
+          processReturnRefund(r, t);
+        }
+      });
+    }
+  }
+
+  // ── 初期化 ────────────────────────────────────────────────
+  resetEstimateForm();
+  setVal('payDate', OPS.todayInput());
+  bindEvents();
+
+  OPS.onShow(function () {
+    if (!productsLoaded) loadProducts();
+    loadEstimates();
+    loadPayments();
+    loadReturns();
+    renderReturnOrderOptions();
+  });
+  OPS.onOrders(function () {
+    mergePayOrders((A.getOrders && A.getOrders()) || []);
+    if (paymentsLoaded || payLoadError) renderPayments();
+    renderReturnOrderOptions();
+    if (returnsLoaded) renderReturns();
+  });
+})();

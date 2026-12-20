@@ -40,6 +40,18 @@
 //   - search_logs: 匿名記録のため誰でも作成可。ただしキーワード・
 //     正規化キーワード・結果件数・作成日時のみを許可し、uid 等の
 //     個人識別情報は保存できない。読み取りは管理者のみ。
+//   - 業務モジュール用コレクション（estimates 見積書 / payments 入金記録 /
+//     returns 返品受付 / suppliers 仕入先 / purchase_orders 発注 /
+//     customer_notes 顧客対応履歴）: 管理者は読み取り可（経理含む）、
+//     作成・更新は staff 以上、削除は admin のみ。
+//   - 二要素認証（自前 TOTP）: admins/{email} の totpSecret /
+//     totpEnabled / recoveryCodeHashes 等は本人のみ書き込み可とし、
+//     他の admin が他人の 2FA を無効化・改変できないようにする。
+//     読み取りは本人と admin のみ（フィールド単位の読取制限はルールでは
+//     不可のため、admin は他人の totpSecret も読める点が限界）。
+//     なおルール自体は 2FA の通過を強制しない（クライアント側ゲート）。
+//   - settings/weeklyReport（週次レポート送信スイッチ）は既存の
+//     settings ルールでカバーされる（読み取り管理者、書き込み admin）。
 //
 //  注意（デプロイ前に必読）:
 //   - 管理者判定は次のいずれか：custom claim {admin: true}、検証済み
@@ -345,7 +357,9 @@ service cloud.firestore {
 
     function validOrderCreate() {
       let d = request.resource.data;
-      return orderOwnerMatches(d)
+      // 見積書からの注文作成は staff 以上が顧客の代わりに作成するため、
+      // 本人一致の代わりに staff 以上であることを許可条件とする。
+      return (orderOwnerMatches(d) || isStaffOrAbove())
         && d.keys().hasAll([
              'orderNumber', 'date', 'name', 'email',
              'total', 'items', 'status', 'paymentMethod'
@@ -354,7 +368,7 @@ service cloud.firestore {
              'uid', 'userId', 'orderNumber', 'date', 'name', 'email',
              'addr', 'subtotal', 'shipping', 'total', 'discount',
              'appliedCoupon', 'appliedPoints', 'paymentMethod',
-             'items', 'status', 'mode', 'receiptName',
+             'items', 'status', 'mode', 'receiptName', 'estimateId',
              'couponCode', 'couponDiscount', 'pointsUsed', 'pointsDiscount'
            ])
         && d.orderNumber is string
@@ -375,6 +389,7 @@ service cloud.firestore {
         && optStr(d, 'appliedCoupon', 64)
         && optStr(d, 'mode', 20)
         && optStr(d, 'receiptName', 100)
+        && optStr(d, 'estimateId', 128)
         && optStr(d, 'couponCode', 64)
         && optNonNegNum(d, 'couponDiscount')
         && optNonNegNum(d, 'pointsUsed')
@@ -390,6 +405,10 @@ service cloud.firestore {
       allow create: if validOrderCreate();
       // 本人は自分の注文でも改変・削除不可。ステータス更新は staff 以上
       // （accountant は対照確認のため閲覧のみ）。削除は admin のみ。
+      // 更新側にフィールド白名单はないため、入金消込用の paidAmount /
+      // paymentStatus 等の追加フィールドも staff 以上の更新で書ける。
+      // 一方、作成時の白名单には含めない（顧客が入金済みを自己申告
+      // できないようにするため）。paidAmount の正しさは業務側で担保する。
       allow update: if isStaffOrAbove();
       allow delete: if isFullAdmin();
     }
@@ -428,7 +447,10 @@ service cloud.firestore {
       allow read:  if isAdmin();
       allow write: if isStaffOrAbove();
     }
-    // 設定（補充閾値等）：管理者は閲覧可、変更は admin のみ。
+    // 設定（補充閾値 settings/inventory、週次レポート送信スイッチ
+    // settings/weeklyReport 等）：管理者は閲覧可、変更は admin のみ。
+    // 週次レポートの送信記録（lastSentAt 等）は Cloud Functions が
+    // Admin SDK で書くため、ルールの対象外。
     match /settings/{docId} {
       allow read:  if isAdmin();
       allow write: if isFullAdmin();
@@ -457,15 +479,103 @@ service cloud.firestore {
       allow write: if isFullAdmin();
     }
 
-    // ── 管理者ロール ─────────────────────────────────────────
-    // admins/{メールアドレス小文字}：{ role, active, ... }
-    // 本人は自分のドキュメントのみ読み取り可（ロール確認用）。
-    // 一覧・作成・変更・削除は admin のみ。従来管理者は admins への
-    // 登録がなくても admin 相当のため、初期登録は不要。
+    // ── 管理者ロール・二要素認証 ─────────────────────────────
+    // admins/{メールアドレス小文字}：
+    //   { role, active, ..., totpSecret, totpEnabled,
+    //     recoveryCodeHashes, totpEnabledAt, totpUpdatedAt }
+    // 本人は自分のドキュメントのみ読み取り可（ロール確認・2FA 用）。
+    // 一覧は admin のみ。従来管理者は admins への登録がなくても
+    // admin 相当のため、初期登録は不要。
+    //
+    // 二要素認証フィールドの扱い:
+    //  - 有効化／無効化／リカバリーコード消費は本人のみ書き込み可。
+    //    他の admin によるメンバー情報の更新では、2FA フィールドを
+    //    一切変更できない（他人の 2FA を勝手に切れない）。
+    //  - 読み取りは本人と admin のみ。ルールではフィールド単位の
+    //    読取制限ができないため、admin は他人の totpSecret も読める。
+    //    平文シークレット保存とあわせ、本格運用では Identity Platform
+    //    の MFA への移行を推奨する（DEPLOY.md 参照）。
+    //  - ルール自体は 2FA の通過を強制しない。ゲートは管理画面の
+    //    クライアント側確認であり、直接 API アクセスでは迂回可能。
+    //  - ドキュメント削除は admin のみ（メンバー権限の剥奪として）。
+    //    2FA だけを無効化する操作は本人以外には許可しない。
+    function totpFieldUnchanged(field) {
+      return (!(field in resource.data) && !(field in request.resource.data))
+        || ((field in resource.data) && (field in request.resource.data)
+            && resource.data[field] == request.resource.data[field]);
+    }
+    function totpFieldsUnchanged() {
+      return totpFieldUnchanged('totpSecret')
+        && totpFieldUnchanged('totpEnabled')
+        && totpFieldUnchanged('recoveryCodeHashes')
+        && totpFieldUnchanged('totpEnabledAt')
+        && totpFieldUnchanged('totpUpdatedAt');
+    }
+    function noTotpFields() {
+      let d = request.resource.data;
+      return !('totpSecret' in d) && !('totpEnabled' in d)
+        && !('recoveryCodeHashes' in d) && !('totpEnabledAt' in d)
+        && !('totpUpdatedAt' in d);
+    }
+    // 2FA 状態の最低限の型検証。有効化時はシークレット必須。
+    // リカバリーコードのハッシュは最大8件（要素の型までは検証しない）。
+    function validTotpState() {
+      let d = request.resource.data;
+      return (!('totpEnabled' in d) || d.totpEnabled is bool)
+        && (!('totpSecret' in d)
+            || (d.totpSecret is string
+                && d.totpSecret.size() >= 16
+                && d.totpSecret.size() <= 128))
+        && (!('recoveryCodeHashes' in d)
+            || (d.recoveryCodeHashes is list
+                && d.recoveryCodeHashes.size() <= 8))
+        && (!(('totpEnabled' in d) && d.totpEnabled == true)
+            || 'totpSecret' in d);
+    }
+    // 本人による 2FA フィールドのみの更新。role / active 等は
+    // 変更できない（changed キーの白名单で担保）。無効化時は
+    // フィールド削除もこの範囲に含まれる。
+    // isAdmin() は有効な管理者メンバー（経理含む）と従来管理者。
+    // 無効化されたメンバーや一般ユーザーは自分の 2FA も変更できない。
+    function validSelfTotpUpdate(email) {
+      return isSelfAdminDoc(email)
+        && isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'totpSecret', 'totpEnabled', 'recoveryCodeHashes',
+             'totpEnabledAt', 'totpUpdatedAt'
+           ])
+        && validTotpState();
+    }
+    // admins 未登録の従来管理者が、2FA 有効化にあわせて自分の
+    // ドキュメントを作成する場合のみ許可する。一般ユーザーが
+    // 自分の admins ドキュメントを作って管理者を名乗ることはできない。
+    function validSelfAdminCreate(email) {
+      let d = request.resource.data;
+      return isSelfAdminDoc(email)
+        && isLegacyAdmin()
+        && validAdminRecord(email)
+        && d.role == 'admin'
+        && d.active == true
+        && d.keys().hasOnly([
+             'email', 'role', 'active', 'createdAt',
+             'updatedBy', 'updatedAt',
+             'totpSecret', 'totpEnabled', 'recoveryCodeHashes',
+             'totpEnabledAt', 'totpUpdatedAt'
+           ])
+        && validTotpState();
+    }
     match /admins/{email} {
       allow get:  if isFullAdmin() || isSelfAdminDoc(email);
       allow list: if isFullAdmin();
-      allow create, update: if isFullAdmin() && validAdminRecord(email);
+      // メンバー登録（admin）では 2FA フィールドを持ち込めない。
+      // 本人作成は従来管理者の初回 2FA 有効化時のみ。
+      allow create: if (isFullAdmin() && validAdminRecord(email) && noTotpFields())
+                    || validSelfAdminCreate(email);
+      // メンバー情報の更新（admin）では 2FA フィールド不変が条件。
+      // 2FA の変更は本人のみ。
+      allow update: if (isFullAdmin() && validAdminRecord(email)
+                        && totpFieldsUnchanged())
+                    || validSelfTotpUpdate(email);
       allow delete: if isFullAdmin();
     }
 
@@ -584,6 +694,47 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create: if validSearchLogCreate();
       allow update: if false;
+      allow delete: if isFullAdmin();
+    }
+
+    // ── 業務モジュール用コレクション ─────────────────────────
+    // estimates（見積書）/ payments（入金記録）/ returns（返品受付）/
+    // suppliers（仕入先）/ purchase_orders（発注）/
+    // customer_notes（顧客対応履歴）。
+    // いずれも管理者は読み取り可（accountant は閲覧のみ）、
+    // 作成・更新は staff 以上、削除は admin のみ
+    // （payments / returns の削除も admin のみとし、入金・返品の
+    // 記録を staff が消せないようにする）。
+    // フィールド構成は業務モジュール側の実装に委ね、ここでは
+    // ロールによる可否のみを定める（一般ユーザーには一切公開しない）。
+    match /estimates/{docId} {
+      allow read:   if isAdmin();
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
+    }
+    match /payments/{docId} {
+      allow read:   if isAdmin();
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
+    }
+    match /returns/{docId} {
+      allow read:   if isAdmin();
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
+    }
+    match /suppliers/{docId} {
+      allow read:   if isAdmin();
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
+    }
+    match /purchase_orders/{docId} {
+      allow read:   if isAdmin();
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
+    }
+    match /customer_notes/{docId} {
+      allow read:   if isAdmin();
+      allow create, update: if isStaffOrAbove();
       allow delete: if isFullAdmin();
     }
 

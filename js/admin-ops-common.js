@@ -1,0 +1,240 @@
+/**
+ * js/admin-ops-common.js — 管理画面 追加業務モジュール共通基盤
+ * 見積書／入金消込／発注／顧客対応履歴／一括編集／返品受付／
+ * 二要素認証／定期レポート設定 の各モジュール（js/admin-ops-*.js）が
+ * 共有するナビ追加・ビュー追加・表示フック・印刷・整形ユーティリティ。
+ * admin.html 本体の window.HINOKA_ADMIN ブリッジ経由で db 等を利用する。
+ */
+(function () {
+  'use strict';
+  var A = window.HINOKA_ADMIN;
+  if (!A || window.HINOKA_OPS) return;
+  var db = A.db;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return A.esc(s); }
+  function yen(n) { return '¥' + (Number(n) || 0).toLocaleString('ja-JP'); }
+  function num(n) { return (Number(n) || 0).toLocaleString('ja-JP'); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function toDate(v) {
+    if (!v) return null;
+    if (v.toDate) return v.toDate();
+    if (typeof v === 'number') return new Date(v < 10000000000 ? v * 1000 : v);
+    var d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function fmtDate(v) {
+    var d = toDate(v);
+    return d ? d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) : '—';
+  }
+  function fmtDateTime(v) {
+    var d = toDate(v);
+    return d ? fmtDate(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '—';
+  }
+  function fmtJpDate(v) {
+    var d = toDate(v) || new Date();
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  function todayInput() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function serverTs() { return firebase.firestore.FieldValue.serverTimestamp(); }
+  function actorEmail() {
+    var u = A.getCurrentUser();
+    return u ? (u.email || '') : '';
+  }
+  function role() { return A.getRole() || 'admin'; }
+  function isAdmin() { return role() === 'admin'; }
+  function isAccountant() { return role() === 'accountant'; }
+  function canWrite() { return !isAccountant(); } // 経理は閲覧・CSVのみ
+  function log(action, target, detail) {
+    try { if (A.writeAdminLog) A.writeAdminLog(action, target || '', detail || ''); } catch (e) {}
+  }
+  function permissionHint(e) {
+    return (e && (e.code === 'permission-denied' ||
+      String(e.message || '').indexOf('permission') !== -1))
+      ? 'Firestore ルールで管理者への読み書き許可が必要です。ルールのデプロイをご確認ください。'
+      : '通信エラーが発生しました。時間をおいて再度お試しください。';
+  }
+  function errorBox(title, e) {
+    return '<div class="error-box"><strong>' + esc(title) + '</strong><br>' +
+      esc(permissionHint(e)) +
+      ((e && e.code) ? '<br><span style="color:#999;font-size:11px;">エラーコード：' + esc(e.code) + '</span>' : '') +
+      '</div>';
+  }
+  function emptyBox(msg) {
+    return '<div class="empty" style="padding:32px;">' + esc(msg) + '</div>';
+  }
+  function loadingBox() { return '<div class="loading">読み込み中...</div>'; }
+
+  // ── ナビ・ビュー追加 ────────────────────────────────────
+  // nav ボタンは設定ボタンの直前に、ビューは .admin-main 末尾に追加する。
+  // クリック時は本体の switchAdminView（.admin-view の active 切替）を利用する。
+  function addNav(view, label, badgeId) {
+    var nav = $('adminNav');
+    if (!nav || nav.querySelector('[data-view="' + view + '"]')) return null;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.view = view;
+    btn.innerHTML = esc(label) +
+      (badgeId ? '<span class="nav-badge" id="' + esc(badgeId) + '"></span>' : '');
+    var settingsBtn = nav.querySelector('[data-view="settings"]');
+    nav.insertBefore(btn, settingsBtn || null);
+    btn.addEventListener('click', function () { A.switchView(view); });
+    return btn;
+  }
+  function addView(view, html) {
+    var main = document.querySelector('.admin-main');
+    if (!main || $('view-' + view)) return $('view-' + view);
+    var section = document.createElement('section');
+    section.className = 'admin-view';
+    section.id = 'view-' + view;
+    section.innerHTML = html;
+    main.appendChild(section);
+    return section;
+  }
+  function setBadge(id, count) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = count;
+    el.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+  // 設定ビューへセクションを追加（操作ログの直前）
+  function addSettingsSection(id, html) {
+    var view = $('view-settings');
+    if (!view || $(id)) return $(id);
+    var wrap = document.createElement('div');
+    wrap.className = 'admin-section';
+    wrap.id = id;
+    wrap.innerHTML = html;
+    var sections = view.querySelectorAll('.admin-section');
+    var last = sections[sections.length - 1];
+    if (last) view.insertBefore(wrap, last);
+    else view.appendChild(wrap);
+    return wrap;
+  }
+
+  // ── 表示フック（本体 __adminExtrasOnShow を連鎖させる）────
+  var showHandlers = [];
+  var shownUser = null;
+  function onShow(fn) {
+    showHandlers.push(fn);
+    if (shownUser) { try { fn(shownUser, role()); } catch (e) {} }
+  }
+  var prevOnShow = window.__adminExtrasOnShow;
+  window.__adminExtrasOnShow = function (user, r) {
+    if (prevOnShow) prevOnShow(user, r);
+    shownUser = user;
+    showHandlers.forEach(function (fn) { try { fn(user, r); } catch (e) {} });
+  };
+  // 注文データ更新フックも連鎖
+  var ordersHandlers = [];
+  function onOrders(fn) { ordersHandlers.push(fn); }
+  var prevOnOrders = window.__adminExtrasOnOrders;
+  window.__adminExtrasOnOrders = function () {
+    if (prevOnOrders) prevOnOrders();
+    ordersHandlers.forEach(function (fn) { try { fn(); } catch (e) {} });
+  };
+  var customersHandlers = [];
+  function onCustomers(fn) { customersHandlers.push(fn); }
+  var prevOnCustomers = window.__adminExtrasOnCustomers;
+  window.__adminExtrasOnCustomers = function () {
+    if (prevOnCustomers) prevOnCustomers();
+    customersHandlers.forEach(function (fn) { try { fn(); } catch (e) {} });
+  };
+
+  // ── 印刷（請求書等と同系統の正式様式クラスを利用）────────
+  function printHtml(html) {
+    var area = $('printArea');
+    if (!area) return;
+    area.innerHTML = html;
+    var img = area.querySelector('img.company-seal');
+    if (!img || img.complete) { window.print(); return; }
+    var done = false;
+    var go = function () { if (!done) { done = true; window.print(); } };
+    img.addEventListener('load', go);
+    img.addEventListener('error', go);
+    setTimeout(go, 1500);
+  }
+  function sealImg() {
+    return '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') +
+      '" alt="株式会社HINOKA 社印">';
+  }
+  function companyBlock() {
+    return '<div class="co">株式会社HINOKA' + sealImg() + '</div>' +
+      '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
+      '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
+      '<div>メール：info@hinokaglobal.com</div>';
+  }
+  // 正式書類（見積書・発注書等）の共通レンダリング。
+  // opts: {title, docNoLabel, docNo, issueDate, addressee, honorific,
+  //        greet, amountLabel, total, items:[{name,qty,price}],
+  //        subtotal, discount, shipping, noteHtml, metaRows:[[label,value]]}
+  function printDocument(opts) {
+    var total = Number(opts.total) || 0;
+    var tax = Math.round(total * 10 / 110);
+    var taxBase = total - tax;
+    var itemRows = (opts.items || []).map(function (it, i) {
+      var qty = Number(it.qty) || 0;
+      var price = Number(it.price) || 0;
+      return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(it.name || '—') +
+        (it.size ? '（' + esc(it.size) + '）' : '') + '</td>' +
+        '<td class="num">' + num(qty) + '</td>' +
+        '<td class="num">' + yen(price) + '</td>' +
+        '<td class="num">' + yen(price * qty) + '</td></tr>';
+    }).join('');
+    if (!itemRows) itemRows = '<tr><td colspan="5">明細は確認中です。</td></tr>';
+    var meta = (opts.metaRows || []).map(function (r) {
+      return '<div>' + esc(r[0]) + '：' + esc(r[1]) + '</div>';
+    }).join('');
+    var html =
+      '<h1>' + esc(opts.title) + '</h1>' +
+      '<div class="doc-head"><div class="doc-to-wrap">' +
+        '<div class="doc-to">' + esc(opts.addressee || 'お客様') +
+          esc(opts.honorific == null ? '　御中' : opts.honorific) + '</div>' +
+        (opts.addresseeAddr
+          ? '<div class="doc-addr">' + esc(opts.addresseeAddr) + '</div>' : '') +
+        '<div class="doc-greet">' + esc(opts.greet || '') + '</div>' +
+      '</div><div class="doc-from">' +
+        '<div>' + esc(opts.docNoLabel || '書類番号') + '：' + esc(opts.docNo || '—') + '</div>' +
+        '<div>発行日：' + fmtJpDate(opts.issueDate) + '</div>' + meta +
+        companyBlock() +
+      '</div></div>' +
+      '<div class="doc-amount"><span class="lbl">' +
+        esc(opts.amountLabel || '合計金額') + '（税込）</span>' +
+        '<span class="val">' + yen(total) + '</span></div>' +
+      '<table><thead><tr><th style="width:36px;">No.</th><th>品名</th>' +
+      '<th style="width:70px;">数量</th><th style="width:110px;">単価（税込）</th>' +
+      '<th style="width:120px;">金額（税込）</th></tr></thead>' +
+      '<tbody>' + itemRows + '</tbody></table>' +
+      '<table class="sum"><tbody>' +
+        '<tr><td>商品小計（税込）</td><td class="num">' + yen(opts.subtotal) + '</td></tr>' +
+        (opts.discount
+          ? '<tr><td>' + esc(opts.discountLabel || '割引') + '</td><td class="num">−' +
+            yen(opts.discount) + '</td></tr>' : '') +
+        (opts.shipping != null
+          ? '<tr><td>送料（税込）</td><td class="num">' + yen(opts.shipping) + '</td></tr>' : '') +
+        '<tr class="grand"><td>' + esc(opts.amountLabel || '合計金額') +
+          '（税込）</td><td class="num">' + yen(total) + '</td></tr>' +
+        '<tr><td class="small">（内訳）10%対象（税抜）</td><td class="num small">' + yen(taxBase) + '</td></tr>' +
+        '<tr><td class="small">（内訳）消費税額（10%）</td><td class="num small">' + yen(tax) + '</td></tr>' +
+      '</tbody></table>' +
+      '<div class="doc-note">' + (opts.noteHtml || '') +
+      '<br><span class="small">※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</span></div>';
+    printHtml(html);
+  }
+
+  window.HINOKA_OPS = {
+    A: A, db: db, $: $, esc: esc, yen: yen, num: num, pad: pad,
+    toDate: toDate, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
+    fmtJpDate: fmtJpDate, todayInput: todayInput, serverTs: serverTs,
+    actorEmail: actorEmail, role: role, isAdmin: isAdmin,
+    isAccountant: isAccountant, canWrite: canWrite, log: log,
+    errorBox: errorBox, emptyBox: emptyBox, loadingBox: loadingBox,
+    addNav: addNav, addView: addView, setBadge: setBadge,
+    addSettingsSection: addSettingsSection,
+    onShow: onShow, onOrders: onOrders, onCustomers: onCustomers,
+    printHtml: printHtml, printDocument: printDocument, sealImg: sealImg
+  };
+})();

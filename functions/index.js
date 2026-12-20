@@ -74,12 +74,24 @@
  *    Stripe の出金（payouts）と残高取引（balanceTransactions）を
  *    各20件取得して整形して返す。従来管理者も利用できる。
  *
+ * 9. weeklyReport (onSchedule、毎週月曜 9:00 Asia/Tokyo)
+ *    前週（月〜日）の売上合計・注文件数・客単価、人気商品 Top5、
+ *    要補充商品、未入金（お支払い待ち／請求書払い）の件数・残額を
+ *    info@hinokaglobal.com へ Brevo API で送信する。キャンセル注文は
+ *    除外。settings/weeklyReport.enabled === false の場合は送信しない
+ *    （未設定時は有効として扱う）。同一週の二重送信は lastSentFor で防ぐ。
+ *
+ * 10. sendWeeklyReportNow (onCall, role=admin のみ)
+ *    管理画面設定からの手動テスト送信。前週分を件名に「テスト」を
+ *    付けて送信し、自動送信の有効／無効と送信済み記録には影響しない。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
  */
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentWritten, onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const admin = require('firebase-admin');
@@ -1339,22 +1351,29 @@ exports.onOrderStatusChange = onDocumentWritten(
 const BOX_PRODUCT_IDS = ['P031', 'P032', 'P033'];
 const LOW_STOCK_DEFAULTS = { threshold: 20, boxThreshold: 5 };
 
-async function lowStockThresholdFor(product) {
-  let settings = LOW_STOCK_DEFAULTS;
+function lowStockThreshold(product, settings) {
+  if (BOX_PRODUCT_IDS.includes(product.id)) return settings.boxThreshold;
+  return Math.max(settings.threshold, (product.moq || 1) * 2);
+}
+
+async function inventoryThresholdSettings() {
   try {
     const snap = await db.collection('settings').doc('inventory').get();
     if (snap.exists) {
       const d = snap.data() || {};
-      settings = {
+      return {
         threshold: typeof d.threshold === 'number' ? d.threshold : LOW_STOCK_DEFAULTS.threshold,
         boxThreshold: typeof d.boxThreshold === 'number' ? d.boxThreshold : LOW_STOCK_DEFAULTS.boxThreshold,
       };
     }
   } catch (e) {
-    console.warn('onInventoryChange: settings read failed, using defaults:', e.message);
+    console.warn('inventory settings read failed, using defaults:', e.message);
   }
-  if (BOX_PRODUCT_IDS.includes(product.id)) return settings.boxThreshold;
-  return Math.max(settings.threshold, (product.moq || 1) * 2);
+  return LOW_STOCK_DEFAULTS;
+}
+
+async function lowStockThresholdFor(product) {
+  return lowStockThreshold(product, await inventoryThresholdSettings());
 }
 
 exports.onInventoryChange = onDocumentWritten(
@@ -1701,4 +1720,325 @@ exports.getStripePayouts = onCall(
       })),
     };
   }
+);
+
+// ════════════════════════════════════════════════════════════
+// 定期レポート（週次）自動送信
+// 毎週月曜 9:00（Asia/Tokyo）に前週（月〜日）分を info@ へ送信する。
+// 有効／無効は settings/weeklyReport.enabled で制御し、未設定時は
+// 有効として扱う（デプロイ直後の翌月曜から送信が始まる）。
+// 管理画面（設定 → 定期レポート）から admin のみ変更できる。
+// ════════════════════════════════════════════════════════════
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000; // 日本は夏時間なし
+
+// 実行時点から見た「前週（月曜0:00〜翌月曜0:00、日本時間）」の範囲。
+// 戻り値の開始／終了は UTC ミリ秒（終了は排他）。
+function previousWeekRangeJst(nowMs) {
+const jst = new Date(nowMs + JST_OFFSET_MS);
+const todayMidnightUtcMs = Date.UTC(
+jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate()) - JST_OFFSET_MS;
+const daysSinceMonday = (jst.getUTCDay() + 6) % 7; // 月曜=0
+const thisMondayMs = todayMidnightUtcMs - daysSinceMonday * 24 * 60 * 60 * 1000;
+return {
+startMs: thisMondayMs - 7 * 24 * 60 * 60 * 1000,
+endMs: thisMondayMs,
+};
+}
+
+function formatJstDate(ms) {
+const d = new Date(ms + JST_OFFSET_MS);
+return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' +
+d.getUTCDate() + '日';
+}
+
+function jstDateKey(ms) {
+const d = new Date(ms + JST_OFFSET_MS);
+const pad = (n) => (n < 10? '0' + n: '' + n);
+return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' +
+pad(d.getUTCDate());
+}
+
+// 週次レポート本体。test=true の場合は有効／無効と送信済み記録を
+// 迂回して送信し、件名に「テスト」を付ける（手動テスト送信用）。
+async function runWeeklyReport(options) {
+const test =!!(options && options.test);
+const actor = (options && options.actor) || '';
+const settingsRef = db.collection('settings').doc('weeklyReport');
+const settingsSnap = await settingsRef.get();
+const settings = settingsSnap.exists? (settingsSnap.data() || {}): {};
+
+if (!test && settings.enabled === false) {
+console.log('weeklyReport: disabled in settings/weeklyReport, skipped.');
+return { sent: false, reason: 'disabled'};
+}
+
+const range = previousWeekRangeJst(Date.now());
+const weekKey = jstDateKey(range.startMs);
+const weekLabel = formatJstDate(range.startMs) + '〜' +
+formatJstDate(range.endMs - 1);
+if (!test && settings.lastSentFor === weekKey) {
+console.log('weeklyReport: already sent for week', weekKey, 'skipped.');
+return { sent: false, reason: 'already-sent', weekLabel};
+}
+
+const [weekOrdersSnap, unpaidSnap, inventorySnap, productsSnap, thresholds] =
+await Promise.all([
+db.collection('orders')
+.where('date', '>=', admin.firestore.Timestamp.fromMillis(range.startMs))
+.where('date', '<', admin.firestore.Timestamp.fromMillis(range.endMs))
+.get(),
+db.collection('orders')
+.where('status', 'in', ['お支払い待ち', '請求書払い'])
+.get(),
+db.collection('inventory').get(),
+db.collection('products').get(),
+inventoryThresholdSettings(),
+]);
+
+// ── 前週の売上（キャンセル注文を除外）────────────────────
+let salesTotal = 0;
+let orderCount = 0;
+const itemTotals = new Map(); // 商品ID（無ければ商品名）→ {name, qty, amount}
+weekOrdersSnap.forEach((doc) => {
+const data = doc.data() || {};
+if (data.status === 'キャンセル') return;
+const order = normalizeOrder(doc.id, data);
+salesTotal += order.total;
+orderCount += 1;
+const rawItems = Array.isArray(data.items)? data.items: [];
+rawItems.forEach((it, index) => {
+const normalized = order.items[index] || {};
+const qty = Number(normalized.qty) || 0;
+if (qty <= 0) return;
+const key = String((it && (it.id || it.productId)) || normalized.name || '商品');
+const entry = itemTotals.get(key) || {
+name: normalized.name || key, qty: 0, amount: 0,
+};
+entry.qty += qty;
+entry.amount += Number(normalized.amount) || 0;
+itemTotals.set(key, entry);
+});
+});
+const averageOrderValue = orderCount > 0
+? Math.round(salesTotal / orderCount): 0;
+const topItems = [...itemTotals.values()]
+.sort((a, b) => (b.qty - a.qty) || (b.amount - a.amount))
+.slice(0, 5);
+
+// ── 未入金（お支払い待ち／請求書払い、一部入金は残額で集計）──
+const unpaidByStatus = {
+'お支払い待ち': { count: 0, amount: 0},
+'請求書払い': { count: 0, amount: 0},
+};
+unpaidSnap.forEach((doc) => {
+const data = doc.data() || {};
+const bucket = unpaidByStatus[data.status];
+if (!bucket) return;
+const order = normalizeOrder(doc.id, data);
+const paidAmount = Math.max(0, Number(data.paidAmount) || 0);
+const remaining = Math.max(0, order.total - paidAmount);
+if (remaining <= 0) return; // 入金済み（ステータス未更新）は数えない
+bucket.count += 1;
+bucket.amount += remaining;
+});
+const unpaidCount = unpaidByStatus['お支払い待ち'].count +
+unpaidByStatus['請求書払い'].count;
+const unpaidAmount = unpaidByStatus['お支払い待ち'].amount +
+unpaidByStatus['請求書払い'].amount;
+
+// ── 要補充商品（在庫が補充閾値以下。閾値は onInventoryChange と共通）──
+const stockById = new Map();
+inventorySnap.forEach((doc) => {
+const d = doc.data() || {};
+if (typeof d.stock === 'number') stockById.set(doc.id, d.stock);
+});
+const catalog = new Map(PRODUCTS.map((p) => [p.id, {...p}]));
+productsSnap.forEach((doc) => {
+const d = doc.data() || {};
+if (d.active === false) { catalog.delete(doc.id); return;}
+const base = catalog.get(doc.id);
+if (base) {
+if (d.name) base.name = String(d.name);
+const moq = Number(d.moq);
+if (Number.isInteger(moq) && moq >= 1) base.moq = moq;
+} else if (d.name) {
+// 管理画面で登録された Firestore 商品も対象に含める
+const moq = Number(d.moq);
+const stock = Number(d.stock);
+catalog.set(doc.id, {
+id: doc.id,
+name: String(d.name),
+moq: Number.isInteger(moq) && moq >= 1? moq: 1,
+stock: Number.isFinite(stock)? Math.max(0, Math.floor(stock)): 0,
+});
+}
+});
+const lowStockItems = [...catalog.values()]
+.map((product) => {
+const stock = stockById.has(product.id)
+? stockById.get(product.id): (Number(product.stock) || 0);
+const threshold = lowStockThreshold(product, thresholds);
+return { id: product.id, name: product.name, stock, threshold};
+})
+.filter((item) => item.stock <= item.threshold)
+.sort((a, b) => (a.stock / Math.max(1, a.threshold)) -
+(b.stock / Math.max(1, b.threshold)));
+const LOW_STOCK_LIST_LIMIT = 20;
+
+// ── メール本文（既存の mailLayout／表様式に合わせる）──────
+const sectionTitle = (text) =>
+'<h3 style="font-size:15px;margin:28px 0 10px;padding-bottom:6px;' +
+'border-bottom:2px solid #1a1a1a;letter-spacing:.06em;">' + text + '</h3>';
+const summaryRow = (label, value, bold) =>
+'<tr><td style="padding:7px 16px 7px 0;color:#999;white-space:nowrap;">' +
+label + '</td><td style="padding:7px 0;text-align:right;' +
+(bold? 'font-weight:700;font-size:16px;': '') + '">' + value + '</td></tr>';
+const tableHead = (cells) =>
+'<tr>' + cells.map((c) =>
+'<th style="padding:8px;border-bottom:2px solid #ddd;text-align:' +
+(c.right? 'right': 'left') + ';font-weight:600;">' + c.label + '</th>'
+).join('') + '</tr>';
+const tableCell = (value, right) =>
+'<td style="padding:8px;border-bottom:1px solid #eee;' +
+(right? 'text-align:right;white-space:nowrap;': '') + '">' + value + '</td>';
+
+const topItemsHtml = topItems.length
+? '<table style="border-collapse:collapse;width:100%;font-size:13px;' +
+'line-height:1.7;margin:8px 0;">' +
+tableHead([
+{ label: '順位'}, { label: '商品名'},
+{ label: '数量', right: true}, { label: '金額', right: true},
+]) +
+topItems.map((item, i) =>
+'<tr>' + tableCell((i + 1) + '位') +
+tableCell(escHtml(item.name)) +
+tableCell(item.qty.toLocaleString('ja-JP') + '点', true) +
+tableCell(yen(item.amount), true) + '</tr>'
+).join('') + '</table>'
+: '<p>対象期間の販売商品はございませんでした。</p>';
+
+const lowStockHtml = lowStockItems.length
+? '<table style="border-collapse:collapse;width:100%;font-size:13px;' +
+'line-height:1.7;margin:8px 0;">' +
+tableHead([
+{ label: '商品ID'}, { label: '商品名'},
+{ label: '現在庫', right: true}, { label: '補充閾値', right: true},
+]) +
+lowStockItems.slice(0, LOW_STOCK_LIST_LIMIT).map((item) =>
+'<tr>' + tableCell(escHtml(item.id)) +
+tableCell(escHtml(item.name)) +
+tableCell(item.stock.toLocaleString('ja-JP') +
+(BOX_PRODUCT_IDS.includes(item.id)? '箱': '点'), true) +
+tableCell(item.threshold.toLocaleString('ja-JP') +
+(BOX_PRODUCT_IDS.includes(item.id)? '箱以下': '点以下'), true) +
+'</tr>'
+).join('') + '</table>' +
+(lowStockItems.length > LOW_STOCK_LIST_LIMIT
+? '<p>ほか' + (lowStockItems.length - LOW_STOCK_LIST_LIMIT) +
+'点が補充閾値以下です。管理画面「商品・在庫管理」でご確認ください。</p>'
+: '')
+: '<p>補充閾値以下の商品はございません。</p>';
+
+const subject = '' + (test? '（テスト）': '') +
+'週次レポート（' + weekLabel + '）';
+const html = mailLayout(
+'<p>株式会社HINOKA 週次レポートをお送りいたします。</p>' +
+'<p>対象期間：<strong>' + escHtml(weekLabel) + '</strong>' +
+'（月曜日から日曜日まで、キャンセル注文を除く）</p>' +
+
+sectionTitle('売上サマリー') +
+'<table style="border-collapse:collapse;width:100%;font-size:13px;' +
+'line-height:1.8;margin:8px 0;">' +
+summaryRow('売上合計（税込）', yen(salesTotal), true) +
+summaryRow('注文件数', orderCount.toLocaleString('ja-JP') + '件') +
+summaryRow('客単価', yen(averageOrderValue)) +
+'</table>' +
+
+sectionTitle('人気商品（販売数量順・上位5点）') +
+topItemsHtml +
+
+sectionTitle('要補充商品（' + lowStockItems.length + '点）') +
+lowStockHtml +
+
+sectionTitle('未入金の状況') +
+'<table style="border-collapse:collapse;width:100%;font-size:13px;' +
+'line-height:1.8;margin:8px 0;">' +
+summaryRow('未入金合計', unpaidCount.toLocaleString('ja-JP') + '件／' +
+yen(unpaidAmount), true) +
+summaryRow('お支払い待ち',
+unpaidByStatus['お支払い待ち'].count.toLocaleString('ja-JP') + '件／' +
+yen(unpaidByStatus['お支払い待ち'].amount)) +
+summaryRow('請求書払い',
+unpaidByStatus['請求書払い'].count.toLocaleString('ja-JP') + '件／' +
+yen(unpaidByStatus['請求書払い'].amount)) +
+'</table>' +
+'<p style="font-size:12px;color:#999;">一部入金済みの注文は残額で集計して' +
+'おります。詳細は管理画面「注文管理」でご確認ください。<br>' +
+'<a href="' + SITE + '/admin.html" style="color:#a8884f;">' +
+SITE + '/admin.html</a></p>' +
+'<p style="font-size:12px;color:#999;">本レポートの自動送信は、管理画面' +
+'「設定」の定期レポート設定から停止できます。</p>'
+);
+
+await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA', subject, html);
+
+// 送信記録（同一週の二重送信防止／管理画面での最終送信表示用）。
+// テスト送信は自動送信の記録に影響させない。
+try {
+await settingsRef.set(test
+? {
+lastTestSentAt: admin.firestore.FieldValue.serverTimestamp(),
+lastTestSentBy: actor,
+}
+: {
+lastSentAt: admin.firestore.FieldValue.serverTimestamp(),
+lastSentFor: weekKey,
+}, { merge: true});
+} catch (e) {
+console.warn('weeklyReport: send record stamp failed:', e.message);
+}
+
+console.log('weeklyReport: sent', test? '(test)': '', weekKey,
+'sales', salesTotal, 'orders', orderCount);
+return {
+sent: true,
+test,
+weekKey,
+weekLabel,
+salesTotal,
+orderCount,
+averageOrderValue,
+unpaidCount,
+unpaidAmount,
+lowStockCount: lowStockItems.length,
+};
+}
+
+exports.weeklyReport = onSchedule(
+{
+schedule: 'every monday 09:00',
+timeZone: 'Asia/Tokyo',
+region: 'asia-northeast1',
+secrets: [BREVO_API_KEY],
+},
+async () => {
+await runWeeklyReport({ test: false});
+}
+);
+
+// 管理画面設定からの手動テスト送信（admin のみ）
+exports.sendWeeklyReportNow = onCall(
+{ secrets: [BREVO_API_KEY], cors: [SITE]},
+async (request) => {
+await requireAdminRole(request, ['admin']);
+const email = String(
+(request.auth && request.auth.token && request.auth.token.email) || '');
+try {
+return await runWeeklyReport({ test: true, actor: email});
+} catch (err) {
+throw new HttpsError('unavailable',
+'週次レポートを送信できませんでした。時間をおいて再度お試しください。（' +
+err.message + '）');
+}
+}
 );

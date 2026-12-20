@@ -805,6 +805,17 @@
           return;
         }
         currentAdminRole = access.role;
+        // 二要素認証（js/admin-ops-security.js）が有効な場合は
+        // 認証アプリの6桁コード確認が完了するまで管理画面を表示しない。
+        if (window.__admin2faGate) {
+          var ok2fa = await window.__admin2faGate(cred.user);
+          if (!ok2fa) {
+            await auth.signOut();
+            document.getElementById('loginError').textContent =
+              '二要素認証が完了しませんでした。認証アプリのコードをご確認のうえ、再度ログインしてください。';
+            return;
+          }
+        }
         showAdmin(cred.user);
       }).catch(function(err) {
         document.getElementById('loginError').textContent = adminAuthError(err && err.code);
@@ -842,7 +853,20 @@
       var access = await resolveAdminAccess(user);
       if (access && auth.currentUser && auth.currentUser.uid === user.uid) {
         currentAdminRole = access.role;
-        showAdmin(user);
+        // セッション復元時も二要素認証を要求する（同一タブで確認済みの
+        // 場合はゲート側が即時許可する）。
+        if (window.__admin2faGate) {
+          var ok2fa = await window.__admin2faGate(user);
+          if (!ok2fa) {
+            if (auth.currentUser && auth.currentUser.uid === user.uid) {
+              await auth.signOut();
+              document.getElementById('loginError').textContent =
+                '二要素認証が完了しませんでした。再度ログインしてください。';
+            }
+            return;
+          }
+        }
+        if (auth.currentUser && auth.currentUser.uid === user.uid) showAdmin(user);
       }
     });
 
@@ -946,7 +970,7 @@
       document.getElementById('settingsAdminEmail').textContent = user.email || '—';
       document.getElementById('settingsEmailVerified').textContent = user.emailVerified ? '確認済み' : '未確認';
       var initialView = (location.hash || '').replace('#', '');
-      if (['dashboard','orders','products','customers','b2b','reports','coupons','analytics','reviews','announcements','reconciliation','settings'].indexOf(initialView) !== -1) {
+      if (initialView && document.getElementById('view-' + initialView)) {
         switchAdminView(initialView);
       }
       document.body.setAttribute('data-admin-role', currentAdminRole);
@@ -2463,6 +2487,10 @@
   })();
   </script>
   <script src="js/admin-extras.js?v=20261221d"></script>
+  <script src="js/admin-ops-common.js?v=20261221f"></script>
+  <script src="js/admin-ops-sales.js?v=20261221f"></script>
+  <script src="js/admin-ops-operations.js?v=20261221f"></script>
+  <script src="js/admin-ops-security.js?v=20261221f"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 </body>
 </html>
