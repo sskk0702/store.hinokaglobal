@@ -2028,17 +2028,8 @@ lowStockCount: lowStockItems.length,
 };
 }
 
-exports.weeklyReport = onSchedule(
-{
-schedule: 'every monday 09:00',
-timeZone: 'Asia/Tokyo',
-region: 'asia-northeast1',
-secrets: [BREVO_API_KEY],
-},
-async () => {
-await runWeeklyReport({ test: false});
-}
-);
+// 周报暂时停用（用户决定），开通Cloud Scheduler后恢复 onSchedule
+// exports.weeklyReport = onSchedule({schedule:'every monday 09:00',timeZone:'Asia/Tokyo',region:'asia-northeast1',secrets:[BREVO_API_KEY]}, async () => { await runWeeklyReport({test:false}); });
 
 // 管理画面設定からの手動テスト送信（admin のみ）
 exports.sendWeeklyReportNow = onCall(
