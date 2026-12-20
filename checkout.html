@@ -638,36 +638,41 @@
         </div><!-- /#addressFields -->
       </div>
 
-      <!-- クーポン・ポイント割引 -->
+      <!-- クーポン・ポイント割引
+           クーポンは coupons/{CODE} を読み取り専用で事前確認し、割引額の
+           目安を表示する。最終的な検証・割引確定はサーバー側
+           （createCheckoutSession の couponCode / usePoints）で行う。
+           ポイント残高は users/{uid}.points を表示する。 -->
       <div class="discount-section" id="discountSection">
         <div class="card-title">クーポン・ポイント・残高</div>
-        <!-- クーポン・ポイント・残高の核銷はサーバー側検証が未実装のため無効化中。
-             フロントエンド（localStorage）だけでは残高の偽造・再利用を防げない。
-             サーバー側で残高確認と使用済み処理ができるようになるまで「準備中」とする。 -->
-        <p style="padding:12px 24px 0;font-size:11px;color:var(--co-text-sub);letter-spacing:0.03em;">クーポン・ポイント・残高のご利用は現在準備中です。</p>
+        <p id="discountMethodNote" style="padding:12px 24px 0;font-size:11px;line-height:1.8;color:var(--co-text-sub);letter-spacing:0.03em;">クーポン・ポイントの割引額は、決済ページで確定いたします。表示金額は目安です。</p>
 
         <!-- クーポン -->
         <div class="discount-row" id="couponRow">
-          <label class="discount-label" for="couponSelect">クーポン</label>
+          <label class="discount-label" for="couponCodeInput">クーポンコード</label>
           <div id="couponApplied" style="display:none;" class="discount-applied">
             <span class="discount-applied-name" id="couponAppliedName"></span>
-            <button type="button" class="discount-remove-btn" id="couponRemoveBtn" disabled>削除</button>
+            <button type="button" class="discount-remove-btn" id="couponRemoveBtn">取り消す</button>
           </div>
           <div id="couponInput">
-            <select class="discount-input" id="couponSelect" style="appearance:auto;" disabled>
-              <option value="">準備中</option>
-            </select>
+            <div class="discount-input-row">
+              <input class="discount-input" type="text" id="couponCodeInput" placeholder="クーポンコードをご入力ください" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" class="discount-apply-btn" id="couponApplyBtn">適用</button>
+            </div>
           </div>
+          <p id="couponMsg" role="status" aria-live="polite" style="font-size:11px;line-height:1.8;margin:8px 0 0;color:var(--co-text-sub);"></p>
         </div>
 
         <!-- ポイント -->
         <div class="discount-row" id="pointsRow">
-          <label class="discount-label" for="pointsInput">ポイント利用（1pt = ¥1）</label>
+          <label class="discount-label" for="pointsInput">ポイント利用（1ポイント = 1円）</label>
           <div class="discount-input-row">
-            <input class="pts-input" type="number" id="pointsInput" min="0" placeholder="準備中" disabled>
-            <span id="pointsAvailLabel" class="discount-avail" style="font-size:10px;"></span>
-            <button type="button" class="discount-apply-btn" id="pointsApplyBtn" disabled>適用</button>
+            <input class="pts-input" type="number" id="pointsInput" min="0" step="1" inputmode="numeric" placeholder="0">
+            <span id="pointsAvailLabel" class="discount-avail" style="font-size:11px;"></span>
+            <button type="button" class="discount-apply-btn" id="pointsApplyBtn">適用</button>
           </div>
+          <p style="font-size:11px;line-height:1.8;margin:8px 0 0;color:var(--co-text-sub);">ご利用上限は、ポイント残高と商品小計の50%のうち小さい方です。</p>
+          <p id="pointsMsg" role="status" aria-live="polite" style="font-size:11px;line-height:1.8;margin:4px 0 0;color:var(--co-text-sub);"></p>
         </div>
 
         <!-- 残高 -->
@@ -764,7 +769,7 @@
                  金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
                  複数商品も可。ログイン必須。クレジットカード決済の唯一の入口。 -->
             <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">クレジットカードでお支払いへ進む</button>
-            <p class="stripe-pay-note" id="stripeCartNote">お届け先住所と送料は、決済ページでご入力・確定いただきます。商品小計・法人会員割引（法人会員モード時）はサーバー側で確定いたします。決済にはログインが必要です。</p>
+            <p class="stripe-pay-note" id="stripeCartNote">お届け先住所と送料は、決済ページでご入力・確定いただきます。商品小計・法人会員割引（法人会員モード時）・クーポン割引・ポイント割引はサーバー側で確定いたします。決済にはログインが必要です。</p>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -870,9 +875,10 @@
         <div class="summary-totals">
           <div class="summary-row"><span>商品小計</span><span id="sumSubtotal">—</span></div>
           <div class="summary-row" id="sumB2BRow" style="display:none;color:#a8884f;"><span id="sumB2BLabel">法人会員割引</span><span id="sumB2BDiscount">-¥0</span></div>
+          <div class="summary-row" id="sumCouponRow" style="display:none;color:#2e7d32;"><span id="sumCouponLabel">クーポン割引</span><span id="sumCouponDiscount">-¥0</span></div>
+          <div class="summary-row" id="sumPointsRow" style="display:none;color:#2e7d32;"><span>ポイント割引</span><span id="sumPointsDiscount">-¥0</span></div>
           <div class="summary-row"><span>送料</span><span id="sumShipping">—</span></div>
           <div class="summary-row"><span>うち消費税（10%・内税）</span><span id="sumTax">—</span></div>
-          <div class="summary-row" id="sumDiscountRow" style="display:none;color:#2e7d32;"><span>クーポン・ポイント割引</span><span id="sumDiscount">-¥0</span></div>
         </div>
 
         <!-- 合計 -->
@@ -992,6 +998,7 @@
   <!-- Cloud Functions（Stripe Checkout カート決済用。未デプロイ時はボタン側でエラー表示） -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firestore-products.js"></script>
   <!-- B2B法人会員検出 -->
   <script>
   (function() {
@@ -1200,6 +1207,7 @@
       var notice = document.getElementById('stripeAddressNotice');
       if (fields) fields.style.display = isStripe ? 'none' : '';
       if (notice) notice.style.display = isStripe ? '' : 'none';
+      if (typeof updateDiscountNote === 'function') updateDiscountNote(method);
       if (typeof renderSummary === 'function') renderSummary();
     }
 
@@ -1227,8 +1235,9 @@
       const cart = (typeof HinokaMode !== 'undefined')
         ? HinokaMode.loadCart()
         : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
-      // localStorage 内の価格は改ざん可能なため、js/products.js の
-      // マスター価格（サイズ別価格があればそちら）で必ず上書きする。
+      // localStorage 内の価格は改ざん可能なため、商品マスター
+      // （静的商品にFirestore商品をマージ済み。サイズ別価格があれば
+      // そちら）の価格で必ず上書きする。
       // マスターに無い商品（旧ID等）はカート価格のままになるため、
       // 入金照合時に目視確認すること。
       const master = window.HINOKA_PRODUCTS || [];
@@ -1237,7 +1246,7 @@
         if (!pd) return item;
         const price = (pd.priceBySize && item.size && pd.priceBySize[item.size] !== undefined)
           ? pd.priceBySize[item.size] : pd.price;
-        return { ...item, price: price, name: pd.name, moq: Math.max(1, Number(item.moq || pd.moq) || 1), stock: pd.stock, madeToOrder: !!pd.madeToOrder };
+        return { ...item, price: price, name: pd.name, moq: Math.max(1, Number(pd.moq != null ? pd.moq : item.moq) || 1), stock: pd.stock, madeToOrder: !!pd.madeToOrder };
       });
     }
 
@@ -1253,20 +1262,173 @@
     }
 
     // ════════════════════════════════
-    //  割引状態
+    //  割引状態（クーポン・ポイント）
     // ════════════════════════════════
-    // クーポン・ポイント・残高の核銷は無効化中（準備中）。
-    // localStorage の残高は偽造・再利用が可能なため、サーバー側で
-    // 残高確認と使用済み処理が実装できるまで金額計算に一切入れない。
-    var DISCOUNTS_ENABLED = false;
-    var appliedCoupon = null;
+    // クーポンは coupons/{CODE} を読み取り専用で事前確認して割引額の
+    // 目安を表示し、ポイント残高は users/{uid}.points を表示する。
+    // 最終的な検証・割引確定・ポイント減算はサーバー側
+    // （createCheckoutSession の couponCode / usePoints）で行うため、
+    // 当ページの表示金額は目安である。残高のご利用は準備中のため無効。
+    // クレジットカード以外のお支払いでは、注文に couponCode /
+    // pointsUsed を保存し、当社にて確認のうえ適用する（手動対応）。
+    var appliedCoupon = null;      // { code, data } 事前確認済みクーポン
+    var couponPendingCode = '';    // 事前確認できず決済時にサーバー検証へ委ねるコード
+    var couponInvalidCode = '';    // 事前確認で無効と判明したコード
+    var lastCouponCalcError = '';
     var appliedPoints = 0;
+    var pointsBalance = null;      // users/{uid}.points（未取得・未ログインはnull）
+    var discountLoggedIn = false;
     var useBalance = false;
     var b2bDiscount = 0;
     var b2bTierName = '';
     var isB2BUser = false;
 
-    function getLS_co(key, fb) { try { var r = localStorage.getItem(key); return r ? JSON.parse(r) : fb; } catch(e) { return fb; } }
+    function normalizeCouponCode(v) { return String(v || '').trim().toUpperCase(); }
+
+    function setCouponMsg(msg, isError) {
+      var el = document.getElementById('couponMsg');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.color = isError ? '#9c2b1b' : '#2e7d32';
+    }
+    function setPointsMsg(msg, isError) {
+      var el = document.getElementById('pointsMsg');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.color = isError ? '#9c2b1b' : '#2e7d32';
+    }
+
+    // 支払い方法に応じたクーポン・ポイントの案内文
+    function updateDiscountNote(method) {
+      var el = document.getElementById('discountMethodNote');
+      if (!el) return;
+      el.textContent = (method === 'stripe')
+        ? 'クーポン・ポイントの割引額は、決済ページで確定いたします。表示金額は目安です。'
+        : 'クレジットカード決済以外のお支払いでは、クーポン・ポイントの適用可否を当社にて確認いたします。ポイントの減算およびクーポンの使用処理は、確認後に当社側で行います。';
+    }
+
+    function couponDateValue(v) {
+      if (!v) return 0;
+      if (typeof v.toDate === 'function') return v.toDate().getTime();
+      if (typeof v === 'object' && typeof v.seconds === 'number') return v.seconds * 1000;
+      var t = new Date(v).getTime();
+      return isNaN(t) ? 0 : t;
+    }
+
+    // クーポンの利用可否（事前確認）。利用できない場合は理由を返す。
+    function couponValidityError(data, subtotal) {
+      if (!data) return 'クーポンコードが正しくありません。ご確認のうえ、再度ご入力ください。';
+      if (data.active === false || data.enabled === false) return 'このクーポンは現在ご利用いただけません。';
+      var status = String(data.status || '').toLowerCase();
+      if (['inactive', 'disabled', 'expired', 'used', 'invalid'].indexOf(status) >= 0) {
+        return 'このクーポンは現在ご利用いただけません。';
+      }
+      var now = Date.now();
+      var starts = couponDateValue(data.startsAt || data.validFrom || data.startAt);
+      if (starts && now < starts) return 'このクーポンは利用開始前です。';
+      var expires = couponDateValue(data.expiresAt || data.expireAt || data.validUntil || data.expiry || data.endAt);
+      if (expires && now > expires) return 'このクーポンは有効期限が切れております。';
+      var minRaw = (data.minSubtotal != null) ? data.minSubtotal
+        : (data.minAmount != null) ? data.minAmount
+        : (data.minimumAmount != null) ? data.minimumAmount : data.minTotal;
+      var min = Number(minRaw);
+      if (isFinite(min) && min > 0 && subtotal < min) {
+        return 'このクーポンは商品小計¥' + min.toLocaleString() + '以上でご利用いただけます。';
+      }
+      return '';
+    }
+
+    // クーポン割引額の事前計算（目安）。base は法人割引後の商品金額。
+    // フィールド名の揺れに備え、代表的な命名を許容する。
+    // 最終的な割引額はサーバー側検証で確定する。
+    function couponDiscountFor(data, base, subtotal) {
+      var err = couponValidityError(data, subtotal);
+      if (err) return { amount: 0, error: err };
+      var type = String(data.discountType || data.type || data.kind || '').toLowerCase();
+      var percent = null;
+      var fixed = null;
+      if (data.discountPercent != null) percent = Number(data.discountPercent);
+      else if (data.percent != null) percent = Number(data.percent);
+      else if (data.percentage != null) percent = Number(data.percentage);
+      else if (data.rate != null) percent = Number(data.rate);
+      if (data.discountAmount != null) fixed = Number(data.discountAmount);
+      else if (data.amount != null) fixed = Number(data.amount);
+      var value = (data.value != null) ? Number(data.value)
+        : (data.discountValue != null) ? Number(data.discountValue)
+        : (data.discount != null) ? Number(data.discount) : null;
+      if (value !== null && isFinite(value)) {
+        if (type.indexOf('percent') >= 0 || type.indexOf('rate') >= 0 || type.indexOf('%') >= 0) percent = value;
+        else if (type.indexOf('fixed') >= 0 || type.indexOf('amount') >= 0 || type.indexOf('yen') >= 0) fixed = value;
+        else if (percent === null && fixed === null) fixed = value;
+      }
+      var amount = 0;
+      if (percent !== null && isFinite(percent) && percent > 0) {
+        amount = Math.floor(base * Math.min(percent, 100) / 100);
+      } else if (fixed !== null && isFinite(fixed) && fixed > 0) {
+        amount = Math.floor(fixed);
+      }
+      var capRaw = (data.maxDiscount != null) ? data.maxDiscount
+        : (data.cap != null) ? data.cap : data.maxAmount;
+      var cap = Number(capRaw);
+      if (isFinite(cap) && cap > 0) amount = Math.min(amount, Math.floor(cap));
+      amount = Math.max(0, Math.min(amount, base));
+      return { amount: amount, error: '' };
+    }
+
+    // ポイント利用上限：残高と商品小計50%のうち小さい方（1ポイント=1円）
+    function pointsCapFor(subtotal) {
+      var cap = Math.floor((Number(subtotal) || 0) * 0.5);
+      if (typeof pointsBalance === 'number') cap = Math.min(cap, pointsBalance);
+      return Math.max(0, cap);
+    }
+    function clampAppliedPoints(subtotal) {
+      appliedPoints = Math.max(0, Math.min(Number(appliedPoints) || 0, pointsCapFor(subtotal)));
+      return appliedPoints;
+    }
+
+    // 決済・注文保存へ渡すクーポン／ポイントの確定値。
+    // 「適用」済みの値を優先し、未適用の入力値も保持して送信する
+    // （最終検証はサーバー側）。事前確認で無効と判明したコードは
+    // 送信せず、呼び出し側でエラー案内を出す。
+    function discountSubmitState() {
+      var empty = { couponCode: '', usePoints: 0, invalidCouponCode: '' };
+      if (!discountLoggedIn) return empty;
+      if (isB2BUser && typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) return empty;
+      var subtotal = getCart().reduce(function (sum, item) {
+        return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
+      }, 0);
+      var codeInput = document.getElementById('couponCodeInput');
+      var typedCode = codeInput ? normalizeCouponCode(codeInput.value) : '';
+      var invalid = (!appliedCoupon && typedCode && typedCode === couponInvalidCode) ? typedCode : '';
+      var couponCode = appliedCoupon ? appliedCoupon.code
+        : (couponPendingCode || (invalid ? '' : typedCode));
+      var ptsInput = document.getElementById('pointsInput');
+      var typedPoints = ptsInput ? (parseInt(ptsInput.value, 10) || 0) : 0;
+      var usePoints = (Number(appliedPoints) || 0) > 0 ? Number(appliedPoints) : typedPoints;
+      usePoints = Math.max(0, Math.min(usePoints, pointsCapFor(subtotal)));
+      return { couponCode: couponCode || '', usePoints: usePoints, invalidCouponCode: invalid };
+    }
+    // Stripe決済スクリプト（別ブロック）から参照する
+    window.HINOKA_CHECKOUT_DISCOUNT = discountSubmitState;
+
+    // クーポン・ポイントの適用状態をすべて解除する
+    function clearDiscountState() {
+      appliedCoupon = null;
+      couponPendingCode = '';
+      couponInvalidCode = '';
+      lastCouponCalcError = '';
+      appliedPoints = 0;
+      var codeInput = document.getElementById('couponCodeInput');
+      if (codeInput) codeInput.value = '';
+      var ptsInput = document.getElementById('pointsInput');
+      if (ptsInput) ptsInput.value = '';
+      var applied = document.getElementById('couponApplied');
+      if (applied) applied.style.display = 'none';
+      var inputWrap = document.getElementById('couponInput');
+      if (inputWrap) inputWrap.style.display = '';
+      setCouponMsg('', false);
+      setPointsMsg('', false);
+    }
 
     // ════════════════════════════════
     //  サマリー描画
@@ -1310,7 +1472,7 @@
         const el = document.createElement('div');
         el.className = 'summary-item';
         el.innerHTML = `
-          <img src="${escHtml((function(){ const allP=window.HINOKA_PRODUCTS||[]; const pd=allP.find(p=>p.id===item.id); if(pd&&pd.colorOptions&&pd.images){const co=pd.colorOptions.find(c=>c.hex===item.color); if(co&&typeof co.imgIndex==='number'&&pd.images[co.imgIndex])return pd.images[co.imgIndex];} return item.img||'assets/images/placeholder.jpg'; })())}" alt="${escHtml(item.name)}"
+          <img src="${escHtml((function(){ const allP=window.HINOKA_PRODUCTS||[]; const pd=allP.find(p=>p.id===item.id); if(pd&&pd.colorOptions&&pd.images){const co=pd.colorOptions.find(c=>c.hex===item.color); if(co&&typeof co.imgIndex==='number'&&pd.images[co.imgIndex])return pd.images[co.imgIndex];} return (pd&&pd.images&&pd.images[0])||item.img||'assets/images/placeholder.jpg'; })())}" alt="${escHtml(item.name)}"
                onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
           <div class="summary-item-info">
             <p class="summary-item-name">${escHtml(item.name)}</p>
@@ -1366,18 +1528,49 @@
 
       var afterB2B = subtotal - b2bAmount;
 
-      // クーポン・ポイント・残高割引：DISCOUNTS_ENABLED=false の間は常に0。
-      // （旧ロジックは localStorage の残高をそのまま信じており、偽造・再利用が可能だった。
-      //   サーバー側核銷を実装したらここで検証済みの割引額だけを受け取ること。）
-      var otherDiscount = 0;
+      // クーポン割引（事前計算の目安。最終確定はサーバー側検証）
+      var couponAmount = 0;
+      if (appliedCoupon && afterB2B > 0) {
+        var couponCalc = couponDiscountFor(appliedCoupon.data, afterB2B, subtotal);
+        couponAmount = couponCalc.amount;
+        if (couponCalc.error !== lastCouponCalcError) {
+          lastCouponCalcError = couponCalc.error;
+          if (couponCalc.error) setCouponMsg(couponCalc.error, true);
+        }
+      }
+      // ポイント割引（上限：残高と商品小計50%のうち小さい方、1ポイント=1円）
+      var pointsAmount = Math.min(
+        clampAppliedPoints(subtotal),
+        Math.max(0, afterB2B - couponAmount)
+      );
+      var ptsLabel = document.getElementById('pointsAvailLabel');
+      if (ptsLabel) {
+        ptsLabel.textContent = (typeof pointsBalance === 'number')
+          ? '残高：' + pointsBalance.toLocaleString() + ' pt（上限 ' + pointsCapFor(subtotal).toLocaleString() + ' ptまで利用可能）'
+          : (discountLoggedIn ? 'ポイント残高を取得しております…' : '');
+      }
+      var ptsInputEl = document.getElementById('pointsInput');
+      if (ptsInputEl) ptsInputEl.max = pointsCapFor(subtotal);
+
+      var otherDiscount = couponAmount + pointsAmount;
       var totalDiscount = b2bAmount + otherDiscount;
       var finalTotal = Math.max(0, subtotal + shipping - totalDiscount);
 
-      var discRow = document.getElementById('sumDiscountRow');
-      var discEl = document.getElementById('sumDiscount');
-      if (discRow && discEl) {
-        if (otherDiscount > 0) { discRow.style.display = ''; discEl.textContent = '-¥' + otherDiscount.toLocaleString(); }
-        else { discRow.style.display = 'none'; }
+      var couponRow = document.getElementById('sumCouponRow');
+      if (couponRow) {
+        if (couponAmount > 0) {
+          couponRow.style.display = '';
+          document.getElementById('sumCouponLabel').textContent =
+            'クーポン割引' + (appliedCoupon ? '（' + appliedCoupon.code + '）' : '');
+          document.getElementById('sumCouponDiscount').textContent = '-¥' + couponAmount.toLocaleString();
+        } else { couponRow.style.display = 'none'; }
+      }
+      var pointsRow = document.getElementById('sumPointsRow');
+      if (pointsRow) {
+        if (pointsAmount > 0) {
+          pointsRow.style.display = '';
+          document.getElementById('sumPointsDiscount').textContent = '-¥' + pointsAmount.toLocaleString();
+        } else { pointsRow.style.display = 'none'; }
       }
       // 表示合計：Stripe時は送料を除く（決済ページで加算）。返却値の total は
       // PayPal・銀行振込・請求書払い用に送料込みのまま維持する。
@@ -1390,105 +1583,154 @@
       // 内税：表示合計（割引後）の 10/110。Stripe時は送料分の内税は決済ページで確定。
       document.getElementById('sumTax').textContent =
         isEmpty ? '—' : '¥' + Math.round(displayTotal / 11).toLocaleString();
+      var submitDiscount = discountSubmitState();
       return { cart, subtotal, shipping, violation, total: (isEmpty || violation) ? 0 : finalTotal,
                discount: totalDiscount, b2bDiscountAmount: b2bAmount,
+               couponDiscount: couponAmount, pointsDiscount: pointsAmount,
+               couponCode: submitDiscount.couponCode, pointsUsed: submitDiscount.usePoints,
+               invalidCouponCode: submitDiscount.invalidCouponCode,
                mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal' };
     }
 
     window.addEventListener('cartUpdated', renderSummary);
+    window.addEventListener('hinokaProductsUpdated', renderSummary);
     document.getElementById('prefecture').addEventListener('change', renderSummary);
     document.getElementById('city').addEventListener('input', renderSummary);
     renderSummary();
 
     // ════════════════════════════════
-    //  クーポン・ポイント・残高
+    //  クーポン・ポイント
     // ════════════════════════════════
     function initDiscounts() {
-      if (!DISCOUNTS_ENABLED) {
-        // 準備中：UIは残すが操作不可にし、残高・ポイント数も表示しない
-        ['couponSelect', 'couponRemoveBtn', 'pointsInput', 'pointsApplyBtn', 'balanceUseChk']
-          .forEach(function (id) {
-            var el = document.getElementById(id);
-            if (el) el.disabled = true;
+      var codeInput = document.getElementById('couponCodeInput');
+      var couponApplyBtn = document.getElementById('couponApplyBtn');
+      var couponRemoveBtn = document.getElementById('couponRemoveBtn');
+      var pointsInput = document.getElementById('pointsInput');
+      var pointsApplyBtn = document.getElementById('pointsApplyBtn');
+
+      // 残高のご利用は準備中のため無効のままにする
+      var balChk = document.getElementById('balanceUseChk');
+      if (balChk) balChk.disabled = true;
+      var balLabel = document.getElementById('balanceAvailLabel');
+      if (balLabel) balLabel.textContent = '残高のご利用は準備中です';
+      useBalance = false;
+
+      if (codeInput) {
+        codeInput.addEventListener('input', function () {
+          var v = normalizeCouponCode(codeInput.value);
+          if (v !== couponInvalidCode) couponInvalidCode = '';
+          if (couponPendingCode && v !== couponPendingCode) couponPendingCode = '';
+        });
+        codeInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); if (couponApplyBtn) couponApplyBtn.click(); }
+        });
+      }
+
+      // クーポン適用：coupons/{CODE} を読み取り専用で事前確認する。
+      // 読み取りできない場合は入力値を保持し、決済時にサーバーで検証する。
+      if (couponApplyBtn) couponApplyBtn.addEventListener('click', async function () {
+        var typed = codeInput ? codeInput.value.trim() : '';
+        var code = normalizeCouponCode(typed);
+        if (!code) { setCouponMsg('クーポンコードをご入力ください。', true); return; }
+        if (typeof firebase === 'undefined' || !firebase.firestore) {
+          appliedCoupon = null;
+          couponInvalidCode = '';
+          couponPendingCode = code;
+          setCouponMsg('クーポンコードを受け付けました。割引の適用可否と割引額は、決済ページで確定いたします。', false);
+          renderSummary();
+          return;
+        }
+        couponApplyBtn.disabled = true;
+        setCouponMsg('クーポンを確認しております…', false);
+        try {
+          var candidates = [typed, code, code.toLowerCase()].filter(function (v, i, a) {
+            return v && a.indexOf(v) === i;
           });
-        var ptsLabel = document.getElementById('pointsAvailLabel');
-        if (ptsLabel) ptsLabel.textContent = '準備中';
-        var balLabel = document.getElementById('balanceAvailLabel');
-        if (balLabel) balLabel.textContent = '残高のご利用は準備中です';
-        appliedCoupon = null;
-        appliedPoints = 0;
-        useBalance = false;
-        return;
-      }
-      // 以下はサーバー側核銷の実装後に DISCOUNTS_ENABLED=true で再有効化する旧ロジック
-      // クーポン：claimedフィールドなし旧データをマイグレーション
-      var rawCoupons = getLS_co('hinoka_coupons', []);
-      var needsSave = false;
-      rawCoupons.forEach(function(c){ if (!('claimed' in c)) { c.claimed = false; needsSave = true; } });
-      if (needsSave) { try { localStorage.setItem('hinoka_coupons', JSON.stringify(rawCoupons)); } catch(e) {} }
-      function _couponExpiry(c) {
-        if (c.expiryTs) return c.expiryTs;
-        var m = (c.date || '').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
-        if (m) return new Date(+m[1], +m[2]-1, +m[3], 23, 59, 59).getTime();
-        return 0;
-      }
-      var coupons = rawCoupons.filter(function(c) {
-        if (c.used || c.claimed !== true) return false;
-        var ts = _couponExpiry(c);
-        return ts === 0 || Date.now() <= ts;
-      });
-      var sel = document.getElementById('couponSelect');
-      coupons.forEach(function(c) {
-        var opt = document.createElement('option');
-        opt.value = c.id;
-        opt.textContent = c.title + ' (' + c.amount + ')';
-        opt.dataset.amount = c.amount;
-        opt.dataset.rule = c.rule || '';
-        sel.appendChild(opt);
-      });
-      sel.addEventListener('change', function() {
-        var id = sel.value;
-        if (!id) { appliedCoupon = null; renderSummary(); return; }
-        var c = coupons.find(function(x){ return x.id === id; });
-        if (c) {
-          appliedCoupon = c;
-          document.getElementById('couponAppliedName').textContent = c.title + ' (' + c.amount + ')';
+          var found = null;
+          var foundId = '';
+          for (var i = 0; i < candidates.length; i++) {
+            var doc = await firebase.firestore().collection('coupons').doc(candidates[i]).get();
+            if (doc.exists) { found = doc.data() || {}; foundId = doc.id; break; }
+          }
+          if (!found) {
+            appliedCoupon = null;
+            couponPendingCode = '';
+            couponInvalidCode = code;
+            setCouponMsg('クーポンコードが正しくありません。ご確認のうえ、再度ご入力ください。', true);
+            renderSummary();
+            return;
+          }
+          var subtotal = getCart().reduce(function (sum, item) {
+            return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
+          }, 0);
+          var validityError = couponValidityError(found, subtotal);
+          if (validityError) {
+            appliedCoupon = null;
+            couponPendingCode = '';
+            couponInvalidCode = code;
+            setCouponMsg(validityError, true);
+            renderSummary();
+            return;
+          }
+          appliedCoupon = { code: foundId, data: found };
+          couponPendingCode = '';
+          couponInvalidCode = '';
+          lastCouponCalcError = '';
+          if (codeInput) codeInput.value = foundId;
+          document.getElementById('couponAppliedName').textContent =
+            'クーポン「' + foundId + '」を適用いたしました';
           document.getElementById('couponApplied').style.display = '';
           document.getElementById('couponInput').style.display = 'none';
+          var calc = couponDiscountFor(found, subtotal, subtotal);
+          setCouponMsg(calc.amount > 0
+            ? '割引額の目安：-¥' + calc.amount.toLocaleString() + '（最終的な割引額は決済ページで確定いたします）'
+            : 'クーポンを受け付けました。割引額は決済ページで確定いたします。', false);
+          renderSummary();
+        } catch (e) {
+          // 読み取り権限が無い場合等は、入力値を保持して決済時に
+          // サーバー側で検証する（事前表示は行わない）。
+          appliedCoupon = null;
+          couponInvalidCode = '';
+          couponPendingCode = code;
+          setCouponMsg('クーポンコードを受け付けました。割引の適用可否と割引額は、決済ページで確定いたします。', false);
+          renderSummary();
+        } finally {
+          couponApplyBtn.disabled = false;
+        }
+      });
+
+      if (couponRemoveBtn) couponRemoveBtn.addEventListener('click', function () {
+        appliedCoupon = null;
+        couponPendingCode = '';
+        couponInvalidCode = '';
+        lastCouponCalcError = '';
+        if (codeInput) codeInput.value = '';
+        document.getElementById('couponApplied').style.display = 'none';
+        document.getElementById('couponInput').style.display = '';
+        setCouponMsg('クーポンの適用を取り消しました。', false);
+        renderSummary();
+      });
+
+      // ポイント適用：上限は残高と商品小計50%のうち小さい方
+      if (pointsApplyBtn) pointsApplyBtn.addEventListener('click', function () {
+        var subtotal = getCart().reduce(function (sum, item) {
+          return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
+        }, 0);
+        var cap = pointsCapFor(subtotal);
+        var v = pointsInput ? (parseInt(pointsInput.value, 10) || 0) : 0;
+        appliedPoints = Math.max(0, Math.min(v, cap));
+        if (pointsInput) pointsInput.value = appliedPoints;
+        if (v > cap) {
+          setPointsMsg('ご利用上限は' + cap.toLocaleString() + ' ptのため、' +
+            appliedPoints.toLocaleString() + ' ptを適用いたしました。', false);
+        } else if (appliedPoints > 0) {
+          setPointsMsg(appliedPoints.toLocaleString() + ' pt（¥' +
+            appliedPoints.toLocaleString() + '）を適用いたしました。', false);
+        } else {
+          setPointsMsg('ポイントの適用を取り消しました。', false);
         }
         renderSummary();
       });
-      document.getElementById('couponRemoveBtn').addEventListener('click', function() {
-        appliedCoupon = null;
-        sel.value = '';
-        document.getElementById('couponApplied').style.display = 'none';
-        document.getElementById('couponInput').style.display = '';
-        renderSummary();
-      });
-
-      // ポイント
-      var pts = getLS_co('hinoka_points_log', { available: 0 });
-      document.getElementById('pointsAvailLabel').textContent = '利用可能：' + Number(pts.available).toLocaleString() + ' pt';
-      document.getElementById('pointsInput').max = pts.available;
-      document.getElementById('pointsApplyBtn').addEventListener('click', function() {
-        var v = parseInt(document.getElementById('pointsInput').value) || 0;
-        appliedPoints = Math.min(v, pts.available);
-        document.getElementById('pointsInput').value = appliedPoints;
-        renderSummary();
-      });
-
-      // 残高
-      var bal = getLS_co('hinoka_balance', { available: 0 });
-      document.getElementById('balanceAvailLabel').textContent = '利用可能残高：¥' + Number(bal.available).toLocaleString();
-      document.getElementById('balanceUseChk').addEventListener('change', function() {
-        useBalance = this.checked;
-        renderSummary();
-      });
-      if (bal.available === 0) document.getElementById('balanceRow').style.display = 'none';
-      if (coupons.length === 0) {
-        var el = document.getElementById('couponSelect');
-        if (el) { el.disabled = true; el.options[0].textContent = 'クーポンなし'; }
-      }
     }
     initDiscounts();
 
@@ -1542,8 +1784,7 @@
           var discSec = document.getElementById('discountSection');
           if (discSec) {
             discSec.style.display = 'none';
-            appliedCoupon = null;
-            appliedPoints = 0;
+            clearDiscountState();
             useBalance = false;
           }
           // 請求書払いは法人会員モードでのみ表示
@@ -1581,41 +1822,34 @@
     }
 
     // ════════════════════════════════
-    //  ログインしていない場合は割引（クーポン・ポイント・残高）を完全に無効化
+    //  ログインしていない場合はクーポン・ポイントを無効化し、
+    //  ログイン中は users/{uid}.points の残高を表示する
     // ════════════════════════════════
     (function gateDiscountsByLogin() {
       var section = document.getElementById('discountSection');
       if (!section) return;
-      if (!DISCOUNTS_ENABLED) {
-        // 準備中の間はログイン有無にかかわらず操作不可（ログイン誘導も出さない）
-        section.querySelectorAll('select, input, button').forEach(function (elm) { elm.disabled = true; });
-        return;
+
+      function setControlsEnabled(enabled) {
+        section.querySelectorAll('select, input, button').forEach(function (elm) {
+          // 残高のご利用は準備中のため、ログイン中も無効のままにする
+          elm.disabled = !enabled || elm.id === 'balanceUseChk';
+        });
       }
 
       function setLoggedOutState() {
-        // 適用済みの割引をすべて解除
-        appliedCoupon = null;
-        appliedPoints = 0;
+        discountLoggedIn = false;
+        pointsBalance = null;
+        clearDiscountState();
         useBalance = false;
-        var sel = document.getElementById('couponSelect');
-        if (sel) sel.value = '';
-        var ptsIn = document.getElementById('pointsInput');
-        if (ptsIn) ptsIn.value = '';
         var balChk = document.getElementById('balanceUseChk');
         if (balChk) balChk.checked = false;
-        var couponApplied = document.getElementById('couponApplied');
-        if (couponApplied) couponApplied.style.display = 'none';
-        var couponInput = document.getElementById('couponInput');
-        if (couponInput) couponInput.style.display = '';
-
-        // セクションを操作不可にしてオーバーレイ表示
         section.style.position = 'relative';
-        section.querySelectorAll('select, input, button').forEach(function(elm){ elm.disabled = true; });
+        setControlsEnabled(false);
         if (!document.getElementById('discountLoginOverlay')) {
           var ov = document.createElement('div');
           ov.id = 'discountLoginOverlay';
           ov.style.cssText = 'position:absolute;inset:0;background:rgba(253,248,240,0.82);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:2px;z-index:5;text-align:center;padding:20px;';
-          ov.innerHTML = '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイント・残高のご利用には、ログインが必要です。</p>'
+          ov.innerHTML = '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイントのご利用には、ログインが必要です。</p>'
             + '<a href="account.html" style="margin-top:6px;display:inline-block;padding:10px 28px;background:linear-gradient(135deg,#2a1c0e,#1a1208);color:#e8d5a8;font-size:11px;letter-spacing:0.18em;border-radius:2px;text-decoration:none;">ログインする</a>';
           section.appendChild(ov);
         } else {
@@ -1624,28 +1858,44 @@
         renderSummary();
       }
 
-      function setLoggedInState() {
-        section.querySelectorAll('select, input, button').forEach(function(elm){ elm.disabled = false; });
-        var ov = document.getElementById('discountLoginOverlay');
-        if (ov) ov.style.display = 'none';
-        // クーポンが0枚のときの無効化は元の挙動を尊重
-        var sel = document.getElementById('couponSelect');
-        if (sel && sel.options.length <= 1) { sel.disabled = true; sel.options[0].textContent = 'クーポンなし'; }
+      function loadPointsBalance(user) {
+        pointsBalance = null;
+        renderSummary();
+        if (typeof firebase === 'undefined' || !firebase.firestore) return;
+        firebase.firestore().collection('users').doc(user.uid).get()
+          .then(function (doc) {
+            var data = doc.exists ? (doc.data() || {}) : {};
+            pointsBalance = Math.max(0, Math.floor(Number(data.points) || 0));
+            renderSummary();
+          })
+          .catch(function () {
+            pointsBalance = null;
+            setPointsMsg('ポイント残高を取得できませんでした。利用ポイントは決済ページで確定いたします。', true);
+            renderSummary();
+          });
       }
 
-      // デフォルトはログアウト状態として扱い、認証確認後に解放（未ログインでの利用を完全に防止）
+      function setLoggedInState(user) {
+        discountLoggedIn = true;
+        setControlsEnabled(true);
+        var ov = document.getElementById('discountLoginOverlay');
+        if (ov) ov.style.display = 'none';
+        loadPointsBalance(user);
+      }
+
+      // デフォルトはログアウト状態として扱い、認証確認後に解放する
       setLoggedOutState();
       if (window.firebase && firebase.auth) {
-        firebase.auth().onAuthStateChanged(function(user) {
-          if (user) setLoggedInState();
+        firebase.auth().onAuthStateChanged(function (user) {
+          if (user) setLoggedInState(user);
           else setLoggedOutState();
         });
       }
     })();
 
-    // 未受取クーポンバナー表示（核銷が準備中の間は表示しない）
+    // 未受取クーポンバナー表示（クーポンはコード入力方式のため表示しない）
     (function() {
-      if (!DISCOUNTS_ENABLED) return;
+      return;
       var all = [];
       try { all = JSON.parse(localStorage.getItem('hinoka_coupons') || '[]'); } catch(e) {}
       var now = Date.now();
@@ -1689,6 +1939,11 @@
           document.getElementById('paypal-error').style.display = 'block';
           return Promise.reject(new Error('cart violation'));
         }
+        if (summary.invalidCouponCode) {
+          document.getElementById('paypal-error').textContent = '入力されたクーポンコードはご利用いただけません。コードをご確認いただくか、入力を削除してください。';
+          document.getElementById('paypal-error').style.display = 'block';
+          return Promise.reject(new Error('invalid coupon'));
+        }
         if (total === 0) {
           document.getElementById('paypal-error').textContent = 'ショッピングバッグに商品が入っておりません。';
           document.getElementById('paypal-error').style.display = 'block';
@@ -1705,7 +1960,7 @@
 
       onApprove: function(data, actions) {
         return actions.order.capture().then(function(details) {
-          const { cart, subtotal, shipping, total, discount } = renderSummary();
+          const { cart, subtotal, shipping, total, discount, couponDiscount, pointsDiscount, couponCode, pointsUsed } = renderSummary();
           const name  = `${document.getElementById('last-name').value} ${document.getElementById('first-name').value}`;
           const email = document.getElementById('email').value;
           const addr  = [
@@ -1729,7 +1984,9 @@
           localStorage.setItem('hinoka_pending_order', JSON.stringify({
             ref: orderRef, name, email, phone: document.getElementById('phone').value, addr,
             subtotal, shipping, total, discount,
-            appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
+            couponCode: couponCode || '', pointsUsed: pointsUsed || 0,
+            couponDiscount: couponDiscount || 0, pointsDiscount: pointsDiscount || 0,
+            appliedCoupon: appliedCoupon ? appliedCoupon.code : null,
             appliedPoints,
             paymentMethod: METHOD_LABELS.credit, items: cart,
             receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
@@ -1841,11 +2098,18 @@
       if (!validate()) return;
 
       const summary = renderSummary();
-      const { cart, subtotal, shipping, total, discount } = summary;
+      const { cart, subtotal, shipping, total, discount, couponDiscount, pointsDiscount, couponCode, pointsUsed } = summary;
       if (cart.length === 0) {
         const e = document.getElementById('form-error');
         e.textContent = 'ショッピングバッグに商品が入っておりません。';
         e.style.display = 'block';
+        return;
+      }
+      if (summary.invalidCouponCode) {
+        const e = document.getElementById('form-error');
+        e.textContent = '入力されたクーポンコードはご利用いただけません。コードをご確認いただくか、入力を削除してください。';
+        e.style.display = 'block';
+        e.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
       // 在庫・最低注文数量・価格の事前確認（最終確定はサーバー／入金照合時）
@@ -1877,6 +2141,8 @@
       });
       invoice += `====================\n小計: ¥${subtotal.toLocaleString()} / 送料: ¥${shipping.toLocaleString()}`;
       if (discount > 0) invoice += ` / 割引: -¥${discount.toLocaleString()}`;
+      if (couponCode) invoice += `\nクーポンコード: ${couponCode}（割引目安: -¥${(couponDiscount || 0).toLocaleString()}）`;
+      if (pointsUsed > 0) invoice += `\n利用ポイント: ${pointsUsed.toLocaleString()} pt（割引目安: -¥${(pointsDiscount || 0).toLocaleString()}）`;
       invoice += ` / 合計: ¥${total.toLocaleString()}\n支払方法: ${METHOD_LABELS[currentMethod]}`;
 
       const commonData = {
@@ -1886,6 +2152,8 @@
         total_amount: `¥${total.toLocaleString()}`,
         payment_type: METHOD_LABELS[currentMethod],
         receipt_name: document.getElementById('receipt-name').value.trim().slice(0, 100),
+        coupon_code: couponCode || '',
+        points_used: pointsUsed || 0,
         cart_items_invoice: invoice
       };
 
@@ -1930,7 +2198,9 @@
           ref: bankOrderRef, id: bankOrderRef, name, email,
           phone: document.getElementById('phone').value, addr,
           subtotal, shipping, total, discount,
-          appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
+          couponCode: couponCode || '', pointsUsed: pointsUsed || 0,
+          couponDiscount: couponDiscount || 0, pointsDiscount: pointsDiscount || 0,
+          appliedCoupon: appliedCoupon ? appliedCoupon.code : null,
           appliedPoints,
           paymentMethod: METHOD_LABELS[currentMethod], items: cart,
           receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
@@ -1963,6 +2233,8 @@
                     amount: total,
                     status: '処理中',
                     items: cart.map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
+                    couponCode: couponCode || '',
+                    pointsUsed: pointsUsed || 0,
                     paymentMethod: METHOD_LABELS[currentMethod],
                     receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100)
                   });
@@ -1983,7 +2255,11 @@
               name, email, addr,
               subtotal, shipping, total, discount,
               mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal',
-              appliedCoupon: appliedCoupon ? appliedCoupon.id : null,
+              couponCode: couponCode || '',
+              pointsUsed: pointsUsed || 0,
+              couponDiscount: couponDiscount || 0,
+              pointsDiscount: pointsDiscount || 0,
+              appliedCoupon: appliedCoupon ? appliedCoupon.code : null,
               appliedPoints,
               paymentMethod: METHOD_LABELS[currentMethod],
               receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
@@ -2064,6 +2340,14 @@
         if (qty > pd.stock) { setNote('「' + pd.name + '」の在庫は' + pd.stock + '点です。ショッピングバッグで数量をご調整ください。'); return; }
         if (qty < moq) { setNote('「' + pd.name + '」の最低注文数量は' + moq + '点です。ショッピングバッグで数量をご調整ください。'); return; }
       }
+      // クーポン・ポイント（最終検証・割引確定・ポイント減算はサーバー側）
+      var discountState = (typeof window.HINOKA_CHECKOUT_DISCOUNT === 'function')
+        ? window.HINOKA_CHECKOUT_DISCOUNT()
+        : { couponCode: '', usePoints: 0, invalidCouponCode: '' };
+      if (discountState.invalidCouponCode) {
+        setNote('入力されたクーポンコードはご利用いただけません。コードをご確認いただくか、入力を削除してください。');
+        return;
+      }
       // お届け先・送料は決済ページで入力・確定するため、当ページでは住所を求めない。
       btn.disabled = true;
       btn.textContent = '決済ページへ移動中…';
@@ -2075,6 +2359,10 @@
         cart: cart,
         // 請求書・領収書の宛名（任意・空欄可）。サーバー経由で注文に保存される
         receiptName: receiptNameEl ? receiptNameEl.value.trim().slice(0, 100) : '',
+        // クーポンコード・利用ポイント（サーバー側で検証し、割引と
+        // ポイント減算を確定する。metadataにも保存される）
+        couponCode: discountState.couponCode || '',
+        usePoints: discountState.usePoints || 0,
         // 法人会員割引の適用可否はサーバー側で承認状態を確認して判定する
         mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
       })

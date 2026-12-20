@@ -2,7 +2,7 @@
 
 网店后端：购物车 Stripe Checkout 结账（服务端定价）+ Webhook 自动落单/扣库存/累计消费。
 前端仍在 GitHub Pages（store.hinokaglobal.com），**不要**把站点迁到 Firebase Hosting，
-`firebase.json` 里只有 functions 配置。
+`firebase.json` 里只有 functions 与 Firestore ルール（`firestore.rules`）的配置。
 
 ## 架构一览
 
@@ -18,6 +18,7 @@
 | `onInventoryChange` | Firestore トリガー（`inventory/{productId}` 更新）。在庫が補充閾値（`settings/inventory`、初期値 通常20点／整箱5箱、通常商品は MOQ×2 との大きい方）を下回った時に info@ へ「在庫補充のお知らせ」を自動送信。同一商品は24時間に1回まで（`lastLowStockAlertAt`） |
 | `settings/inventory` | 補充閾値設定（`threshold` / `boxThreshold`）。admin.html「在庫管理」で変更、后端と共有 |
 | `refundOrder` | onCall、管理者のみ（検証済み管理者メール／custom claim）。入参 `{orderId, force?}`。Stripe注文は全額自動返金（冪等キー）＋キャンセル確定＋在庫回補＋`totalSpent`減算。PayPal／銀行振込／請求書払いはキャンセルのみ確定し `refundStatus='manual-required'`（入金済みの場合）で手動返金を案内。発送済みは `force=true`（admin二次確認）時のみ処理 |
+| `getStripePayouts` | onCall、管理者（admin／accountant）のみ。Stripe の入金（Payout）一覧を取得し、管理画面の入金対照に表示する。詳細は末尾「追加機能のデプロイと運用」を参照 |
 
 区域：`asia-northeast1`（东京），Node 20，2nd gen。
 
@@ -179,17 +180,12 @@ firebase deploy --only functions:onInventoryChange --project hinoka-0304 --force
 ```
 
 （`retry: true` のため `--force` が必要。）
-前提：admin.html から `inventory` / `settings` を読み書きするには
-Firestore ルールで管理者（isAdmin）への許可が必要（現行ルール未対応の場合は
-先にルールへ下記を追加して公開すること）。
+前提：admin.html から `inventory` / `settings` を読み書きするには、
+ロール対応済みの Firestore ルール（`firestore.rules`）を先に公開すること。
+現行ルールでは在庫の変更は staff 以上、設定の変更は admin のみ許可される。
 
-```
-match /inventory/{productId} {
-  allow read, write: if isAdmin();
-}
-match /settings/{docId} {
-  allow read, write: if isAdmin();
-}
+```bash
+firebase deploy --only firestore:rules --project hinoka-0304
 ```
 
 验证：admin.html「在庫管理」でテスト商品の在庫を閾値以下に保存 →
@@ -222,3 +218,147 @@ users.totalSpent が減算、客人邮箱收到返金金額・原路返金・
 銀行振込（入金確認済み）注文のキャンセルでは
 `refundStatus='manual-required'` となり手動返金アラートが出る。
 発送済み注文は警告＋二次確認なしでは返金できない。
+
+## 追加機能のデプロイと運用
+
+以下は、管理者ロール（`admins`）、クーポン（`coupons`）、ポイント
+（`users.points` / `points_log`）、入金対照（`getStripePayouts`）および
+GA4 導入に関する手順である。Firestore ルールを変更した場合は、機能の
+利用開始前に必ずルールを公開すること。
+
+```bash
+firebase deploy --only firestore:rules --project hinoka-0304
+```
+
+### 1. getStripePayouts のデプロイ
+
+`STRIPE_SECRET_KEY` は既存の決済機能と共用するため、追加のシークレット
+設定は不要である。関数側では admin / accountant ロールのみに実行を
+許可する実装であることを前提とする（staff および一般ユーザーは実行不可）。
+
+```bash
+firebase deploy --only functions:getStripePayouts --project hinoka-0304
+```
+
+確認手順：admin または accountant のアカウントで管理画面にログインし、
+入金対照画面に Stripe の入金一覧が表示されること、金額・入金予定日・
+ステータスが Stripe ダッシュボードの「入金」一覧と一致することを確認する。
+あわせて、staff アカウントおよび未ログイン状態では取得できないことを
+確認する。
+
+### 2. GA4 導入手順（概要）
+
+1. Google アナリティクスで GA4 プロパティを作成し、ウェブデータ
+   ストリームに `https://store.hinokaglobal.com` を登録する。
+2. 発行された測定 ID（`G-` で始まる ID）を控える。測定 ID は公開情報で
+   あり、シークレットではないが、値を推測で記載してはならない。
+3. 全ページの `<head>` に gtag.js のタグを設置する（Google タグ
+   マネージャー経由でもよい）。設置はフロントエンド側の作業であり、
+   設置後にリアルタイムレポートと DebugView で計測を確認する。
+4. EC 計測として `view_item`、`add_to_cart`、`begin_checkout`、
+   `purchase` イベントを送信する。`purchase` は注文番号を
+   `transaction_id` とし、完了ページの再読み込みで二重計測しないよう
+   制御する。
+5. 氏名・メールアドレス・住所等の個人情報を GA4 へ送信してはならない。
+6. プライバシーポリシーに、Google アナリティクスの利用目的および
+   Cookie の使用を明記する。データ保持期間と内部トラフィック除外
+   （管理者自身のアクセス）は GA4 の管理画面で設定する。
+7. 導入後は Search Console と連携し、流入経路と売上をあわせて確認する。
+
+### 3. Brevo 無料枠に関する注意事項
+
+注文確認・発送通知・法人申請通知等の自動メールは、すべて Brevo の
+送信枠を共用する。無料プランには 1 日あたりの送信上限がある
+（上限値はプランにより異なるため、Brevo のプラン画面で現在の上限と
+使用量を必ず確認すること）。上限に達した場合、当日の自動メールは
+送信されず、注文確認メール等の不達につながるおそれがある。
+
+1 件の注文では、顧客宛の注文確認メールと管理者宛の新規注文通知で
+最低 2 通を消費し、入金確認・発送・キャンセルの各通知でも追加で
+消費する。注文件数の増加が見込まれる場合は、事前に有料プランへの
+変更を検討すること。送信状況は Brevo の統計画面およびトランザクション
+ログで定期的に確認し、不達・上限到達の兆候があれば早めに対応する。
+
+### 4. クーポン・ポイント仕様
+
+**クーポン（`coupons/{CODE}`）**
+
+- ドキュメント ID はクーポンコードそのものとする。コードは大文字で
+  統一し、入力側でも大文字に変換して照合する運用を推奨する。
+- 読み取りはログイン済みユーザーに許可する（決済前の事前確認用）。
+  一覧取得も可能であるため、未公開のコードを先行登録してはならない。
+- 作成・変更・削除は admin ロールのみが行える。
+- 有効／無効、有効期限、使用上限、割引条件等の最終判定と、使用回数の
+  加算はサーバー側（Cloud Functions / Admin SDK）で行う。クライアント
+  側の事前確認結果のみで割引を確定してはならない。
+
+**ポイント（`users.points` / `points_log`）**
+
+- ポイント残高の正本は `users.points`、付与・利用・失効の履歴は
+  `points_log` とする。本人は自分の履歴のみ読み取り可能である。
+- クライアントからの書き込みは全面禁止である。`users` ドキュメントの
+  白名单により、本人は `points`、`totalSpent`、`accountType` 等を
+  作成時にも更新時にも書き換えられない。
+- 付与・利用・失効および残高更新は、すべてサーバー側（Admin SDK）で
+  トランザクションを用いて行い、二重利用を防止する。返金・キャンセル
+  時のポイント返還もサーバー側で処理する。
+- `users/{uid}/sync/points` は表示用キャッシュであり、本人が書き換え
+  可能であるため、残高判定に使用してはならない。
+- 付与率、有効期限、最低利用ポイント、利用上限等の業務条件は、
+  本書では定めず、管理画面の設定およびサーバー側実装に従う。
+
+### 5. admins 初期登録方法
+
+管理者ロールは `admins/{メールアドレス小文字}` ドキュメントで管理し、
+`role`（`admin` / `staff` / `accountant`）と `active`（有効／無効）を
+保持する。
+
+- 従来の管理者メールアドレス（`sun_hua@hinokaglobal.com` および
+  `sh532650154@gmail.com`）は、メール検証済みでログインすれば
+  `admins` への登録なしに admin 相当として扱われる。初期登録は不要で
+  あり、`admins` 側で無効化してもこの権限は失われない。
+- 新規メンバーの追加手順は次のとおりである。
+  1. admin が管理画面の設定画面で、対象者のメールアドレス（小文字）と
+     ロールを登録し、`active` を有効にする。
+  2. 本人がそのメールアドレスでアカウント登録を行い、確認メールから
+     メール検証を完了する。未登録または未検証の状態では管理権限は
+     有効にならない。
+  3. 本人がログインし、管理画面にアクセスできることを確認する。
+- ロール別の権限は次のとおりである。`admin` は商品・クーポン・設定・
+  管理者管理を含む全権限、`staff` は注文更新・在庫変更等の日常業務
+  （商品・クーポン・設定・管理者管理は不可）、`accountant` は注文・
+  入金対照等の閲覧のみで書き込みは不可である。
+- 退職・異動時は `active` を無効にするかドキュメントを削除する。
+  変更は次回のアクセスから即時に反映される。アカウントの共用は行わず、
+  各自のメールアドレスで登録すること。
+- Cloud Functions 側で管理者判定を行う関数については、`admins`
+  コレクションを参照する実装であることが前提である。未対応の関数は
+  従来管理者メールおよび custom claim のみで判定されるため、staff /
+  accountant に開放する前に実装を確認すること。
+
+### 6. 入金対照の見方
+
+入金対照画面（`getStripePayouts`）は、Stripe から銀行口座への入金
+（Payout）一覧を表示する。対照は次の観点で行う。
+
+1. **入金額と銀行入金の照合**：各 Payout の金額・入金予定日・
+   ステータス（入金済み／処理中／失敗等）を、入金先銀行口座の実際の
+   入金額と突き合わせる。失敗・取消の Payout は理由を確認する。
+2. **売上総額との差異**：Payout の金額は Stripe 手数料および返金額を
+   差し引いた純額であり、注文合計（売上総額）と一致しないのが通常で
+   ある。差異は、手数料、返金、売上日と入金日のずれ（週末・祝日を
+   含む）で説明できるかを確認する。
+3. **対象外の注文**：PayPal、銀行振込、請求書払いの注文は Stripe の
+   入金に含まれないため、別途対照する。単品 Payment Link の注文は
+   Stripe の入金に含まれる一方、`orders` に自動登録されない場合が
+   あるため、Stripe ダッシュボード側でも確認する。
+4. **要確認注文の切り分け**：`needsReview: true`（在庫不足・送料区分
+   相違等）、`refundStatus: 'manual-required'`（手動返金が必要）の
+   注文は、対照差異の原因になりやすいため個別に確認する。
+5. **期間の区切り**：月次対照では、売上計上月と入金月がずれる注文が
+   生じる。注文日基準の売上と入金日基準の入金を混同せず、それぞれの
+   基準で集計してから差異を説明すること。
+
+対照作業は accountant ロールでも実施できる（閲覧のみ）。差異が説明
+できない場合は、Stripe ダッシュボードの入金明細（残高トランザクション）
+で、対象 Payout に含まれる決済・返金・手数料の内訳を確認する。

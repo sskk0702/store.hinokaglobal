@@ -369,6 +369,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firestore-products.js"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -447,14 +448,14 @@
     function getFilteredProducts() {
       let list = ALL_PRODUCTS;
       if (query) {
-        list = list.filter(p => String(p.name || '').includes(query));
+        list = list.filter(p => String(p.name || '').includes(query) || String(p.id || '').includes(query));
       } else if (currentSubcat) {
         const children = PARENT_MAP[currentSubcat] || [];
-        list = list.filter(p => p.category === currentSubcat || children.includes(p.category));
+        list = list.filter(p => p.category === currentSubcat || p.parentCat === currentSubcat || children.includes(p.category));
       } else if (cat) {
         const children = PARENT_MAP[cat] || [];
         list = list.filter(p =>
-          p.category === cat || children.includes(p.category) ||
+          p.category === cat || p.parentCat === cat || children.includes(p.category) ||
           (p.category && p.category.toLowerCase() === cat.toLowerCase())
         );
       }
@@ -587,6 +588,10 @@
     });
 
     renderProducts();
+
+    // Firestore商品マージ完了後に再描画する（価格・在庫・新規商品・
+    // 非表示（active=false）を反映）。読み込み失敗時は静的商品のまま。
+    window.addEventListener('hinokaProductsUpdated', function () { renderProducts(); });
   })();
   </script>
 </body>

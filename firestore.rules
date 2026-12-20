@@ -1,29 +1,47 @@
 // ============================================================
 //  Firestore セキュリティルール（hinoka-0304）
 //  Firebase Console → Firestore Database → ルール に貼り付けて公開する
+//  （または firebase deploy --only firestore:rules）
 //
 //  方針:
 //   - デフォルト全拒否。許可は下記の明示マッチのみ（allow は OR 評価のため、
 //     旧ルールの「allow read, write: if 本人」のような広い許可は置かない）。
+//   - 管理者ロールは3段階。admins/{メールアドレス小文字} に
+//     { role: 'admin' | 'staff' | 'accountant', active: bool } を置く。
+//       admin      : 全権限（商品・クーポン・設定・管理者管理を含む）
+//       staff      : 日常業務（注文更新・在庫・法人審査等）。上記は不可
+//       accountant : 閲覧のみ（注文・対照等の確認用）。書き込みは原則不可
+//     従来の管理者メール（下記）で検証済みログインした場合は、admins への
+//     登録がなくても admin 相当として扱う（初期登録・締め出し防止のため）。
 //   - users/{uid}: 本人は読み取り可。作成・更新はフィールド白名单のみ。
-//     accountType / totalSpent / createdAt / uid / email 等の敏感フィールドは
-//     本人では書けない・変えられない（B2B 割引の自己付与防止）。
-//     accountType='b2b' の付与と totalSpent の加算は管理者（下記 isAdmin）
-//     か Admin SDK（Cloud Functions / Console）だけが行う。
+//     points / totalSpent / accountType / createdAt / uid 等の敏感
+//     フィールドは本人では書けない・変えられない（ポイントの自己付与や
+//     B2B 割引の自己付与の防止）。これらの更新は staff 以上、または
+//     Admin SDK（Cloud Functions / Console）だけが行う。
 //   - users/{uid}/sync/{doc}: 本人のみ読み書き可（firebase-sync.js 用）。
+//     sync/points・sync/balance は表示用キャッシュに過ぎず、正本ではない。
+//     ポイント残高の正本は users.points と points_log（サーバー側のみ更新）。
 //   - orders: ログイン済み本人が作成（uid / 旧 userId が本人と一致必須）、
 //     本人は自分の注文のみ読み取り可、更新・削除は不可。管理者は全件
-//     読み取り・更新・削除可（admin.html のステータス更新用）。
+//     読み取り可、更新は staff 以上、削除は admin のみ。
 //   - b2b_orders（users 配下とトップレベル両対応）: 本人作成・読み取り、
-//     管理者は全件読み取り・更新・削除可。
+//     管理者は全件読み取り可、更新は staff 以上、削除は admin のみ。
+//   - products/{id}: 公開読み取り、書き込みは admin のみ。
+//   - coupons/{CODE}: 読み取りはログイン済み可（決済前の事前確認用）、
+//     書き込みは admin のみ。使用可否の最終判定・使用回数の加算は
+//     サーバー側（Admin SDK）で行うこと。
+//   - points_log: 本人（uid 一致）と管理者のみ読み取り可。クライアント
+//     からの書き込みは全面禁止。付与・利用・失効はサーバー側のみ記録する。
 //
 //  注意（デプロイ前に必読）:
-//   - 管理者判定は現行、Admin SDK 不要の方式：custom claim {admin: true}
-//     が付いていれば管理者。付いていなくても、検証済みメールアドレスが
-//     管理者名单（sun_hua@hinokaglobal.com / sh532650154@gmail.com）に
-//     一致すれば管理者になる。名单のアドレスで登録し、確認メールを
-//     クリックして検証を済ませること（未検証は管理者にならない）。
-//     将来 Cloud Functions を入れたら claim 方式に寄せ、名单は外してよい。
+//   - 管理者判定は次のいずれか：custom claim {admin: true}、検証済み
+//     メールが従来管理者名单（sun_hua@hinokaglobal.com /
+//     sh532650154@gmail.com）に一致、または admins/{メール小文字} が
+//     active==true。いずれもメール検証（email_verified）が必須のため、
+//     他人のアドレスを名乗って登録しただけでは管理者になれない。
+//     新規メンバーは、admin が設定画面で admins に追加したうえで、本人が
+//     そのメールアドレスでアカウント登録し、確認メールで検証を済ませる
+//     必要がある。active==false にすると即時に権限を失う。
 //   - checkout.html が行っている users.totalSpent の自己更新はこのルールで
 //     拒否される（意図的）。累計額は注文確定時にサーバー側で加算すること。
 //     それまでは b2b-dashboard の b2b_orders 集計フォールバックが効く。
@@ -41,24 +59,79 @@ service cloud.firestore {
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
-    // 管理者判定（現行方案：Admin SDK 不要）。
+    // 検証済みメールを持つログインか。管理者判定の前提条件。
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && 'email' in request.auth.token
+        && 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true;
+    }
+    // 従来管理者（admin 相当）。次のいずれかで成立する。
     //  1) custom claim admin==true（将来 Cloud Functions で付与する場合）
-    //  2) 検証済みメールが管理者名单に一致（現行の主方式。
-    //     email_verified==true が必須なので、他人のアドレスを名乗って
-    //     登録しただけでは管理者になれない）
-    function isAdmin() {
+    //  2) 検証済みメールが従来管理者名单に一致（email_verified==true が
+    //     必須なので、他人のアドレスを名乗って登録しただけでは管理者に
+    //     なれない）。admins コレクションへの登録は不要。
+    function isLegacyAdmin() {
       return isSignedIn()
         && (
           ('admin' in request.auth.token
             && request.auth.token.admin == true)
-          || ('email' in request.auth.token
-            && 'email_verified' in request.auth.token
-            && request.auth.token.email_verified == true
-            && request.auth.token.email in [
+          || (hasVerifiedEmail()
+            && request.auth.token.email.lower() in [
                  'sun_hua@hinokaglobal.com',
                  'sh532650154@gmail.com'
                ])
         );
+    }
+    // admins/{メールアドレス小文字} の参照。ドキュメント ID は必ず小文字。
+    function adminDocPath() {
+      return /databases/$(database)/documents/admins/$(request.auth.token.email.lower());
+    }
+    function hasActiveAdminRecord() {
+      return hasVerifiedEmail()
+        && exists(adminDocPath())
+        && get(adminDocPath()).data.active == true;
+    }
+    function hasAdminRole(roles) {
+      return hasActiveAdminRecord()
+        && get(adminDocPath()).data.role in roles;
+    }
+    // 管理者かどうか（ロールを問わない。accountant を含む）。
+    // 閲覧系の許可に使う。書き込みには下記のロール別関数を使うこと。
+    function isAdmin() {
+      return isLegacyAdmin() || hasActiveAdminRecord();
+    }
+    // admin ロールのみ（従来管理者を含む）。
+    // 商品・クーポン・設定・管理者管理など、影響の大きい変更に使う。
+    function isFullAdmin() {
+      return isLegacyAdmin() || hasAdminRole(['admin']);
+    }
+    // staff 以上（admin / staff。accountant は含まない）。
+    // 注文更新・在庫変更など、日常業務の書き込みに使う。
+    function isStaffOrAbove() {
+      return isLegacyAdmin() || hasAdminRole(['admin', 'staff']);
+    }
+    // accountant 以上（admin / accountant。staff は含まない）。
+    // 売上・入金対照など、経理確認用の閲覧に使う。
+    function isAccountantOrAbove() {
+      return isLegacyAdmin() || hasAdminRole(['admin', 'accountant']);
+    }
+    // admins/{email} が本人のドキュメントか（自分のロール確認用）。
+    function isSelfAdminDoc(email) {
+      return hasVerifiedEmail()
+        && request.auth.token.email.lower() == email;
+    }
+    // admins ドキュメントの最低限の検証。表示名・登録日時等の追加
+    // フィールドは許容するが、role / active の型と値は厳密に確認する。
+    function validAdminRecord(email) {
+      let d = request.resource.data;
+      return email == email.lower()
+        && 'role' in d
+        && d.role in ['admin', 'staff', 'accountant']
+        && 'active' in d
+        && d.active is bool
+        && (!('email' in d)
+            || (d.email is string && d.email.lower() == email));
     }
     function tokenEmailVerified() {
       return ('email_verified' in request.auth.token)
@@ -164,13 +237,20 @@ service cloud.firestore {
       allow get:    if isOwner(uid) || isAdmin();
       allow list:   if isAdmin();
       allow create: if isOwner(uid) && validUserCreate(uid);
-      allow update: if (isOwner(uid) && validUserUpdate()) || isAdmin();
-      // 本人による削除は不可。管理者のみ（退会処理・法人開設は管理側）。
-      allow create, delete: if isAdmin();
+      // 本人更新は白名单内のみ（points / totalSpent / accountType 等は
+      // 変更不可）。管理側の更新（法人承認・ポイント調整等）は staff 以上。
+      // accountant は閲覧のみで、ここでも書き込めない。
+      allow update: if (isOwner(uid) && validUserUpdate()) || isStaffOrAbove();
+      // 本人による削除は不可。他人のドキュメント作成・削除は admin のみ
+      // （退会処理・法人開設は管理側）。
+      allow create, delete: if isFullAdmin();
     }
 
     // ── localStorage 同期（firebase-sync.js）─────────────────
     // users/{uid}/sync/{cart|orders|addresses|coupons|points|balance|...}
+    // 注意：sync/points・sync/balance・sync/coupons は本人が書き換え可能な
+    // 表示用キャッシュであり、残高や割引の判定に使ってはならない。
+    // 正本は users.points / points_log / coupons で、判定はサーバー側で行う。
     function validSyncDoc(docId) {
       let d = request.resource.data;
       return docId in [
@@ -190,18 +270,29 @@ service cloud.firestore {
     match /users/{uid}/sync/{docId} {
       allow get, list: if isOwner(uid) || isAdmin();
       allow create, update: if isOwner(uid) && validSyncDoc(docId);
-      allow delete: if isOwner(uid) || isAdmin();
+      allow delete: if isOwner(uid) || isStaffOrAbove();
+    }
+
+    // ── ポイント履歴（users 配下に置く場合）──────────────────
+    // 本人と管理者のみ読み取り可。クライアント書き込みは全面禁止し、
+    // 付与・利用・失効はサーバー側（Admin SDK）のみが記録する。
+    match /users/{uid}/points_log/{logId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if false;
     }
 
     // ── 本人専用サブコレクション ─────────────────────────────
     match /users/{uid}/wishlist/{productId} {
-      allow read, write: if isOwner(uid) || isAdmin();
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isStaffOrAbove();
     }
     match /users/{uid}/b2b_addresses/{docId} {
-      allow read, write: if isOwner(uid) || isAdmin();
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isStaffOrAbove();
     }
     match /users/{uid}/b2b_favorites/{docId} {
-      allow read, write: if isOwner(uid) || isAdmin();
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isStaffOrAbove();
     }
 
     // ── B2B 注文（users 配下：現行 checkout / b2b-dashboard）──
@@ -228,7 +319,9 @@ service cloud.firestore {
     match /users/{uid}/b2b_orders/{orderId} {
       allow get, list: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid) && validB2bOrder();
-      allow update, delete: if isAdmin();
+      // ステータス更新は staff 以上（accountant は閲覧のみ）。削除は admin のみ。
+      allow update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
     }
 
     // ── 注文（トップレベル orders）───────────────────────────
@@ -253,7 +346,8 @@ service cloud.firestore {
              'uid', 'userId', 'orderNumber', 'date', 'name', 'email',
              'addr', 'subtotal', 'shipping', 'total', 'discount',
              'appliedCoupon', 'appliedPoints', 'paymentMethod',
-             'items', 'status', 'mode', 'receiptName'
+             'items', 'status', 'mode', 'receiptName',
+             'couponCode', 'couponDiscount', 'pointsUsed', 'pointsDiscount'
            ])
         && d.orderNumber is string
         && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
@@ -272,7 +366,11 @@ service cloud.firestore {
         && optStr(d, 'addr', 500)
         && optStr(d, 'appliedCoupon', 64)
         && optStr(d, 'mode', 20)
-        && optStr(d, 'receiptName', 100);
+        && optStr(d, 'receiptName', 100)
+        && optStr(d, 'couponCode', 64)
+        && optNonNegNum(d, 'couponDiscount')
+        && optNonNegNum(d, 'pointsUsed')
+        && optNonNegNum(d, 'pointsDiscount');
     }
 
     match /orders/{orderId} {
@@ -282,8 +380,10 @@ service cloud.firestore {
                       && 'uid' in resource.data
                       && resource.data.uid == request.auth.uid);
       allow create: if validOrderCreate();
-      // 本人は自分の注文でも改変・削除不可。ステータス更新は管理者のみ。
-      allow update, delete: if isAdmin();
+      // 本人は自分の注文でも改変・削除不可。ステータス更新は staff 以上
+      // （accountant は対照確認のため閲覧のみ）。削除は admin のみ。
+      allow update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
     }
 
     // ── B2B 注文（トップレベル版が使われる場合に備える）──────
@@ -294,13 +394,14 @@ service cloud.firestore {
                       && 'uid' in resource.data
                       && resource.data.uid == request.auth.uid);
       allow create: if validB2bOrder() && orderOwnerMatches(request.resource.data);
-      allow update, delete: if isAdmin();
+      allow update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
     }
 
     // ── メールテンプレート（読み取り専用） ───────────────────
     match /email_templates/{templateId} {
       allow read:  if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isFullAdmin();
     }
 
     // ── メール送信キュー（Trigger Email Extension 用） ───────
@@ -309,24 +410,69 @@ service cloud.firestore {
       allow create: if isSignedIn()
                     && 'email' in request.auth.token
                     && request.resource.data.to == request.auth.token.email;
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow update, delete: if isStaffOrAbove();
     }
 
-    // ── 在庫・設定（管理者のみ） ─────────────────────────────
+    // ── 在庫・設定 ───────────────────────────────────────────
+    // 在庫：管理者は閲覧可、変更は staff 以上（accountant は閲覧のみ）。
     match /inventory/{productId} {
-      allow read, write: if isAdmin();
+      allow read:  if isAdmin();
+      allow write: if isStaffOrAbove();
     }
+    // 設定（補充閾値等）：管理者は閲覧可、変更は admin のみ。
     match /settings/{docId} {
-      allow read, write: if isAdmin();
+      allow read:  if isAdmin();
+      allow write: if isFullAdmin();
     }
-    // 商品上書き（上下架・価格）：公開読み取り、管理者のみ書き込み
+    // 商品上書き（上下架・価格）：公開読み取り、書き込みは admin のみ。
     match /products/{productId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow read:  if true;
+      allow write: if isFullAdmin();
     }
-    // 管理操作ログ：管理者のみ
+    // 管理操作ログ：管理者は閲覧可、記録は staff 以上。
+    // ログの改変・削除は admin のみ（監査証跡の保全のため）。
     match /admin_logs/{logId} {
-      allow read, write: if isAdmin();
+      allow read:   if isAdmin();
+      allow create: if isStaffOrAbove();
+      allow update, delete: if isFullAdmin();
+    }
+
+    // ── クーポン ─────────────────────────────────────────────
+    // coupons/{CODE}：ログイン済みユーザーは読み取り可（決済前の
+    // 事前確認用）。作成・変更・削除は admin のみ。
+    // 注意：読み取り許可には一覧取得も含まれるため、未公開コードを
+    // 先行登録しないこと。使用可否の最終判定（有効期限・使用回数・
+    // 対象条件）と使用回数の加算はサーバー側（Admin SDK）で行う。
+    match /coupons/{code} {
+      allow read:  if isSignedIn();
+      allow write: if isFullAdmin();
+    }
+
+    // ── 管理者ロール ─────────────────────────────────────────
+    // admins/{メールアドレス小文字}：{ role, active, ... }
+    // 本人は自分のドキュメントのみ読み取り可（ロール確認用）。
+    // 一覧・作成・変更・削除は admin のみ。従来管理者は admins への
+    // 登録がなくても admin 相当のため、初期登録は不要。
+    match /admins/{email} {
+      allow get:  if isFullAdmin() || isSelfAdminDoc(email);
+      allow list: if isFullAdmin();
+      allow create, update: if isFullAdmin() && validAdminRecord(email);
+      allow delete: if isFullAdmin();
+    }
+
+    // ── ポイント履歴（トップレベル）──────────────────────────
+    // points_log/{logId}：uid（旧 userId）が本人と一致する場合と、
+    // 管理者のみ読み取り可。クライアント書き込みは全面禁止。
+    // 付与・利用・失効・残高更新はサーバー側（Admin SDK）のみが行う。
+    match /points_log/{logId} {
+      allow get, list: if isAdmin()
+                       || (isSignedIn()
+                           && (('uid' in resource.data
+                                && resource.data.uid == request.auth.uid)
+                               || ('userId' in resource.data
+                                   && resource.data.userId == request.auth.uid)));
+      allow create, update, delete: if false;
     }
 
     // ── その他は全て拒否 ─────────────────────────────────────

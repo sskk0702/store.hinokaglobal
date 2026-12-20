@@ -555,8 +555,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firestore-products.js"></script>
   <script>
-  (function () {
+  // 商品詳細の初期化。静的マスターにある商品は即時表示し、Firestore
+  // マージ完了後に価格・在庫等を更新する。静的マスターに無いIDは
+  // Firestore新規商品の可能性があるため、マージ完了を待ってから
+  // 初期化する（読み込み失敗時は静的商品のみで「見つかりません」表示）。
+  function initDetail() {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function readCartSafe() { try { const v = JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     function _ck() { return 'hinoka_cart'; } // 統一カート（個人／法人共通）
@@ -710,8 +715,18 @@
       } catch(e) {}
     })();
 
-    // Stock display
-    if (product.stock !== undefined && product.stock !== null) {
+    // 在庫表示（Firestoreマージ後の再描画でも使用する）
+    function renderStockInfo() {
+      const el = document.getElementById('stockInfo');
+      const btn = document.getElementById('addToCartBtn');
+      if (product.active === false) {
+        el.innerHTML = '<span class="stock-info stock-none">販売終了</span>';
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+        btn.textContent = '販売終了';
+        return;
+      }
+      if (product.stock === undefined || product.stock === null) { el.innerHTML = ''; return; }
       const s = product.stock;
       let cls, label;
       if (product.madeToOrder) { cls = 'stock-low'; label = '受注生産'; }
@@ -719,19 +734,29 @@
       else if (s <= 5) { cls = 'stock-critical'; label = `在庫わずか（残${s}点）`; }
       else if (s <= 10){ cls = 'stock-low';      label = `在庫少（残${s}点）`; }
       else             { cls = 'stock-ok';       label = '在庫あり'; }
-      document.getElementById('stockInfo').innerHTML = `<span class="stock-info ${cls}">${label}</span>`;
+      el.innerHTML = `<span class="stock-info ${cls}">${label}</span>`;
       if (!(s > 0) && !product.madeToOrder) {
-        const btn = document.getElementById('addToCartBtn');
         btn.disabled = true;
         btn.setAttribute('aria-disabled', 'true');
         btn.textContent = '在庫なし';
+      } else if (!product.madeToOrder) {
+        btn.disabled = false;
+        btn.removeAttribute('aria-disabled');
+        btn.textContent = 'カートに入れる';
       }
     }
-    if (product.moqNote) {
-      document.getElementById('moqInfo').innerHTML = `<p class="moq-note">${escHtml(product.moqNote)}</p>`;
-    } else if (product.moq && product.moq > 1) {
-      document.getElementById('moqInfo').innerHTML = `<p class="moq-note">最低注文数量：${Number(product.moq)}点</p>`;
+    function renderMoqInfo() {
+      const el = document.getElementById('moqInfo');
+      if (product.moqNote) {
+        el.innerHTML = `<p class="moq-note">${escHtml(product.moqNote)}</p>`;
+      } else if (product.moq && product.moq > 1) {
+        el.innerHTML = `<p class="moq-note">最低注文数量：${Number(product.moq)}点</p>`;
+      } else {
+        el.innerHTML = '';
+      }
     }
+    renderStockInfo();
+    renderMoqInfo();
 
     // Accordion detail content — 構造化テーブル優先、なければ旧文字列形式
     (function renderSpecs() {
@@ -767,9 +792,9 @@
     const breadParentLink = document.getElementById('breadParentLink');
     const breadParentSep  = document.getElementById('breadParentSep');
     const parentKey       = product.parentCat || PARENT_CAT[product.category] || product.category;
-    const catName         = CAT_NAMES[product.category] || product.category;
+    const catName         = CAT_NAMES[product.category] || product.category || 'すべての商品';
     const parentName      = CAT_NAMES[parentKey] || parentKey;
-    const catUrl          = `product-list.html?category=${product.category}`;
+    const catUrl          = product.category ? `product-list.html?category=${product.category}` : 'product-list.html';
     const parentUrl       = `product-list.html?category=${parentKey}`;
 
     if (parentKey !== product.category) {
@@ -966,11 +991,15 @@
         container.innerHTML = '<p style="text-align:center;color:var(--gray-dark);padding:40px 0;font-size:12px;">ショッピングバッグに商品はございません。</p>';
       } else {
         items.forEach((item, idx) => {
-          const lineTotal = (Number(item.price) || 0) * (Number(item.qty) || 1);
-          subtotal += lineTotal;
-          // カラーに対応した画像を取得
           const allProds = window.HINOKA_PRODUCTS || [];
           const pd = allProds.find(p => p.id === item.id);
+          // 価格表示はマージ後価格（Firestore優先）を使う
+          const unitPrice = pd
+            ? ((pd.priceBySize && item.size && pd.priceBySize[item.size] !== undefined)
+                ? pd.priceBySize[item.size] : pd.price)
+            : item.price;
+          const lineTotal = (Number(unitPrice) || 0) * (Number(item.qty) || 1);
+          subtotal += lineTotal;
           let itemImg = item.img || 'assets/images/placeholder.jpg';
           if (pd && pd.images && pd.colorOptions) {
             const co = pd.colorOptions.find(c => c.hex === item.color);
@@ -1064,7 +1093,7 @@
     const qtyInput  = document.getElementById('qtyInput');
     const qtyDecBtn = document.getElementById('qtyDecBtn');
     const qtyIncBtn = document.getElementById('qtyIncBtn');
-    const minQtyVal = product.moq || 1;
+    let minQtyVal = Math.max(1, Number(product.moq) || 1);
     const qtyMsg = document.getElementById('qtyMsg');
     function showQtyMsg(msg) { if (qtyMsg) { qtyMsg.textContent = msg || ''; qtyMsg.style.display = msg ? '' : 'none'; } }
     if (qtyInput) {
@@ -1104,7 +1133,7 @@
         }
         showQtyMsg('');
         const exist = items.find(i => i.id === id && i.color === selectedColor && i.size === selectedSize);
-        if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; }
+        if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; exist.price = currentPrice; exist.name = product.name; }
         else {
           items.push({ id, name: product.name, price: currentPrice,
                        color: selectedColor, colorName: selectedColorName || selectedColor,
@@ -1115,6 +1144,48 @@
         openCartSidebar();
       });
     }
+
+    // ── Firestoreマージ完了時の再描画 ──
+    // 静的商品として即時表示した場合、マージ後に商品名・価格・在庫・
+    // 最低注文数量・説明・画像をFirestore優先の値へ更新する。
+    // active=false で除外された場合は「販売終了」として購入を止める。
+    const foundInMasterInitially = ALL_PRODUCTS.some(p => p.id === id);
+    function refreshFromMergedProducts() {
+      const merged = (window.HINOKA_PRODUCTS || []).find(p => p.id === id);
+      if (!merged) {
+        if (foundInMasterInitially) {
+          product.active = false;
+          renderStockInfo();
+          renderSidebar();
+        }
+        return;
+      }
+      if (merged !== product) Object.assign(product, merged);
+      document.getElementById('productName').textContent = product.name;
+      document.getElementById('breadName').textContent = product.name;
+      document.title = `HINOKA | ${product.name}`;
+      document.getElementById('productDesc').textContent = product.desc || product.description || '';
+      if (!product.madeToOrder &&
+          !(product.priceBySize && selectedSize && product.priceBySize[selectedSize] !== undefined)) {
+        updatePriceDisplay(product.price);
+      }
+      renderStockInfo();
+      renderMoqInfo();
+      minQtyVal = Math.max(1, Number(product.moq) || 1);
+      if (qtyInput) {
+        qtyInput.min = minQtyVal;
+        if ((parseInt(qtyInput.value, 10) || 0) < minQtyVal) qtyInput.value = minQtyVal;
+        if (typeof product.stock === 'number' && product.stock > 0) qtyInput.max = product.stock;
+      }
+      if (Array.isArray(product.images) && product.images[0]) {
+        const mainImg = galleryMain.querySelector('img');
+        if (mainImg) mainImg.src = product.images[0];
+        const thumbImg = galleryThumbs.querySelector('img');
+        if (thumbImg) thumbImg.src = product.images[0];
+      }
+      renderSidebar();
+    }
+    window.addEventListener('hinokaProductsUpdated', refreshFromMergedProducts);
 
     // ── シェアボタン ──
     const shareBtn = document.getElementById('shareBtn');
@@ -1265,6 +1336,21 @@
         firebase.auth().onAuthStateChanged(function() { renderReviews(); });
       }
     })();
+  }
+
+  // 起動判定：静的マスターにある商品と旧ID（001〜018）は即時表示する。
+  // それ以外はFirestore新規商品の可能性があるため、マージ完了を待つ。
+  (function bootDetail() {
+    var idParam = new URLSearchParams(location.search).get('id') || '';
+    var inStatic = (window.HINOKA_PRODUCTS || []).some(function (p) { return p.id === idParam; });
+    var isLegacyId = /^(00[1-9]|01[0-8])$/.test(idParam);
+    if (inStatic || isLegacyId || !idParam) {
+      initDetail();
+    } else if (window.HINOKA_FS && window.HINOKA_FS.ready) {
+      window.HINOKA_FS.ready.then(function () { initDetail(); });
+    } else {
+      initDetail();
+    }
   })();
   </script>
 </body>

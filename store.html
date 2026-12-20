@@ -193,6 +193,39 @@
     @media (max-width: 480px) {
       .category-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     }
+
+    /* ── Section: おすすめ商品（静的商品＋Firestore商品マージ表示） ── */
+    .section-products { padding: 0 48px 80px; }
+    .store-products-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 24px;
+    }
+    .store-product-card { display: block; text-decoration: none; color: inherit; min-width: 0; }
+    .store-product-image {
+      position: relative; overflow: hidden; aspect-ratio: 3/4;
+      background: #f5ead8; margin-bottom: 14px;
+    }
+    .store-product-image img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    }
+    .store-product-name { font-size: 13px; letter-spacing: 0.05em; margin-bottom: 4px; }
+    .store-product-price { font-size: 13px; color: var(--gray-dark); margin-bottom: 6px; }
+    .store-product-moq {
+      display: inline-block; font-size: 10px; letter-spacing: 0.06em;
+      padding: 2px 8px; border-radius: 10px;
+      border: 1px solid #c9a96e; color: #8a6a30;
+      background: rgba(201,169,110,0.08); margin-top: 4px;
+    }
+    .store-products-more { text-align: center; margin-top: 40px; }
+    .store-products-more a {
+      display: inline-block; padding: 14px 48px;
+      border: 1px solid var(--brand-dark); color: var(--brand-ink);
+      font-size: 11px; letter-spacing: 0.2em; text-decoration: none;
+    }
+    @media (max-width: 1024px) { .store-products-grid { grid-template-columns: repeat(3,1fr); } }
+    @media (max-width: 768px) {
+      .section-products { padding: 0 16px 56px; }
+      .store-products-grid { grid-template-columns: repeat(2,1fr); gap: 16px 10px; }
+    }
   </style>
 </head>
 <body class="nav-dark-hero">
@@ -253,6 +286,16 @@
     </div>
   </section>
 
+  <!-- おすすめ商品（静的商品にFirestore商品をマージして表示。
+       Firestore読み込み失敗時は静的商品のみ表示） -->
+  <section class="section-products" id="storeProductsSection" style="display:none;">
+    <h2 class="section-title">おすすめ商品</h2>
+    <div class="store-products-grid" id="storeProductsGrid" aria-live="polite"></div>
+    <div class="store-products-more">
+      <a href="product-list.html">すべての商品を見る</a>
+    </div>
+  </section>
+
   <footer class="store-footer">
     <div class="store-footer-grid">
       <div>
@@ -301,10 +344,12 @@
 
   <script src="js/hinoka-mode.js?v=20261220c"></script>
   <script src="js/nav.js?v=20261220c"></script>
+  <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firestore-products.js"></script>
   <script>
     // ── Hero Slider ──
     (function () {
@@ -343,6 +388,45 @@
       }
 
       resetTimer();
+    })();
+  </script>
+  <script>
+    // ── おすすめ商品（静的商品＋Firestore商品マージ） ──
+    // 在庫のある商品を最大8件表示する。Firestoreで追加・更新された
+    // 商品を優先し、価格・最低注文数量はマージ後の値を使う。
+    // active=false の商品はマージ時点で除外される。
+    (function () {
+      var escHtml = function (v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      };
+      function renderStoreProducts() {
+        var section = document.getElementById('storeProductsSection');
+        var grid = document.getElementById('storeProductsGrid');
+        if (!section || !grid) return;
+        var all = (window.HINOKA_PRODUCTS || []).filter(function (p) {
+          return p && (p.stock > 0 || p.madeToOrder) && p.price > 0;
+        });
+        // Firestore由来（新規・更新）を先に表示する
+        all.sort(function (a, b) {
+          return (b._fromFirestore ? 1 : 0) - (a._fromFirestore ? 1 : 0);
+        });
+        var items = all.slice(0, 8);
+        if (!items.length) { section.style.display = 'none'; grid.innerHTML = ''; return; }
+        grid.innerHTML = items.map(function (p) {
+          var img = (p.images && p.images[0]) || 'assets/images/placeholder.jpg';
+          return '<a class="store-product-card" href="product-detail.html?id=' + encodeURIComponent(p.id) + '">'
+            + '<div class="store-product-image"><img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'assets/images/placeholder.jpg\'"></div>'
+            + '<p class="store-product-name">' + escHtml(p.name) + '</p>'
+            + '<p class="store-product-price">¥' + Number(p.price).toLocaleString() + '（税込）</p>'
+            + (p.moq && p.moq > 1 ? '<span class="store-product-moq">最低注文数量：' + Number(p.moq) + '点</span>' : '')
+            + '</a>';
+        }).join('');
+        section.style.display = '';
+      }
+      renderStoreProducts();
+      window.addEventListener('hinokaProductsUpdated', renderStoreProducts);
     })();
   </script>
 </body>

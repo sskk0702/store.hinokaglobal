@@ -1,0 +1,265 @@
+// ============================================================
+//  js/firestore-products.js — Firestore商品マージ（前台共通）
+//
+//  静的商品マスター（js/products.js の window.HINOKA_PRODUCTS）に
+//  Firestore の products コレクションをマージする。
+//
+//  Firestore products/{id} のフィールド:
+//    name, price, moq, stock, category, description, image, active
+//
+//  マージ規則:
+//    - 同一IDは Firestore を優先し、name / price / moq / stock /
+//      image / active（および description / category）を上書きする。
+//    - active === false の商品は一覧・詳細・店舗から非表示にする
+//      （window.HINOKA_PRODUCTS から取り除く）。
+//    - 静的マスターに無い新規IDは商品として追加表示する。
+//    - Firestore の読み込みに失敗した場合は、静的商品のみで
+//      表示を継続する（エラーで画面を止めない）。
+//
+//  読み込み完了後は window に 'hinokaProductsUpdated' イベントを
+//  発火する。各ページはこのイベントで再描画すること。
+//  window.HINOKA_PRODUCTS は配列そのものを差し替えず中身を
+//  書き換えるため、既に参照を保持しているコードにも反映される。
+//
+//  前提: firebase-*-compat.js と js/firebase-sync.js（Firebase初期化）
+//  の後に読み込むこと。js/products.js より後であること。
+// ============================================================
+(function () {
+  'use strict';
+
+  if (window.HINOKA_FS) return; // 二重読み込み防止
+
+  var LOAD_TIMEOUT_MS = 6000;
+  var PLACEHOLDER_IMG = 'assets/images/placeholder.jpg';
+
+  // 静的マスターの原本（マージ前の状態）。再読み込み時はここから
+  // マージし直すことで、Firestore側で削除・変更された内容が残らない。
+  var staticBaseline = [];
+  try {
+    staticBaseline = JSON.parse(JSON.stringify(window.HINOKA_PRODUCTS || []));
+  } catch (e) {
+    staticBaseline = (window.HINOKA_PRODUCTS || []).slice();
+  }
+
+  var state = {
+    loaded: false,   // Firestore読み込みを試行済みか
+    ok: false,       // Firestore読み込みに成功したか
+    count: 0         // マージしたFirestore商品数
+  };
+
+  function toFiniteNumber(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+
+  function nonEmptyString(v) {
+    return (typeof v === 'string' && v.trim() !== '') ? v : null;
+  }
+
+  // Firestoreの1ドキュメントを前台商品形式へ正規化する（新規ID用）。
+  function normalizeNewProduct(id, data) {
+    var category = nonEmptyString(data.category) || '';
+    var parentMap = window.HINOKA_PARENT_CAT || {};
+    var price = toFiniteNumber(data.price);
+    var moq = toFiniteNumber(data.moq);
+    var stock = toFiniteNumber(data.stock);
+    var image = nonEmptyString(data.image);
+    var description = nonEmptyString(data.description) || '';
+    return {
+      id: id,
+      name: nonEmptyString(data.name) || id,
+      price: (price !== null && price >= 0) ? Math.floor(price) : 0,
+      category: category,
+      parentCat: parentMap[category] || '',
+      images: [image || PLACEHOLDER_IMG],
+      colors: ['#2c2c2c'],
+      sizes: ['FREE'],
+      stock: (stock !== null) ? Math.max(0, Math.floor(stock)) : 0,
+      moq: (moq !== null) ? Math.max(1, Math.floor(moq)) : 1,
+      desc: description,
+      description: description,
+      active: true,
+      _fromFirestore: true
+    };
+  }
+
+  // 既存商品へFirestoreの値を上書きする（同一オブジェクトを書き換える）。
+  function applyOverride(product, data) {
+    var name = nonEmptyString(data.name);
+    if (name) product.name = name;
+
+    var price = toFiniteNumber(data.price);
+    if (price !== null && price >= 0) product.price = Math.floor(price);
+
+    var moq = toFiniteNumber(data.moq);
+    if (moq !== null) product.moq = Math.max(1, Math.floor(moq));
+
+    var stock = toFiniteNumber(data.stock);
+    if (stock !== null) product.stock = Math.max(0, Math.floor(stock));
+
+    var image = nonEmptyString(data.image);
+    if (image) {
+      var rest = (Array.isArray(product.images) ? product.images.slice(1) : [])
+        .filter(function (u) { return u && u !== image; });
+      product.images = [image].concat(rest);
+    }
+
+    var description = nonEmptyString(data.description);
+    if (description) {
+      product.description = description;
+      product.desc = description;
+    }
+
+    var category = nonEmptyString(data.category);
+    if (category) {
+      product.category = category;
+      var parentMap = window.HINOKA_PARENT_CAT || {};
+      if (parentMap[category]) product.parentCat = parentMap[category];
+    }
+
+    product.active = true;
+    product._fromFirestore = true;
+    return product;
+  }
+
+  // 純粋なマージ処理（テスト可能）。
+  //   staticList: 静的商品配列（書き換えない）
+  //   fsDocs:     [{ id: '...', data: {...} }, ...]
+  // 戻り値: マージ後の新しい配列
+  function mergeProducts(staticList, fsDocs) {
+    var byId = {};
+    var result = (staticList || []).map(function (p) {
+      var copy = {};
+      Object.keys(p).forEach(function (k) { copy[k] = p[k]; });
+      if (Array.isArray(p.images)) copy.images = p.images.slice();
+      byId[copy.id] = copy;
+      return copy;
+    });
+
+    (fsDocs || []).forEach(function (doc) {
+      if (!doc || !doc.id) return;
+      var data = doc.data || {};
+      if (data.active === false) {
+        // 非表示: 結果から取り除く
+        if (byId[doc.id]) {
+          result = result.filter(function (p) { return p.id !== doc.id; });
+          delete byId[doc.id];
+        }
+        return;
+      }
+      if (byId[doc.id]) {
+        applyOverride(byId[doc.id], data);
+      } else {
+        var created = normalizeNewProduct(doc.id, data);
+        byId[doc.id] = created;
+        result.push(created);
+      }
+    });
+
+    return result;
+  }
+
+  // マージ結果を window.HINOKA_PRODUCTS へ反映する。
+  // 配列自体は差し替えず中身を書き換え、既存商品オブジェクトも
+  // 可能な限り同一参照のまま更新する（詳細ページ等が保持する
+  // 商品参照へ価格・在庫の変更が伝わるようにするため）。
+  function applyMerged(merged) {
+    if (!Array.isArray(window.HINOKA_PRODUCTS)) window.HINOKA_PRODUCTS = [];
+    var target = window.HINOKA_PRODUCTS;
+    var existingById = {};
+    target.forEach(function (p) { existingById[p.id] = p; });
+
+    var next = merged.map(function (p) {
+      var existing = existingById[p.id];
+      if (existing && existing !== p) {
+        Object.keys(p).forEach(function (k) { existing[k] = p[k]; });
+        return existing;
+      }
+      return p;
+    });
+
+    target.length = 0;
+    next.forEach(function (p) { target.push(p); });
+    return target;
+  }
+
+  function dispatchUpdated() {
+    try {
+      window.dispatchEvent(new CustomEvent('hinokaProductsUpdated', {
+        detail: { ok: state.ok, count: state.count }
+      }));
+    } catch (e) {
+      window.dispatchEvent(new Event('hinokaProductsUpdated'));
+    }
+  }
+
+  function loadFromFirestore() {
+    return new Promise(function (resolve) {
+      var settled = false;
+      function finish(ok, fsDocs) {
+        if (settled) return;
+        settled = true;
+        state.loaded = true;
+        state.ok = !!ok;
+        if (ok) {
+          state.count = (fsDocs || []).length;
+          applyMerged(mergeProducts(staticBaseline, fsDocs));
+        }
+        // 失敗時は静的商品のまま表示を継続する
+        dispatchUpdated();
+        resolve(state);
+      }
+
+      if (typeof firebase === 'undefined' || !firebase.firestore) {
+        finish(false, null);
+        return;
+      }
+
+      var timer = setTimeout(function () { finish(false, null); }, LOAD_TIMEOUT_MS);
+      try {
+        firebase.firestore().collection('products').get()
+          .then(function (snap) {
+            clearTimeout(timer);
+            var docs = [];
+            snap.forEach(function (doc) {
+              docs.push({ id: doc.id, data: doc.data() || {} });
+            });
+            finish(true, docs);
+          })
+          .catch(function (err) {
+            clearTimeout(timer);
+            if (window.console && console.warn) {
+              console.warn('[HINOKA] Firestore商品の読み込みに失敗しました。静的商品のみで表示します。', err && err.message);
+            }
+            finish(false, null);
+          });
+      } catch (e) {
+        clearTimeout(timer);
+        finish(false, null);
+      }
+    });
+  }
+
+  var ready = loadFromFirestore();
+
+  window.HINOKA_FS = {
+    // 初回読み込みの完了を待つPromise（失敗時も静的表示で解決する）
+    ready: ready,
+    // 再読み込み（管理画面で変更した直後など）
+    refresh: function () {
+      ready = loadFromFirestore();
+      window.HINOKA_FS.ready = ready;
+      return ready;
+    },
+    // 現在のマージ済み商品一覧
+    getProducts: function () { return window.HINOKA_PRODUCTS || []; },
+    findProduct: function (id) {
+      return (window.HINOKA_PRODUCTS || []).find(function (p) { return p.id === id; }) || null;
+    },
+    state: state,
+    // テスト・検証用
+    _mergeProducts: mergeProducts,
+    _normalizeNewProduct: normalizeNewProduct
+  };
+})();

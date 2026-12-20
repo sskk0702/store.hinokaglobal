@@ -933,3 +933,11 @@
     kitchen:'daily', interior:'daily', bath:'daily', storage:'daily', aroma:'daily',
   };
 })();
+
+// ── Firestore商品マージについて ──────────────────────────────
+// 上記は静的商品マスターである。前台ページ（商品一覧・商品詳細・
+// 店舗トップ・チェックアウト）では js/firestore-products.js が
+// Firestore の products コレクションを読み込み、同一IDは
+// Firestore優先で name / price / moq / stock / image / active を
+// 上書きし、active=false は非表示、新規IDは追加表示する。
+// Firestore読み込みに失敗した場合はこの静的マスターのみで表示する。

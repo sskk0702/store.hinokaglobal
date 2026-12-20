@@ -3,9 +3,13 @@
  * functions/index.js — HINOKA 网店后端（Firebase Cloud Functions 2nd gen）
  *
  * 1. createCheckoutSession (onCall, 需登录)
- *    入参 { cart: [{id, qty, size?}], mode? }
- *    服务端按 functions/products.json 主数据校验价格/MOQ/库存，
- *    创建 Stripe Checkout Session，返回 { url }。お届け先住所は決済ページで
+ *    入参 { cart: [{id, qty, size?}], mode?, couponCode?, usePoints? }
+ *    服务端按 functions/products.json 主数据校验价格/MOQ/库存；
+ *    静的マスタに無い商品は Firestore products/{id} から読み、
+ *    静的商品も products/{id} の price/active/moq 上書きを優先する。
+ *    クーポン（coupons/{CODE}）とポイント（users/{uid}.points）も
+ *    サーバー側で検証し、法人割引と合算して amount_off で適用する。
+ *    创建 Stripe Checkout Session，返回 { url, 割引内訳 }。お届け先住所は決済ページで
  *    入力し、送料は shipping_options（通常550円／北海道・沖縄・離島1,500円）
  *    から顧客が配送先に応じて選択する（webhook で実際の送料と配送先の
  *    整合を確認し、不整合は needsReview で管理者確認に回す）。
@@ -19,6 +23,8 @@
  *    Stripe 验签后，checkout.session.completed 时：
  *    写 Firestore orders（Admin SDK，绕过安全规则）、事务扣库存
  *    （inventory 集合，不足标记 needsReview）、累加 users.totalSpent。
+ *    あわせてクーポン利用回数の加算、ポイントの減算・付与（1%）と
+ *    points_log への記録を同一トランザクションで行う。
  *    以 Stripe session id 为订单文档 id，天然幂等（重复投递不重复扣库存）。
  *
  * 3. onUserB2BStatusChange (Firestore onDocumentWritten users/{uid})
@@ -53,7 +59,7 @@
  *    info@ へ「在庫補充のお知らせ」を自動送信。同一商品は
  *    lastLowStockAlertAt により24時間に1回まで。
  *
- * 7. refundOrder (onCall, 管理者のみ)
+ * 7. refundOrder (onCall, 管理者 role=admin のみ)
  *    入参 { orderId, force? }。admin.html の「キャンセル」操作が呼ぶ。
  *    Stripe 注文は全額自動返金（冪等キー付き・二重返金防止）し、
  *    注文をキャンセル、在庫回補、users.totalSpent 減算まで行う。
@@ -61,6 +67,12 @@
  *    refundStatus='manual-required'（要手動返金）として返す。
  *    発送済み注文は force=true（admin の二次確認）の場合のみ処理する。
  *    キャンセル通知メールは onOrderStatusChange が status 遷移で送る。
+ *    権限は admins/{email} の role で判定し（staff/accountant は不可）、
+ *    admins 未登録の従来管理者メールと custom claim admin も許可する。
+ *
+ * 8. getStripePayouts (onCall, role=admin/accountant のみ)
+ *    Stripe の出金（payouts）と残高取引（balanceTransactions）を
+ *    各20件取得して整形して返す。従来管理者も利用できる。
  *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
@@ -124,6 +136,82 @@ async function currentStock(product) {
   return product.stock;
 }
 
+function isValidProductId(id) {
+  return typeof id === 'string' && id.length > 0 && id.length <= 128 &&
+    !id.includes('/') && id !== '.' && id !== '..';
+}
+
+/**
+ * 商品マスタの解決（価格は常にサーバー側の値を使う）。
+ * - 静的マスタ（products.json）に無い商品は Firestore products/{id}
+ *   （name, price, moq, stock, category, description, image, active）
+ *   から読み取る。
+ * - 静的商品でも products/{id} に price / active / moq の上書きが
+ *   あれば、そちらを優先する（price 上書き時はサイズ別価格より
+ *   上書き価格を全サイズ共通で適用する）。
+ * - active === false の商品は販売停止として inactive を返す。
+ * 戻り値: 商品オブジェクト / { inactive: true } / { invalid: true } / null（存在しない）
+ */
+async function resolveProduct(id) {
+  const staticProduct = BY_ID.get(id) || null;
+  const snap = await db.collection('products').doc(id).get();
+  const doc = snap.exists ? (snap.data() || {}) : null;
+  if (!staticProduct && !doc) return null;
+  if (doc && doc.active === false) {
+    return {
+      id,
+      inactive: true,
+      name: String(doc.name || (staticProduct && staticProduct.name) || id),
+    };
+  }
+  if (!staticProduct) {
+    const price = Number(doc.price);
+    if (!doc.name || !Number.isFinite(price) || price <= 0) {
+      return { id, invalid: true, name: String(doc.name || id) };
+    }
+    const moq = Number(doc.moq);
+    const stock = Number(doc.stock);
+    return {
+      id,
+      name: String(doc.name),
+      price: Math.round(price),
+      moq: Number.isInteger(moq) && moq >= 1 ? moq : 1,
+      stock: Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0,
+      category: doc.category || '',
+      description: doc.description || '',
+      image: doc.image || '',
+      dynamic: true,
+    };
+  }
+  const merged = { ...staticProduct };
+  if (doc) {
+    const price = Number(doc.price);
+    if (doc.price != null && Number.isFinite(price) && price > 0) {
+      merged.price = Math.round(price);
+      delete merged.priceBySize;
+    }
+    const moq = Number(doc.moq);
+    if (doc.moq != null && Number.isInteger(moq) && moq >= 1) {
+      merged.moq = moq;
+    }
+  }
+  return merged;
+}
+
+/** Timestamp / ISO文字列 / 数値の日時をミリ秒に変換する（未設定は null、不正は NaN） */
+function parseDateValue(value) {
+  if (value == null) return null;
+  if (typeof value.toMillis === 'function') return value.toMillis();
+  if (typeof value.toDate === 'function') return value.toDate().getTime();
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const t = Date.parse(value);
+    return Number.isNaN(t) ? NaN : t;
+  }
+  return NaN;
+}
+
 // ════════════════════════════════════════════════════════════
 // createCheckoutSession
 // ════════════════════════════════════════════════════════════
@@ -136,6 +224,24 @@ exports.createCheckoutSession = onCall(
     const uid = request.auth.uid;
     const email = request.auth.token.email || undefined;
     const { cart, mode } = request.data || {}; // prefecture/city は旧前端互換のため受け付けても無視する
+    // クーポンコード（大文字に正規化して coupons/{CODE} を引く）
+    const rawCouponCode = request.data && request.data.couponCode;
+    const couponCode = rawCouponCode == null
+      ? '' : String(rawCouponCode).trim().toUpperCase();
+    if (couponCode && (couponCode.length > 64 || couponCode.includes('/'))) {
+      throw new HttpsError('invalid-argument',
+        'クーポンコードの形式が正しくありません。コードをご確認ください。');
+    }
+    // 利用ポイント数（1ポイント＝1円。上限は後段で残高・対象金額から算出する）
+    const rawUsePoints = request.data && request.data.usePoints;
+    let requestedPoints = 0;
+    if (rawUsePoints != null && rawUsePoints !== '') {
+      requestedPoints = Number(rawUsePoints);
+      if (!Number.isInteger(requestedPoints) || requestedPoints < 0) {
+        throw new HttpsError('invalid-argument',
+          '利用ポイント数が正しくありません。0以上の整数でご入力ください。');
+      }
+    }
     // 請求書・領収書の宛名（任意。個人購入で会社名宛て等）。metadata 経由で注文に保存する
     const receiptName = String((request.data && request.data.receiptName) || '').trim().slice(0, 100);
 
@@ -149,7 +255,7 @@ exports.createCheckoutSession = onCall(
       const id = item && item.id;
       const qty = Number(item && item.qty);
       const size = item && item.size ? String(item.size) : null;
-      if (!BY_ID.has(id)) {
+      if (!isValidProductId(id)) {
         throw new HttpsError('invalid-argument', `販売していない商品です: ${id}`);
       }
       if (!Number.isInteger(qty) || qty <= 0 || qty > 999) {
@@ -160,11 +266,30 @@ exports.createCheckoutSession = onCall(
       merged.set(key, { id, size, qty: (prev ? prev.qty : 0) + qty });
     }
 
+    // 商品マスタを解決する（静的マスタ＋Firestore products の上書き／新規商品）
+    const resolvedById = new Map();
+    await Promise.all(
+      [...new Set([...merged.values()].map((item) => item.id))].map(async (id) => {
+        resolvedById.set(id, await resolveProduct(id));
+      })
+    );
+
     const lineItems = [];
     const cartSummary = [];
     let subtotal = 0;
     for (const { id, size, qty } of merged.values()) {
-      const product = BY_ID.get(id);
+      const product = resolvedById.get(id);
+      if (!product) {
+        throw new HttpsError('invalid-argument', `販売していない商品です: ${id}`);
+      }
+      if (product.inactive) {
+        throw new HttpsError('failed-precondition',
+          `「${product.name}」は現在販売を停止しております。カートから削除してください。`);
+      }
+      if (product.invalid) {
+        throw new HttpsError('failed-precondition',
+          `「${product.name}」の商品情報に不備があるため、現在ご注文いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
       if (qty < product.moq) {
         throw new HttpsError(
           'failed-precondition',
@@ -198,33 +323,119 @@ exports.createCheckoutSession = onCall(
 
     // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
     // mode 只是用户当前选择的身份；是否已审批法人以 users 文档为准。
+    // ポイント残高の確認にも使うため users ドキュメントは常に読む。
+    const userSnap = await db.collection('users').doc(uid).get();
+    const userData = userSnap.exists ? (userSnap.data() || {}) : {};
     let effectiveMode = 'personal';
     let tier = null;
-    let discountAmount = 0;
-    if (mode === 'b2b') {
-      const userSnap = await db.collection('users').doc(uid).get();
-      const userData = userSnap.exists ? userSnap.data() : {};
-      if (userData.accountType === 'b2b') {
-        effectiveMode = 'b2b';
-        tier = b2bTierFor(userData.totalSpent);
-        // 与前端 checkout.html 完全一致的取整
-        discountAmount = Math.round((subtotal * tier.discount) / 100);
-      }
-      // 未审批法人请求 b2b 时按个人模式结算（不报错、不扣折扣）
+    let discountAmount = 0; // 法人会員割引額
+    if (mode === 'b2b' && userData.accountType === 'b2b') {
+      effectiveMode = 'b2b';
+      tier = b2bTierFor(userData.totalSpent);
+      // 与前端 checkout.html 完全一致的取整
+      discountAmount = Math.round((subtotal * tier.discount) / 100);
     }
+    // 未审批法人请求 b2b 时按个人模式结算（不报错、不扣折扣）
+
+    // クーポン・ポイント・最低利用金額の判定対象は
+    // 「商品小計 − 法人会員割引」（送料は対象外）。
+    const targetAmount = Math.max(0, subtotal - discountAmount);
+
+    // ── クーポン割引（coupons/{CODE}。無効な場合は黙って無視せずエラー）──
+    let couponDiscount = 0;
+    if (couponCode) {
+      const couponSnap = await db.collection('coupons').doc(couponCode).get();
+      if (!couponSnap.exists) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」は存在しないか、無効です。コードをご確認ください。`);
+      }
+      const coupon = couponSnap.data() || {};
+      if (coupon.active === false) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」は現在ご利用いただけません。`);
+      }
+      const expiresMs = parseDateValue(coupon.expiresAt);
+      if (Number.isNaN(expiresMs)) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」の有効期限情報に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
+      if (expiresMs != null && expiresMs <= Date.now()) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」は有効期限が切れています。`);
+      }
+      const usageLimit = coupon.usageLimit == null ? null : Number(coupon.usageLimit);
+      const usedCount = Math.max(0, Math.floor(Number(coupon.usedCount) || 0));
+      if (usageLimit != null && (!Number.isFinite(usageLimit) || usageLimit < 0)) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
+      if (usageLimit != null && usedCount >= usageLimit) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」は利用上限に達しているためご利用いただけません。`);
+      }
+      const minAmount = coupon.minAmount == null ? 0 : Number(coupon.minAmount);
+      if (!Number.isFinite(minAmount) || minAmount < 0) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
+      if (targetAmount < minAmount) {
+        throw new HttpsError('failed-precondition',
+          `このクーポンは、法人会員割引適用後の商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
+      }
+      const value = Number(coupon.value);
+      if (!Number.isFinite(value) || value <= 0) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
+      if (coupon.type === 'percent') {
+        couponDiscount = Math.round((targetAmount * value) / 100);
+      } else if (coupon.type === 'amount') {
+        couponDiscount = Math.min(value, targetAmount);
+      } else {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
+      couponDiscount = Math.max(0, Math.min(targetAmount, Math.round(couponDiscount)));
+    }
+
+    // ── ポイント利用（1ポイント＝1円）──
+    // 上限は「残高」と「（対象金額 − クーポン割引）の50%」の小さい方。
+    // 上限を超える指定は上限まで切り下げる（実際の利用数は戻り値で返す）。
+    let pointsUsed = 0;
+    if (requestedPoints > 0) {
+      const balance = Math.max(0, Math.floor(Number(userData.points) || 0));
+      const cap = Math.min(
+        balance,
+        Math.floor(Math.max(0, targetAmount - couponDiscount) * 0.5)
+      );
+      pointsUsed = Math.min(requestedPoints, cap);
+    }
+
+    // 法人割引＋クーポン＋ポイントの合計（送料には適用せず、小計を超えない）
+    const totalDiscount = Math.min(
+      subtotal, discountAmount + couponDiscount + pointsUsed);
 
     // amount_off coupon 精确扣减折扣额（percent_off 的逐行取整可能与
     // 前端 Math.round(subtotal*率/100) 差 1 円，故不用）。
     let discounts;
-    if (discountAmount > 0) {
-      const coupon = await stripe.coupons.create({
-        amount_off: discountAmount,
+    if (totalDiscount > 0) {
+      const parts = [];
+      if (discountAmount > 0) parts.push(`法人会員割引（${tier.name} ${tier.discount}%OFF）`);
+      if (couponDiscount > 0) parts.push(`クーポン割引（${couponCode}）`);
+      if (pointsUsed > 0) parts.push('ポイント利用');
+      const stripeCoupon = await stripe.coupons.create({
+        amount_off: totalDiscount,
         currency: 'jpy',
         duration: 'once',
-        name: `法人会員割引（${tier.name} ${tier.discount}%OFF）`,
-        metadata: { uid, tier: tier.name },
+        name: parts.join('・'),
+        metadata: {
+          uid,
+          tier: tier ? tier.name : '',
+          couponCode,
+          pointsUsed: String(pointsUsed),
+        },
       });
-      discounts = [{ coupon: coupon.id }];
+      discounts = [{ coupon: stripeCoupon.id }];
     }
 
     const session = await stripe.checkout.sessions.create({
@@ -257,7 +468,13 @@ exports.createCheckoutSession = onCall(
         uid,
         mode: effectiveMode,
         tier: tier ? tier.name : '',
-        discountAmount: String(discountAmount),
+        // discountAmount は割引合計（法人＋クーポン＋ポイント）、
+        // 法人割引のみの額は b2bDiscount に分けて webhook へ渡す
+        discountAmount: String(totalDiscount),
+        b2bDiscount: String(discountAmount),
+        couponCode,
+        couponDiscount: String(couponDiscount),
+        pointsUsed: String(pointsUsed),
         receiptName,
         cart: JSON.stringify(cartSummary).slice(0, 500),
       },
@@ -268,10 +485,16 @@ exports.createCheckoutSession = onCall(
     return {
       url: session.url,
       subtotal,
-      discount: discountAmount,
+      // discount は割引合計（従来どおり totalWithoutShipping = subtotal - discount）
+      discount: totalDiscount,
+      totalDiscount,
+      b2bDiscount: discountAmount,
+      couponCode: couponCode || null,
+      couponDiscount,
+      pointsUsed,
       // 送料は決済ページで確定するため、ここでは選択肢と送料を除く金額を返す
       shippingOptions: [SHIPPING_NORMAL, SHIPPING_REMOTE],
-      totalWithoutShipping: subtotal - discountAmount,
+      totalWithoutShipping: subtotal - totalDiscount,
       mode: effectiveMode,
       tier: tier ? tier.name : null,
     };
@@ -361,32 +584,97 @@ async function fulfillOrder(stripe, session) {
   const orderRef = db.collection('orders').doc(session.id);
   const now = admin.firestore.FieldValue.serverTimestamp();
 
+  // クーポン・ポイントは checkout 作成時にサーバー検証済みの値を
+  // session metadata から引き継ぐ（旧セッションには無いため既定値0）。
+  const meta = session.metadata || {};
+  const couponCode = String(meta.couponCode || '').trim().toUpperCase();
+  const couponDiscount = Math.max(0, Math.round(Number(meta.couponDiscount) || 0));
+  const pointsUsed = Math.max(0, Math.round(Number(meta.pointsUsed) || 0));
+  // b2bDiscount が無い旧セッションでは discountAmount が法人割引のみを指す
+  const b2bDiscount = Math.max(0, Math.round(
+    Number(meta.b2bDiscount != null ? meta.b2bDiscount : meta.discountAmount) || 0));
+  // ポイント付与は送料を除く実支払商品額の1%（1円未満切り捨て）
+  const pointsEarned = Math.floor(Math.max(0,
+    (session.amount_subtotal || 0) - b2bDiscount - couponDiscount - pointsUsed) / 100);
+
   await db.runTransaction(async (tx) => {
     const existing = await tx.get(orderRef);
-    if (existing.exists) return; // 幂等：重复投递直接跳过
+    if (existing.exists) return; // 幂等：重复投递直接跳过（クーポン・ポイントも再処理しない）
 
-    // ── 扣库存（事务内先全部读取，再写入）──
-    const shortages = [];
-    const invReads = [];
+    // ── 事务内先全部读取，再写入 ──
+    // 在庫：同一商品（サイズ違い等）は数量を合算してから差し引く。
+    // 静的マスタに無い Firestore 商品も対象にし、inventory 未作成時は
+    // products/{id}.stock を初期在庫として建档する。
+    const qtyById = new Map();
     for (const item of items) {
-      if (!item.id || !BY_ID.has(item.id)) continue;
-      const ref = db.collection('inventory').doc(item.id);
-      invReads.push({ item, ref, snap: await tx.get(ref) });
+      if (!item.id || !isValidProductId(item.id)) continue;
+      qtyById.set(item.id, (qtyById.get(item.id) || 0) + (Number(item.qty) || 0));
     }
-    for (const { item, ref, snap } of invReads) {
-      const product = BY_ID.get(item.id);
+    const invReads = [];
+    for (const [id, qty] of qtyById) {
+      const ref = db.collection('inventory').doc(id);
+      const snap = await tx.get(ref);
+      let seedStock = null;
+      if (!(snap.exists && typeof snap.data().stock === 'number')) {
+        const staticProduct = BY_ID.get(id);
+        if (staticProduct) {
+          seedStock = staticProduct.stock; // 首次以 products.json 种子值建档
+        } else {
+          const productSnap = await tx.get(db.collection('products').doc(id));
+          const stock = productSnap.exists ? Number(productSnap.data().stock) : NaN;
+          seedStock = Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0;
+        }
+      }
+      invReads.push({ id, qty, ref, snap, seedStock });
+    }
+    // クーポン（利用回数の上限を再確認する）
+    const couponRef = couponCode ? db.collection('coupons').doc(couponCode) : null;
+    const couponSnap = couponRef ? await tx.get(couponRef) : null;
+    // ユーザー（ポイント残高・累計消費）
+    const userRef = uid ? db.collection('users').doc(uid) : null;
+    const userSnap = userRef ? await tx.get(userRef) : null;
+
+    // ── 扣库存 ──
+    const shortages = [];
+    for (const { id, qty, ref, snap, seedStock } of invReads) {
       const current =
         snap.exists && typeof snap.data().stock === 'number'
           ? snap.data().stock
-          : product.stock; // 首次以 products.json 种子值建档
-      if (current < item.qty) {
+          : seedStock;
+      if (current < qty) {
         // 库存不足：不扣成负数，标记订单待人工处理
-        shortages.push({ id: item.id, requested: item.qty, available: current });
+        shortages.push({ id, requested: qty, available: current });
         tx.set(ref, { stock: current, updatedAt: now }, { merge: true });
       } else {
-        tx.set(ref, { stock: current - item.qty, updatedAt: now }, { merge: true });
+        tx.set(ref, { stock: current - qty, updatedAt: now }, { merge: true });
       }
     }
+
+    // ── クーポン利用回数の加算 ──
+    // 決済済み注文のため上限超過でも利用として数え、管理者確認に回す。
+    let couponOverLimit = false;
+    let couponMissing = false;
+    if (couponRef) {
+      if (!couponSnap.exists) {
+        couponMissing = true;
+      } else {
+        const coupon = couponSnap.data() || {};
+        const usageLimit = coupon.usageLimit == null ? null : Number(coupon.usageLimit);
+        const usedCount = Math.max(0, Math.floor(Number(coupon.usedCount) || 0));
+        couponOverLimit =
+          usageLimit != null && Number.isFinite(usageLimit) && usedCount + 1 > usageLimit;
+        tx.set(couponRef, {
+          usedCount: admin.firestore.FieldValue.increment(1),
+          updatedAt: now,
+        }, { merge: true });
+      }
+    }
+
+    // ── ポイント残高（利用分を減算し、付与分を加算。残高は負にしない）──
+    const currentPoints = userSnap && userSnap.exists
+      ? Math.max(0, Math.floor(Number(userSnap.data().points) || 0)) : 0;
+    const pointsBalanceShortage = pointsUsed > currentPoints;
+    const newPoints = Math.max(0, currentPoints - pointsUsed) + pointsEarned;
 
     // ── 写订单 ──
     // 字段与 firestore.rules validOrderCreate 兼容（orderNumber/date/name/
@@ -413,8 +701,13 @@ async function fulfillOrder(stripe, session) {
       mode: (session.metadata && session.metadata.mode) || 'personal',
       receiptName: (session.metadata && session.metadata.receiptName) || '',
       tier: (session.metadata && session.metadata.tier) || null,
-      appliedCoupon: null,
-      appliedPoints: 0,
+      b2bDiscount,
+      couponCode: couponCode || null,
+      couponDiscount,
+      pointsUsed,
+      pointsEarned,
+      appliedCoupon: couponCode || null,
+      appliedPoints: pointsUsed,
       paymentMethod: 'クレジットカード（Stripe）',
       items,
       status: '注文完了',
@@ -422,26 +715,50 @@ async function fulfillOrder(stripe, session) {
       source: 'stripe-checkout',
       stripeSessionId: session.id,
       stripePaymentIntent: session.payment_intent || null,
-      needsReview: shortages.length > 0 || shippingMismatch,
+      needsReview: shortages.length > 0 || shippingMismatch ||
+        couponOverLimit || couponMissing || pointsBalanceShortage,
       shippingMismatch,
+      couponOverLimit,
+      couponMissing,
+      pointsBalanceShortage,
       shortages,
       createdAt: now,
     });
 
-    // ── 累加用户累计消费（B2B 等级判定用）──
+    // ── 累加用户累计消费（B2B 等级判定用）＋ポイント残高の更新 ──
     // 口径：折扣后的商品金额（实际支付的商品款，不含运费）
-    if (uid) {
+    if (userRef) {
       const discountPaid =
         (session.total_details && session.total_details.amount_discount) || 0;
       const goodsPaid = Math.max(0, (session.amount_subtotal || 0) - discountPaid);
       tx.set(
-        db.collection('users').doc(uid),
+        userRef,
         {
           totalSpent: admin.firestore.FieldValue.increment(goodsPaid),
+          points: newPoints,
           updatedAt: now,
         },
         { merge: true }
       );
+      // ポイント履歴（points は符号付き：利用は負数、付与は正数）
+      if (pointsUsed > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid,
+          type: 'use',
+          points: -pointsUsed,
+          orderId: session.id,
+          createdAt: now,
+        });
+      }
+      if (pointsEarned > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid,
+          type: 'earn',
+          points: pointsEarned,
+          orderId: session.id,
+          createdAt: now,
+        });
+      }
     }
   });
 }
@@ -1100,26 +1417,53 @@ exports.onInventoryChange = onDocumentWritten(
 // ════════════════════════════════════════════════════════════
 // 注文キャンセル・自動返金（admin 専用 onCall）
 // ════════════════════════════════════════════════════════════
-// 管理者判定は firestore.rules の isAdmin() と同一基準：
-// custom claim admin==true、または検証済みメールが管理者名单に一致。
+// 管理者権限の判定基準：
+// - custom claim admin==true は管理者（role='admin'）として扱う。
+// - admins/{email小文字} が存在する場合はその role が優先される
+//   （active===false の場合は無効化として権限なし。従来管理者メール
+//   であっても admins 側の role / 無効化が優先される）。
+// - admins に登録が無い従来管理者メール（メール確認済み）は
+//   管理者（role='admin'）として扱う。
+// メールアドレスによる判定は、いずれも email_verified が前提。
 const ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
-function isAdminRequest(request) {
-  if (!request.auth) return false;
+
+/** 呼び出し者の管理ロールを解決する。戻り値: 'admin'|'staff'|'accountant'|その他|null */
+async function resolveAdminRole(request) {
+  if (!request.auth) return null;
   const token = request.auth.token || {};
-  if (token.admin === true) return true;
-  return token.email_verified === true && ADMIN_EMAILS.includes(token.email);
+  if (token.admin === true) return 'admin';
+  const email = String(token.email || '').trim().toLowerCase();
+  if (!email || token.email_verified !== true) return null;
+  const snap = await db.collection('admins').doc(email).get();
+  if (snap.exists) {
+    const data = snap.data() || {};
+    if (data.active === false) return null;
+    return data.role ? String(data.role) : null;
+  }
+  if (ADMIN_EMAILS.includes(email)) return 'admin';
+  return null;
+}
+
+/** 許可ロール以外を permission-denied で拒否する */
+async function requireAdminRole(request, allowedRoles) {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'ログインが必要です。');
+  }
+  const role = await resolveAdminRole(request);
+  if (!allowedRoles.includes(role)) {
+    throw new HttpsError('permission-denied',
+      'この操作を実行する権限がありません。管理者権限（' +
+      allowedRoles.join(' / ') +
+      '）が必要です。メールアドレスの確認が完了しているかもあわせてご確認ください。');
+  }
+  return role;
 }
 
 exports.refundOrder = onCall(
   { secrets: [STRIPE_SECRET_KEY], cors: [SITE] },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'ログインが必要です。');
-    }
-    if (!isAdminRequest(request)) {
-      throw new HttpsError('permission-denied',
-        'この操作は管理者のみ実行できます。メールアドレスの確認が完了しているかご確認ください。');
-    }
+    // 返金は role='admin' のみ（staff / accountant は不可）
+    await requireAdminRole(request, ['admin']);
     const orderId = String((request.data && request.data.orderId) || '').trim();
     const force = !!(request.data && request.data.force);
     if (!orderId) {
@@ -1231,14 +1575,31 @@ exports.refundOrder = onCall(
       // shortages（在庫不足で差し引けなかった商品）は対象外。
       const shortageIds = new Set(
         (Array.isArray(d.shortages) ? d.shortages : []).map((s) => s && s.id));
-      const invReads = [];
+      // 同一商品は数量を合算する。Firestore 商品（静的マスタ外）も回補対象。
+      const qtyById = new Map();
       for (const item of (Array.isArray(d.items) ? d.items : [])) {
-        if (!item || !item.id || !BY_ID.has(item.id)) continue;
+        if (!item || !isValidProductId(item.id)) continue;
         if (shortageIds.has(item.id)) continue;
         const qty = Number(item.qty) || 0;
         if (qty <= 0) continue;
-        const ref = db.collection('inventory').doc(item.id);
-        invReads.push({ item, qty, ref, snap: await tx.get(ref) });
+        qtyById.set(item.id, (qtyById.get(item.id) || 0) + qty);
+      }
+      const invReads = [];
+      for (const [id, qty] of qtyById) {
+        const ref = db.collection('inventory').doc(id);
+        const snap = await tx.get(ref);
+        let seedStock = null;
+        if (!(snap.exists && typeof snap.data().stock === 'number')) {
+          const staticProduct = BY_ID.get(id);
+          if (staticProduct) {
+            seedStock = staticProduct.stock;
+          } else {
+            const productSnap = await tx.get(db.collection('products').doc(id));
+            const stock = productSnap.exists ? Number(productSnap.data().stock) : NaN;
+            seedStock = Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0;
+          }
+        }
+        invReads.push({ id, qty, ref, snap, seedStock });
       }
       // 累計消費の減算（webhook 加算口径：折扣後商品金額）
       const uid = d.uid || d.userId || '';
@@ -1251,12 +1612,11 @@ exports.refundOrder = onCall(
         userSnap = await tx.get(userRef);
       }
 
-      for (const { item, qty, ref, snap: invSnap } of invReads) {
-        const product = BY_ID.get(item.id);
+      for (const { id, qty, ref, snap: invSnap, seedStock } of invReads) {
         const current = invSnap.exists && typeof invSnap.data().stock === 'number'
-          ? invSnap.data().stock : product.stock;
+          ? invSnap.data().stock : seedStock;
         tx.set(ref, { stock: current + qty, updatedAt: now }, { merge: true });
-        restocked.push({ id: item.id, qty });
+        restocked.push({ id, qty });
       }
       if (userRef && userSnap && userSnap.exists) {
         const spent = Number(userSnap.data().totalSpent) || 0;
@@ -1287,6 +1647,58 @@ exports.refundOrder = onCall(
       message: '返金が完了しました（返金金額：' +
         (refund.amount || 0).toLocaleString('ja-JP') +
         '円）。お客様のカードへ原路返金され、反映まで通常3〜10営業日程度かかります。在庫も回補済みです。',
+    };
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// Stripe 出金一覧（admin / accountant 専用 onCall）
+// ════════════════════════════════════════════════════════════
+// 入参なし。出金（payouts）と出金に係る残高取引
+// （balanceTransactions type=payout）を各20件、整形して返す。
+// 金額は Stripe の最小通貨単位（JPY の場合は円）、日時は Unix 秒。
+exports.getStripePayouts = onCall(
+  { secrets: [STRIPE_SECRET_KEY], cors: [SITE] },
+  async (request) => {
+    await requireAdminRole(request, ['admin', 'accountant']);
+    const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+    let payouts;
+    let balanceTransactions;
+    try {
+      [payouts, balanceTransactions] = await Promise.all([
+        stripe.payouts.list({ limit: 20 }),
+        stripe.balanceTransactions.list({ type: 'payout', limit: 20 }),
+      ]);
+    } catch (err) {
+      throw new HttpsError('unavailable',
+        'Stripeから出金情報を取得できませんでした。時間をおいて再度お試しください。（' +
+        err.message + '）');
+    }
+    return {
+      payouts: (payouts.data || []).map((p) => ({
+        id: p.id,
+        amount: p.amount,
+        currency: p.currency,
+        arrival_date: p.arrival_date,
+        status: p.status,
+        description: p.description || '',
+        method: p.method || '',
+        type: p.type || '',
+        created: p.created,
+      })),
+      balanceTransactions: (balanceTransactions.data || []).map((t) => ({
+        id: t.id,
+        amount: t.amount,
+        fee: t.fee,
+        net: t.net,
+        currency: t.currency,
+        created: t.created,
+        available_on: t.available_on,
+        status: t.status,
+        description: t.description || '',
+        source: typeof t.source === 'string' ? t.source : (t.source && t.source.id) || '',
+        type: t.type,
+      })),
     };
   }
 );

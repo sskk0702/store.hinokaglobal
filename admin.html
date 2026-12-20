@@ -145,6 +145,36 @@
     .bar-fill { background:linear-gradient(90deg,#8b6f47,#c9a96e); height:100%; min-width:2px; }
     .security-card { background:#fff8ec; border:1px solid #e8d5ae; padding:18px; font-size:12px; line-height:2; margin-bottom:16px; }
     .product-price-input { width:104px; padding:6px 8px; border:1px solid #ddd; font-size:12px; font-family:inherit; }
+    .form-card { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:18px; margin-bottom:20px; }
+    .form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 16px; }
+    .form-grid .wide { grid-column:span 2; }
+    .form-grid .full { grid-column:1/-1; }
+    .form-field label { display:block; font-size:10px; color:#999; letter-spacing:.08em; margin-bottom:4px; }
+    .form-field input[type=text], .form-field input[type=number], .form-field input[type=email],
+    .form-field input[type=date], .form-field input[type=url], .form-field select, .form-field textarea {
+      width:100%; padding:8px 10px; border:1px solid #ddd; font-size:12px; font-family:inherit; }
+    .form-field input:focus, .form-field select:focus, .form-field textarea:focus { outline:none; border-color:#c9a96e; }
+    .form-field input:disabled { background:#f5f5f5; color:#999; }
+    .form-check { display:flex; align-items:center; gap:6px; font-size:12px; padding-top:22px; }
+    .form-actions { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; align-items:center; }
+    .form-actions button.primary { padding:9px 22px; font-size:11px; cursor:pointer; font-family:inherit; background:#1a1a1a; color:#fff; border:none; letter-spacing:.06em; }
+    .form-actions button.primary:disabled { opacity:.45; cursor:default; }
+    .product-image-preview { max-width:220px; max-height:220px; border:1px solid #eee; display:block; margin-top:8px; }
+    .role-badge { font-size:10px; color:#c9a96e; border:1px solid #555; padding:4px 10px; white-space:nowrap; }
+    /* ロール別表示制御（最終的な権限制御はルール／Functions側でも実施） */
+    body[data-admin-role="staff"] [data-refund-action],
+    body[data-admin-role="staff"] [data-coupon-issue] { display:none !important; }
+    body[data-admin-role="accountant"] .action-btns,
+    body[data-admin-role="accountant"] .ship-form,
+    body[data-admin-role="accountant"] .b2b-actions,
+    body[data-admin-role="accountant"] [data-accountant-hide],
+    body[data-admin-role="accountant"] [data-coupon-issue],
+    body[data-admin-role="accountant"] #invSettingsSave,
+    body[data-admin-role="accountant"] .stock-save { display:none !important; }
+    body:not([data-admin-role="admin"]) [data-admin-only] { display:none !important; }
+    body[data-admin-role="accountant"] .shipping-select-cell { display:none !important; }
+    @media(max-width:900px) { .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:600px) { .form-grid { grid-template-columns:minmax(0,1fr); } .form-grid .wide { grid-column:span 1; } }
     #printArea { display:none; }
     @media print {
       body > *:not(#printArea) { display:none !important; }
@@ -176,6 +206,21 @@
       #printArea .small { font-size:9.5px; color:#666; }
       #printArea .revenue-stamp { float:right; width:96px; border:1px dashed #999; padding:8px 6px; margin:0 0 10px 16px; text-align:center; font-size:9.5px; line-height:1.7; color:#555; }
       #printArea .revenue-stamp .box { height:52px; display:flex; align-items:center; justify-content:center; color:#999; }
+      #printArea .shipping-note { font-size:11px; border:1px solid #999; padding:8px 12px; margin-bottom:6mm; line-height:1.8; }
+      #printArea .shipping-labels { display:grid; grid-template-columns:1fr 1fr; gap:6mm; }
+      #printArea .shipping-label { border:1.5px solid #111; padding:5mm; page-break-inside:avoid; break-inside:avoid; }
+      #printArea .sl-head { display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid #111; padding-bottom:2mm; margin-bottom:3mm; }
+      #printArea .sl-carrier { font-size:15px; font-weight:700; }
+      #printArea .sl-title { font-size:11px; letter-spacing:.15em; }
+      #printArea .sl-meta { font-size:10.5px; color:#333; margin-bottom:3mm; }
+      #printArea .sl-box { border:1px solid #999; padding:3mm; margin-bottom:3mm; }
+      #printArea .sl-caption { font-size:9.5px; color:#666; letter-spacing:.2em; margin-bottom:1.5mm; }
+      #printArea .sl-name { font-size:17px; font-weight:700; margin-bottom:1.5mm; }
+      #printArea .sl-addr { font-size:12.5px; line-height:1.7; }
+      #printArea .sl-tel { font-size:11.5px; margin-top:1.5mm; }
+      #printArea .sl-items { list-style:none; font-size:11.5px; line-height:1.9; }
+      #printArea .sl-from { font-size:11px; line-height:1.8; border-top:1px dashed #999; padding-top:3mm; }
+      #printArea .sl-from-name { font-size:13px; font-weight:700; }
       @page { size:A4; margin:14mm 15mm; }
     }
     @media(max-width:900px) {
@@ -213,6 +258,7 @@
     <h1><span>HINOKA</span> 管理ダッシュボード</h1>
     <div class="header-right">
       <span id="adminEmail" style="font-size:11px;color:#999;"></span>
+      <span class="role-badge" id="adminRoleBadge">ロール：確認中</span>
       <button id="adminLogout">ログアウト</button>
     </div>
   </div>
@@ -234,6 +280,9 @@
         <button type="button" data-view="customers">顧客管理</button>
         <button type="button" data-view="b2b">法人申請<span class="nav-badge" id="navB2BBadge"></span></button>
         <button type="button" data-view="reports">売上レポート</button>
+        <button type="button" data-view="coupons">クーポン・ポイント</button>
+        <button type="button" data-view="analytics">分析</button>
+        <button type="button" data-view="reconciliation">入金・対照</button>
         <button type="button" data-view="settings">設定</button>
       </nav>
 
@@ -274,6 +323,17 @@
             <button id="refreshBtn" style="padding:8px 16px;font-size:11px;cursor:pointer;font-family:inherit;background:#1a1a1a;color:#fff;border:none;">更新</button>
             <button type="button" id="ordersCsvBtn" class="toolbar-btn">表示中の注文をCSV出力</button>
           </div>
+          <div class="filter-bar" id="shippingToolbar" data-accountant-hide>
+            <label style="font-size:12px;color:#666;">配送伝票：
+              <select id="shippingCarrier">
+                <option value="yamato">ヤマト運輸</option>
+                <option value="sagawa">佐川急便</option>
+              </select>
+            </label>
+            <button type="button" id="shippingPrintBtn" class="toolbar-btn" disabled>配送伝票を印刷</button>
+            <span id="shippingSelectedCount" style="font-size:12px;color:#666;">選択中：0件</span>
+            <span style="font-size:11px;color:#999;">一覧左端のチェックボックスで対象注文を選択してください。正式伝票は各社システムで発行し、本伝票は自社控え・貼付用簡易版としてご利用ください。</span>
+          </div>
           <div id="ordersArea"><div class="loading">読み込み中...</div></div>
         </section>
 
@@ -292,13 +352,54 @@
             <div id="inventoryArea"><div class="loading">読み込み中...</div></div>
           </div>
           <div class="admin-section">
-            <h3 class="section-title">商品の掲載・価格（上書き設定）</h3>
-            <div class="inventory-warn" id="productOverlayNotice">
-              現在の Firestore ルールでは <strong>products</strong> コレクションへの書き込みが許可されておらず、店舗画面も上書き設定を読み込んでいません。そのため、ここで保存した掲載状態・価格は<strong>現時点では店舗に反映されません</strong>（保存先に退避保存し、ルール追加と店舗側の読み込み実装後に反映できます）。在庫数の変更は上記の在庫管理から即時反映されます。
+            <h3 class="section-title">新規商品登録・商品編集</h3>
+            <div class="form-card" id="productFormCard" data-accountant-hide>
+              <p class="note-text" id="pfModeLabel">新規商品を登録します。商品IDを空欄にした場合は自動採番されます。</p>
+              <form id="productForm">
+                <div class="form-grid">
+                  <div class="form-field"><label for="pfId">商品ID（任意・空欄で自動採番）</label>
+                    <input type="text" id="pfId" placeholder="例：P100（空欄可）"></div>
+                  <div class="form-field wide"><label for="pfName">商品名 *</label>
+                    <input type="text" id="pfName" required placeholder="商品名をご入力ください"></div>
+                  <div class="form-field"><label for="pfPrice">価格（税込・円）*</label>
+                    <input type="number" id="pfPrice" min="0" step="1" required data-price-input></div>
+                  <div class="form-field"><label for="pfMoq">MOQ（最低注文数量）*</label>
+                    <input type="number" id="pfMoq" min="1" step="1" value="1" required></div>
+                  <div class="form-field"><label for="pfStock">在庫数 *</label>
+                    <input type="number" id="pfStock" min="0" step="1" value="0" required></div>
+                  <div class="form-field"><label for="pfCategory">カテゴリ</label>
+                    <input type="text" id="pfCategory" list="pfCategoryList" placeholder="カテゴリをご入力ください">
+                    <datalist id="pfCategoryList">
+                      <option value="office-supplies"></option><option value="packaging"></option>
+                      <option value="industrial"></option><option value="safety-workwear"></option>
+                      <option value="kitchen"></option><option value="home-living"></option>
+                      <option value="travel-outdoor"></option><option value="pet-care"></option>
+                      <option value="pet-toys"></option><option value="dog"></option><option value="cat"></option>
+                    </datalist></div>
+                  <div class="form-field wide"><label for="pfImageUrl">画像URL</label>
+                    <input type="url" id="pfImageUrl" placeholder="https://...（画像のURLをご入力ください）">
+                    <div id="pfImagePreviewWrap" style="display:none;">
+                      <img id="pfImagePreview" class="product-image-preview" alt="商品画像プレビュー">
+                    </div></div>
+                  <div class="form-field full"><label for="pfDesc">商品説明</label>
+                    <textarea id="pfDesc" rows="4" placeholder="商品説明をご入力ください"></textarea></div>
+                  <div class="form-check"><input type="checkbox" id="pfPublished" checked>
+                    <label for="pfPublished" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">店舗に掲載する</label></div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="primary" id="pfSubmit">新規商品を登録する</button>
+                  <button type="button" class="toolbar-btn" id="pfReset">入力をクリア</button>
+                  <span style="font-size:11px;color:#999;">保存先：Firestore「products」コレクション。保存内容は店舗画面に反映されます。</span>
+                </div>
+              </form>
+            </div>
+            <h3 class="section-title">商品一覧（掲載・価格の変更）</h3>
+            <div class="security-card" id="productOverlayNotice">
+              ここで登録・編集した商品情報、掲載状態および価格は Firestore「products」コレクションに保存され、<strong>店舗画面に反映されます</strong>。既存商品（静的マスター掲載分を含む）も、一覧の「編集」または掲載切替・価格変更の「保存」により products へ保存されます。在庫数は商品フォームと在庫管理の双方から変更できます。
             </div>
             <div class="filter-bar">
               <input type="text" id="productSearch" placeholder="商品ID・商品名で検索">
-              <button type="button" id="productRefreshBtn" class="toolbar-btn">上書き設定を再読み込み</button>
+              <button type="button" id="productRefreshBtn" class="toolbar-btn">商品一覧を再読み込み</button>
             </div>
             <div id="productsArea"><div class="loading">読み込み中...</div></div>
           </div>
@@ -333,6 +434,76 @@
           <div id="salesArea"><div class="loading">読み込み中...</div></div>
         </section>
 
+        <!-- クーポン・ポイント -->
+        <section class="admin-view" id="view-coupons">
+          <h2 class="view-heading">クーポン・ポイント</h2>
+          <div class="admin-section">
+            <h3 class="section-title">クーポンの発行・編集</h3>
+            <div class="form-card" id="couponFormCard" data-coupon-issue>
+              <form id="couponForm">
+                <div class="form-grid">
+                  <div class="form-field"><label for="cpCode">クーポンコード *</label>
+                    <input type="text" id="cpCode" required placeholder="例：WELCOME10" style="text-transform:uppercase;"></div>
+                  <div class="form-field"><label for="cpType">割引種別 *</label>
+                    <select id="cpType"><option value="percent">％割引</option><option value="fixed">円割引</option></select></div>
+                  <div class="form-field"><label for="cpValue">割引値（％または円）*</label>
+                    <input type="number" id="cpValue" min="1" step="1" required></div>
+                  <div class="form-field"><label for="cpExpiry">有効期限 *</label>
+                    <input type="date" id="cpExpiry" required></div>
+                  <div class="form-field"><label for="cpUsageLimit">使用上限（回・空欄で無制限）</label>
+                    <input type="number" id="cpUsageLimit" min="1" step="1" placeholder="無制限"></div>
+                  <div class="form-field"><label for="cpMinAmount">最低金額（円）</label>
+                    <input type="number" id="cpMinAmount" min="0" step="1" value="0"></div>
+                  <div class="form-check"><input type="checkbox" id="cpActive" checked>
+                    <label for="cpActive" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">有効にする</label></div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="primary" id="cpSubmit">クーポンを発行する</button>
+                  <span style="font-size:11px;color:#999;">保存先：Firestore「coupons」コレクション（ドキュメントID＝クーポンコード）。発行・無効化は管理者のみ可能です。</span>
+                </div>
+              </form>
+            </div>
+            <div class="filter-bar">
+              <button type="button" id="couponRefreshBtn" class="toolbar-btn">クーポン一覧を更新</button>
+            </div>
+            <div id="couponsArea"><div class="loading">読み込み中...</div></div>
+          </div>
+          <div class="admin-section">
+            <h3 class="section-title">ポイント残高</h3>
+            <div class="form-card" id="pointsSummaryArea">
+              <p class="note-text" style="margin:0;">顧客ごとのポイント残高（users.points）は「顧客管理」の一覧でご確認いただけます。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 分析 -->
+        <section class="admin-view" id="view-analytics">
+          <h2 class="view-heading">分析</h2>
+          <div class="filter-bar">
+            <button type="button" id="analyticsRefreshBtn" class="toolbar-btn">分析を更新</button>
+            <span style="font-size:11px;color:#999;">注文データに基づく集計です。アクセス数・転換率はGA4開通後に表示いたします。</span>
+          </div>
+          <div id="analyticsArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
+        <!-- 入金・対照 -->
+        <section class="admin-view" id="view-reconciliation">
+          <h2 class="view-heading">入金・対照</h2>
+          <p class="note-text">Stripe注文の金額・決済手数料（3.6％）・純額・入金予定日（注文日から4営業日後）を対照いたします。実際の payout（Stripeからの入金）を取得すると、未入金の注文を自動で表示いたします。</p>
+          <div class="filter-bar">
+            <label style="font-size:12px;color:#666;">月次CSV対象月
+              <input type="month" id="reconMonth">
+            </label>
+            <button type="button" id="reconCsvBtn" class="toolbar-btn">月次対照CSVを出力</button>
+            <button type="button" id="payoutFetchBtn" class="toolbar-btn">実際の入金（payout）を取得</button>
+          </div>
+          <div class="admin-section">
+            <h3 class="section-title">実際の payout（Stripeからの入金）</h3>
+            <div id="payoutArea"></div>
+          </div>
+          <div id="reconArea"><div class="loading">読み込み中...</div></div>
+        </section>
+
         <!-- 設定 -->
         <section class="admin-view" id="view-settings">
           <h2 class="view-heading">設定</h2>
@@ -340,9 +511,37 @@
             <strong>権限・セキュリティについて</strong><br>
             ・管理者判定：メールアドレスの確認（メール認証）が完了した管理者アカウントのみが、この画面のデータを読み書きできます。<br>
             ・ログイン中のアカウント：<span id="settingsAdminEmail">—</span>（メール確認：<span id="settingsEmailVerified">—</span>）<br>
+            ・現在のロール：<strong id="currentRoleText">確認中</strong>（管理者＝全操作可／スタッフ＝返金・価格変更・クーポン発行不可／経理＝閲覧とCSV出力のみ）<br>
             ・共有端末では、作業後に必ずログアウトしてください。パスワードは他のサービスと使い回さないでください。<br>
             ・注文ステータスの変更・法人申請の承認／却下は、お客様への通知メール送信を伴います。操作前に内容をご確認ください。<br>
             ・操作履歴は下記の操作ログに記録されます。
+          </div>
+          <div class="admin-section">
+            <h3 class="section-title">管理者メンバー管理</h3>
+            <p class="note-text">Firestore「admins」コレクション（ドキュメントID＝メールアドレス）でロールを管理いたします。admins に登録のない従来の管理者アカウントは「管理者」として扱われます。追加する対象者は、同じメールアドレスで Firebase Authentication に登録済みである必要があります。</p>
+            <div class="form-card" id="adminMemberFormCard" data-admin-only>
+              <form id="adminMemberForm">
+                <div class="form-grid">
+                  <div class="form-field wide"><label for="amEmail">メールアドレス *</label>
+                    <input type="email" id="amEmail" required placeholder="member@example.com"></div>
+                  <div class="form-field"><label for="amRole">ロール *</label>
+                    <select id="amRole">
+                      <option value="admin">管理者（admin）</option>
+                      <option value="staff">スタッフ（staff）</option>
+                      <option value="accountant">経理（accountant）</option>
+                    </select></div>
+                  <div class="form-check"><input type="checkbox" id="amActive" checked>
+                    <label for="amActive" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">有効にする</label></div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="primary" id="amSubmit">管理者メンバーを追加・更新する</button>
+                </div>
+              </form>
+            </div>
+            <div class="filter-bar">
+              <button type="button" id="adminMembersRefreshBtn" class="toolbar-btn">管理者メンバーを更新</button>
+            </div>
+            <div id="adminMembersArea"><div class="loading">読み込み中...</div></div>
           </div>
           <div class="admin-section">
             <h3 class="section-title">操作ログ</h3>
@@ -392,6 +591,7 @@
     var productOverlaySource = ''; // 'products' | 'settings' | ''
     var adminLogSource = '';       // 'admin_logs' | 'settings' | ''
     var currentUser = null;
+    var currentAdminRole = 'admin'; // admin | staff | accountant
     var adminShownForUid = null;
     function escHtml(s) {
       return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -426,6 +626,25 @@
         'auth/network-request-failed': '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。'
       })[code] || 'ログインできませんでした。恐れ入りますが、時間をおいて再度お試しください。';
     }
+    // 管理者判定：従来の管理者メール、または admins/{email} に
+    // 有効登録されたメンバー。admins に登録のない従来管理者は
+    // ロール「admin」として扱う。無効化されたメンバーは不可。
+    async function resolveAdminAccess(user) {
+      var email = String((user && user.email) || '').toLowerCase();
+      var isLegacy = ADMIN_EMAILS.map(function(e) { return e.toLowerCase(); }).indexOf(email) !== -1;
+      try {
+        var doc = await db.collection('admins').doc(email).get();
+        if (doc.exists) {
+          var d = doc.data() || {};
+          if (d.active === false) return null;
+          var role = ['admin', 'staff', 'accountant'].indexOf(d.role) !== -1 ? d.role : 'admin';
+          return { role: role };
+        }
+      } catch (e) {
+        if (!isLegacy) return null;
+      }
+      return isLegacy ? { role: 'admin' } : null;
+    }
     function adminLogin() {
       var btn = document.getElementById('adminLoginBtn');
       if (btn.disabled) return;
@@ -435,12 +654,14 @@
       if (!email || !pass) { document.getElementById('loginError').textContent = 'メールアドレスとパスワードをご入力ください。'; return; }
       btn.disabled = true;
       btn.textContent = 'ログイン中...';
-      auth.signInWithEmailAndPassword(email, pass).then(function(cred) {
-        if (ADMIN_EMAILS.indexOf(cred.user.email) === -1) {
-          auth.signOut();
+      auth.signInWithEmailAndPassword(email, pass).then(async function(cred) {
+        var access = await resolveAdminAccess(cred.user);
+        if (!access) {
+          await auth.signOut();
           document.getElementById('loginError').textContent = '管理者権限がありません。管理者アカウントでログインしてください。';
           return;
         }
+        currentAdminRole = access.role;
         showAdmin(cred.user);
       }).catch(function(err) {
         document.getElementById('loginError').textContent = adminAuthError(err && err.code);
@@ -463,8 +684,11 @@
         .catch(function() { location.reload(); });
     });
 
-    auth.onAuthStateChanged(function(user) {
-      if (user && ADMIN_EMAILS.indexOf(user.email) !== -1) {
+    auth.onAuthStateChanged(async function(user) {
+      if (!user || adminShownForUid === user.uid) return;
+      var access = await resolveAdminAccess(user);
+      if (access && auth.currentUser && auth.currentUser.uid === user.uid) {
+        currentAdminRole = access.role;
         showAdmin(user);
       }
     });
@@ -558,9 +782,11 @@
       document.getElementById('settingsAdminEmail').textContent = user.email || '—';
       document.getElementById('settingsEmailVerified').textContent = user.emailVerified ? '確認済み' : '未確認';
       var initialView = (location.hash || '').replace('#', '');
-      if (['dashboard','orders','products','customers','b2b','reports','settings'].indexOf(initialView) !== -1) {
+      if (['dashboard','orders','products','customers','b2b','reports','coupons','analytics','reconciliation','settings'].indexOf(initialView) !== -1) {
         switchAdminView(initialView);
       }
+      document.body.setAttribute('data-admin-role', currentAdminRole);
+      if (window.__adminExtrasOnShow) window.__adminExtrasOnShow(user, currentAdminRole);
       loadOrders();
       loadB2BApplications();
       loadInventory();
@@ -585,6 +811,7 @@
         updateStats();
         renderOrders();
         renderSales();
+        if (window.__adminExtrasOnOrders) window.__adminExtrasOnOrders();
       } catch(e) {
         document.getElementById('ordersArea').innerHTML = loadErrorHtml('注文データを読み込めませんでした。', e);
         document.getElementById('salesArea').innerHTML = loadErrorHtml('売上データを読み込めませんでした。', e);
@@ -679,16 +906,16 @@
       var btns = [];
       if (o.status === 'お支払い待ち') {
         btns.push('<button class="primary" data-action="confirm" data-id="' + id + '">入金を確認する（→発送準備）</button>');
-        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
+        btns.push('<button class="danger" data-refund-action data-action="cancel" data-id="' + id + '">キャンセル</button>');
       } else if (o.status === '請求書払い') {
         btns.push('<button class="primary" data-action="prepare" data-id="' + id + '">発送準備を開始する</button>');
-        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
+        btns.push('<button class="danger" data-refund-action data-action="cancel" data-id="' + id + '">キャンセル</button>');
       } else if (o.status === '処理中' || (o.status === '注文完了' && !o.trackingNumber)) {
         btns.push('<button class="primary" data-action="ship" data-id="' + id + '">発送手続き（追跡番号入力）</button>');
-        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル（自動返金）</button>');
+        btns.push('<button class="danger" data-refund-action data-action="cancel" data-id="' + id + '">キャンセル（自動返金）</button>');
       } else if (o.status === '発送済み') {
         btns.push('<button class="primary" data-action="complete" data-id="' + id + '">注文を完了する</button>');
-        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">返品・返金処理</button>');
+        btns.push('<button class="danger" data-refund-action data-action="cancel" data-id="' + id + '">返品・返金処理</button>');
       }
       btns.push('<button data-print="delivery" data-id="' + id + '">納品書を印刷</button>');
       btns.push('<button data-print="invoice" data-id="' + id + '">請求書を印刷</button>');
@@ -703,6 +930,7 @@
       if (filtered.length === 0) {
         document.getElementById('ordersArea').innerHTML = '<div class="empty">' +
           (allOrders.length ? '検索条件に該当する注文がありません。条件を変更してお試しください。' : '注文はまだありません。') + '</div>';
+        if (window.__adminExtrasOnOrdersRendered) window.__adminExtrasOnOrdersRendered();
         return;
       }
 
@@ -843,6 +1071,7 @@
           setOrderButtonsDisabled(tbody, id, false);
         });
       });
+      if (window.__adminExtrasOnOrdersRendered) window.__adminExtrasOnOrdersRendered();
     }
 
     function setOrderButtonsDisabled(tbody, id, disabled) {
@@ -1211,6 +1440,7 @@
                  (a._createdObj ? a._createdObj.getTime() : 0);
         });
         renderCustomers();
+        if (window.__adminExtrasOnCustomers) window.__adminExtrasOnCustomers();
       } catch(e) {
         area.innerHTML = loadErrorHtml('顧客データを読み込めませんでした。', e);
       } finally {
@@ -1257,10 +1487,11 @@
           '<td style="font-size:11px;">' + esc(c.email || '—') + '</td>' +
           '<td>' + esc(c.phone || c.phoneNumber || '—') + '</td>' +
           '<td>' + type + '</td><td>' + b2b + '</td><td>' + tier + '</td>' +
+          '<td>' + (Number(c.points) || 0).toLocaleString('ja-JP') + ' pt</td>' +
           '<td>¥' + spent.toLocaleString('ja-JP') + '</td></tr>';
       }).join('');
       area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>登録日</th><th>氏名・会社名</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>累計購入額</th>' +
+        '<th>登録日</th><th>氏名・会社名</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>ポイント残高</th><th>累計購入額</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<p class="note-text" style="margin-top:8px;">最大200名まで表示します。</p>';
     }
@@ -1360,12 +1591,10 @@
       if (!this.disabled) loadAdminLogs();
     });
 
-    // ── 商品の掲載・価格（上書き設定）──────────────────────
-    // 本来の保存先は products/{productId}。現行ルールでは
-    // products が許可されていないため、拒否された場合は
-    // settings/productOverrides へ退避保存する。いずれの場合も
-    // 店舗画面が上書き設定を読み込む実装と、products の
-    // 公開読み取りルールが揃うまでは店舗に反映されない。
+    // ── 商品の掲載・価格 ────────────────────────────────────
+    // 保存先は products/{productId}。保存内容は店舗画面に
+    // 反映される。静的マスター商品も products へ保存される。
+    // 一覧描画・登録／編集フォームは js/admin-extras.js が担う。
     async function loadProductOverlays() {
       var area = document.getElementById('productsArea');
       area.innerHTML = '<div class="loading">読み込み中...</div>';
@@ -1381,11 +1610,12 @@
           productOverlays = items;
           productOverlaySource = 'settings';
         } catch (e2) {
-          area.innerHTML = loadErrorHtml('商品の上書き設定を読み込めませんでした。', e2);
+          area.innerHTML = loadErrorHtml('商品データを読み込めませんでした。', e2);
           return;
         }
       }
-      renderProducts();
+      if (window.__adminExtrasRenderProducts) window.__adminExtrasRenderProducts();
+      else renderProducts();
     }
     function renderProducts() {
       var area = document.getElementById('productsArea');
@@ -1408,7 +1638,7 @@
           '<td style="font-weight:500;">' + esc(pr.id) + '</td>' +
           '<td style="overflow-wrap:anywhere;">' + esc(pr.name) +
             (ov.price != null || ov.published != null
-              ? '<br><span style="font-size:10px;color:#856404;">上書き設定あり（未反映）</span>' : '') + '</td>' +
+              ? '<br><span style="font-size:10px;color:#856404;">Firestore保存済み</span>' : '') + '</td>' +
           '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
             '<input type="checkbox" data-product-published="' + esc(pr.id) + '"' + (published ? ' checked' : '') + '>掲載する</label></td>' +
           '<td><input type="number" class="product-price-input" min="0" step="1" value="' + price +
@@ -1424,7 +1654,7 @@
         '<p class="note-text" style="margin-top:8px;">保存先：' +
         (productOverlaySource === 'products'
           ? 'products コレクション'
-          : 'settings/productOverrides（products がルール未許可のため退避保存中）') +
+          : 'settings/productOverrides（退避保存中）') +
         '。在庫数の変更は上記の在庫管理をご利用ください。</p>';
       document.getElementById('productsTbody').addEventListener('click', function(e) {
         var btn = e.target.closest('button[data-product-save]');
@@ -1446,7 +1676,7 @@
         updatedBy: currentUser ? (currentUser.email || '') : '',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
-      if (!confirm(id + ' の掲載状態・価格の上書き設定を保存しますか？\n※現時点では店舗画面に反映されません（上部のご案内をご確認ください）。')) return;
+      if (!confirm(id + ' の掲載状態・価格を保存しますか？\n保存内容は店舗画面に反映されます。')) return;
       btn.disabled = true;
       var savedTo = 'products';
       try {
@@ -1462,18 +1692,18 @@
           savedTo = 'settings';
         } catch (e2) {
           btn.disabled = false;
-          alert('上書き設定を保存できませんでした。Firestore ルールで products への管理者書き込み許可が必要です。');
+          alert('商品情報を保存できませんでした。Firestore ルールで products への管理者書き込み許可が必要です。');
           return;
         }
       }
       productOverlays[id] = { published: data.published, price: data.price };
       productOverlaySource = savedTo;
-      writeAdminLog('商品上書き設定', id,
+      writeAdminLog('商品掲載・価格変更', id,
         '掲載=' + (data.published ? '掲載する' : '掲載しない') + '／価格=¥' + price.toLocaleString('ja-JP') +
         '／保存先=' + savedTo);
       renderProducts();
-      alert(id + ' の上書き設定を保存いたしました。' +
-        (savedTo === 'settings' ? '\n（products がルール未許可のため、settings/productOverrides へ退避保存しました）' : ''));
+      alert(id + ' の掲載状態・価格を保存いたしました。店舗画面に反映されます。' +
+        (savedTo === 'settings' ? '\n（settings/productOverrides へ退避保存しました）' : ''));
     }
     document.getElementById('productSearch').addEventListener('input', renderProducts);
     document.getElementById('productRefreshBtn').addEventListener('click', function() {
@@ -1616,6 +1846,7 @@
       document.getElementById('kpiLowStock').textContent = lowCount + '件';
       updateStats();
       var tbody = document.getElementById('inventoryTbody');
+      if (window.__adminExtrasRenderProducts) window.__adminExtrasRenderProducts();
       tbody.addEventListener('click', function(e) {
         var btn = e.target.closest('button[data-save-id]');
         if (!btn || btn.disabled) return;
@@ -1777,7 +2008,32 @@
         alert('更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
     }
+
+    // ── js/admin-extras.js 向けブリッジ ─────────────────────
+    window.HINOKA_ADMIN = {
+      db: db,
+      auth: auth,
+      esc: esc,
+      getOrders: function() { return allOrders; },
+      getCustomers: function() { return allCustomers; },
+      getFilteredOrders: filteredOrders,
+      getCurrentUser: function() { return currentUser; },
+      getRole: function() { return currentAdminRole; },
+      switchView: switchAdminView,
+      writeAdminLog: writeAdminLog,
+      downloadCsv: downloadCsv,
+      getProductOverlays: function() { return productOverlays; },
+      getProductOverlaySource: function() { return productOverlaySource; },
+      getInventoryStock: function(id) {
+        return invStock[id] ? invStock[id].stock : null;
+      },
+      setProductOverlays: function(map, source) {
+        productOverlays = map || {};
+        productOverlaySource = source || 'products';
+      }
+    };
   })();
   </script>
+  <script src="js/admin-extras.js"></script>
 </body>
 </html>
