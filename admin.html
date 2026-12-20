@@ -281,7 +281,7 @@
     #loginWrap .login-footer { margin-top:26px; font-size:12px; letter-spacing:.08em; color:rgba(247,242,231,.65); }
     @media (max-width:640px) { #loginWrap .admin-login { padding:38px 24px 30px; } #loginWrap .login-logo { font-size:31px; } }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221c">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221d">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -397,16 +397,23 @@
               <span style="color:#999;">※通常商品は「閾値」と「MOQ×2」の大きい方以下で要補充となります</span>
             </div>
             <p class="inventory-note">在庫は注文確定時（Stripe決済完了時）に自動で差し引かれます。補充した際は「現在庫」を実数に書き換えて保存してください。閾値を下回ると、この画面で赤く表示されるほか、info@hinokaglobal.com へ「在庫補充のお知らせ」メールが自動送信されます（同一商品は24時間に1回まで）。</p>
+            <div class="filter-bar">
+              <input type="text" id="inventorySearch" placeholder="商品ID（例：P031）・商品名で検索" aria-label="在庫を商品ID・商品名で検索">
+              <span id="inventorySearchCount" style="font-size:12px;color:#666;"></span>
+            </div>
             <div id="inventoryArea"><div class="loading">読み込み中...</div></div>
           </div>
           <div class="admin-section">
             <h3 class="section-title">新規商品登録・商品編集</h3>
             <div class="form-card" id="productFormCard" data-accountant-hide>
-              <p class="note-text" id="pfModeLabel">新規商品を登録します。商品IDを空欄にした場合は自動採番されます。</p>
+              <p class="note-text" id="pfModeLabel">新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。</p>
               <form id="productForm">
                 <div class="form-grid">
-                  <div class="form-field"><label for="pfId">商品ID（任意・空欄で自動採番）</label>
-                    <input type="text" id="pfId" placeholder="例：P100（空欄可）"></div>
+                  <div class="form-field"><label for="pfId">商品ID（カテゴリ選択で自動採番）</label>
+                    <input type="text" id="pfId" placeholder="例：P041" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                    <p class="note-text" style="margin:6px 0 0;">採番ルール：大文字1文字＋数字3桁以上。<strong>B</strong>＝法人向け（工具・業務用品）、<strong>L</strong>＝生活用品、<strong>P</strong>＝ペット用品。カテゴリに応じた接頭辞で、既存の最大番号＋1を採番いたします（欠番は再利用いたしません）。手動で変更も可能ですが、形式が異なる場合・既存IDと重複する場合は登録できません。</p>
+                    <p class="note-text" id="pfIdStatus" role="status" aria-live="polite" style="margin:4px 0 0;"></p>
+                    <button type="button" class="toolbar-btn" id="pfIdAutoBtn" style="margin-top:6px;">カテゴリから自動採番する</button></div>
                   <div class="form-field wide"><label for="pfName">商品名 *</label>
                     <input type="text" id="pfName" required placeholder="商品名をご入力ください"></div>
                   <div class="form-field"><label for="pfPrice">価格（税込・円）*</label>
@@ -415,15 +422,16 @@
                     <input type="number" id="pfMoq" min="1" step="1" value="1" required></div>
                   <div class="form-field"><label for="pfStock">在庫数 *</label>
                     <input type="number" id="pfStock" min="0" step="1" value="0" required></div>
-                  <div class="form-field"><label for="pfCategory">カテゴリ</label>
-                    <input type="text" id="pfCategory" list="pfCategoryList" placeholder="カテゴリをご入力ください">
+                  <div class="form-field"><label for="pfCategory">カテゴリ（商品IDの接頭辞が決まります）</label>
+                    <input type="text" id="pfCategory" list="pfCategoryList" placeholder="カテゴリをご選択ください">
                     <datalist id="pfCategoryList">
-                      <option value="office-supplies"></option><option value="packaging"></option>
-                      <option value="industrial"></option><option value="safety-workwear"></option>
-                      <option value="kitchen"></option><option value="home-living"></option>
-                      <option value="travel-outdoor"></option><option value="pet-care"></option>
-                      <option value="pet-toys"></option><option value="dog"></option><option value="cat"></option>
-                    </datalist></div>
+                      <option value="office-supplies" label="オフィス用品（B）"></option><option value="packaging" label="梱包資材（B）"></option>
+                      <option value="industrial" label="工具・産業用品（B）"></option><option value="safety-workwear" label="安全・作業服（B）"></option>
+                      <option value="kitchen" label="キッチン用品（L）"></option><option value="home-living" label="生活用品（L）"></option>
+                      <option value="travel-outdoor" label="旅行・アウトドア（L）"></option><option value="pet-care" label="ペットケア（P）"></option>
+                      <option value="pet-toys" label="ペットおもちゃ（P）"></option><option value="dog" label="犬用品（P）"></option><option value="cat" label="猫用品（P）"></option>
+                    </datalist>
+                    <p class="note-text" style="margin:6px 0 0;">B＝法人向け／L＝生活用品／P＝ペット用品。カテゴリを変更すると、未編集の商品IDは自動で採番し直されます。</p></div>
                   <div class="form-field wide"><label for="pfImageUrl">画像URL</label>
                     <input type="url" id="pfImageUrl" placeholder="https://...（画像のURLをご入力ください）">
                     <div id="pfImagePreviewWrap" style="display:none;">
@@ -431,8 +439,10 @@
                     </div></div>
                   <div class="form-field full"><label for="pfDesc">商品説明</label>
                     <textarea id="pfDesc" rows="4" placeholder="商品説明をご入力ください"></textarea></div>
-                  <div class="form-check"><input type="checkbox" id="pfPublished" checked>
-                    <label for="pfPublished" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">店舗に掲載する</label></div>
+                  <div class="form-check" style="display:block;">
+                    <span style="display:flex;align-items:center;gap:10px;"><input type="checkbox" id="pfPublished" checked>
+                    <label for="pfPublished" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">店舗に掲載する（公開）</label></span>
+                    <p class="note-text" style="margin:4px 0 0;">チェックを入れると、保存後に公開サイト（店舗ページ）へ掲載され、お客様が閲覧・ご購入いただけます。チェックを外すと非公開となり、店舗ページには表示されません（管理画面の商品一覧には残りますので、後から再度掲載できます）。</p></div>
                 </div>
                 <div class="form-actions">
                   <button type="submit" class="primary" id="pfSubmit">新規商品を登録する</button>
@@ -443,10 +453,11 @@
             </div>
             <h3 class="section-title">商品一覧（掲載・価格の変更）</h3>
             <div class="security-card" id="productOverlayNotice">
-              ここで登録・編集した商品情報、掲載状態および価格は Firestore「products」コレクションに保存され、<strong>店舗画面に反映されます</strong>。既存商品（静的マスター掲載分を含む）も、一覧の「編集」または掲載切替・価格変更の「保存」により products へ保存されます。在庫数は商品フォームと在庫管理の双方から変更できます。
+              ここで登録・編集した商品情報、掲載状態および価格は Firestore「products」コレクションに保存され、<strong>店舗画面に反映されます</strong>。既存商品（静的マスター掲載分を含む）も、一覧の「編集」または掲載切替・価格変更の「保存」により products へ保存されます。在庫数は商品フォームと在庫管理の双方から変更できます。<br>
+              <strong>掲載状態について：</strong>「掲載する」にチェックを入れて保存すると、公開サイト（店舗ページ）に掲載され、お客様が閲覧・ご購入いただけます。チェックを外して保存すると非公開となり、店舗ページには表示されません（管理画面の一覧には残ります）。
             </div>
             <div class="filter-bar">
-              <input type="text" id="productSearch" placeholder="商品ID・商品名で検索">
+              <input type="text" id="productSearch" placeholder="商品ID（例：P031）・商品名で検索" aria-label="商品を商品ID・商品名で検索">
               <button type="button" id="productRefreshBtn" class="toolbar-btn">商品一覧を再読み込み</button>
             </div>
             <div id="productsArea"><div class="loading">読み込み中...</div></div>
@@ -2043,7 +2054,9 @@
         (productOverlaySource === 'products'
           ? 'products コレクション'
           : 'settings/productOverrides（退避保存中）') +
-        '。在庫数の変更は上記の在庫管理をご利用ください。</p>';
+        '。在庫数の変更は上記の在庫管理をご利用ください。' +
+        '掲載状態は「掲載する」にチェックを入れて保存すると公開サイト（店舗ページ）に掲載され、' +
+        '外して保存すると非公開となります。</p>';
       document.getElementById('productsTbody').addEventListener('click', function(e) {
         var btn = e.target.closest('button[data-product-save]');
         if (!btn || btn.disabled) return;
@@ -2208,7 +2221,8 @@
         var low = cur.stock <= thr;
         if (low) lowCount++;
         var unit = BOX_PRODUCT_IDS.indexOf(p.id) !== -1 ? '箱' : '点';
-        return '<tr' + (low ? ' class="low-stock"' : '') + '>' +
+        return '<tr' + (low ? ' class="low-stock"' : '') +
+          ' data-inventory-search="' + esc(normalizeSearch(p.id + ' ' + p.name)) + '">' +
           '<td style="font-weight:500;">' + esc(p.id) + '</td>' +
           '<td>' + esc(p.name) + '</td>' +
           '<td><input type="number" class="stock-input" min="0" step="1" value="' + cur.stock +
@@ -2226,7 +2240,9 @@
         (warn ? '<div class="inventory-warn">' + esc(warn) + '</div>' : '') +
         '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
         '<th>商品ID</th><th>商品名</th><th>現在庫</th><th>MOQ</th><th>補充閾値</th><th>状態</th><th></th>' +
-        '</tr></thead><tbody id="inventoryTbody">' + rows + '</tbody></table></div>';
+        '</tr></thead><tbody id="inventoryTbody">' + rows +
+        '<tr id="inventoryEmptyRow" style="display:none;"><td colspan="7" style="text-align:center;padding:24px;">該当する商品がありません。商品ID・商品名をご確認ください。</td></tr>' +
+        '</tbody></table></div>';
       var badge = document.getElementById('lowStockCount');
       badge.textContent = '要補充 ' + lowCount + '件';
       badge.style.display = lowCount ? '' : 'none';
@@ -2240,7 +2256,31 @@
         if (!btn || btn.disabled) return;
         saveStock(btn.dataset.saveId, btn);
       });
+      applyInventorySearch();
     }
+
+    // 在庫のID・商品名検索：行の表示切替のみで絞り込むため、
+    // 入力途中の在庫数は消えない。要補充件数（KPI）は全件で数える。
+    function applyInventorySearch() {
+      var input = document.getElementById('inventorySearch');
+      var q = normalizeSearch(input ? input.value : '');
+      var rows = document.querySelectorAll('#inventoryTbody tr[data-inventory-search]');
+      var shown = 0;
+      rows.forEach(function(row) {
+        var hit = !q || row.getAttribute('data-inventory-search').indexOf(q) !== -1;
+        row.style.display = hit ? '' : 'none';
+        if (hit) shown++;
+      });
+      var empty = document.getElementById('inventoryEmptyRow');
+      if (empty) empty.style.display = (rows.length && !shown) ? '' : 'none';
+      var count = document.getElementById('inventorySearchCount');
+      if (count) {
+        count.textContent = q
+          ? '該当 ' + shown + '件／全 ' + rows.length + '件'
+          : (rows.length ? '全 ' + rows.length + '件' : '');
+      }
+    }
+    document.getElementById('inventorySearch').addEventListener('input', applyInventorySearch);
 
     async function saveStock(id, btn) {
       var input = document.querySelector('input[data-stock-id="' + id + '"]');
@@ -2422,6 +2462,7 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261221c"></script>
+  <script src="js/admin-extras.js?v=20261221d"></script>
+  <script src="js/number-stepper.js?v=20261221d"></script>
 </body>
 </html>

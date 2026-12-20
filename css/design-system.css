@@ -1321,4 +1321,86 @@ button.kpi-card:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-
   .action-card:hover, button.kpi-card:hover { transform: none; }
 }
 
+/* ── 16. 数値ステッパー（−/＋ボタン統一・標準スピナー非表示） ──────
+   js/number-stepper.js が input[type=number] を .hnk-stepper で包む。
+   既存の数量UI（カート .qty-btn / 商品詳細 #qtyDecBtn 等）も同配色・
+   44px触控に統一する。藏青＝主操作、金＝ホバー／フォーカス。 */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+.hnk-stepper {
+  display: inline-flex; align-items: stretch; vertical-align: middle;
+  border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-md);
+  background: var(--ds-surface); overflow: hidden;
+  transition: border-color .2s var(--ds-ease), box-shadow .2s var(--ds-ease);
+}
+.hnk-stepper:focus-within { border-color: var(--ds-gold-deep); box-shadow: var(--ds-ring); }
+.hnk-stepper.is-disabled { opacity: .45; }
+.hnk-stepper-btn {
+  width: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 600; line-height: 1; cursor: pointer;
+  border: none; font-family: inherit; user-select: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: background .15s var(--ds-ease), color .15s var(--ds-ease);
+}
+.hnk-stepper-minus { background: var(--ds-cream); color: var(--ds-navy); }
+.hnk-stepper-minus:hover:not(:disabled) { background: var(--ds-gold-soft); color: var(--ds-gold-deep); }
+.hnk-stepper-plus { background: var(--ds-navy); color: #ffffff; }
+.hnk-stepper-plus:hover:not(:disabled) { background: var(--ds-navy-2); color: var(--ds-gold); }
+.hnk-stepper-btn:active:not(:disabled),
+.hnk-stepper-btn.is-holding:not(:disabled) { background: var(--ds-gold-deep); color: #ffffff; }
+.hnk-stepper-btn:disabled { cursor: not-allowed; opacity: .4; }
+.hnk-stepper .hnk-stepper-input {
+  border: none !important; border-radius: 0 !important; box-shadow: none !important;
+  min-height: 44px; margin: 0 !important; padding: 10px 6px;
+  text-align: center; font-variant-numeric: tabular-nums;
+  background: var(--ds-surface); color: var(--ds-text); outline: none;
+}
+/* フォーム内は横幅いっぱいに伸ばす */
+.form-field .hnk-stepper, .form-group .hnk-stepper { display: flex; width: 100%; }
+.form-field .hnk-stepper-input, .form-group .hnk-stepper-input {
+  flex: 1 1 auto; min-width: 0; width: auto;
+}
+/* 表・行内の狭い入力は総幅が膨らみすぎないよう入力部を締める */
+.hnk-stepper .stock-input, .hnk-stepper .product-price-input { width: 76px; }
+.inventory-controls .hnk-stepper-input { width: 56px; }
+.hnk-stepper .pts-input { width: 64px; font-size: 14px; }
+.discount-input-row { flex-wrap: wrap; }
+/* 既存の数量UI（カート／サイドバー／商品詳細）も同配色・44pxに */
+.qty-btn, .sidebar-qty-btn {
+  width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+  color: var(--ds-navy); font-size: 17px; font-weight: 600;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.qty-btn:hover, .sidebar-qty-btn:hover {
+  background: var(--ds-gold-soft); color: var(--ds-gold-deep);
+}
+.qty-btn:active, .sidebar-qty-btn:active { background: var(--ds-navy); color: #ffffff; }
+.qty-num, .sidebar-qty-num { min-height: 44px; }
+#qtyDecBtn, #qtyIncBtn {
+  width: 44px !important; height: 44px !important; min-width: 44px;
+  font-size: 18px !important; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background .15s var(--ds-ease), color .15s var(--ds-ease);
+}
+#qtyDecBtn { background: var(--ds-cream) !important; color: var(--ds-navy);
+  border: 1px solid var(--ds-line-2) !important; border-radius: var(--ds-r-md) 0 0 var(--ds-r-md); }
+#qtyDecBtn:hover { background: var(--ds-gold-soft) !important; color: var(--ds-gold-deep); }
+#qtyIncBtn { background: var(--ds-navy) !important; color: #ffffff;
+  border: 1px solid var(--ds-navy) !important; border-radius: 0 var(--ds-r-md) var(--ds-r-md) 0; }
+#qtyIncBtn:hover { background: var(--ds-navy-2) !important; color: var(--ds-gold); }
+#qtyInput {
+  width: 56px !important; height: 44px !important; min-height: 44px;
+  border-top: 1px solid var(--ds-line-2) !important;
+  border-bottom: 1px solid var(--ds-line-2) !important;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .hnk-stepper .hnk-stepper-input { font-size: 16px; }
+}
+
 } /* /@media screen */

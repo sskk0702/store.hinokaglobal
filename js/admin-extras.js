@@ -21,6 +21,27 @@
   var stripePayouts = null; // null = 未取得
   var selectedOrderIds = {};
   var shown = false;
+  var editingProductId = null; // フォームで編集中の既存商品ID
+  var autoProductId = '';      // 直近に自動採番したID（手動編集判定用）
+
+  // 商品ID採番ルール：大文字1文字＋数字3桁以上
+  // B＝法人向け（工具・業務用品）／L＝生活用品／P＝ペット用品
+  // 既存マスター（B001〜B040・L001〜L030・P001〜P040）と同じ体系で、
+  // 接頭辞ごとの最大番号＋1を採番し、欠番は再利用しない。
+  var CATEGORY_PREFIX = {
+    'office-supplies': 'B', 'packaging': 'B',
+    'industrial': 'B', 'safety-workwear': 'B',
+    'kitchen': 'L', 'home-living': 'L', 'travel-outdoor': 'L',
+    'pet-care': 'P', 'pet-toys': 'P', 'dog': 'P', 'cat': 'P'
+  };
+  var CATEGORY_PARENT = {
+    'office-supplies': 'for-business', 'packaging': 'for-business',
+    'industrial': 'for-business', 'safety-workwear': 'for-business',
+    'kitchen': 'for-life', 'home-living': 'for-life',
+    'travel-outdoor': 'for-life',
+    'pet-care': 'pet', 'pet-toys': 'pet', 'dog': 'pet', 'cat': 'pet'
+  };
+  var PRODUCT_ID_PATTERN = /^[A-Z][0-9]{3,}$/;
 
   function $(id) { return document.getElementById(id); }
   function yen(n) { return '¥' + (Number(n) || 0).toLocaleString('ja-JP'); }
@@ -185,6 +206,8 @@
       '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>価格（税込）</th><th>在庫</th><th>MOQ</th><th>操作</th>' +
       '</tr></thead><tbody id="productsTbody">' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">保存先：Firestore「products」コレクション。保存した掲載状態・価格・商品情報は店舗画面に反映されます。' +
+      '掲載状態は「掲載する」にチェックを入れて保存すると公開サイト（店舗ページ）に掲載されお客様がご購入いただけます。' +
+      'チェックを外して保存すると非公開となり、店舗ページには表示されません（この一覧には残ります）。' +
       (isStaff() ? 'スタッフ権限では価格の変更はできません。' : '') +
       (isAccountant() ? '経理権限では閲覧のみ可能です。' : '') + '</p>';
     var tbody = $('productsTbody');
@@ -259,6 +282,8 @@
   function fillProductForm(id) {
     var p = mergedProducts().find(function (x) { return x.id === id; });
     if (!p) return;
+    editingProductId = p.id;
+    autoProductId = '';
     $('pfId').value = p.id;
     $('pfName').value = p.name;
     $('pfPrice').value = p.price;
@@ -268,41 +293,114 @@
     $('pfDesc').value = p.desc || '';
     $('pfImageUrl').value = p.imageUrl || '';
     $('pfPublished').checked = !!p.published;
-    $('pfModeLabel').textContent = '編集中：' + p.id + '「' + p.name + '」';
+    $('pfModeLabel').textContent = '編集中：' + p.id + '「' + p.name + '」（既存の商品IDはそのままご利用ください）';
     $('pfSubmit').textContent = '商品情報を更新する';
+    updateProductIdStatus();
     updateImagePreview();
     applyRole(currentRole);
     $('productFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function resetProductForm() {
+    editingProductId = null;
+    autoProductId = '';
     $('productForm').reset();
     $('pfMoq').value = 1;
     $('pfStock').value = 0;
     $('pfPublished').checked = true;
-    $('pfModeLabel').textContent = '新規商品を登録します。商品IDを空欄にした場合は自動採番されます。';
+    $('pfModeLabel').textContent = '新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。';
     $('pfSubmit').textContent = '新規商品を登録する';
+    updateProductIdStatus();
     updateImagePreview();
     applyRole(currentRole);
   }
-  function generateProductId() {
-    var existing = {};
-    mergedProducts().forEach(function (p) { existing[p.id] = true; });
-    var id;
-    do {
-      id = 'NEW-' + Date.now().toString(36).toUpperCase() +
-        Math.floor(Math.random() * 1296).toString(36).toUpperCase();
-    } while (existing[id]);
-    return id;
+  // カテゴリの接頭辞で次の番号を採番する（最大番号＋1・欠番は再利用しない）
+  function generateProductId(category) {
+    var prefix = CATEGORY_PREFIX[String(category || '').trim()];
+    if (!prefix) return '';
+    var max = 0;
+    mergedProducts().forEach(function (p) {
+      var m = new RegExp('^' + prefix + '([0-9]+)$').exec(p.id);
+      if (m) max = Math.max(max, parseInt(m[1], 10) || 0);
+    });
+    var num = String(max + 1);
+    while (num.length < 3) num = '0' + num;
+    return prefix + num;
+  }
+  // 入力中のIDの状態（自動採番／形式エラー／重複）をその場で表示する
+  function updateProductIdStatus() {
+    var el = $('pfIdStatus');
+    if (!el) return '';
+    var id = $('pfId').value.trim().toUpperCase();
+    var msg = '';
+    var color = '';
+    if (editingProductId && id === editingProductId) {
+      msg = '既存商品の編集です。商品IDは変更されません。';
+    } else if (!id) {
+      msg = 'カテゴリをご選択いただくと、商品IDが自動採番されます。';
+    } else if (!PRODUCT_ID_PATTERN.test(id)) {
+      msg = '形式が正しくありません。大文字1文字＋数字3桁以上（例：P041）でご入力ください。';
+      color = '#b3261e';
+    } else if (mergedProducts().some(function (x) { return x.id === id; })) {
+      msg = 'この商品IDは既に使用されています。別のIDをご入力ください（既存商品の編集は一覧の「編集」から行えます）。';
+      color = '#b3261e';
+    } else if (id === autoProductId) {
+      msg = '自動採番いたしました。このまま登録できます。';
+      color = '#1e7a3c';
+    } else {
+      msg = 'この商品IDで登録できます。';
+      color = '#1e7a3c';
+    }
+    el.textContent = msg;
+    el.style.color = color;
+    return msg;
+  }
+  // カテゴリ選択時に、未編集（空欄または自動採番済み）のIDを採番し直す
+  function autoFillProductId(force) {
+    if (editingProductId) return;
+    var idEl = $('pfId');
+    var current = idEl.value.trim().toUpperCase();
+    if (!force && current && current !== autoProductId) return; // 手動入力を尊重
+    var next = generateProductId($('pfCategory').value);
+    if (next) {
+      idEl.value = next;
+      autoProductId = next;
+    } else if (force) {
+      alert('カテゴリをご選択ください。カテゴリに応じて商品IDの接頭辞（B／L／P）が決まります。');
+    }
+    updateProductIdStatus();
   }
   async function submitProductForm(e) {
     e.preventDefault();
     if (isAccountant()) { alert('経理権限では商品を登録・編集できません。'); return; }
-    var id = $('pfId').value.trim() || generateProductId();
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) {
-      alert('商品IDは半角英数字・ハイフン・アンダースコアでご入力ください。');
-      return;
+    var category = $('pfCategory').value.trim();
+    var id = $('pfId').value.trim().toUpperCase();
+    if (!id) {
+      id = generateProductId(category);
+      if (!id) {
+        alert('カテゴリをご選択ください。カテゴリに応じて商品IDが自動採番されます（B＝法人向け／L＝生活用品／P＝ペット用品）。');
+        return;
+      }
+      $('pfId').value = id;
+      autoProductId = id;
     }
     var existing = mergedProducts().find(function (x) { return x.id === id; });
+    var isEditingSame = !!(editingProductId && id === editingProductId && existing);
+    if (!isEditingSame) {
+      // 新規ID（または編集中にIDを変更した場合）は形式・重複を厳密に確認する。
+      // 既存IDそのままの編集は従来どおり通す（既存IDは変更しない）。
+      if (!PRODUCT_ID_PATTERN.test(id)) {
+        alert('商品IDの形式が正しくありません。大文字1文字＋数字3桁以上（例：P041）でご入力ください。');
+        updateProductIdStatus();
+        return;
+      }
+      if (existing) {
+        alert('商品ID「' + id + '」は既に使用されています（「' + existing.name + '」）。\n' +
+          '別のIDをご入力ください。既存商品を編集する場合は、商品一覧の「編集」ボタンから行ってください。');
+        updateProductIdStatus();
+        return;
+      }
+    }
+    if (!isEditingSame) existing = null;
     var name = $('pfName').value.trim();
     var price = Number($('pfPrice').value);
     var moq = Number($('pfMoq').value);
@@ -318,8 +416,9 @@
     if (!Number.isInteger(stock) || stock < 0) { alert('在庫数は0以上の整数でご入力ください。'); return; }
     var p = {
       id: id, name: name, price: price, moq: moq, stock: stock,
-      category: $('pfCategory').value.trim(),
-      parentCat: existing ? (existing.parentCat || '') : '',
+      category: category,
+      parentCat: existing ? (existing.parentCat || CATEGORY_PARENT[category] || '')
+        : (CATEGORY_PARENT[category] || ''),
       desc: $('pfDesc').value.trim(),
       imageUrl: $('pfImageUrl').value.trim(),
       images: existing ? (existing.images || []) : [],
@@ -1690,6 +1789,21 @@
     bindOnce.done = true;
     $('productForm').addEventListener('submit', submitProductForm);
     $('pfReset').addEventListener('click', resetProductForm);
+    $('pfCategory').addEventListener('input', function () { autoFillProductId(false); });
+    $('pfCategory').addEventListener('change', function () { autoFillProductId(false); });
+    $('pfId').addEventListener('input', function () {
+      var v = this.value.toUpperCase();
+      if (v !== this.value) this.value = v;
+      updateProductIdStatus();
+    });
+    $('pfIdAutoBtn').addEventListener('click', function () {
+      if (editingProductId) {
+        alert('既存商品の編集中は商品IDを変更できません。新規登録の際に自動採番されます。');
+        return;
+      }
+      autoFillProductId(true);
+    });
+    updateProductIdStatus();
     $('pfImageUrl').addEventListener('input', updateImagePreview);
     $('pfImagePreview').addEventListener('error', function () {
       $('pfImagePreviewWrap').style.display = 'none';
