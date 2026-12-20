@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Noto+Sans+JP:wght@300;400&family=Montserrat:wght@300;400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Noto+Sans+JP:wght@400;500;600;700&family=Montserrat:wght@400;500;600&display=swap');
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -10,9 +10,9 @@
   --gold-light:  #d4c9b0;
   --gray-light:  #f2f0ed;
   --gray-mid:    #c8c4bc;
-  --gray-dark:   #6b6560;
+  --gray-dark:   #555b63;
   --brand:       #b8943f;
-  --brand-dark:  #8a6420;
+  --brand-dark:  #7c5c14;
   --brand-ink:   #2a1c0e;
   --brand-cream: #f3e3bb;
 
@@ -20,7 +20,7 @@
   --menu-bg:      #fdf8f0;   /* シャンパンアイボリー */
   --menu-bg2:     #f5ead8;   /* サブカテゴリー背景 */
   --menu-border:  rgba(139,111,71,0.14);
-  --menu-text:    rgba(58,40,20,0.58);
+  --menu-text:    rgba(29,31,35,0.78);
   --menu-hover:   rgba(139,111,71,0.07);
 
   --nav-height: 60px;
@@ -34,12 +34,9 @@ html {
 }
 body {
   font-family: 'Noto Sans JP', sans-serif;
-  font-weight: 300;
-  color: var(--black);
-  background-color: #f9f4ec;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cg fill='none' stroke='%23c9a96e' stroke-width='0.4' opacity='0.18'%3E%3Cpath d='M30 4L56 30L30 56L4 30Z'/%3E%3Cpath d='M30 14L46 30L30 46L14 30Z'/%3E%3Ccircle cx='30' cy='30' r='3'/%3E%3Ccircle cx='4' cy='4' r='1.2'/%3E%3Ccircle cx='56' cy='4' r='1.2'/%3E%3Ccircle cx='4' cy='56' r='1.2'/%3E%3Ccircle cx='56' cy='56' r='1.2'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 60px 60px;
+  font-weight: 400;
+  color: #1d1f23;
+  background-color: #faf9f6;
   min-height: 100vh;
   overflow-x: hidden;
   /* フッターを常に画面下端に固定（コンテンツが短いページでも余白が出ないように） */
@@ -228,9 +225,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-icon-btn svg { stroke: #fff
 .side-menu {
   position: fixed; top: 0; left: 0;
   width: 300px; height: 100vh;
-  background-color: var(--menu-bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cg fill='none' stroke='%23c9a96e' stroke-width='0.35' opacity='0.22'%3E%3Cpath d='M20 2L38 20L20 38L2 20Z'/%3E%3Ccircle cx='20' cy='20' r='2'/%3E%3Ccircle cx='0' cy='0' r='1'/%3E%3Ccircle cx='40' cy='0' r='1'/%3E%3Ccircle cx='0' cy='40' r='1'/%3E%3Ccircle cx='40' cy='40' r='1'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 40px 40px;
+  background-color: #ffffff;
   z-index: 1200;
   transform: translateX(-100%);
   transition: transform 0.38s cubic-bezier(0.4,0,0.2,1);
@@ -359,9 +354,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-icon-btn svg { stroke: #fff
 .right-drawer {
   position: fixed; top: 0; right: 0;
   width: 300px; height: 100vh;
-  background-color: var(--menu-bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cg fill='none' stroke='%23c9a96e' stroke-width='0.35' opacity='0.22'%3E%3Cpath d='M20 2L38 20L20 38L2 20Z'/%3E%3Ccircle cx='20' cy='20' r='2'/%3E%3Ccircle cx='0' cy='0' r='1'/%3E%3Ccircle cx='40' cy='0' r='1'/%3E%3Ccircle cx='0' cy='40' r='1'/%3E%3Ccircle cx='40' cy='40' r='1'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 40px 40px;
+  background-color: #ffffff;
   z-index: 1200;
   transform: translateX(100%);
   transition: transform 0.38s cubic-bezier(0.4,0,0.2,1);
@@ -461,7 +454,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-icon-btn svg { stroke: #fff
   letter-spacing: 0.1em; padding: 12px 0;
   text-align: center; background: transparent; color: var(--cream);
 }
-.search-modal input::placeholder { color: rgba(247,244,240,0.2); }
+.search-modal input::placeholder { color: #98a0ad; }
 .search-modal-close {
   position: absolute; top: 22px; right: 28px;
   font-size: 22px; cursor: pointer;
@@ -555,10 +548,10 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-icon-btn svg { stroke: #fff
 .footer-col h4 {
   font-family: 'Montserrat', sans-serif; font-size: 8px;
   letter-spacing: 0.25em; text-transform: uppercase;
-  color: var(--gold); margin-bottom: 14px; opacity: 0.75;
+  color: var(--gold); margin-bottom: 14px; opacity: 1;
 }
 .footer-col a {
-  display: block; font-size: 11px; color: rgba(247,244,240,0.38);
+  display: block; font-size: 11px; color: #b8bec9;
   letter-spacing: 0.05em; margin-bottom: 9px; transition: color var(--transition);
 }
 .footer-col a:hover { color: var(--gold-light); }
@@ -566,8 +559,8 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-icon-btn svg { stroke: #fff
   display: flex; align-items: center;
   justify-content: space-between; flex-wrap: wrap; gap: 10px;
 }
-.footer-copy { font-size: 9px; color: rgba(247,244,240,0.18); letter-spacing: 0.08em; }
-.footer-shipping-badge { font-size: 9px; color: rgba(247,244,240,0.22); }
+.footer-copy { font-size: 9px; color: #98a0ad; letter-spacing: 0.08em; }
+.footer-shipping-badge { font-size: 9px; color: #98a0ad; }
 
 /* ══════════════════════════════════════
    レスポンシブ
@@ -776,6 +769,6 @@ button:disabled { cursor: not-allowed; }
 }
 #sideMenu .menu-subcategory a.nav-current { padding-left: 48px; }
 /* フッター会社情報（全ページ共通表記） */
-.footer-contact { font-size: 11px; line-height: 1.9; color: rgba(247,244,240,0.55); overflow-wrap: anywhere; }
+.footer-contact { font-size: 11px; line-height: 1.9; color: #b8bec9; overflow-wrap: anywhere; }
 .footer-contact a { color: inherit; text-decoration: none; }
 .footer-contact a:hover { text-decoration: underline; }
