@@ -505,6 +505,7 @@
       remote: !!remote,
       date: orderDateText(o.date),
       status: status,
+      rawStatus: String(o.status || ''),
       statusText: o.statusText || (remote && o.status && ['pay','ship','receive','review','done','cancel','refund'].indexOf(o.status) === -1 ? o.status : statusText(status)),
       paymentMethod: o.paymentMethod || '',
       total: Number(o.total != null ? o.total : (o.amount || 0)) || 0,
@@ -915,6 +916,15 @@
         (order.addr ? '<br>お届け先：' + esc(order.addr) : '') + '</div>';
     }
     if (order.trackingNumber) extra += trackingLink(order);
+    var preShipment = !order.trackingNumber &&
+      (order.status === 'pay' || order.status === 'ship' ||
+       (order.remote && order.rawStatus === '注文完了'));
+    if (preShipment) {
+      extra += '<div style="margin-top:8px;padding:8px 12px;background:#f8f8f6;border:1px solid #e5e0d5;font-size:11px;line-height:1.9;color:var(--muted);">' +
+        'キャンセルをご希望の場合は、発送手続き開始前に注文番号を明記のうえ ' +
+        '<a href="mailto:info@hinokaglobal.com" style="color:#8b6f47;">info@hinokaglobal.com</a> までご連絡ください。' +
+        '返品・返金の条件は<a href="help.html#cancel-return" style="color:#8b6f47;">こちら</a>をご確認ください。</div>';
+    }
     if (order.status === 'receive' && isOver24h(order.shipDate || order.date)) {
       extra += '<div style="margin-top:8px;padding:8px 12px;background:#fffaf0;border:1px solid #ffe0b2;font-size:11px;color:#b7791f;">⏰ 商品が届いていたら「受け取りを確認」ボタンを押してください。ご不明な点はカスタマーサポートへ。</div>';
     }

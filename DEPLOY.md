@@ -17,6 +17,7 @@
 | `inventory/{productId}` | Firestore 库存集合。文档不存在时以 products.json 的 `stock` 为种子值，首次扣减时自动建档 |
 | `onInventoryChange` | Firestore トリガー（`inventory/{productId}` 更新）。在庫が補充閾値（`settings/inventory`、初期値 通常20点／整箱5箱、通常商品は MOQ×2 との大きい方）を下回った時に info@ へ「在庫補充のお知らせ」を自動送信。同一商品は24時間に1回まで（`lastLowStockAlertAt`） |
 | `settings/inventory` | 補充閾値設定（`threshold` / `boxThreshold`）。admin.html「在庫管理」で変更、后端と共有 |
+| `refundOrder` | onCall、管理者のみ（検証済み管理者メール／custom claim）。入参 `{orderId, force?}`。Stripe注文は全額自動返金（冪等キー）＋キャンセル確定＋在庫回補＋`totalSpent`減算。PayPal／銀行振込／請求書払いはキャンセルのみ確定し `refundStatus='manual-required'`（入金済みの場合）で手動返金を案内。発送済みは `force=true`（admin二次確認）時のみ処理 |
 
 区域：`asia-northeast1`（东京），Node 20，2nd gen。
 
@@ -195,3 +196,29 @@ match /settings/{docId} {
 info@ 收到「在庫補充のお知らせ」、inventory 文档出现
 `lastLowStockAlertAt`；24時間以内の再保存では再送されない。
 在庫を閾値より上に戻してから再び下回ると（24時間経過後）再通知。
+
+### 注文キャンセル・自動返金（refundOrder）部署
+
+`STRIPE_SECRET_KEY` は既存と共用（追加作業なし）。admin.html の
+「キャンセル」ボタンはこの関数を呼ぶため、**関数とフロント
+（admin.html／help.html／legal.html／checkout.html／
+js/account-dashboard.js）はセットで上线**すること。
+関数未デプロイの間、admin のキャンセル操作はエラーとなり
+注文ステータスは変更されない（安全側）。
+
+```bash
+firebase deploy --only functions:refundOrder,functions:onOrderStatusChange --project hinoka-0304 --force
+```
+
+（onOrderStatusChange は返金金額入りのキャンセルメール文案更新のため
+あわせて再デプロイする。`retry: true` のため `--force` が必要。）
+
+验证（沙盒）：Stripeテスト注文を admin で「キャンセル（自動返金）」→
+返金完了アラート、orders 文档出现 `refundId`／`refundAmount`／
+`refundedAt`、status='キャンセル'、inventory 在庫が回補、
+users.totalSpent が減算、客人邮箱收到返金金額・原路返金・
+3〜10営業日の案内入り「ご注文キャンセルのお知らせ」。
+再び同じ注文をキャンセルしようとしても二重返金されない。
+銀行振込（入金確認済み）注文のキャンセルでは
+`refundStatus='manual-required'` となり手動返金アラートが出る。
+発送済み注文は警告＋二次確認なしでは返金できない。

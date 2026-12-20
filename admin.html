@@ -345,6 +345,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/products.js"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
@@ -667,11 +668,10 @@
         btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
       } else if (o.status === '処理中' || (o.status === '注文完了' && !o.trackingNumber)) {
         btns.push('<button class="primary" data-action="ship" data-id="' + id + '">発送手続き（追跡番号入力）</button>');
-        if (o.status === '処理中') {
-          btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル</button>');
-        }
+        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">キャンセル（自動返金）</button>');
       } else if (o.status === '発送済み') {
         btns.push('<button class="primary" data-action="complete" data-id="' + id + '">注文を完了する</button>');
+        btns.push('<button class="danger" data-action="cancel" data-id="' + id + '">返品・返金処理</button>');
       }
       btns.push('<button data-print="delivery" data-id="' + id + '">納品書を印刷</button>');
       btns.push('<button data-print="invoice" data-id="' + id + '">請求書を印刷</button>');
@@ -731,6 +731,8 @@
           '　送料 ¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') +
           '　<strong>合計（税込） ¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</strong>' +
           (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
+          (o.refundId ? '<br><span style="color:#2e7d32;font-weight:700;">返金済み：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '（返金ID：' + esc(o.refundId) + '）</span>' : '') +
+          (o.refundStatus === 'manual-required' ? '<br><span style="color:#c00;font-weight:700;">⚠ 手動返金が必要です（返金予定額：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '）。返金完了後はStripe／PayPal／銀行の記録をご確認ください。</span>' : '') +
           '</div></div>' +
           '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
           (o.trackingNumber
@@ -778,13 +780,18 @@
           if (sf) sf.style.display = sf.style.display === 'none' ? '' : 'none';
           return;
         }
-        var statusMap = { confirm: '処理中', prepare: '処理中', complete: '注文完了', cancel: 'キャンセル' };
+        if (action === 'cancel') {
+          cancelOrderWithRefund(tbody, id).catch(function() {
+            setOrderButtonsDisabled(tbody, id, false);
+          });
+          return;
+        }
+        var statusMap = { confirm: '処理中', prepare: '処理中', complete: '注文完了' };
         if (statusMap[action]) {
           var confirmMsg = {
             confirm: '入金確認済みとして「処理中（発送準備）」に更新しますか？\nお客様へ入金確認メールが自動送信されます。',
             prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
-            complete: 'この注文を「注文完了」に更新しますか？',
-            cancel: 'この注文をキャンセルしますか？\nお客様へキャンセル通知メールが自動送信されます。'
+            complete: 'この注文を「注文完了」に更新しますか？'
           }[action];
           if (!confirm(confirmMsg)) return;
           setOrderButtonsDisabled(tbody, id, true);
@@ -845,6 +852,61 @@
           prevStatus + ' → ' + newStatus);
       } catch(e) {
         alert('注文ステータスを更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        throw e;
+      }
+    }
+
+    // キャンセルは Cloud Functions refundOrder 経由で行う。
+    // Stripe注文は全額自動返金＋在庫回補＋累計消費減算までサーバー側で処理し、
+    // PayPal／銀行振込／請求書払いはキャンセルのみ確定して手動返金を案内する。
+    // キャンセル通知メールは onOrderStatusChange が status 遷移で自動送信する。
+    async function cancelOrderWithRefund(tbody, docId) {
+      var order = allOrders.find(function(o) { return o._id === docId; });
+      var shipped = order && (order.status === '発送済み' || order.trackingNumber);
+      var method = (order && order.paymentMethod) || '';
+      var isStripe = method.indexOf('Stripe') !== -1 || method.indexOf('クレジットカード') !== -1 ||
+        (order && (order.stripePaymentIntent || order.stripeSessionId));
+      var amount = order && order.total ? '¥' + Number(order.total).toLocaleString('ja-JP') : '';
+      var msg;
+      if (shipped) {
+        msg = '【警告】この注文は発送済みです。\n' +
+          '通常はキャンセルではなく返品手続き（商品到着後7日以内にご連絡・返送確認後に返金）となります。\n' +
+          '返品商品を受領・確認済みの場合のみ、このまま返金処理へ進んでください。';
+        if (!confirm(msg)) return;
+        msg = '返品商品の受領を確認済みとして、' +
+          (isStripe ? 'Stripeへ全額自動返金（' + amount + '）し、在庫を回補します。' : 'キャンセルを確定します。') +
+          '\nお客様へキャンセル・返金通知メールが自動送信されます。よろしいですか？';
+      } else if (isStripe) {
+        msg = 'この注文をキャンセルし、Stripeへ全額自動返金（' + amount + '）します。\n' +
+          '在庫は自動で回補され、お客様へキャンセル・返金通知メールが自動送信されます。よろしいですか？';
+      } else {
+        msg = 'この注文をキャンセルします。\n' +
+          'PayPal・銀行振込・請求書払いの返金は自動処理できないため、入金済みの場合は手動で返金してください。\n' +
+          'お客様へキャンセル通知メールが自動送信されます。よろしいですか？';
+      }
+      if (!confirm(msg)) return;
+      setOrderButtonsDisabled(tbody, docId, true);
+      try {
+        var callable = firebase.app().functions('asia-northeast1').httpsCallable('refundOrder');
+        var result = await callable({ orderId: docId, force: !!shipped });
+        var data = (result && result.data) || {};
+        if (order) {
+          order.status = 'キャンセル';
+          if (data.refundId) order.refundId = data.refundId;
+          if (data.refundAmount) order.refundAmount = data.refundAmount;
+          if (data.refundStatus) order.refundStatus = data.refundStatus;
+        }
+        renderOrders();
+        updateStats();
+        writeAdminLog('注文キャンセル・返金',
+          (order && order.orderNumber) || docId,
+          data.manual ? '手動返金が必要' : '自動返金 ' + (data.refundId || ''));
+        alert(data.message || 'キャンセルが完了しました。');
+      } catch(e) {
+        var detail = (e && e.message) ? e.message : '';
+        alert('キャンセル・返金処理に失敗しました。注文ステータスは変更されていません。\n' +
+          (detail ? detail + '\n' : '') +
+          '（refundOrder 関数のデプロイ状況と、管理者メール認証をご確認ください）');
         throw e;
       }
     }
@@ -1354,7 +1416,11 @@
     // 銀行振込は「お支払い待ち」→入金確認ボタンで「処理中」になる。
     function paymentStatus(o) {
       var m = String(o.paymentMethod || '');
-      if (o.status === 'キャンセル') return { label: 'キャンセル済み', cls: 'cancel' };
+      if (o.status === 'キャンセル') {
+        if (o.refundId) return { label: '返金済み', cls: 'cancel' };
+        if (o.refundStatus === 'manual-required') return { label: '要手動返金', cls: 'unpaid' };
+        return { label: 'キャンセル済み', cls: 'cancel' };
+      }
       if (m.indexOf('銀行振込') !== -1) {
         return o.status === 'お支払い待ち'
           ? { label: '入金待ち', cls: 'unpaid' }

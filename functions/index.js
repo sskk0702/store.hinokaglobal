@@ -53,6 +53,15 @@
  *    info@ へ「在庫補充のお知らせ」を自動送信。同一商品は
  *    lastLowStockAlertAt により24時間に1回まで。
  *
+ * 7. refundOrder (onCall, 管理者のみ)
+ *    入参 { orderId, force? }。admin.html の「キャンセル」操作が呼ぶ。
+ *    Stripe 注文は全額自動返金（冪等キー付き・二重返金防止）し、
+ *    注文をキャンセル、在庫回補、users.totalSpent 減算まで行う。
+ *    PayPal／銀行振込／請求書払いは自動返金せず、キャンセルのみ行い
+ *    refundStatus='manual-required'（要手動返金）として返す。
+ *    発送済み注文は force=true（admin の二次確認）の場合のみ処理する。
+ *    キャンセル通知メールは onOrderStatusChange が status 遷移で送る。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
@@ -657,6 +666,9 @@ function normalizeOrder(orderId, data) {
     tier: d.tier || '',
     carrier: String(d.carrier || ''),
     trackingNumber: String(d.trackingNumber || d.tracking || ''),
+    refundId: String(d.refundId || ''),
+    refundAmount: Number(d.refundAmount) || 0,
+    refundStatus: String(d.refundStatus || ''),
     needsReview: d.needsReview === true,
     items,
     subtotal,
@@ -907,16 +919,39 @@ function paymentConfirmedEmail(order) {
 
 function cancelEmail(order) {
   const kind = paymentKind(order.paymentMethod);
-  const refundHtml =
-    kind === 'stripe' || kind === 'paypal'
-      ? '<p>すでにお支払いいただいている場合は、ご利用の決済方法を通じて返金手続きを行います。' +
-        '返金の反映時期は、カード会社・決済事業者により異なります。</p>'
-      : kind === 'bank'
-        ? '<p>すでにお振込みいただいている場合は、返金先口座を確認のうえ返金いたします。' +
-          'お手数ですが、info@hinokaglobal.com までご連絡ください。</p>'
-        : kind === 'invoice'
-          ? '<p>請求書払いのご注文のため、今回のご請求は発生いたしません。</p>'
-          : '';
+  // refundOrder が記録した返金情報（金額・状態）を明示する。
+  // 金額が無い旧注文・手動キャンセルは従来の一般案内にフォールバック。
+  const amountText = order.refundAmount > 0
+    ? '返金金額は <strong>' + yen(order.refundAmount) + '</strong> です。<br>' : '';
+  let refundHtml;
+  if (kind === 'stripe' && order.refundId) {
+    refundHtml =
+      '<p>' + amountText +
+      '返金は、ご購入時にご利用のクレジットカードへ原路返金いたします。' +
+      'カード会社により反映時期が異なりますが、通常3〜10営業日程度で' +
+      'ご利用明細に反映されます。明細に「返金」として表示される場合と、' +
+      '請求自体が取り消される場合がございます。</p>';
+  } else if (kind === 'stripe' || kind === 'paypal') {
+    refundHtml =
+      '<p>' + amountText +
+      'すでにお支払いいただいている場合は、ご購入時のお支払い方法へ' +
+      '原路返金いたします。反映時期はカード会社・決済事業者により' +
+      '異なりますが、通常3〜10営業日程度を目安としております。</p>';
+  } else if (kind === 'bank') {
+    refundHtml =
+      '<p>' + amountText +
+      'すでにお振込みいただいている場合は、ご指定の口座へ返金いたします。' +
+      '返金先口座（銀行名・支店名・口座種別・口座番号・口座名義）を、' +
+      '注文番号とあわせて info@hinokaglobal.com までお知らせください。' +
+      '確認後、速やかに返金手続きを行います。' +
+      'なお、返金時の振込手数料は当社が負担いたします。</p>';
+  } else if (kind === 'invoice') {
+    refundHtml =
+      '<p>請求書払いのご注文のため、今回のご請求は発生いたしません。' +
+      'すでに請求書を発行済みの場合は、当該請求書を取り消しいたします。</p>';
+  } else {
+    refundHtml = amountText ? '<p>' + amountText + '</p>' : '';
+  }
   return {
     subject: '【HINOKA】ご注文キャンセルのお知らせ（注文番号：' + order.orderNumber + '）',
     html: mailLayout(
@@ -1055,5 +1090,199 @@ exports.onInventoryChange = onDocumentWritten(
       lastLowStockAlertAt: admin.firestore.FieldValue.serverTimestamp(),
       lastLowStockAlertEventId: event.id || '',
     }, { merge: true });
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// 注文キャンセル・自動返金（admin 専用 onCall）
+// ════════════════════════════════════════════════════════════
+// 管理者判定は firestore.rules の isAdmin() と同一基準：
+// custom claim admin==true、または検証済みメールが管理者名单に一致。
+const ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
+function isAdminRequest(request) {
+  if (!request.auth) return false;
+  const token = request.auth.token || {};
+  if (token.admin === true) return true;
+  return token.email_verified === true && ADMIN_EMAILS.includes(token.email);
+}
+
+exports.refundOrder = onCall(
+  { secrets: [STRIPE_SECRET_KEY], cors: [SITE] },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    if (!isAdminRequest(request)) {
+      throw new HttpsError('permission-denied',
+        'この操作は管理者のみ実行できます。メールアドレスの確認が完了しているかご確認ください。');
+    }
+    const orderId = String((request.data && request.data.orderId) || '').trim();
+    const force = !!(request.data && request.data.force);
+    if (!orderId) {
+      throw new HttpsError('invalid-argument', '注文IDが指定されていません。');
+    }
+
+    const orderRef = db.collection('orders').doc(orderId);
+    const snap = await orderRef.get();
+    if (!snap.exists) {
+      throw new HttpsError('not-found', '該当する注文が見つかりませんでした。');
+    }
+    const order = snap.data() || {};
+    const status = String(order.status || '');
+
+    // 二重返金・二重キャンセル防止
+    if (order.refundId) {
+      throw new HttpsError('failed-precondition',
+        'この注文はすでに返金済みです（返金ID：' + order.refundId + '）。');
+    }
+    if (status === 'キャンセル') {
+      throw new HttpsError('failed-precondition', 'この注文はすでにキャンセル済みです。');
+    }
+    // 発送済みは原則キャンセル不可（返品手続き）。admin が二次確認した
+    // 場合（force=true）のみ、返品受領済みとして返金・在庫回補を行う。
+    const shipped = status === '発送済み' || !!order.trackingNumber;
+    if (shipped && !force) {
+      throw new HttpsError('failed-precondition',
+        '発送済みの注文はキャンセルできません。返品手続き（商品到着後7日以内にご連絡・返送確認後に返金）をご案内ください。返品商品を受領済みの場合のみ、強制実行で返金できます。');
+    }
+
+    const kind = paymentKind(order.paymentMethod || '');
+    const isStripeOrder = kind === 'stripe' ||
+      !!order.stripePaymentIntent || !!order.stripeSessionId;
+    const now = admin.firestore.FieldValue.serverTimestamp();
+
+    // ── Stripe 以外：自動返金は行わず、キャンセルのみ確定する ──
+    // フロント作成注文（銀行振込／請求書払い／PayPal）は在庫を
+    // 差し引いていないため在庫回補も不要。入金済みのものは
+    // refundStatus='manual-required' として手動返金を促す。
+    if (!isStripeOrder) {
+      const paidLikely =
+        kind === 'paypal' || // PayPal は捕捉後に注文作成される
+        (kind === 'bank' && status !== 'お支払い待ち'); // 入金確認済み
+      const refundAmount = paidLikely ? (Number(order.total) || 0) : 0;
+      await orderRef.update({
+        status: 'キャンセル',
+        cancelledAt: now,
+        statusUpdatedAt: now,
+        refundStatus: paidLikely ? 'manual-required' : 'not-required',
+        refundAmount,
+        refundedBy: request.auth.token.email || request.auth.uid,
+      });
+      return {
+        ok: true,
+        manual: true,
+        refundStatus: paidLikely ? 'manual-required' : 'not-required',
+        refundAmount,
+        message: kind === 'invoice'
+          ? 'キャンセルが完了しました。請求書払いのため返金は発生しません（発行済み請求書がある場合は取り消してください）。'
+          : paidLikely
+            ? 'キャンセルが完了しました。' + (kind === 'paypal' ? 'PayPal' : '銀行振込') +
+              'の返金は自動処理できないため、手動で返金してください（返金予定額：' +
+              refundAmount.toLocaleString('ja-JP') + '円）。'
+            : 'キャンセルが完了しました。未入金のため返金は発生しません。',
+      };
+    }
+
+    // ── Stripe 注文：全額自動返金 ──
+    const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+    let paymentIntent = order.stripePaymentIntent || '';
+    if (!paymentIntent && order.stripeSessionId) {
+      try {
+        const session = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
+        paymentIntent = session.payment_intent || '';
+      } catch (err) {
+        throw new HttpsError('failed-precondition',
+          'Stripeの決済情報を取得できませんでした。Stripeダッシュボードでご確認ください。（' +
+          err.message + '）');
+      }
+    }
+    if (!paymentIntent) {
+      throw new HttpsError('failed-precondition',
+        'Stripeの決済IDが注文に記録されていないため自動返金できません。Stripeダッシュボードから手動で返金してください。');
+    }
+
+    let refund;
+    try {
+      // 冪等キーにより、同時実行・再試行でも返金は1回だけ作成される
+      refund = await stripe.refunds.create(
+        { payment_intent: paymentIntent, reason: 'requested_by_customer' },
+        { idempotencyKey: 'refund-' + orderId }
+      );
+    } catch (err) {
+      // 例：決済から180日超は Stripe 側で返金不可
+      throw new HttpsError('failed-precondition',
+        'Stripe返金に失敗しました。決済から180日を超えている場合は自動返金できません。銀行振込等で手動返金してください。（' +
+        err.message + '）');
+    }
+
+    // ── 返金成功後：キャンセル確定・在庫回補・累計消費減算を事務処理 ──
+    const restocked = [];
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(orderRef);
+      if (!fresh.exists) return;
+      const d = fresh.data() || {};
+      if (d.refundId) return; // 並行実行で処理済みなら二重回補しない
+
+      // 在庫回補：webhook で実際に差し引いた分のみ戻す。
+      // shortages（在庫不足で差し引けなかった商品）は対象外。
+      const shortageIds = new Set(
+        (Array.isArray(d.shortages) ? d.shortages : []).map((s) => s && s.id));
+      const invReads = [];
+      for (const item of (Array.isArray(d.items) ? d.items : [])) {
+        if (!item || !item.id || !BY_ID.has(item.id)) continue;
+        if (shortageIds.has(item.id)) continue;
+        const qty = Number(item.qty) || 0;
+        if (qty <= 0) continue;
+        const ref = db.collection('inventory').doc(item.id);
+        invReads.push({ item, qty, ref, snap: await tx.get(ref) });
+      }
+      // 累計消費の減算（webhook 加算口径：折扣後商品金額）
+      const uid = d.uid || d.userId || '';
+      const goodsPaid = Math.max(0,
+        (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+      let userRef = null;
+      let userSnap = null;
+      if (uid && goodsPaid > 0) {
+        userRef = db.collection('users').doc(uid);
+        userSnap = await tx.get(userRef);
+      }
+
+      for (const { item, qty, ref, snap: invSnap } of invReads) {
+        const product = BY_ID.get(item.id);
+        const current = invSnap.exists && typeof invSnap.data().stock === 'number'
+          ? invSnap.data().stock : product.stock;
+        tx.set(ref, { stock: current + qty, updatedAt: now }, { merge: true });
+        restocked.push({ id: item.id, qty });
+      }
+      if (userRef && userSnap && userSnap.exists) {
+        const spent = Number(userSnap.data().totalSpent) || 0;
+        tx.set(userRef, {
+          totalSpent: Math.max(0, spent - goodsPaid),
+          updatedAt: now,
+        }, { merge: true });
+      }
+      tx.update(orderRef, {
+        status: 'キャンセル',
+        cancelledAt: now,
+        statusUpdatedAt: now,
+        refundId: refund.id,
+        refundAmount: refund.amount || Number(d.total) || 0,
+        refundStatus: refund.status || 'succeeded',
+        refundedAt: now,
+        refundedBy: request.auth.token.email || request.auth.uid,
+      });
+    });
+
+    return {
+      ok: true,
+      manual: false,
+      refundStatus: refund.status || 'succeeded',
+      refundId: refund.id,
+      refundAmount: refund.amount || 0,
+      restocked,
+      message: '返金が完了しました（返金金額：' +
+        (refund.amount || 0).toLocaleString('ja-JP') +
+        '円）。お客様のカードへ原路返金され、反映まで通常3〜10営業日程度かかります。在庫も回補済みです。',
+    };
   }
 );
