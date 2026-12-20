@@ -382,10 +382,6 @@
 
       <button class="add-to-cart-btn" id="addToCartBtn">カートに入れる</button>
 
-      <!-- Stripe Payment Link：js/stripe-links.js にこの商品のリンクがある場合のみ JS で表示 -->
-      <a class="stripe-buy-btn" id="stripeBuyBtn" data-stripe-link="" href="#" rel="noopener" style="display:none;">クレジットカードで購入</a>
-      <p class="stripe-buy-note" id="stripeBuyNote" style="display:none;">Stripeの安全な決済ページへ移動します。お支払い金額（送料を含む）は決済ページの表示をご確認ください。</p>
-
       <p class="product-desc" id="productDesc"></p>
 
       <div class="info-accordion">
@@ -534,7 +530,6 @@
   <script src="js/hinoka-mode.js?v=20261220c"></script>
   <script src="js/nav.js?v=20261220c"></script>
   <script src="js/products.js"></script>
-  <script src="js/stripe-links.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -696,32 +691,6 @@
         btn.textContent = 'SOLD OUT';
       }
     }
-    // ── Stripe Payment Link ボタン ──
-    // js/stripe-links.js のマッピングにこの商品IDのリンクがある場合のみ表示。
-    // 金額は Stripe 側で固定されるため、フロントエンドでの改ざんを受けない。
-    (function setupStripeButton() {
-      var btn  = document.getElementById('stripeBuyBtn');
-      var note = document.getElementById('stripeBuyNote');
-      if (!btn) return;
-      var links = window.HINOKA_STRIPE_LINKS || {};
-      var link  = links[product.id] || '';
-      // サイズで価格が変わる商品は単一リンクでは金額が合わないため出さない
-      var sizePrices = product.priceBySize ? Object.values(product.priceBySize) : [];
-      var priceVaries = sizePrices.length > 1 && new Set(sizePrices).size > 1;
-      var valid = /^https:\/\/buy\.stripe\.com\//.test(link);
-      if (valid && !product.madeToOrder && product.stock !== 0 && !priceVaries) {
-        btn.href = link;
-        btn.setAttribute('data-stripe-link', link);
-        btn.style.display = '';
-        if (note) note.style.display = '';
-      } else {
-        btn.removeAttribute('href');
-        btn.setAttribute('data-stripe-link', '');
-        btn.style.display = 'none';
-        if (note) note.style.display = 'none';
-      }
-    })();
-
     if (product.moqNote) {
       document.getElementById('moqInfo').innerHTML = `<p class="moq-note">${product.moqNote}</p>`;
     } else if (product.moq && product.moq > 1) {

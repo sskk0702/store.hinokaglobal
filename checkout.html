@@ -724,13 +724,9 @@
               クレジットカードでお支払いいただけます（Stripeの安全な決済ページへ移動します）。<br>
               Visa · Mastercard · JCB · American Express 対応
             </p>
-            <!-- 金額は Stripe 側の Payment Link で固定されるため、フロントエンドでの改ざんを受けない。
-                 リンクは js/stripe-links.js で商品ごとに設定する。単一商品のカートでのみ表示。 -->
-            <a class="stripe-pay-btn" id="stripePayBtn" data-stripe-link="" href="#" rel="noopener" style="display:none;">クレジットカードで購入</a>
-            <p class="stripe-pay-note" id="stripePayNote">クレジットカード（Stripe）決済は準備中です。</p>
             <!-- カート一括決済（Cloud Functions createCheckoutSession）。
                  金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
-                 複数商品も可。ログイン必須。単品Payment Linkボタンとは併存。 -->
+                 複数商品も可。ログイン必須。クレジットカード決済の唯一の入口。 -->
             <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">クレジットカードでお支払いへ進む</button>
             <p class="stripe-pay-note" id="stripeCartNote">お支払い金額は、商品小計・法人会員割引（法人会員モード時）・送料を含め、サーバー側で確定いたします。決済にはログインが必要です。</p>
             <div class="security-note" style="margin-top:14px;">
@@ -947,7 +943,6 @@
   <script src="js/hinoka-mode.js?v=20261220c"></script>
   <script src="js/nav.js?v=20261220c"></script>
   <script src="js/products.js"></script>
-  <script src="js/stripe-links.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1313,7 +1308,6 @@
       // 内税：送料を含む合計（割引後）の 10/110
       document.getElementById('sumTax').textContent =
         isEmpty ? '—' : '¥' + Math.round(finalTotal / 11).toLocaleString();
-      renderStripeEntry(cart);
       return { cart, subtotal, shipping, total: isEmpty ? 0 : finalTotal,
                discount: totalDiscount, b2bDiscountAmount: b2bAmount,
                mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal' };
@@ -1322,99 +1316,6 @@
     document.getElementById('prefecture').addEventListener('change', renderSummary);
     document.getElementById('city').addEventListener('input', renderSummary);
     renderSummary();
-
-    // ════════════════════════════════
-    //  Stripe Payment Link 入口
-    //  単一商品のカートで、js/stripe-links.js にリンクがある場合のみ表示。
-    //  複数商品・リンク未設定・B2B（法人割引が効かない）では理由を表示して隠す。
-    // ════════════════════════════════
-    function renderStripeEntry(cart) {
-      var btn  = document.getElementById('stripePayBtn');
-      var note = document.getElementById('stripePayNote');
-      if (!btn || !note) return;
-      function hide(msg) {
-        btn.style.display = 'none';
-        btn.removeAttribute('href');
-        btn.setAttribute('data-stripe-link', '');
-        note.textContent = msg;
-      }
-      if (!cart.length) { hide('ショッピングバッグに商品が入っておりません。'); return; }
-      if (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) {
-        // 単品Payment Linkは金額固定のため法人会員割引を反映できない。
-        // 割引は下記のカート一括クレジットカード決済でサーバー側に適用される。
-        hide('法人会員割引は、下記のクレジットカード決済に適用されます。');
-        return;
-      }
-      if (cart.length > 1) {
-        hide('複数商品のご注文は、下記のクレジットカード決済をご利用ください。');
-        return;
-      }
-      var item = cart[0];
-      var link = (window.HINOKA_STRIPE_LINKS || {})[item.id] || '';
-      if (!/^https:\/\/buy\.stripe\.com\//.test(link)) {
-        hide('クレジットカード決済は、下記のボタンからお手続きいただけます。');
-        return;
-      }
-      btn.href = link;
-      btn.setAttribute('data-stripe-link', link);
-      btn.style.display = '';
-      note.textContent = (item.qty > 1)
-        ? '数量が複数の場合は、Stripe決済ページで数量をご確認ください。お支払い金額（送料を含む）は決済ページの表示が正となります。'
-        : 'お支払い金額（送料を含む）はStripe決済ページの表示が正となります。';
-    }
-
-    document.getElementById('stripePayBtn').addEventListener('click', function (e) {
-      e.preventDefault();
-      var link = this.getAttribute('data-stripe-link') || '';
-      if (!/^https:\/\/buy\.stripe\.com\//.test(link)) return;
-      if (!validate()) return;
-      const { cart, subtotal, shipping, total, discount } = renderSummary();
-      if (cart.length !== 1) return;
-      const moqViolation = cart.find(item => item.moq && item.qty < item.moq);
-      if (moqViolation) {
-        const err = document.getElementById('form-error');
-        err.textContent = `「${moqViolation.name}」の最低注文数量（MOQ）は${moqViolation.moq}点です。カートで数量をご調整ください。`;
-        err.style.display = 'block';
-        err.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
-      const orderRef = 'HNK-' + Date.now().toString().slice(-8);
-      const name  = `${document.getElementById('last-name').value} ${document.getElementById('first-name').value}`;
-      const email = document.getElementById('email').value;
-      const addr  = [
-        document.getElementById('postal').value,
-        document.getElementById('prefecture').value,
-        document.getElementById('city').value,
-        document.getElementById('address').value,
-        document.getElementById('address2').value
-      ].filter(Boolean).join(' ');
-      const defaultAddress = {
-        id: 'addr-' + Date.now(),
-        name,
-        phone: document.getElementById('phone').value,
-        zip:   document.getElementById('postal').value,
-        pref:  document.getElementById('prefecture').value,
-        city:  document.getElementById('city').value,
-        detail: [document.getElementById('address').value, document.getElementById('address2').value].filter(Boolean).join(' '),
-        isDefault: true
-      };
-      // 【注意】静的サイトでは Stripe の入金を検証できない（Webhook が必要）。
-      // ここで保存する注文は「決済ページへ遷移した」記録に過ぎないため、
-      // 発送前に Stripe ダッシュボードで client_reference_id（注文番号）と
-      // 入金額を必ず照合すること。決済を途中でやめた場合もこの記録は残る。
-      localStorage.setItem('hinoka_pending_order', JSON.stringify({
-        ref: orderRef, name, email, addr,
-        subtotal, shipping, total, discount,
-        appliedCoupon: null, appliedPoints: 0,
-        paymentMethod: METHOD_LABELS.stripe, items: cart,
-        defaultAddress
-      }));
-      var url = new URL(link);
-      url.searchParams.set('client_reference_id', orderRef);
-      if (email) url.searchParams.set('prefilled_email', email);
-      location.href = url.toString();
-    });
-
 
     // ════════════════════════════════
     //  クーポン・ポイント・残高
