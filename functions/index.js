@@ -3,9 +3,12 @@
  * functions/index.js — HINOKA 网店后端（Firebase Cloud Functions 2nd gen）
  *
  * 1. createCheckoutSession (onCall, 需登录)
- *    入参 { cart: [{id, qty, size?}], prefecture, city?, mode? }
+ *    入参 { cart: [{id, qty, size?}], mode? }
  *    服务端按 functions/products.json 主数据校验价格/MOQ/库存，
- *    按都道府县算运费，创建 Stripe Checkout Session，返回 { url }。
+ *    创建 Stripe Checkout Session，返回 { url }。お届け先住所は決済ページで
+ *    入力し、送料は shipping_options（通常550円／北海道・沖縄・離島1,500円）
+ *    から顧客が配送先に応じて選択する（webhook で実際の送料と配送先の
+ *    整合を確認し、不整合は needsReview で管理者確認に回す）。
  *    前端传来的价格一律不采信。
  *    法人会员折扣：仅当 mode==='b2b' 且 users/{uid}.accountType==='b2b'
  *    （已审批）时，按 totalSpent 等级在服务器端扣减，金额与前端一致
@@ -75,7 +78,7 @@ const db = admin.firestore();
 const SITE = 'https://store.hinokaglobal.com';
 const SHIPPING_NORMAL = 550; // 通常送料（税込）
 const SHIPPING_REMOTE = 1500; // 北海道・沖縄・離島（税込）
-// 与 checkout.html calcShipping() / legal.html 保持一致
+// webhook で実際の送料と配送先の整合確認に使う（checkout.html calcShipping() / legal.html と一致）
 function shippingFor(prefecture, city) {
   const remote =
     prefecture === '北海道' ||
@@ -123,13 +126,10 @@ exports.createCheckoutSession = onCall(
     }
     const uid = request.auth.uid;
     const email = request.auth.token.email || undefined;
-    const { cart, prefecture, city, mode } = request.data || {};
+    const { cart, mode } = request.data || {}; // prefecture/city は旧前端互換のため受け付けても無視する
 
     if (!Array.isArray(cart) || cart.length === 0 || cart.length > 100) {
       throw new HttpsError('invalid-argument', 'カートが空です。');
-    }
-    if (!prefecture || typeof prefecture !== 'string') {
-      throw new HttpsError('invalid-argument', '都道府県を選択してください。');
     }
 
     // 同一商品（同尺寸）合并数量后校验
@@ -183,7 +183,6 @@ exports.createCheckoutSession = onCall(
       });
     }
 
-    const shipping = shippingFor(prefecture, city);
     const stripe = new Stripe(STRIPE_SECRET_KEY.value());
 
     // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
@@ -224,13 +223,20 @@ exports.createCheckoutSession = onCall(
       customer_email: email,
       client_reference_id: uid,
       shipping_address_collection: { allowed_countries: ['JP'] },
+      // 送料は決済ページで配送先に応じて顧客が選択する。
       shipping_options: [
         {
           shipping_rate_data: {
             type: 'fixed_amount',
-            fixed_amount: { amount: shipping, currency: 'jpy' },
-            display_name:
-              shipping === SHIPPING_REMOTE ? '北海道・沖縄・離島' : '通常配送',
+            fixed_amount: { amount: SHIPPING_NORMAL, currency: 'jpy' },
+            display_name: '通常配送（北海道・沖縄・離島を除く）',
+          },
+        },
+        {
+          shipping_rate_data: {
+            type: 'fixed_amount',
+            fixed_amount: { amount: SHIPPING_REMOTE, currency: 'jpy' },
+            display_name: '北海道・沖縄・離島',
           },
         },
       ],
@@ -238,7 +244,6 @@ exports.createCheckoutSession = onCall(
       // 完整明细以 Stripe line_items 为准，webhook 会重新拉取）
       metadata: {
         uid,
-        prefecture,
         mode: effectiveMode,
         tier: tier ? tier.name : '',
         discountAmount: String(discountAmount),
@@ -252,8 +257,9 @@ exports.createCheckoutSession = onCall(
       url: session.url,
       subtotal,
       discount: discountAmount,
-      shipping,
-      total: subtotal - discountAmount + shipping,
+      // 送料は決済ページで確定するため、ここでは選択肢と送料を除く金額を返す
+      shippingOptions: [SHIPPING_NORMAL, SHIPPING_REMOTE],
+      totalWithoutShipping: subtotal - discountAmount,
       mode: effectiveMode,
       tier: tier ? tier.name : null,
     };
@@ -330,6 +336,16 @@ async function fulfillOrder(stripe, session) {
     addr.line2 || '',
   ].filter(Boolean).join(' ');
 
+  // 実際の送料は Stripe の確定額を記録する。配送先が北海道・沖縄・離島
+  // なのに通常配送（550円）が選択されていた場合は送料不足として
+  // needsReview で管理者確認に回す（発送前に差額案内が必要）。
+  const actualShipping =
+    (session.total_details && session.total_details.amount_shipping) || 0;
+  const expectedShipping = shippingFor(addr.state || '', addr.city || '');
+  const shippingMismatch = actualShipping < expectedShipping;
+  const shippingLabel =
+    actualShipping >= SHIPPING_REMOTE ? '北海道・沖縄・離島' : '通常配送';
+
   const orderRef = db.collection('orders').doc(session.id);
   const now = admin.firestore.FieldValue.serverTimestamp();
 
@@ -374,7 +390,9 @@ async function fulfillOrder(stripe, session) {
       email: (session.customer_details && session.customer_details.email) || '',
       addr: addrText,
       subtotal: session.amount_subtotal || 0,
-      shipping: (session.total_details && session.total_details.amount_shipping) || 0,
+      shipping: actualShipping,
+      shippingLabel,
+      prefecture: addr.state || '',
       total: session.amount_total || 0,
       // 折扣以 Stripe 实际扣减额为准，mode/tier 来自 session metadata
       discount:
@@ -391,7 +409,8 @@ async function fulfillOrder(stripe, session) {
       source: 'stripe-checkout',
       stripeSessionId: session.id,
       stripePaymentIntent: session.payment_intent || null,
-      needsReview: shortages.length > 0,
+      needsReview: shortages.length > 0 || shippingMismatch,
+      shippingMismatch,
       shortages,
       createdAt: now,
     });

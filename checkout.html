@@ -541,11 +541,16 @@
     <!-- ══ 左：フォーム ══ -->
     <div>
 
-      <!-- お届け先情報 -->
-      <div class="form-card">
+      <!-- お届け先情報（クレジットカード決済時は決済ページで入力するため非表示） -->
+      <div class="form-card" id="addressCard">
         <div class="card-title">
           <span class="card-title-num">1</span>お届け先情報
         </div>
+        <div id="stripeAddressNotice" style="padding:4px 0 8px;font-size:13px;line-height:2;color:var(--co-text-sub);">
+          お届け先住所は、クレジットカード決済ページ（Stripe）でご入力いただきます。<br>
+          送料は配送先に応じて決済ページで確定いたします（通常配送550円／北海道・沖縄・離島1,500円、いずれも税込）。
+        </div>
+        <div id="addressFields" style="display:none;">
         <div class="form-error" id="form-error"></div>
 
         <div class="form-row">
@@ -611,6 +616,7 @@
           <label class="form-label">建物名・部屋番号</label>
           <input type="text" class="form-input" id="address2" placeholder="〇〇マンション 101号室" autocomplete="address-line2">
         </div>
+        </div><!-- /#addressFields -->
       </div>
 
       <!-- クーポン・ポイント割引 -->
@@ -728,7 +734,7 @@
                  金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
                  複数商品も可。ログイン必須。クレジットカード決済の唯一の入口。 -->
             <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">クレジットカードでお支払いへ進む</button>
-            <p class="stripe-pay-note" id="stripeCartNote">お支払い金額は、商品小計・法人会員割引（法人会員モード時）・送料を含め、サーバー側で確定いたします。決済にはログインが必要です。</p>
+            <p class="stripe-pay-note" id="stripeCartNote">お届け先住所と送料は、決済ページでご入力・確定いただきます。商品小計・法人会員割引（法人会員モード時）はサーバー側で確定いたします。決済にはログインが必要です。</p>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -874,12 +880,12 @@
             });
             return;
           }
-          var shipping = 550;
-          var total = subtotal + shipping;
+          // 既定のお支払い方法はクレジットカード（Stripe）のため、送料は
+          // 決済ページで確定する旨を表示し、合計は送料を除く金額とする。
           document.getElementById('sumSubtotal').textContent = '¥' + subtotal.toLocaleString();
-          document.getElementById('sumShipping').textContent = '¥' + shipping.toLocaleString();
-          document.getElementById('sumTax').textContent = '¥' + Math.round(total / 11).toLocaleString();
-          document.getElementById('sumTotal').textContent = '¥' + total.toLocaleString();
+          document.getElementById('sumShipping').textContent = '決済ページで確定';
+          document.getElementById('sumTax').textContent = '¥' + Math.round(subtotal / 11).toLocaleString();
+          document.getElementById('sumTotal').textContent = '¥' + subtotal.toLocaleString() + '（送料別）';
         } catch (e) { /* 失敗時は renderSummary() が埋める */ }
       })();
       </script>
@@ -1148,6 +1154,15 @@
         payBtn.style.display = '';
         payBtn.textContent = PAY_BTN_LABELS[method];
       }
+      // クレジットカード（Stripe）はお届け先を決済ページで入力するため、
+      // 当ページの住所フォームは非表示にして案内文のみ表示する（二重入力防止）。
+      // PayPal・銀行振込・請求書払いは当ページで住所を必須入力とする。
+      var isStripe = (method === 'stripe');
+      var fields = document.getElementById('addressFields');
+      var notice = document.getElementById('stripeAddressNotice');
+      if (fields) fields.style.display = isStripe ? 'none' : '';
+      if (notice) notice.style.display = isStripe ? '' : 'none';
+      if (typeof renderSummary === 'function') renderSummary();
     }
 
     document.querySelectorAll('.pay-tab').forEach(tab => {
@@ -1254,13 +1269,20 @@
       const isEmpty = cart.length === 0 || subtotal === 0;
       applyEmptyCartState(isEmpty);
       const shipping = isEmpty ? 0 : calcShipping();
+      // クレジットカード（Stripe）は送料が決済ページで確定するため、
+      // 当ページでは送料を金額に含めず「決済ページで確定」と表示する。
+      const stripeShippingPending = (currentMethod === 'stripe');
 
       document.getElementById('sumSubtotal').textContent = isEmpty ? '—' : `¥${subtotal.toLocaleString()}`;
-      document.getElementById('sumShipping').textContent = isEmpty ? '—' : `¥${shipping.toLocaleString()}`;
+      document.getElementById('sumShipping').textContent = isEmpty ? '—'
+        : stripeShippingPending ? '決済ページで確定' : `¥${shipping.toLocaleString()}`;
       // 内税（送料含む）は割引確定後の合計から算出するため後段で表示する
 
       const shippingNote = document.getElementById('shippingNote');
-      if (shipping > 550) {
+      if (stripeShippingPending && !isEmpty) {
+        shippingNote.innerHTML = `🚚 送料は決済ページで確定いたします（通常配送550円／北海道・沖縄・離島1,500円、いずれも税込）。下記の合計は送料を除く金額です。`;
+        shippingNote.style.color = '';
+      } else if (shipping > 550) {
         shippingNote.innerHTML = `⚠️ <strong>送料：¥${shipping.toLocaleString()}（税込）</strong><br>北海道・沖縄・離島への配送のため、送料は1,500円（税込）となります。`;
         shippingNote.style.color = '#e65100';
       } else {
@@ -1302,12 +1324,17 @@
         if (otherDiscount > 0) { discRow.style.display = ''; discEl.textContent = '-¥' + otherDiscount.toLocaleString(); }
         else { discRow.style.display = 'none'; }
       }
+      // 表示合計：Stripe時は送料を除く（決済ページで加算）。返却値の total は
+      // PayPal・銀行振込・請求書払い用に送料込みのまま維持する。
+      var displayTotal = stripeShippingPending
+        ? Math.max(0, subtotal - totalDiscount) : finalTotal;
       document.getElementById('sumTotal').textContent =
-        isEmpty ? '—' : '¥' + finalTotal.toLocaleString();
+        isEmpty ? '—' : '¥' + displayTotal.toLocaleString()
+          + (stripeShippingPending ? '（送料別）' : '');
 
-      // 内税：送料を含む合計（割引後）の 10/110
+      // 内税：表示合計（割引後）の 10/110。Stripe時は送料分の内税は決済ページで確定。
       document.getElementById('sumTax').textContent =
-        isEmpty ? '—' : '¥' + Math.round(finalTotal / 11).toLocaleString();
+        isEmpty ? '—' : '¥' + Math.round(displayTotal / 11).toLocaleString();
       return { cart, subtotal, shipping, total: isEmpty ? 0 : finalTotal,
                discount: totalDiscount, b2bDiscountAmount: b2bAmount,
                mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal' };
@@ -1934,20 +1961,14 @@
       }
       var cart = readCart();
       if (!cart.length) { setNote('ショッピングバッグに商品が入っておりません。'); return; }
-      var prefecture = document.getElementById('prefecture').value;
-      if (!prefecture) {
-        setNote('送料計算のため、都道府県を選択してください。');
-        document.getElementById('prefecture').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
-      var city = document.getElementById('city').value || '';
+      // お届け先・送料は決済ページで入力・確定するため、当ページでは住所を求めない。
       btn.disabled = true;
       btn.textContent = '決済ページへ移動中…';
       var createCheckoutSession = firebase.app()
         .functions('asia-northeast1')
         .httpsCallable('createCheckoutSession');
       createCheckoutSession({
-        cart: cart, prefecture: prefecture, city: city,
+        cart: cart,
         // 法人会員割引の適用可否はサーバー側で承認状態を確認して判定する
         mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
       })

@@ -8,8 +8,8 @@
 
 | 组件 | 说明 |
 |---|---|
-| `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], prefecture, city?}`，服务端按 `functions/products.json` 校验价格/MOQ/库存、按都道府县算运费（北海道/沖縄/離島 ¥1,500，其余 ¥550），创建 Stripe Checkout Session 返回 `{url}` |
-| `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、累加 `users.totalSpent`（商品小计口径） |
+| `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], mode?}`，服务端按 `functions/products.json` 校验价格/MOQ/库存，创建 Stripe Checkout Session 返回 `{url}`。お届け先住所は決済ページで入力し、送料は `shipping_options`（通常配送 ¥550／北海道・沖縄・離島 ¥1,500）から顧客が選択。ログイン済みメールは `customer_email` でプリフィル |
+| `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、記録実際の送料 `shipping`/`shippingLabel`（配送先が北海道・沖縄・離島なのに通常配送が選択された場合は `shippingMismatch: true` + `needsReview: true` で管理者確認）、累加 `users.totalSpent`（商品小计口径） |
 | `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
 | `onOrderCreated` | Firestore トリガー（`orders/{orderId}` 新規作成）。Brevo API で顧客へ「ご注文確認」メール（明細・送料・割引・合計・支払方法別案内：銀行振込は振込先と3営業日期限、請求書払いは請求書送付案内、Stripe は決済完了案内）＋管理者（info@）へ新規注文通知。送信後 `confirmationEmailSentAt` を刻む。旧フロント `js/brevo-mail.js` は no-op 化済み |
 | `onOrderStatusChange` | Firestore トリガー（`orders/{orderId}` 更新）。`status` 遷移時に顧客へ自動メール：→`発送済み` で発送通知（配送業者・追跡番号・追跡URL）、`お支払い待ち`→`処理中`（admin の入金確認）で入金確認通知、→`キャンセル` でキャンセル通知。送信後 `lastStatusEmailAt`/`statusEmailLog` を刻み重複送信を防ぐ |
