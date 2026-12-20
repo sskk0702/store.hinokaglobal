@@ -148,18 +148,33 @@
     #printArea { display:none; }
     @media print {
       body > *:not(#printArea) { display:none !important; }
-      #printArea { display:block !important; font-family:'Noto Sans JP',sans-serif; color:#111; padding:24px; }
-      #printArea h1 { font-size:24px; letter-spacing:.3em; text-align:center; margin-bottom:28px; font-weight:500; }
-      #printArea .doc-meta { display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-bottom:20px; font-size:12px; line-height:1.9; }
-      #printArea .doc-to { font-size:15px; border-bottom:1px solid #111; padding-bottom:4px; min-width:260px; }
-      #printArea .doc-from { text-align:right; }
-      #printArea table { width:100%; border-collapse:collapse; font-size:12px; margin:16px 0; }
-      #printArea th, #printArea td { border:1px solid #bbb; padding:8px 10px; }
-      #printArea th { background:#f2f2f2; text-align:left; }
-      #printArea .num { text-align:right; white-space:nowrap; }
-      #printArea .doc-total { text-align:right; font-size:15px; font-weight:700; margin:14px 0; }
-      #printArea .doc-note { font-size:11px; line-height:1.9; color:#444; margin-top:18px; }
-      @page { margin:16mm; }
+      #printArea { display:block !important; font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN',sans-serif; color:#111; padding:8mm 4mm; font-size:12px; }
+      #printArea h1 { font-size:26px; letter-spacing:.45em; text-indent:.45em; text-align:center; margin:0 0 8px; font-weight:600; }
+      #printArea .doc-head { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; margin-bottom:18px; }
+      #printArea .doc-to-wrap { flex:1; min-width:260px; padding-top:26px; }
+      #printArea .doc-to { font-size:16px; font-weight:600; border-bottom:1.5px solid #111; padding-bottom:5px; }
+      #printArea .doc-addr { font-size:11px; line-height:1.8; margin-top:8px; color:#333; }
+      #printArea .doc-greet { font-size:12px; margin-top:16px; }
+      #printArea .doc-from { text-align:right; font-size:11.5px; line-height:1.85; white-space:nowrap; }
+      #printArea .doc-from .co { font-size:14px; font-weight:700; margin-top:8px; }
+      #printArea .stamp { display:inline-block; width:52px; height:52px; border:1.5px solid #c0392b; border-radius:50%; color:#c0392b; font-size:9px; line-height:52px; text-align:center; margin-left:10px; vertical-align:middle; }
+      #printArea .doc-amount { border:2px solid #111; padding:10px 18px; margin:14px 0 18px; display:flex; justify-content:space-between; align-items:baseline; }
+      #printArea .doc-amount .lbl { font-size:13px; letter-spacing:.2em; font-weight:600; }
+      #printArea .doc-amount .val { font-size:22px; font-weight:700; }
+      #printArea table { width:100%; border-collapse:collapse; font-size:12px; margin:10px 0; }
+      #printArea th, #printArea td { border:1px solid #999; padding:7px 10px; }
+      #printArea th { background:#f0f0f0; text-align:center; font-weight:600; letter-spacing:.08em; }
+      #printArea .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+      #printArea .sum { width:340px; margin-left:auto; }
+      #printArea .sum td { border:none; border-bottom:1px solid #ccc; padding:6px 10px; }
+      #printArea .sum .grand td { border-bottom:2.5px double #111; font-size:14px; font-weight:700; }
+      #printArea .doc-note { font-size:11px; line-height:1.95; color:#333; margin-top:20px; border-top:1px solid #bbb; padding-top:12px; }
+      #printArea .doc-note .bank { border:1px solid #999; padding:10px 14px; margin:8px 0; background:#fafafa; }
+      #printArea .receipt { margin-top:28px; border:1px solid #999; padding:14px 18px; font-size:11.5px; line-height:2.1; }
+      #printArea .receipt .sign { display:flex; gap:36px; margin-top:10px; }
+      #printArea .receipt .sign div { border-bottom:1px solid #111; min-width:200px; }
+      #printArea .small { font-size:9.5px; color:#666; }
+      @page { size:A4; margin:14mm 15mm; }
     }
     @media(max-width:900px) {
       .admin-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
@@ -1067,56 +1082,84 @@
       downloadCsv('hinoka-sales-' + salesMode + '-' + csvDateStamp() + '.csv', rows);
     });
 
-    // ── 納品書・請求書の印刷 ────────────────────────────────
+    // ── 納品書・請求書の印刷（正式様式）────────────────────
     function printOrderDocument(docId, kind) {
       var o = allOrders.find(function(x) { return x._id === docId; });
       if (!o) { alert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return; }
       var isInvoice = kind === 'invoice';
-      var title = isInvoice ? '請 求 書' : '納 品 書';
+      var title = isInvoice ? '請求書' : '納品書';
       var today = new Date();
-      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
-      var todayStr = today.getFullYear() + '年' + (today.getMonth() + 1) + '月' + today.getDate() + '日';
-      var itemRows = (o.items || []).map(function(it) {
+      var fmtD = function(d) { return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
+      // 支払期限：発行日の翌月末日
+      var due = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+      var orderNo = o.orderNumber || o._id || '—';
+      var docNo = (isInvoice ? 'INV-' : 'DLV-') + orderNo;
+      var isB2B = o.mode === 'b2b' || /請求書/.test(o.paymentMethod || '');
+      var honorific = isB2B ? '　御中' : '　様';
+      var subtotal = Number(o.subtotal) || 0;
+      var discount = Number(o.discount) || 0;
+      var shipping = Number(o.shipping) || 0;
+      var total = Number(o.total) || 0;
+      // 消費税内訳（内税・10%）：税込合計 × 10/110
+      var tax = Math.round(total * 10 / 110);
+      var taxBase = total - tax;
+      var yen = function(n) { return '¥' + n.toLocaleString('ja-JP'); };
+      var itemRows = (o.items || []).map(function(it, i) {
         var qty = Number(it.qty) || 1;
         var price = Number(it.price) || 0;
-        return '<tr><td>' + esc(it.name || '—') + '</td>' +
-          '<td class="num">' + qty + '</td>' +
-          '<td class="num">¥' + price.toLocaleString('ja-JP') + '</td>' +
-          '<td class="num">¥' + (price * qty).toLocaleString('ja-JP') + '</td></tr>';
+        return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(it.name || '—') +
+          (it.size ? '（' + esc(it.size) + '）' : '') + '</td>' +
+          '<td class="num">' + qty.toLocaleString('ja-JP') + '</td>' +
+          '<td class="num">' + yen(price) + '</td>' +
+          '<td class="num">' + yen(price * qty) + '</td></tr>';
       }).join('');
-      if (!itemRows) itemRows = '<tr><td colspan="4">商品明細は確認中です。</td></tr>';
+      if (!itemRows) itemRows = '<tr><td colspan="5">商品明細は確認中です。</td></tr>';
       document.getElementById('printArea').innerHTML =
         '<h1>' + title + '</h1>' +
-        '<div class="doc-meta"><div>' +
-          '<div class="doc-to">' + esc(o.name || 'お客様') + '　様</div>' +
-          (o.addr ? '<div>お届け先：' + esc(o.addr) + '</div>' : '') +
-          '<div>' + (isInvoice
+        '<div class="doc-head"><div class="doc-to-wrap">' +
+          '<div class="doc-to">' + esc(o.name || 'お客様') + honorific + '</div>' +
+          (o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：' + esc(o.addr) + '</div>' : '') +
+          '<div class="doc-greet">' + (isInvoice
             ? '下記のとおりご請求申し上げます。'
             : '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。') + '</div>' +
         '</div><div class="doc-from">' +
-          '<div>発行日：' + todayStr + '</div>' +
-          '<div>注文番号：' + esc(o.orderNumber || o._id || '—') + '</div>' +
+          '<div>' + (isInvoice ? '請求書番号' : '納品書番号') + '：' + esc(docNo) + '</div>' +
+          '<div>発行日：' + fmtD(today) + '</div>' +
+          '<div>注文番号：' + esc(orderNo) + '</div>' +
           '<div>注文日：' + esc(fmtDate(o) || '—') + '</div>' +
-          '<div style="margin-top:10px;font-weight:700;">株式会社HINOKA</div>' +
+          (!isInvoice ? '<div>納品日：' + fmtD(today) + '</div>' : '') +
+          '<div class="co">株式会社HINOKA<span class="stamp">押印</span></div>' +
           '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
-          '<div>TEL：06-7166-9902</div>' +
+          '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
           '<div>メール：info@hinokaglobal.com</div>' +
         '</div></div>' +
-        '<table><thead><tr><th>商品名</th><th class="num">数量</th><th class="num">単価（税込）</th><th class="num">金額（税込）</th></tr></thead>' +
+        '<div class="doc-amount"><span class="lbl">' + (isInvoice ? 'ご請求金額' : '合計金額') +
+          '（税込）</span><span class="val">' + yen(total) + '</span></div>' +
+        (isInvoice ? '<div style="font-size:12px;margin-bottom:6px;">お支払期限：<strong>' + fmtD(due) + '</strong>（発行日の翌月末日）</div>' : '') +
+        '<table><thead><tr><th style="width:36px;">No.</th><th>品名</th><th style="width:70px;">数量</th>' +
+        '<th style="width:110px;">単価（税込）</th><th style="width:120px;">金額（税込）</th></tr></thead>' +
         '<tbody>' + itemRows + '</tbody></table>' +
-        '<table style="width:320px;margin-left:auto;"><tbody>' +
-          '<tr><td>商品小計（税込）</td><td class="num">¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP') + '</td></tr>' +
-          (o.discount ? '<tr><td>割引</td><td class="num">−¥' + (Number(o.discount) || 0).toLocaleString('ja-JP') + '</td></tr>' : '') +
-          '<tr><td>送料（税込）</td><td class="num">¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') + '</td></tr>' +
+        '<table class="sum"><tbody>' +
+          '<tr><td>商品小計（税込）</td><td class="num">' + yen(subtotal) + '</td></tr>' +
+          (discount ? '<tr><td>法人割引</td><td class="num">−' + yen(discount) + '</td></tr>' : '') +
+          '<tr><td>送料（税込）</td><td class="num">' + yen(shipping) + '</td></tr>' +
+          '<tr class="grand"><td>' + (isInvoice ? 'ご請求金額' : '合計金額') + '（税込）</td><td class="num">' + yen(total) + '</td></tr>' +
+          '<tr><td class="small">（内訳）10%対象（税抜）</td><td class="num small">' + yen(taxBase) + '</td></tr>' +
+          '<tr><td class="small">（内訳）消費税額（10%）</td><td class="num small">' + yen(tax) + '</td></tr>' +
         '</tbody></table>' +
-        '<div class="doc-total">' + (isInvoice ? 'ご請求金額' : '合計金額') +
-          '（税込）　¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</div>' +
         '<div class="doc-note">' +
           'お支払い方法：' + esc(o.paymentMethod || '—') + '（' + esc(paymentStatus(o).label) + '）<br>' +
           (isInvoice
-            ? 'お支払い条件は、ご契約条件に基づきます。ご不明な点は上記連絡先までお問い合わせください。'
-            : '商品に不備等ございましたら、上記連絡先までご連絡ください。') +
-        '</div>';
+            ? '<div class="bank">【お振込先】GMOあおぞらネット銀行　法人営業部　普通預金　2569980<br>' +
+              '口座名義：カ）ヒノカ<br>' +
+              '※振込手数料はお客様のご負担となります。お振込みの際は、注文番号（' + esc(orderNo) + '）を明記ください。</div>'
+            : '商品に不備等ございましたら、商品到着後7日以内に上記連絡先までご連絡ください。<br>') +
+          '<span class="small">※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</span>' +
+        '</div>' +
+        (!isInvoice
+          ? '<div class="receipt">受領確認欄（上記商品を確かに受領いたしました）' +
+            '<div class="sign"><div>受領日：　　年　　月　　日</div><div>ご署名：</div><div style="min-width:90px;">印</div></div></div>'
+          : '');
       window.print();
     }
 
