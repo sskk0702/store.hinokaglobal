@@ -187,7 +187,14 @@
       #printArea .doc-greet { font-size:12px; margin-top:16px; }
       #printArea .doc-from { text-align:right; font-size:11.5px; line-height:1.85; white-space:nowrap; }
       #printArea .doc-from .co { font-size:14px; font-weight:700; margin-top:8px; }
-      #printArea .stamp { display:inline-block; width:52px; height:52px; border:1.5px solid #c0392b; border-radius:50%; color:#c0392b; font-size:9px; line-height:52px; text-align:center; margin-left:10px; vertical-align:middle; }
+      #printArea .company-seal { width:64px; height:64px; object-fit:contain; vertical-align:middle; margin:-20px -4px -20px -12px; opacity:.9; transform:rotate(-3deg); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      #printArea .doc-footer { margin-top:24px; border-top:1px solid #bbb; padding-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#333; }
+      #printArea .doc-footer .company-seal { width:48px; height:48px; margin:-12px 0 -12px 8px; }
+      #printArea button, #printArea input, #printArea select { display:none !important; }
+      #printArea svg { max-width:100%; height:auto; }
+      #printArea .report-summary { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
+      #printArea .admin-section { margin:14px 0; }
+      #printArea .section-title { font-size:14px; border-bottom:1.5px solid #111; padding-bottom:4px; }
       #printArea .doc-amount { border:2px solid #111; padding:10px 18px; margin:14px 0 18px; display:flex; justify-content:space-between; align-items:baseline; }
       #printArea .doc-amount .lbl { font-size:13px; letter-spacing:.2em; font-weight:600; }
       #printArea .doc-amount .val { font-size:22px; font-weight:700; }
@@ -470,6 +477,7 @@
             <button type="button" id="sales30Btn" data-sales-period="30d" aria-pressed="false">直近30日</button>
             <button type="button" id="sales12mBtn" data-sales-period="12m" aria-pressed="false">直近12か月</button>
             <button type="button" id="salesCsvBtn" class="toolbar-btn">売上CSVを出力</button>
+            <button type="button" id="salesPrintBtn" class="toolbar-btn">レポートを印刷</button>
           </div>
           <p class="note-text">キャンセル注文を除く、読み込み済み注文（最大200件）に基づく集計です。金額は税込合計です。注文のない日・月も0として表示します。前期間比・前年同期比は、読み込み範囲外の古い注文がある場合に過小となることがあります。</p>
           <div class="report-summary" id="salesSummary"></div>
@@ -596,6 +604,7 @@
             </label>
             <button type="button" id="reconCsvBtn" class="toolbar-btn">月次対照CSVを出力</button>
             <button type="button" id="payoutFetchBtn" class="toolbar-btn">実際の入金（payout）を取得</button>
+            <button type="button" id="reconPrintBtn" class="toolbar-btn">対照表を印刷</button>
           </div>
           <div class="admin-section">
             <h3 class="section-title">実際の payout（Stripeからの入金）</h3>
@@ -615,6 +624,11 @@
             ・共有端末では、作業後に必ずログアウトしてください。パスワードは他のサービスと使い回さないでください。<br>
             ・注文ステータスの変更・法人申請の承認／却下は、お客様への通知メール送信を伴います。操作前に内容をご確認ください。<br>
             ・操作履歴は下記の操作ログに記録されます。
+          </div>
+          <div class="admin-section">
+            <h3 class="section-title">電子印章（社印）の使用範囲について</h3>
+            <p class="note-text">社印画像は、管理画面から印刷する請求書・納品書・領収書、および売上レポート・入金対照表の印刷フッターにのみ使用いたします。盗用防止のため、お客様向けの公開ページ（店舗・商品・ヘルプ等）には掲載いたしません。なお、画像ファイル自体はウェブサイト上に配置されるため、URLを知る第三者が取得できる可能性があります。契約書等の重要書類には、電子印章画像ではなく実印・角印の押印、または電子契約サービスの利用をご検討ください。</p>
+            <p class="note-text">登録中の社印：<img id="companySealPreview" alt="株式会社HINOKA 社印" style="width:72px;height:72px;object-fit:contain;vertical-align:middle;opacity:.9;transform:rotate(-3deg);"></p>
           </div>
           <div class="admin-section">
             <h3 class="section-title">管理者メンバー管理</h3>
@@ -675,6 +689,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/products.js"></script>
+  <script src="js/company-seal.js"></script>
   <script src="js/admin-charts.js?v=20261221c"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
@@ -694,6 +709,9 @@
     if (!firebase.apps.length) firebase.initializeApp(_fc);
     var auth = firebase.auth();
     var db = firebase.firestore();
+    // 社印プレビュー（data URI）
+    var _sealPreview = document.getElementById('companySealPreview');
+    if (_sealPreview && window.HINOKA_SEAL) _sealPreview.src = window.HINOKA_SEAL;
 
     var ADMIN_EMAILS = ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
     var allOrders = [];
@@ -1662,6 +1680,35 @@
       downloadCsv('hinoka-sales-' + salesPeriod + '-' + csvDateStamp() + '.csv', rows);
     });
 
+    // 社印画像の読み込み完了を待ってから印刷（未読込のまま白抜け防止）
+    function printWhenSealReady() {
+      var img = document.querySelector('#printArea img.company-seal');
+      if (!img || img.complete) { window.print(); return; }
+      var done = false;
+      var go = function() { if (!done) { done = true; window.print(); } };
+      img.addEventListener('load', go);
+      img.addEventListener('error', go);
+      setTimeout(go, 1500);
+    }
+    // 売上レポート／入金対照表の印刷（フッターに社印）
+    function printAdminView(viewId, title) {
+      var view = document.getElementById(viewId);
+      if (!view) return;
+      var clone = view.cloneNode(true);
+      clone.querySelectorAll('button, input, select, .filter-bar, .sales-toggle, .view-heading').forEach(function(el) { el.remove(); });
+      var today = new Date();
+      var dateStr = today.getFullYear() + '年' + (today.getMonth() + 1) + '月' + today.getDate() + '日';
+      document.getElementById('printArea').innerHTML =
+        '<h1>' + esc(title) + '</h1>' +
+        '<div style="text-align:right;font-size:11px;margin-bottom:12px;">出力日：' + dateStr + '</div>' +
+        clone.innerHTML +
+        '<div class="doc-footer"><span>株式会社HINOKA　〒556-0014 大阪市浪速区大国2丁目12番3号　TEL：06-7166-9902</span>' +
+        '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') + '" alt="株式会社HINOKA 社印"></div>';
+      printWhenSealReady();
+    }
+    document.getElementById('salesPrintBtn').addEventListener('click', function() { printAdminView('view-reports', '売上レポート'); });
+    document.getElementById('reconPrintBtn').addEventListener('click', function() { printAdminView('view-reconciliation', '入金・対照表'); });
+
     // ── 納品書・請求書・領収書の印刷（正式様式）──────────────
     function printOrderDocument(docId, kind) {
       var o = allOrders.find(function(x) { return x._id === docId; });
@@ -1718,7 +1765,7 @@
           '<div>注文番号：' + esc(orderNo) + '</div>' +
           '<div>注文日：' + esc(fmtDate(o) || '—') + '</div>' +
           (!isInvoice && !isReceipt ? '<div>納品日：' + fmtD(today) + '</div>' : '') +
-          '<div class="co">株式会社HINOKA<span class="stamp">押印</span></div>' +
+          '<div class="co">株式会社HINOKA<img class="company-seal" src="' + (window.HINOKA_SEAL || '') + '" alt="株式会社HINOKA 社印"></div>' +
           '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
           '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
           '<div>メール：info@hinokaglobal.com</div>' +
@@ -1757,7 +1804,7 @@
           ? '<div class="receipt">受領確認欄（上記商品を確かに受領いたしました）' +
             '<div class="sign"><div>受領日：　　年　　月　　日</div><div>ご署名：</div><div style="min-width:90px;">印</div></div></div>'
           : '');
-      window.print();
+      printWhenSealReady();
     }
 
     // ── 顧客一覧（users コレクション）───────────────────────
