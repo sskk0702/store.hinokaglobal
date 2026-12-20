@@ -26,12 +26,20 @@
  *    - →'rejected': 申請者へ却下通知。
  *    状態が変わらない書き込みでは送信しない（重複防止）。
  *
+ * 4. onOrderCreated (Firestore onDocumentCreated orders/{orderId})
+ *    注文新規作成時に「ご注文確認」メールを顧客へ + 新規注文通知を
+ *    info@ へ自動送信（Brevo API）。Stripe webhook 注文・フロント作成の
+ *    銀行振込/請求書払い/PayPal 注文を一括カバーする。
+ *    送信後 confirmationEmailSentAt を刻む（作成トリガーのため
+ *    この更新で再送信は起きない）。旧フロント js/brevo-mail.js は
+ *    APIキー空で実際には送れていなかったため no-op 化済み。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
  */
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
-const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onDocumentWritten, onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const admin = require('firebase-admin');
@@ -561,5 +569,217 @@ exports.onUserB2BStatusChange = onDocumentWritten(
         )
       );
     }
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// 注文確認メール（orders 新規作成トリガー）
+// ════════════════════════════════════════════════════════════
+// 振込先（checkout.html CONFIG.bank と一致させること）
+const BANK_ACCOUNT = {
+  name: 'GMOあおぞらネット銀行（金融機関コード0310）',
+  branch: '法人営業部（支店コード101）',
+  type: '普通',
+  number: '2569980',
+  holder: 'カ）ヒノカ',
+};
+
+function yen(n) {
+  const v = Number(n);
+  return '¥' + (Number.isFinite(v) ? Math.round(v) : 0).toLocaleString('ja-JP');
+}
+
+// Stripe webhook 注文とフロント作成注文の両フィールド命名に対応し、
+// 欠けた項目は空/0 に落として崩れないようにする。
+function normalizeOrder(orderId, data) {
+  const d = data || {};
+  const items = (Array.isArray(d.items) ? d.items : []).map((it) => {
+    const qty = Number(it && (it.qty != null ? it.qty : it.quantity)) || 0;
+    const price = Number(it && (it.price != null ? it.price : it.unitPrice)) || 0;
+    const amount = Number(it && it.amount) || price * qty;
+    return {
+      name: String((it && (it.name || it.title)) || '商品') +
+        (it && it.size ? '（' + it.size + '）' : ''),
+      qty,
+      price,
+      amount,
+    };
+  });
+  const subtotal = Number(d.subtotal) ||
+    items.reduce((s, it) => s + it.amount, 0);
+  const shipping = Number(d.shipping != null ? d.shipping : d.shippingFee) || 0;
+  const discount = Number(d.discount) || 0;
+  const total = Number(d.total != null ? d.total : d.totalAmount) ||
+    Math.max(0, subtotal - discount + shipping);
+  return {
+    orderNumber: String(d.orderNumber || d.ref || orderId || ''),
+    name: String(d.name || d.customerName || ''),
+    email: String(d.email || d.customerEmail || ''),
+    addr: String(d.addr || d.shippingAddress || d.address || ''),
+    paymentMethod: String(d.paymentMethod || d.paymentType || ''),
+    status: String(d.status || ''),
+    mode: d.mode || '',
+    tier: d.tier || '',
+    needsReview: d.needsReview === true,
+    items,
+    subtotal,
+    shipping,
+    discount,
+    total,
+  };
+}
+
+function paymentKind(paymentMethod) {
+  const m = paymentMethod || '';
+  if (m.includes('銀行振込')) return 'bank';
+  if (m.includes('請求書')) return 'invoice';
+  if (m.includes('Stripe') || m.includes('クレジットカード')) return 'stripe';
+  if (m.includes('PayPal')) return 'paypal';
+  return 'other';
+}
+
+function orderItemsTable(order) {
+  const head = '<tr>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;">商品名</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">単価</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">数量</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">小計</th></tr>';
+  const rows = order.items.length
+    ? order.items.map((it) =>
+        '<tr><td style="padding:8px;border-bottom:1px solid #eee;">' + escHtml(it.name) + '</td>' +
+        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + yen(it.price) + '</td>' +
+        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + it.qty + '</td>' +
+        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + yen(it.amount) + '</td></tr>'
+      ).join('')
+    : '<tr><td colspan="4" style="padding:8px;border-bottom:1px solid #eee;">（明細は注文番号にてお問い合わせください）</td></tr>';
+  const sumRow = (label, value, bold) =>
+    '<tr><td colspan="3" style="padding:6px 8px;text-align:right;' +
+    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' + label + '</td>' +
+    '<td style="padding:6px 8px;text-align:right;' +
+    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' + value + '</td></tr>';
+  let html = '<table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
+    head + rows +
+    sumRow('商品小計', yen(order.subtotal), false);
+  if (order.discount > 0) {
+    html += sumRow(
+      '割引' + (order.tier ? '（法人会員割引 ' + escHtml(order.tier) + '）' : ''),
+      '−' + yen(order.discount), false);
+  }
+  html += sumRow('送料', yen(order.shipping), false) +
+    sumRow('合計（税込）', yen(order.total), true) +
+    '</table>';
+  return html;
+}
+
+function orderMetaTable(order) {
+  const row = (label, value) =>
+    '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' + label +
+    '</td><td style="padding:6px 0;">' + escHtml(value || '—') + '</td></tr>';
+  return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+    row('注文番号', order.orderNumber) +
+    row('お支払い方法', order.paymentMethod.replace(/^[^\w\u3000-\u30ff\u4e00-\u9fff]+/, '')) +
+    row('お届け先', order.addr) +
+    '</table>';
+}
+
+function paymentGuidance(order) {
+  switch (paymentKind(order.paymentMethod)) {
+    case 'bank':
+      return '<p>下記の口座へ、<strong>ご注文日より3営業日以内</strong>にお振込みください。<br>' +
+        'ご入金の確認後、発送手続きを開始いたします。</p>' +
+        '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
+        '銀行名：<strong>' + escHtml(BANK_ACCOUNT.name) + '</strong><br>' +
+        '支店名：<strong>' + escHtml(BANK_ACCOUNT.branch) + '</strong><br>' +
+        '口座種別：' + escHtml(BANK_ACCOUNT.type) + '<br>' +
+        '口座番号：<strong>' + escHtml(BANK_ACCOUNT.number) + '</strong><br>' +
+        '口座名義：<strong>' + escHtml(BANK_ACCOUNT.holder) + '</strong><br>' +
+        'お振込金額：<strong>' + yen(order.total) + '</strong></div>' +
+        '<p>お振込みの際、依頼人名欄に注文番号「' + escHtml(order.orderNumber) +
+        '」とお名前をご入力ください。<br>' +
+        '※振込手数料はお客様のご負担となります。<br>' +
+        '※期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。</p>';
+    case 'invoice':
+      return '<p>請求書払いでのご注文を承りました。商品は先に発送いたします。<br>' +
+        '月末締めの請求書を翌月初にメールにてお送りいたしますので、' +
+        '請求書記載の期日までにお支払いください。</p>';
+    case 'stripe':
+      return '<p>クレジットカード決済が完了いたしました。' +
+        '発送手続きを開始し、発送完了時に改めてご連絡いたします。</p>';
+    case 'paypal':
+      return '<p>PayPalでのお支払いを受け付けました。' +
+        '入金確認後、発送手続きを開始いたします。</p>';
+    default:
+      return '<p>発送手続きを開始し、発送完了時に改めてご連絡いたします。</p>';
+  }
+}
+
+exports.onOrderCreated = onDocumentCreated(
+  { document: 'orders/{orderId}', secrets: [BREVO_API_KEY], retry: true },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const data = snap.data() || {};
+    // 既送信（手動再作成等）は送らない
+    if (data.confirmationEmailSentAt) return;
+    const order = normalizeOrder(event.params.orderId, data);
+
+    const errors = [];
+    // a) 顧客への注文確認
+    if (order.email && order.email.includes('@')) {
+      try {
+        await sendBrevoMail(
+          order.email,
+          order.name || order.email,
+          '【HINOKA】ご注文確認のお知らせ（注文番号：' + order.orderNumber + '）',
+          mailLayout(
+            '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+            '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、誠にありがとうございます。<br>' +
+            '下記の内容でご注文を承りました。</p>' +
+            orderMetaTable(order) +
+            orderItemsTable(order) +
+            paymentGuidance(order) +
+            '<p>ご注文内容に誤りがございましたら、お早めに info@hinokaglobal.com までご連絡ください。</p>'
+          )
+        );
+      } catch (err) {
+        errors.push('customer: ' + err.message);
+      }
+    }
+    // b) 管理者への新規注文通知
+    try {
+      await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL,
+        '株式会社HINOKA',
+        '【HINOKA】新規注文がありました（' + order.orderNumber + '／' + yen(order.total) + '）',
+        mailLayout(
+          '<p>新規のご注文を受け付けました。</p>' +
+          '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td><td style="padding:6px 0;">' + escHtml(order.orderNumber) + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お客様名</td><td style="padding:6px 0;">' + escHtml(order.name || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">メールアドレス</td><td style="padding:6px 0;">' + escHtml(order.email || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お支払い方法</td><td style="padding:6px 0;">' + escHtml(order.paymentMethod || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">ステータス</td><td style="padding:6px 0;">' + escHtml(order.status || '—') + '</td></tr>' +
+          (order.mode ? '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">モード</td><td style="padding:6px 0;">' + escHtml(order.mode + (order.tier ? ' / ' + order.tier : '')) + '</td></tr>' : '') +
+          (order.needsReview ? '<tr><td style="padding:6px 16px 6px 0;color:#c00;white-space:nowrap;">要確認</td><td style="padding:6px 0;color:#c00;">在庫不足の可能性があります。ご確認ください。</td></tr>' : '') +
+          '</table>' +
+          orderItemsTable(order) +
+          '<p>お届け先：' + escHtml(order.addr || '—') + '</p>' +
+          '<p>注文管理は管理画面から行えます。<br>' +
+          '<a href="' + SITE + '/admin.html" style="color:#a8884f;">' + SITE + '/admin.html</a></p>'
+        )
+      );
+    } catch (err) {
+      errors.push('admin: ' + err.message);
+    }
+
+    if (errors.length) {
+      // retry:true のため throw で再試行される。送信済み分が再送される
+      // 可能性はあるが、未送信のまま放置するよりはよい。
+      throw new Error('order confirmation email failed: ' + errors.join('; '));
+    }
+    // 送信済みマーク（Admin SDK）。作成トリガーのため再送信は起きない。
+    await snap.ref.update({
+      confirmationEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
   }
 );

@@ -11,6 +11,7 @@
 | `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], prefecture, city?}`，服务端按 `functions/products.json` 校验价格/MOQ/库存、按都道府县算运费（北海道/沖縄/離島 ¥1,500，其余 ¥550），创建 Stripe Checkout Session 返回 `{url}` |
 | `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、累加 `users.totalSpent`（商品小计口径） |
 | `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
+| `onOrderCreated` | Firestore トリガー（`orders/{orderId}` 新規作成）。Brevo API で顧客へ「ご注文確認」メール（明細・送料・割引・合計・支払方法別案内：銀行振込は振込先と3営業日期限、請求書払いは請求書送付案内、Stripe は決済完了案内）＋管理者（info@）へ新規注文通知。送信後 `confirmationEmailSentAt` を刻む。旧フロント `js/brevo-mail.js` は no-op 化済み |
 | `functions/products.json` | 在售 17 件产品主数据副本，由脚本从 `js/products.js` 生成 |
 | `inventory/{productId}` | Firestore 库存集合。文档不存在时以 products.json 的 `stock` 为种子值，首次扣减时自动建档 |
 
@@ -137,3 +138,15 @@ firebase deploy --only functions:onUserB2BStatusChange --project hinoka-0304
 
 注意：secret 未设置时部署会失败（defineSecret 要求 secret 存在），
 先设 secret 再部署。key 轮换时在 Secret Manager 加新版本后重新部署函数。
+
+### 注文確認メール（onOrderCreated）部署
+
+`BREVO_API_KEY` は法人申請メールと共用（設定済みなら追加作業なし）。
+
+```bash
+firebase deploy --only functions:onOrderCreated --project hinoka-0304
+```
+
+验证：沙盒测单（Stripe）或银行振込で注文 → 客人邮箱收到
+「ご注文確認のお知らせ」、info@ 收到「新規注文がありました」、
+orders 文档出现 `confirmationEmailSentAt`。
