@@ -1323,8 +1323,9 @@ button.kpi-card:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-
 
 /* ── 16. 数値ステッパー（−/＋ボタン統一・標準スピナー非表示） ──────
    js/number-stepper.js が input[type=number] を .hnk-stepper で包む。
-   既存の数量UI（カート .qty-btn / 商品詳細 #qtyDecBtn 等）も同配色・
-   44px触控に統一する。藏青＝主操作、金＝ホバー／フォーカス。 */
+   管理画面はデータが主役：ボタンは32px・淡灰の低調配色に抑え、
+   数字を太く大きく中央に際立たせる。藏青／金はホバー・フォーカス時のみ。
+   前台（カート／商品詳細）の数量UIは操作性優先で40pxとやや大きめ。 */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
@@ -1339,25 +1340,27 @@ input[type="number"]::-webkit-inner-spin-button {
 .hnk-stepper:focus-within { border-color: var(--ds-gold-deep); box-shadow: var(--ds-ring); }
 .hnk-stepper.is-disabled { opacity: .45; }
 .hnk-stepper-btn {
-  width: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  width: 32px; min-width: 32px; min-height: 36px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 18px; font-weight: 600; line-height: 1; cursor: pointer;
+  font-size: 15px; font-weight: 500; line-height: 1; cursor: pointer;
   border: none; font-family: inherit; user-select: none;
+  background: #f2f0eb; color: var(--ds-text-2);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   transition: background .15s var(--ds-ease), color .15s var(--ds-ease);
 }
-.hnk-stepper-minus { background: var(--ds-cream); color: var(--ds-navy); }
+.hnk-stepper-minus { border-right: 1px solid var(--ds-line); }
+.hnk-stepper-plus { border-left: 1px solid var(--ds-line); }
 .hnk-stepper-minus:hover:not(:disabled) { background: var(--ds-gold-soft); color: var(--ds-gold-deep); }
-.hnk-stepper-plus { background: var(--ds-navy); color: #ffffff; }
-.hnk-stepper-plus:hover:not(:disabled) { background: var(--ds-navy-2); color: var(--ds-gold); }
+.hnk-stepper-plus:hover:not(:disabled) { background: var(--ds-navy); color: var(--ds-gold); }
 .hnk-stepper-btn:active:not(:disabled),
 .hnk-stepper-btn.is-holding:not(:disabled) { background: var(--ds-gold-deep); color: #ffffff; }
 .hnk-stepper-btn:disabled { cursor: not-allowed; opacity: .4; }
 .hnk-stepper .hnk-stepper-input {
   border: none !important; border-radius: 0 !important; box-shadow: none !important;
-  min-height: 44px; margin: 0 !important; padding: 10px 6px;
+  min-height: 36px; margin: 0 !important; padding: 6px 10px;
   text-align: center; font-variant-numeric: tabular-nums;
-  background: var(--ds-surface); color: var(--ds-text); outline: none;
+  font-size: 16px; font-weight: 700; letter-spacing: .02em;
+  background: var(--ds-surface); color: var(--ds-ink); outline: none;
 }
 /* フォーム内は横幅いっぱいに伸ばす */
 .form-field .hnk-stepper, .form-group .hnk-stepper { display: flex; width: 100%; }
@@ -1365,36 +1368,45 @@ input[type="number"]::-webkit-inner-spin-button {
   flex: 1 1 auto; min-width: 0; width: auto;
 }
 /* 表・行内の狭い入力は総幅が膨らみすぎないよう入力部を締める */
-.hnk-stepper .stock-input, .hnk-stepper .product-price-input { width: 76px; }
-.inventory-controls .hnk-stepper-input { width: 56px; }
-.hnk-stepper .pts-input { width: 64px; font-size: 14px; }
+.hnk-stepper .stock-input, .hnk-stepper .product-price-input { width: 84px; }
+.inventory-controls .hnk-stepper-input { width: 64px; }
+.hnk-stepper .pts-input { width: 72px; }
 .discount-input-row { flex-wrap: wrap; }
-/* 既存の数量UI（カート／サイドバー／商品詳細）も同配色・44pxに */
+/* 既存の数量UI（カート／サイドバー／商品詳細）は前台用に40px・低調配色 */
 .qty-btn, .sidebar-qty-btn {
-  width: 44px; min-width: 44px; height: 44px; min-height: 44px;
-  color: var(--ds-navy); font-size: 17px; font-weight: 600;
+  width: 40px; min-width: 40px; height: 40px; min-height: 40px;
+  background: #f2f0eb; color: var(--ds-text-2);
+  font-size: 16px; font-weight: 500;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background .15s var(--ds-ease), color .15s var(--ds-ease);
 }
 .qty-btn:hover, .sidebar-qty-btn:hover {
-  background: var(--ds-gold-soft); color: var(--ds-gold-deep);
+  background: var(--ds-navy); color: var(--ds-gold);
 }
-.qty-btn:active, .sidebar-qty-btn:active { background: var(--ds-navy); color: #ffffff; }
-.qty-num, .sidebar-qty-num { min-height: 44px; }
+.qty-btn:active, .sidebar-qty-btn:active { background: var(--ds-gold-deep); color: #ffffff; }
+.qty-num, .sidebar-qty-num {
+  min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 10px; font-size: 16px; font-weight: 700; color: var(--ds-ink);
+  font-variant-numeric: tabular-nums;
+}
 #qtyDecBtn, #qtyIncBtn {
-  width: 44px !important; height: 44px !important; min-width: 44px;
-  font-size: 18px !important; font-weight: 600; cursor: pointer;
+  width: 40px !important; height: 40px !important; min-width: 40px;
+  font-size: 16px !important; font-weight: 500; cursor: pointer;
+  background: #f2f0eb !important; color: var(--ds-text-2);
   display: inline-flex; align-items: center; justify-content: center;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: background .15s var(--ds-ease), color .15s var(--ds-ease);
 }
-#qtyDecBtn { background: var(--ds-cream) !important; color: var(--ds-navy);
+#qtyDecBtn {
   border: 1px solid var(--ds-line-2) !important; border-radius: var(--ds-r-md) 0 0 var(--ds-r-md); }
 #qtyDecBtn:hover { background: var(--ds-gold-soft) !important; color: var(--ds-gold-deep); }
-#qtyIncBtn { background: var(--ds-navy) !important; color: #ffffff;
-  border: 1px solid var(--ds-navy) !important; border-radius: 0 var(--ds-r-md) var(--ds-r-md) 0; }
-#qtyIncBtn:hover { background: var(--ds-navy-2) !important; color: var(--ds-gold); }
+#qtyIncBtn {
+  border: 1px solid var(--ds-line-2) !important; border-radius: 0 var(--ds-r-md) var(--ds-r-md) 0; }
+#qtyIncBtn:hover { background: var(--ds-navy) !important; color: var(--ds-gold); }
 #qtyInput {
-  width: 56px !important; height: 44px !important; min-height: 44px;
+  width: 60px !important; height: 40px !important; min-height: 40px;
+  padding: 0 10px; text-align: center;
+  font-size: 16px; font-weight: 700; color: var(--ds-ink);
   border-top: 1px solid var(--ds-line-2) !important;
   border-bottom: 1px solid var(--ds-line-2) !important;
   font-variant-numeric: tabular-nums;
