@@ -7,6 +7,7 @@
 //  Firestore products/{id} のフィールド:
 //    name, price, moq, stock, category, description, image, active,
 //    featured（true の商品は「特集コレクション」に表示）
+//    createdAt（新規登録日時。登録30日以内は「新着商品」対象）
 //
 //  マージ規則:
 //    - 同一IDは Firestore を優先し、name / price / moq / stock /
@@ -54,6 +55,26 @@
     return isFinite(n) ? n : null;
   }
 
+  // createdAt（Timestamp / Date / ISO文字列 / epoch）を epoch ms へ。
+  // 不正・未設定は null（新着判定の対象外）。
+  function toEpochMs(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var ms = null;
+    if (typeof v.toDate === 'function') {
+      var d = v.toDate();
+      ms = d && d.getTime ? d.getTime() : null;
+    } else if (typeof v.seconds === 'number') {
+      ms = v.seconds * 1000 + Math.floor((v.nanoseconds || 0) / 1e6);
+    } else if (v instanceof Date) {
+      ms = v.getTime();
+    } else if (typeof v === 'number') {
+      ms = v;
+    } else if (typeof v === 'string') {
+      ms = Date.parse(v);
+    }
+    return (typeof ms === 'number' && isFinite(ms) && ms > 0) ? ms : null;
+  }
+
   function nonEmptyString(v) {
     return (typeof v === 'string' && v.trim() !== '') ? v : null;
   }
@@ -82,6 +103,7 @@
       description: description,
       active: true,
       featured: data.featured === true,
+      createdAtMs: toEpochMs(data.createdAt),
       _fromFirestore: true
     };
   }
@@ -121,6 +143,10 @@
     }
 
     if (typeof data.featured === 'boolean') product.featured = data.featured;
+
+    // 静的商品の上書き編集では createdAt を付けない運用のため、
+    // 未設定なら null に戻す（古い値が残って新着誤判定しないように）。
+    product.createdAtMs = toEpochMs(data.createdAt);
 
     product.active = true;
     product._fromFirestore = true;
@@ -264,6 +290,7 @@
     state: state,
     // テスト・検証用
     _mergeProducts: mergeProducts,
+    _toEpochMs: toEpochMs,
     _normalizeNewProduct: normalizeNewProduct
   };
 })();

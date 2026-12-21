@@ -459,8 +459,20 @@
   async function saveProductToFirestore(p, btn, syncStock) {
     if (btn) btn.disabled = true;
     try {
-      await db.collection('products').doc(p.id).set(productDocData(p), { merge: true });
-      firestoreProducts[p.id] = Object.assign({}, firestoreProducts[p.id] || {}, productDocData(p));
+      var data = productDocData(p);
+      // 新着判定用 createdAt は「本当の新規登録」のときだけ付ける。
+      // 静的マスター商品の上書き編集や既存商品の更新では付けない
+      // （付けると編集しただけで新着商品になってしまうため）。
+      // 既存ドキュメントに createdAt がある場合は merge で保持される。
+      var existingDoc = firestoreProducts[p.id];
+      var isStaticExisting = mergedProducts().some(function (x) {
+        return x.id === p.id && x.source !== 'firestore';
+      });
+      var isBrandNew = !existingDoc && !isStaticExisting;
+      if (isBrandNew) data.createdAt = serverTs();
+      await db.collection('products').doc(p.id).set(data, { merge: true });
+      firestoreProducts[p.id] = Object.assign({}, existingDoc || {}, data,
+        isBrandNew ? { createdAt: new Date() } : {});
       A.setProductOverlays(firestoreProducts, 'products');
       // フォームで在庫数を明示入力した場合のみ、在庫の正
       // （inventory）にも反映し、店舗・在庫管理と一致させる
