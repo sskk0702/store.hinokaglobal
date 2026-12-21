@@ -910,6 +910,27 @@
       .summary-many .summary-items-wrap.open{max-height:260px}
     }
   </style>
+  <style id="checkout-top-corner">
+    /* 顶部：购物车图标独立于页面左上角（导航下方），与标题完全分离；
+       标题去掉白色条背景，直接落在页面暖白底上，小字半透明居中 */
+    html,body{background:#faf8f4}
+    body{position:relative}
+    .co-header{display:block;max-width:none;margin:0;padding:14px 20px 2px;
+      background:transparent;border:none;box-shadow:none;text-align:center}
+    .co-back{position:absolute;top:calc(var(--nav-height,60px) + 14px);left:18px;
+      z-index:30;width:36px;height:36px;margin:0;
+      background:rgba(250,248,244,.72);backdrop-filter:blur(6px);
+      -webkit-backdrop-filter:blur(6px)}
+    .co-title{display:inline-block;background:transparent;border:none;box-shadow:none;
+      font-size:13.5px;font-weight:500;letter-spacing:.38em;text-indent:.38em;
+      color:rgba(16,22,35,.42);line-height:1.5;text-align:center}
+    .co-member-note{background:transparent;border:none;box-shadow:none}
+    @media (max-width:820px){
+      .co-header{padding:10px 14px 2px}
+      .co-back{top:calc(var(--nav-height,60px) + 10px);left:12px;width:34px;height:34px}
+      .co-title{font-size:12.5px;letter-spacing:.3em;text-indent:.3em}
+    }
+  </style>
 </head>
 <body>
 
