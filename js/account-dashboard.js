@@ -590,6 +590,41 @@
   function isValidPhone(v) {
     return /^0\d{9,10}$/.test(String(v || '').replace(/[-\s()]/g, ''));
   }
+  // 法人番号：全角数字・ハイフン・空白を正規化し、13桁＋検査用数字
+  // （チェックディジット）まで検証する。先頭1桁が検査用数字、
+  // 残り12桁が基礎番号。検査用数字 = 9 - ((Σ Pn×Qn) mod 9)、
+  // Pn は基礎番号を下位から数えた n 桁目、Qn は n 奇数=1／偶数=2。
+  function normalizeCorporateNumber(v) {
+    return String(v || '')
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[-\s]/g, '');
+  }
+  function isValidCorporateNumber(v) {
+    var n = normalizeCorporateNumber(v);
+    if (!/^[0-9]{13}$/.test(n)) return false;
+    var sum = 0;
+    for (var i = 0; i < 12; i++) {
+      var digit = Number(n.charAt(12 - i)); // 基礎番号の下位から
+      sum += digit * ((i % 2 === 0) ? 1 : 2);
+    }
+    return Number(n.charAt(0)) === 9 - (sum % 9);
+  }
+  // 審査書類（登記簿謄本／印鑑証明書）：PDF/JPG/PNG・10MBまで。
+  // 問題があればエラーメッセージ、なければ空文字を返す。
+  function b2bDocumentError(f) {
+    if (!f) return '審査書類（登記簿謄本または印鑑証明書）をご提出ください。';
+    if (f.size > 10 * 1024 * 1024) return '審査書類は10MBまでのファイルでご提出ください。';
+    if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) return '審査書類はPDF/JPG/PNG形式でご提出ください。';
+    return '';
+  }
+  function uploadB2BDocument(uid, f) {
+    if (!window.firebase || !firebase.storage) {
+      return Promise.reject(new Error('storage-unavailable'));
+    }
+    var path = 'b2b-documents/' + uid + '/' + Date.now() + '_' + f.name.replace(/[^\w.\-]/g, '_');
+    return firebase.storage().ref(path).put(f, { contentType: f.type })
+      .then(function () { return { b2bDocumentName: f.name.slice(0, 200), b2bDocumentPath: path }; });
+  }
   // Firebase Auth のエラーコードを正規のビジネス日本語へ変換する。
   // 生の英語メッセージは画面に出さない。
   function authError(code) {
@@ -995,9 +1030,12 @@
           '<label class="biz-field"><span>会社名 <em>*</em></span><input id="b2bApplyCompany" type="text" autocomplete="organization" maxlength="200" placeholder="株式会社○○" value="' + esc(d.companyName || '') + '"></label>' +
           '<label class="biz-field"><span>ご担当者名 <em>*</em></span><input id="b2bApplyContact" type="text" autocomplete="name" maxlength="100" placeholder="山田 太郎" value="' + esc(d.contactName || '') + '"></label>' +
           '<label class="biz-field"><span>電話番号 <em>*</em></span><input id="b2bApplyPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="06-0000-0000" value="' + esc(d.phone || '') + '"></label>' +
+          '<label class="biz-field"><span>法人番号 <em>*</em></span><input id="b2bApplyCorporateNumber" type="text" autocomplete="off" inputmode="numeric" maxlength="17" placeholder="13桁の法人番号" value="' + esc(d.corporateNumber || '') + '"></label>' +
+          '<label class="biz-field"><span>審査書類 <em>*</em></span><input id="b2bApplyDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>' +
+          '<p class="biz-apply-note">審査書類は、登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）をご提出ください。</p>' +
           '<p id="b2bApplyMsg" class="biz-apply-msg" style="display:none;" role="alert"></p>' +
           '<button type="button" id="b2bApplyBtn" class="biz-btn-primary">法人会員を申し込む</button>' +
-          '<p class="biz-apply-note">審査には通常1〜3営業日をいただき、結果はメールにてご連絡いたします。確認書類（登記簿謄本・会社概要等）のご提出をお願いする場合がございます。審査完了までは個人会員としてご利用いただけます。</p>' +
+          '<p class="biz-apply-note">ご提出書類と法人番号をもとに審査を行います（通常1〜3営業日）。結果はメールにてご連絡いたします。審査完了までは個人会員としてご利用いただけます。</p>' +
           '</div></div>';
     }
     return html;
@@ -1006,9 +1044,11 @@
   function b2bDocUploadHtml() {
     var d = state.b2bData || {};
     var cur = d.b2bDocumentName ? '<p class="biz-status-desc">提出済み：' + esc(d.b2bDocumentName) + '</p>' : '';
+    var corp = d.corporateNumber ? '<p class="biz-status-desc">法人番号：' + esc(d.corporateNumber) + '</p>' : '';
     return '<div style="margin-top:16px;border-top:1px solid #ece5d8;padding-top:16px;">' +
-      '<div class="biz-status-title" style="font-size:15px;">確認書類のご提出（任意・補件用）</div>' +
-      '<p class="biz-status-desc">登記簿謄本・会社概要・名刺等（PDF/JPG/PNG、10MBまで）。審査担当からご依頼があった場合、または事前にご提出いただく場合にご利用ください。</p>' + cur +
+      '<div class="biz-status-title" style="font-size:15px;">審査書類' + (d.b2bDocumentName ? '（再提出・追加提出）' : 'のご提出【必須】') + '</div>' + corp +
+      '<p class="biz-status-desc">登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）が必要です。' +
+      (d.b2bDocumentName ? '差し替え・追加のご提出はこちらからお願いいたします。' : '書類のご提出が確認できるまで審査は完了いたしません。') + '</p>' + cur +
       '<input type="file" id="b2bDocFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">' +
       '<button type="button" id="b2bDocUploadBtn" class="biz-btn-primary" style="margin-left:8px;">アップロード</button>' +
       '<p id="b2bDocMsg" class="biz-apply-msg" style="display:none;" role="alert"></p></div>';
@@ -1047,6 +1087,8 @@
       var company = document.getElementById('b2bApplyCompany').value.trim();
       var contact = document.getElementById('b2bApplyContact').value.trim();
       var phone = document.getElementById('b2bApplyPhone').value.trim();
+      var corporateNumber = normalizeCorporateNumber(document.getElementById('b2bApplyCorporateNumber').value);
+      var docFile = document.getElementById('b2bApplyDocument').files[0];
       var msg = document.getElementById('b2bApplyMsg');
       function showMsg(text, ok) {
         msg.textContent = text;
@@ -1065,6 +1107,12 @@
         showMsg('電話番号の形式をご確認ください（例：06-7166-9902）。', false);
         return;
       }
+      if (!isValidCorporateNumber(corporateNumber)) {
+        showMsg('法人番号（13桁）をご確認ください。国税庁「法人番号公表サイト」に掲載の番号をご入力ください。', false);
+        return;
+      }
+      var docErr = b2bDocumentError(docFile);
+      if (docErr) { showMsg(docErr, false); return; }
       if (!state.user) return;
       // 重複申請防止：審査中・承認済み・却下済みでは再申請を受け付けない
       if (state.b2bEligible) { showMsg('すでに法人会員として承認済みです。重ねてお申し込みいただく必要はございません。', true); return; }
@@ -1072,10 +1120,16 @@
       if (state.b2bStatus === 'rejected') { showMsg('前回のお申し込みは承認に至りませんでした。再度のお申し込みはカスタマーサービス（info@hinokaglobal.com）までお問い合わせください。', false); return; }
       applyBtn.disabled = true;
       var ref = db.collection('users').doc(state.user.uid);
-      var fields = { companyName: company, contactName: contact, phone: phone };
+      var fields = { companyName: company, contactName: contact, phone: phone, corporateNumber: corporateNumber };
+      // 審査書類を先にアップロードし、成功した場合のみ申請（pending）にする。
       // b2bStatus ''→'pending' の自己更新は Firestore ルールで許可済み。
       // 遷移を Cloud Functions が検知し、管理者通知＋受付確認メールを送る。
-      ref.update(Object.assign({ b2bStatus: 'pending' }, fields))
+      uploadB2BDocument(state.user.uid, docFile).then(function (doc) {
+        Object.assign(fields, doc, {
+          b2bDocumentUploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        return ref.update(Object.assign({ b2bStatus: 'pending' }, fields));
+      })
         .catch(function (err) {
           // ユーザードキュメント未作成の場合のみ、正規の作成フローで申請する。
           // それ以外の失敗を成功扱いにしない。
@@ -1092,7 +1146,7 @@
         })
         .catch(function () {
           applyBtn.disabled = false;
-          showMsg('お申し込みの送信に失敗しました。恐れ入りますが、時間をおいて再度お試しください。', false);
+          showMsg('審査書類のアップロードまたはお申し込みの送信に失敗しました。恐れ入りますが、時間をおいて再度お試しください。', false);
         });
     });
   }
@@ -2118,7 +2172,7 @@
     var ref = db.collection('users').doc(user.uid);
     return ref.get().then(function (snap) {
       if (snap.exists) return { isNew: false };
-      return ref.set({
+      var doc = {
         uid:              user.uid,
         email:            user.email,
         displayName:      user.displayName || '',
@@ -2132,8 +2186,15 @@
         companyName:      extra.companyName || '',
         contactName:      extra.contactName || '',
         phone:            extra.phone || '',
+        corporateNumber:  extra.corporateNumber || '',
         b2bStatus:        extra.b2bStatus || ''
-      }).then(function () { return { isNew: true }; });
+      };
+      if (extra.b2bDocumentPath) {
+        doc.b2bDocumentName = extra.b2bDocumentName || '';
+        doc.b2bDocumentPath = extra.b2bDocumentPath;
+        doc.b2bDocumentUploadedAt = firebase.firestore.FieldValue.serverTimestamp();
+      }
+      return ref.set(doc).then(function () { return { isNew: true }; });
     });
   }
 
@@ -2619,6 +2680,8 @@
     var company  = document.getElementById('reg-company').value.trim();
     var contact  = document.getElementById('reg-contact').value.trim();
     var phone    = document.getElementById('reg-phone').value.trim();
+    var corporateNumber = normalizeCorporateNumber(document.getElementById('reg-corporate-number').value);
+    var docFile  = document.getElementById('reg-b2b-document').files[0];
     var email    = document.getElementById('reg-email').value.trim();
     var pass     = document.getElementById('reg-pass').value;
     var pass2    = document.getElementById('reg-pass2').value;
@@ -2631,6 +2694,11 @@
       if (!isValidPhone(phone)) {
         return showError('reg-error', '電話番号の形式をご確認ください（例：06-7166-9902）。');
       }
+      if (!isValidCorporateNumber(corporateNumber)) {
+        return showError('reg-error', '法人番号（13桁）をご確認ください。国税庁「法人番号公表サイト」に掲載の番号をご入力ください。');
+      }
+      var docErr = b2bDocumentError(docFile);
+      if (docErr) return showError('reg-error', docErr);
     } else if (!last || !first) {
       return showError('reg-error', 'お名前をご入力ください。');
     }
@@ -2655,14 +2723,27 @@
       var displayName = isB2B ? contact : (last + ' ' + first);
       var extra = isB2B
         ? { lastName: '', firstName: '', companyName: company, contactName: contact,
-            phone: phone, b2bStatus: 'pending', marketingConsent: marketing, provider: 'email' }
+            phone: phone, corporateNumber: corporateNumber, b2bStatus: 'pending',
+            marketingConsent: marketing, provider: 'email' }
         : { lastName: last, firstName: first, marketingConsent: marketing, provider: 'email' };
+      var docUploaded = !isB2B;
       return user.updateProfile({ displayName: displayName })
+        .then(function () {
+          if (!isB2B) return null;
+          // 審査書類をアップロードしてから申請ドキュメントを作成する。
+          // 失敗した場合は申請自体は受け付け、ログイン後に「法人会員」
+          // 画面から再提出いただくよう正直に案内する（成功扱いにしない）。
+          return uploadB2BDocument(user.uid, docFile)
+            .then(function (doc) { Object.assign(extra, doc); docUploaded = true; })
+            .catch(function () { docUploaded = false; });
+        })
         .then(function () { return createUserDoc(user, extra); })
         .then(function () { return user.sendEmailVerification(); })
         .then(function () {
           showSuccess('reg-success', isB2B
-            ? '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。'
+            ? (docUploaded
+              ? '法人会員のお申し込みと審査書類を受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。'
+              : '法人会員のお申し込みを受け付けましたが、審査書類のアップロードが完了いたしませんでした。確認メールのリンクより確認後、ログインしてマイアカウントの「法人会員」画面から審査書類（登記簿謄本または印鑑証明書）をご提出ください。書類のご提出が確認できるまで審査は完了いたしません。')
             : 'ご登録ありがとうございます。確認メールを送信いたしました。メール内のリンクをクリックして確認を完了してから、ログインしてください。');
           return auth.signOut();
         });

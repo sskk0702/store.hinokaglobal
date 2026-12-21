@@ -2550,8 +2550,13 @@
           area.innerHTML = '<div class="empty" style="padding:32px;">審査中の法人申請はありません</div>';
           return;
         }
-        var html = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-          '<th>申請日</th><th>会社名</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>確認書類</th><th>審査</th>' +
+        var html = '<p style="font-size:12px;color:#6b6256;line-height:1.9;margin:0 0 12px;">' +
+          '真偽確認の手順：①法人番号の「国税庁で照合」リンクで商号・所在地が申請内容と一致するか確認　' +
+          '②審査書類（登記簿謄本＝履歴事項全部証明書／印鑑証明書）が発行から3ヶ月以内で、商号・本店所在地・代表者名が法人番号の公表情報と一致するか確認　' +
+          '③登記簿謄本は会社法人等番号（12桁）が法人番号の下12桁と一致するか確認。' +
+          '不一致・期限切れの場合は「補件依頼メール」で再提出を求めてください。</p>' +
+          '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+          '<th>申請日</th><th>会社名</th><th>法人番号</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査書類</th><th>審査</th>' +
           '</tr></thead><tbody id="b2bTbody"></tbody></table></div>';
         area.innerHTML = html;
         var tbody = document.getElementById('b2bTbody');
@@ -2562,14 +2567,21 @@
             dateStr = a._appliedObj.getFullYear() + '/' + p(a._appliedObj.getMonth()+1) + '/' + p(a._appliedObj.getDate());
           }
           var tr = document.createElement('tr');
+          var corpNo = /^[0-9]{13}$/.test(a.corporateNumber || '') ? a.corporateNumber : '';
           tr.innerHTML =
             '<td>' + dateStr + '</td>' +
             '<td style="font-weight:500;">' + esc(a.companyName || a.company || '—') + '</td>' +
+            '<td style="font-size:11px;white-space:nowrap;">' + (corpNo
+              ? esc(corpNo) + '<br><a href="https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=' + corpNo + '" target="_blank" rel="noopener">国税庁で照合</a>'
+              : '<span style="color:#b05a4a;">未入力</span>') + '</td>' +
             '<td>' + esc(a.contactName || a.displayName || '—') + '</td>' +
             '<td>' + esc(a.phone || a.phoneNumber || '—') + '</td>' +
             '<td style="font-size:11px;">' + esc(a.email || '—') + '</td>' +
-            '<td style="font-size:11px;">' + (a.b2bDocumentPath ? '<button type="button" data-b2b-doc="' + esc(a.b2bDocumentPath) + '">書類を見る</button>' : '未提出') +
-            ' <a href="mailto:' + esc(a.email||'') + '?subject=' + encodeURIComponent('【HINOKA】法人会員審査 確認書類ご提出のお願い') + '&body=' + encodeURIComponent('法人会員審査にあたり、登記簿謄本・会社概要等の確認書類のご提出をお願いいたします。マイアカウントの「法人会員」画面からアップロードいただけます。') + '">補件依頼メール</a></td>' +
+            '<td style="font-size:11px;">' + (a.b2bDocumentPath
+              ? '<button type="button" data-b2b-doc="' + esc(a.b2bDocumentPath) + '">書類を見る</button>' +
+                (a.b2bDocumentName ? '<br>' + esc(a.b2bDocumentName) : '')
+              : '<span style="color:#b05a4a;">未提出</span>') +
+            ' <a href="mailto:' + esc(a.email||'') + '?subject=' + encodeURIComponent('【HINOKA】法人会員審査 審査書類ご提出のお願い') + '&body=' + encodeURIComponent('法人会員審査にあたり、登記簿謄本（履歴事項全部証明書）または印鑑証明書（いずれも発行から3ヶ月以内）のご提出をお願いいたします。マイアカウントの「法人会員」画面からアップロードいただけます。') + '">補件依頼メール</a></td>' +
             '<td><div class="b2b-actions">' +
             '<button class="approve" data-b2b-action="approve" data-uid="' + esc(a._uid) + '">承認</button>' +
             '<button class="reject" data-b2b-action="reject" data-uid="' + esc(a._uid) + '">却下</button>' +

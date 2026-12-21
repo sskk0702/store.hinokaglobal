@@ -1527,6 +1527,9 @@ function applicantInfo(data) {
     contact: data.contactName || data.displayName || '',
     phone: data.phone || data.phoneNumber || '',
     email: data.email || '',
+    corporateNumber: /^[0-9]{13}$/.test(data.corporateNumber || '')
+      ? data.corporateNumber : '',
+    documentSubmitted: !!data.b2bDocumentPath,
   };
 }
 
@@ -1536,6 +1539,8 @@ function infoTable(info, appliedAtText) {
     '</td><td style="padding:6px 0;">' + escHtml(value || '—') + '</td></tr>';
   return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
     row('会社名', info.company) +
+    (info.corporateNumber ? row('法人番号', info.corporateNumber) : '') +
+    row('審査書類', info.documentSubmitted ? '提出済み' : '未提出') +
     row('ご担当者名', info.contact) +
     row('電話番号', info.phone) +
     row('メールアドレス', info.email) +
@@ -1587,7 +1592,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
         mailLayout(
           '<p>法人会員のお申し込みを受け付けました。審査をお願いいたします。</p>' +
           infoTable(info, appliedAtText) +
-          '<p>審査は管理画面の「法人申請」から行えます。<br>' +
+          '<p>審査は管理画面の「法人申請」から行えます。法人番号は国税庁「法人番号公表サイト」で商号・所在地を照合し、審査書類（登記簿謄本／印鑑証明書、発行から3ヶ月以内）の内容と一致するかご確認ください。<br>' +
           '<a href="' + SITE + '/admin.html" style="color:#a8884f;">' + SITE + '/admin.html</a></p>'
         )
       );
@@ -1603,7 +1608,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
             '下記の内容でお申し込みを受け付けました。現在、審査を行っております。</p>' +
             infoTable(info, appliedAtText) +
             '<p>審査には通常1〜3営業日をいただいております。審査結果は、完了次第メールにてご連絡いたします。<br>' +
-            '審査にあたり、登記簿謄本・会社概要等の確認書類のご提出をお願いする場合がございます。その際は別途メールでご案内いたします。<br>' +
+            'ご提出いただいた審査書類（登記簿謄本または印鑑証明書）と法人番号をもとに確認を行います。内容が確認できない場合は、追加書類のご提出をお願いする場合がございます。その際は別途メールでご案内いたします。<br>' +
             '審査完了後、法人会員割引および請求書払いをご利用いただけます。</p>' +
             '<p>ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。</p>'
           )

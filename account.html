@@ -235,7 +235,17 @@
                   <input type="tel" id="reg-phone" placeholder="06-0000-0000" autocomplete="tel" inputmode="tel" maxlength="20" required>
                 </div>
               </div>
-              <p style="font-size:12px;color:#6b6256;line-height:1.8;">お申し込み後、審査を行います（目安：1〜3営業日）。結果はメールでご連絡いたします。審査にあたり、登記簿謄本・会社概要等の確認書類のご提出をお願いする場合がございます。その際はメールでご案内し、マイアカウントの「法人会員」からアップロードいただけます（申請時点での提出は任意です）。</p>
+              <div class="pa-form-group">
+                <label for="reg-corporate-number">法人番号 <span style="color:#b05a4a;">【必須】</span></label>
+                <input type="text" id="reg-corporate-number" placeholder="13桁の法人番号（例：7000012050002）" autocomplete="off" inputmode="numeric" maxlength="17" required>
+                <p style="font-size:11px;color:#6b6256;line-height:1.8;margin:4px 0 0;">国税庁「法人番号公表サイト」に掲載の13桁の番号をご入力ください（ハイフンなし）。</p>
+              </div>
+              <div class="pa-form-group">
+                <label for="reg-b2b-document">審査書類 <span style="color:#b05a4a;">【必須】</span></label>
+                <input type="file" id="reg-b2b-document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                <p style="font-size:11px;color:#6b6256;line-height:1.8;margin:4px 0 0;">登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点をご提出ください。いずれも発行から3ヶ月以内のものに限ります（PDF/JPG/PNG、10MBまで）。</p>
+              </div>
+              <p style="font-size:12px;color:#6b6256;line-height:1.8;">お申し込み後、ご提出書類と法人番号をもとに審査を行います（目安：1〜3営業日）。結果はメールでご連絡いたします。書類の内容が確認できない場合は、追加書類のご提出をお願いする場合がございます。</p>
             </div>
 
             <div class="pa-form-row-2" id="reg-personal-fields">
@@ -462,7 +472,7 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script src="js/products.js"></script>
   <script src="js/public-content.js?v=20261221c"></script>
-  <script src="js/account-dashboard.js?v=20261221dup"></script>
+  <script src="js/account-dashboard.js?v=20261221b2bdocs"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 </body>
 </html>

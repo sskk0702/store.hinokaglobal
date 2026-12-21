@@ -184,9 +184,10 @@ service cloud.firestore {
              'uid', 'email', 'displayName', 'lastName', 'firstName',
              'accountType', 'createdAt', 'emailVerified',
              'marketingConsent', 'provider',
-             'companyName', 'company', 'contactName',
+             'companyName', 'company', 'contactName', 'corporateNumber',
              'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
-             'address', 'paymentMethod', 'b2bStatus'
+             'address', 'paymentMethod', 'b2bStatus',
+             'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt'
            ])
         && d.email is string
         && 'email' in request.auth.token
@@ -203,6 +204,12 @@ service cloud.firestore {
         && optStr(d, 'companyName', 200)
         && optStr(d, 'company', 200)
         && optStr(d, 'contactName', 100)
+        // 法人番号は空文字または13桁数字のみ（検査用数字の検証は
+        // フロント側。真偽は管理者が国税庁公表サイトで照合する）
+        && (!('corporateNumber' in d) || d.corporateNumber == null
+            || d.corporateNumber == ''
+            || (d.corporateNumber is string
+                && d.corporateNumber.matches('^[0-9]{13}$')))
         && optStr(d, 'phone', 30)
         && optStr(d, 'phoneNumber', 30)
         && optStr(d, 'postal', 20)
@@ -210,6 +217,10 @@ service cloud.firestore {
         && optStr(d, 'city', 100)
         && optStr(d, 'address', 500)
         && optStr(d, 'paymentMethod', 50)
+        && optStr(d, 'b2bDocumentName', 200)
+        && optStr(d, 'b2bDocumentPath', 500)
+        && (!('b2bDocumentUploadedAt' in d)
+            || d.b2bDocumentUploadedAt == request.time)
         // 法人審査ステータスは自己申告では 'pending'（申請中）のみ可。
         // 承認（accountType='b2b' 化）は管理者のみが行う。
         && (!('b2bStatus' in d) || d.b2bStatus in ['', 'pending']);
@@ -224,7 +235,7 @@ service cloud.firestore {
       let changed = d.diff(resource.data).affectedKeys();
       return changed.hasOnly([
                'displayName', 'lastName', 'firstName',
-               'companyName', 'company', 'contactName',
+               'companyName', 'company', 'contactName', 'corporateNumber',
                'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
                'address', 'paymentMethod', 'marketingConsent',
                'email', 'emailVerified', 'updatedAt', 'b2bStatus',
@@ -256,8 +267,14 @@ service cloud.firestore {
         && optStr(d, 'city', 100)
         && optStr(d, 'address', 500)
         && optStr(d, 'paymentMethod', 50)
+        && (!('corporateNumber' in d) || d.corporateNumber == null
+            || d.corporateNumber == ''
+            || (d.corporateNumber is string
+                && d.corporateNumber.matches('^[0-9]{13}$')))
         && optStr(d, 'b2bDocumentName', 200)
-        && optStr(d, 'b2bDocumentPath', 500);
+        && optStr(d, 'b2bDocumentPath', 500)
+        && (!('b2bDocumentUploadedAt' in changed)
+            || d.b2bDocumentUploadedAt == request.time);
     }
 
     match /users/{uid} {
