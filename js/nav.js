@@ -1,28 +1,55 @@
 /**
  * nav.js - HINOKA ナビゲーション
- * 右側ドロワーと検索、カートバッジを日本語表示に統一。
+ *
+ * 構成（大手EC準拠・左右で役割を分離）:
+ *  - 上部バー左: カテゴリメニュー（左ドロワー）
+ *  - 上部バー中央: HINOKA ロゴ（法人会員バッジ）
+ *  - 上部バー右: 検索・マイアカウント・ショッピングバッグのアイコン直行
+ *    （旧・右ドロワーは廃止。両側ハンバーガーの重複を解消）
+ *  - 左ドロワー: 特集／新着の近道 → 実在カテゴリのみのアコーディオン →
+ *    サービスリンク。法人向けは「法人会員について」1件のみ残す
+ *    （法人価格・請求書払いの申込導線として必要。左右重複はしない）。
+ *    人気商品／季節特集／おすすめ等の空カテゴリは載せない。
  */
 (function () {
+  var ICONS = {
+    search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>',
+    account: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>'
+  };
+
+  function categoryBlock(title, note, parentCat, subs) {
+    var links = subs.map(function (s) {
+      return '<a href="product-list.html?category=' + s[0] + '">' + s[1] + '</a>';
+    }).join('');
+    return '<div class="menu-category">' +
+      '<div class="menu-category-header" role="button" tabindex="0" aria-expanded="false">' +
+        '<span>' + title + '<em>' + note + '</em></span><span class="menu-plus">+</span>' +
+      '</div>' +
+      '<div class="menu-subcategory">' +
+        '<a class="menu-sub-all" href="product-list.html?category=' + parentCat + '">' + title + 'をすべて見る</a>' +
+        links +
+      '</div></div>';
+  }
+
   var NAV_HTML = `
   <nav id="main-nav">
     <div class="nav-left">
-      <div class="nav-left-wrap">
-        <button class="hamburger-btn" id="hamburgerBtn" aria-label="商品メニューを開く"><span></span><span></span><span></span></button>
-        <span class="nav-menu-label">Menu</span>
-      </div>
+      <button class="hamburger-btn" id="hamburgerBtn" aria-label="商品カテゴリメニューを開く" aria-expanded="false"><span></span><span></span><span></span></button>
+      <span class="nav-left-label">カテゴリ</span>
     </div>
     <div class="nav-center"><a href="store.html" class="nav-logo">HINOKA</a><span class="nav-b2b-badge" id="navB2BBadge" style="display:none;">法人</span></div>
-    <div class="nav-right">
-      <div class="nav-right-wrap">
-        <span class="nav-menu-label">Menu</span>
-        <button class="nav-more-btn" id="moreBtn" aria-label="アカウントメニューを開く"><span></span><span></span><span></span></button>
-      </div>
+    <div class="nav-right nav-actions">
+      <button class="nav-icon-btn" id="navSearchBtn" aria-label="商品を検索">${ICONS.search}<span class="nav-action-label">検索</span></button>
+      <a class="nav-icon-btn" href="account.html" aria-label="マイアカウント">${ICONS.account}<span class="nav-action-label">アカウント</span></a>
+      <a class="nav-icon-btn nav-cart-btn" href="cart.html" aria-label="ショッピングバッグ">${ICONS.bag}<span class="nav-action-label">バッグ</span><span class="cart-badge" id="navCartBadge">0</span></a>
     </div>
   </nav>
-  
+
   <div class="menu-overlay" id="menuOverlay"></div>
 
-  <aside class="side-menu" id="sideMenu">
+  <aside class="side-menu" id="sideMenu" aria-label="商品カテゴリメニュー">
     <div class="side-menu-header">
       <div>
         <a href="store.html" class="side-menu-brand">HINOKA</a>
@@ -31,104 +58,42 @@
       <button class="close-menu-btn" id="closeMenuBtn" aria-label="閉じる">&times;</button>
     </div>
     <div class="side-menu-body">
+      <div class="menu-quick">
+        <a href="product-list.html?category=featured"><span class="menu-quick-dot"></span>特集<span class="menu-quick-en">Recommended</span>${ICONS.chevron}</a>
+        <a href="product-list.html?category=new-arrival"><span class="menu-quick-dot"></span>新着商品<span class="menu-quick-en">New Arrivals</span>${ICONS.chevron}</a>
+        <a href="product-list.html"><span class="menu-quick-dot"></span>すべての商品<span class="menu-quick-en">All Items</span>${ICONS.chevron}</a>
+      </div>
+
       <div class="menu-section-label">商品カテゴリ</div>
+      ${categoryBlock('ビジネス向け', '法人・オフィス向け商品', 'for-business', [
+        ['office-supplies', 'オフィス用品'],
+        ['packaging', '梱包資材'],
+        ['industrial', '工業用品'],
+        ['safety-workwear', '作業用品']
+      ])}
+      ${categoryBlock('日用品', '暮らしを豊かにする商品', 'for-life', [
+        ['home-living', '生活雑貨'],
+        ['kitchen', 'キッチン用品'],
+        ['travel-outdoor', 'トラベル用品']
+      ])}
+      ${categoryBlock('ペット用品', '愛するペットのために', 'pet', [
+        ['dog', '犬用品'],
+        ['cat', '猫用品'],
+        ['pet-care', 'ケア用品'],
+        ['pet-toys', 'おもちゃ']
+      ])}
 
-      <div class="menu-category">
-        <div class="menu-category-header"><span>ビジネス向け<em>法人・オフィス向け商品</em></span><span class="menu-plus">+</span></div>
-        <div class="menu-subcategory">
-          <a href="product-list.html?category=office-supplies">オフィス用品</a>
-          <a href="product-list.html?category=packaging">梱包資材</a>
-          <a href="product-list.html?category=industrial">工業用品</a>
-          <a href="product-list.html?category=safety-workwear">作業用品</a>
-        </div>
-      </div>
-
-      <div class="menu-category">
-        <div class="menu-category-header"><span>日用品<em>暮らしを豊かにする商品</em></span><span class="menu-plus">+</span></div>
-        <div class="menu-subcategory">
-          <a href="product-list.html?category=home-living">生活雑貨</a>
-          <a href="product-list.html?category=kitchen">キッチン用品</a>
-          <a href="product-list.html?category=travel-outdoor">トラベル用品</a>
-        </div>
-      </div>
-
-      <div class="menu-category">
-        <div class="menu-category-header"><span>ペット用品<em>愛するペットのために</em></span><span class="menu-plus">+</span></div>
-        <div class="menu-subcategory">
-          <a href="product-list.html?category=dog">犬用品</a>
-          <a href="product-list.html?category=cat">猫用品</a>
-          <a href="product-list.html?category=pet-care">ケア用品</a>
-          <a href="product-list.html?category=pet-toys">おもちゃ</a>
-        </div>
-      </div>
-
-      <div class="menu-category">
-        <div class="menu-category-header"><span>特集コレクション<em>編集部おすすめ</em></span><span class="menu-plus">+</span></div>
-        <div class="menu-subcategory">
-          <a href="product-list.html?category=new-arrival">新着商品</a>
-          <a href="product-list.html?category=best-sellers">人気商品</a>
-          <a href="product-list.html?category=seasonal">季節特集</a>
-          <a href="product-list.html?category=recommended">おすすめ</a>
-        </div>
-      </div>
-
-      <div class="menu-footer-links">
-        <a href="product-list.html">商品一覧</a>
-        <a href="b2b.html">法人向けサービス</a>
-        <a href="help.html">ヘルプ・よくある質問</a>
-        <a href="mailto:info@hinokaglobal.com">お問い合わせ</a>
+      <div class="menu-section-label">サービス</div>
+      <div class="menu-service-links">
+        <a href="account.html">${ICONS.account}マイアカウント</a>
+        <a href="cart.html">${ICONS.bag}ショッピングバッグ<span class="drawer-badge" id="drawerCartBadge">0</span></a>
+        <a href="b2b.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>法人会員について</a>
+        <a id="navB2BApplyLink" href="account.html#register-b2b" class="menu-service-sub">法人会員のお申し込み（審査制）</a>
+        <a href="help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>ヘルプ・よくある質問</a>
+        <a href="mailto:info@hinokaglobal.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>お問い合わせ</a>
       </div>
       <div class="menu-footer-deco"><div class="menu-footer-deco-line"></div><p>COPYRIGHT &copy; HINOKA Co., Ltd.</p></div>
     </div>
-  </aside>
-
-  <aside class="right-drawer" id="rightDrawer">
-    <div class="side-menu-header" style="position:relative;">
-      <div>
-        <a href="store.html" class="side-menu-brand">HINOKA</a>
-        <div class="side-menu-tagline">洞察から、行動へ。</div>
-      </div>
-      <button class="close-menu-btn" id="closeDrawerBtn" aria-label="閉じる">&times;</button>
-    </div>
-    <div class="right-drawer-body">
-      <button class="right-drawer-item" id="drawerSearchBtn">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg>
-        検索
-      </button>
-      <a class="right-drawer-item" href="product-list.html?category=new-arrival">
-        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-        新着商品
-      </a>
-      <a class="right-drawer-item" href="account.html" id="navPersonalLink">
-        <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        マイアカウント
-      </a>
-      <div id="navModeBlock" style="padding:10px 20px 14px;border-bottom:1px solid rgba(0,0,0,.08);font-size:12px;line-height:1.8;">
-        <a id="navB2BApplyLink" href="account.html#register-b2b" style="display:inline-block;margin-top:6px;color:#8b6f47;text-decoration:underline;">法人会員のお申し込み</a>
-      </div>
-      <a class="right-drawer-item" href="cart.html">
-        <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        ショッピングバッグ
-        <span class="drawer-badge" id="drawerCartBadge">0</span>
-      </a>
-      <a class="right-drawer-item" href="product-list.html">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-        商品一覧
-      </a>
-      <a class="right-drawer-item" href="b2b.html">
-        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>
-        法人向けサービス
-      </a>
-      <a class="right-drawer-item" href="help.html">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        ヘルプ・よくある質問
-      </a>
-      <a class="right-drawer-item" href="mailto:info@hinokaglobal.com">
-        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-        お問い合わせ
-      </a>
-    </div>
-    <div class="menu-footer-deco"><div class="menu-footer-deco-line"></div><p>COPYRIGHT &copy; HINOKA Co., Ltd.</p></div>
   </aside>
 
   <div class="search-modal" id="searchModal">
@@ -149,11 +114,10 @@
 
   function updateNav() {
     var y = window.scrollY;
-    // Adaptive transparent: frosted glass after 40px
     if (y > 40) nav.classList.add('nav-scrolled');
     else nav.classList.remove('nav-scrolled');
   }
-  updateNav(); // run on load in case page is pre-scrolled
+  updateNav();
 
   window.addEventListener('scroll', function () {
     var y = window.scrollY;
@@ -166,30 +130,38 @@
   }, { passive: true });
 
   var overlay = document.getElementById('menuOverlay');
+  var hamburger = document.getElementById('hamburgerBtn');
   function closeAll() {
     document.getElementById('sideMenu').classList.remove('open');
-    document.getElementById('rightDrawer').classList.remove('open');
     overlay.classList.remove('open');
+    hamburger.setAttribute('aria-expanded', 'false');
     document.body.style.overflow = '';
   }
-  function openPanel(id) {
-    document.getElementById(id).classList.add('open');
+  function openMenu() {
+    document.getElementById('sideMenu').classList.add('open');
     overlay.classList.add('open');
+    hamburger.setAttribute('aria-expanded', 'true');
     document.body.style.overflow = 'hidden';
   }
 
   overlay.addEventListener('click', closeAll);
-  document.getElementById('hamburgerBtn').addEventListener('click', function () { openPanel('sideMenu'); });
-  document.getElementById('moreBtn').addEventListener('click', function () { openPanel('rightDrawer'); });
+  hamburger.addEventListener('click', openMenu);
   document.getElementById('closeMenuBtn').addEventListener('click', closeAll);
-  document.getElementById('closeDrawerBtn').addEventListener('click', closeAll);
 
   document.querySelectorAll('.menu-category-header').forEach(function (h) {
-    h.addEventListener('click', function () {
+    function toggle() {
       var cat = h.parentElement;
       var open = cat.classList.contains('open');
-      document.querySelectorAll('.menu-category').forEach(function (c) { c.classList.remove('open'); });
-      if (!open) cat.classList.add('open');
+      document.querySelectorAll('.menu-category').forEach(function (c) {
+        c.classList.remove('open');
+        var head = c.querySelector('.menu-category-header');
+        if (head) head.setAttribute('aria-expanded', 'false');
+      });
+      if (!open) { cat.classList.add('open'); h.setAttribute('aria-expanded', 'true'); }
+    }
+    h.addEventListener('click', toggle);
+    h.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     });
   });
 
@@ -200,7 +172,7 @@
     setTimeout(function () { searchInput.focus(); }, 100);
   }
   function closeSearch() { searchModal.classList.remove('open'); }
-  document.getElementById('drawerSearchBtn').addEventListener('click', function () { closeAll(); setTimeout(openSearch, 200); });
+  document.getElementById('navSearchBtn').addEventListener('click', function () { closeAll(); openSearch(); });
   document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
   searchModal.addEventListener('click', function (e) { if (e.target === searchModal) closeSearch(); });
   searchInput.addEventListener('keydown', function (e) {
@@ -213,14 +185,21 @@
     catch (e) { return []; }
   }
   function updateBadges() {
+    // loadCart 内で所有者チェックが走り、他人の残留カートは数えない
     var items = (typeof HinokaMode !== 'undefined')
       ? HinokaMode.loadCart() : readJson('hinoka_cart');
     var cart = items.reduce(function (s, i) { return s + (Number(i.qty) || 1); }, 0);
-    var cartBadge = document.getElementById('drawerCartBadge');
-    if (cartBadge) { cartBadge.textContent = cart; cartBadge.classList.toggle('visible', cart > 0); }
+    ['navCartBadge', 'drawerCartBadge'].forEach(function (id) {
+      var badge = document.getElementById(id);
+      if (badge) {
+        badge.textContent = cart > 99 ? '99+' : cart;
+        badge.classList.toggle('visible', cart > 0);
+      }
+    });
   }
   updateBadges();
   window.addEventListener('cartUpdated', updateBadges);
+  window.addEventListener('storage', updateBadges);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') updateBadges(); });
   window.addEventListener('pageshow', updateBadges);
 
@@ -240,7 +219,7 @@
   (function markCurrent() {
     var page = location.pathname.split('/').pop() || 'index.html';
     var cat = new URLSearchParams(location.search).get('category') || '';
-    document.querySelectorAll('#sideMenu a[href], #rightDrawer a[href]').forEach(function (a) {
+    document.querySelectorAll('#sideMenu a[href]').forEach(function (a) {
       var href = a.getAttribute('href') || '';
       if (/^(https?:|mailto:|tel:|#)/.test(href)) return;
       var parts = href.split('?');
@@ -251,7 +230,7 @@
   })();
 
   // マイアカウントは単一入口。会員種別は登録定型（切替なし）。
-  // 個人会員にのみ法人会員のお申し込みリンクを控えめに表示する。
+  // 法人会員には申込リンクを出さない（法人バッジのみ）。
   function applyModeNav() {
     updateBadges();
     var b2b = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();

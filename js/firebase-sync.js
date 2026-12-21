@@ -120,6 +120,8 @@
     _applyingCart = true;
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(items || []));
+      if (_uid && items && items.length &&
+          typeof HinokaMode !== 'undefined') HinokaMode.setCartOwner(_uid);
       window.dispatchEvent(new Event('cartUpdated'));
     } catch (e) {} finally { _applyingCart = false; }
   }
@@ -471,6 +473,7 @@
     });
     // 統一カートと旧・分離カートも残さない
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
+    try { localStorage.removeItem('hinoka_cart_owner'); } catch (e) {}
     LEGACY_CART_BASES.forEach(function (base) {
       try { localStorage.removeItem(scopedKey(base, uid)); } catch (e) {}
       try { localStorage.removeItem(base); } catch (e) {}
@@ -486,6 +489,16 @@
   auth.onAuthStateChanged(function (user) {
     if (user) {
       if (_uid && _uid !== user.uid) stopListening();
+      // 前のユーザー（別人）のカートが残っていたら合算せず破棄する。
+      // ゲストカートは本人のものとして引き継ぐ。
+      if (typeof HinokaMode !== 'undefined') {
+        var owner = HinokaMode.cartOwner();
+        if (owner && owner !== 'guest' && owner !== user.uid) {
+          HinokaMode.clearCart();
+        } else if (owner === 'guest') {
+          HinokaMode.setCartOwner(user.uid);
+        }
+      }
       // 旧キーは前回ユーザー（last_uid）へ帰属させてから本人へ切替える
       migrateAllLegacy(user.uid);
       try { localStorage.setItem(LAST_UID_KEY, user.uid); } catch (e) {}
@@ -500,6 +513,13 @@
       // データは Firestore sync に保存済みで、再ログイン時に復元される。
       // ※ signOut 前に hinokaSyncFlush() しておくと未送信分も保存される。
       if (prevUid) clearUserData(prevUid);
+      // ページ表示時点で既に未ログイン（セッション切れ等）でも、
+      // ログイン中ユーザー所有のカート残留は消す。ゲストカートは保持。
+      if (typeof HinokaMode !== 'undefined') {
+        var o = HinokaMode.cartOwner();
+        if (o && o !== 'guest') HinokaMode.clearCart();
+        else HinokaMode.guardCartOwnership();
+      }
     }
   });
 

@@ -122,7 +122,7 @@
       .wishlist-grid { grid-template-columns: repeat(2,1fr); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
 </head>
 <body>
 
@@ -180,13 +180,13 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
-  <script src="js/nav.js?v=20261221fixed"></script>
+  <script src="js/hinoka-mode.js?v=20261221nav"></script>
+  <script src="js/nav.js?v=20261221nav"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firebase-sync.js?v=20261221nav"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -261,7 +261,7 @@
           if (found) { found.qty = (Number(found.qty) || 0) + moq; found.moq = moq; } else {
             items.push({ id, name: p.name, price: p.price, img: img1, qty: moq, moq, color:'', size:'' });
           }
-          localStorage.setItem(_ck, JSON.stringify(items));
+          if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(items); else localStorage.setItem(_ck, JSON.stringify(items));
           window.dispatchEvent(new Event('cartUpdated'));
           if (typeof window.showCartToast === 'function') window.showCartToast();
         });

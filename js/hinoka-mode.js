@@ -15,6 +15,65 @@
   var LEGACY_CART_KEYS = ['cartItems', 'b2bCartItems'];
   var MODE_KEY = 'hinoka_mode'; // 旧キー（互換のため読み捨て・削除のみ）
   var ELIGIBLE_KEY = 'hinoka_b2b_eligible';
+  // カート所有者: uid / 'guest'。ログイン中ユーザーの未払いカートが
+  // ログアウト後・セッション切れ後に次の閲覧者へ残らないよう、
+  // 所有者と現在の認証状態が食い違うカートは破棄する。
+  var CART_OWNER_KEY = 'hinoka_cart_owner';
+
+  // Firebase Auth の永続化データから現在の uid を同期的に読む
+  // （onAuthStateChanged を待たずにバッジ表示前に判定するため）。
+  function authUidSync() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('firebase:authUser:') === 0) {
+          var v = JSON.parse(localStorage.getItem(k) || 'null');
+          if (v && v.uid) return v.uid;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function cartOwner() {
+    try { return localStorage.getItem(CART_OWNER_KEY); } catch (e) { return null; }
+  }
+  function setCartOwner(owner) {
+    try {
+      if (owner) localStorage.setItem(CART_OWNER_KEY, owner);
+      else localStorage.removeItem(CART_OWNER_KEY);
+    } catch (e) {}
+  }
+  function dropCart() {
+    try { localStorage.removeItem(CART_KEY); } catch (e) {}
+    setCartOwner(null);
+    window.dispatchEvent(new Event('cartUpdated'));
+  }
+  // 所有者チェック。破棄したら true。
+  function guardCartOwnership() {
+    var items = readArray(CART_KEY);
+    if (!items.length) { if (cartOwner()) setCartOwner(null); return false; }
+    var owner = cartOwner();
+    var uid = authUidSync();
+    if (owner && owner !== 'guest') {
+      // ログイン中ユーザーのカート: 本人がログイン中なら保持、
+      // ログアウト済み／別ユーザーなら残留として破棄。
+      if (uid !== owner) { dropCart(); return true; }
+      return false;
+    }
+    if (owner === 'guest') {
+      // ゲストカートは未ログイン閲覧用。ログインしたら本人のものとして引き継ぐ。
+      if (uid) setCartOwner(uid);
+      return false;
+    }
+    // 所有者不明（旧データ）: 未ログインなら前回ユーザーの残留として破棄。
+    // ログイン中は、前回ユーザーが別人なら破棄、本人／不明なら引き継ぐ。
+    if (!uid) { dropCart(); return true; }
+    var lastUid = null;
+    try { lastUid = localStorage.getItem('_hinoka_last_uid'); } catch (e) {}
+    if (lastUid && lastUid !== uid) { dropCart(); return true; }
+    setCartOwner(uid);
+    return false;
+  }
 
   function readArray(key) {
     try {
@@ -129,14 +188,20 @@
     },
 
     cartKey: function () { return CART_KEY; },
+    cartOwner: cartOwner,
+    setCartOwner: setCartOwner,
+    authUidSync: authUidSync,
+    guardCartOwnership: guardCartOwnership,
     cartEvent: function () { return 'cartUpdated'; },
-    loadCart: function () { return migrateCart(); },
+    loadCart: function () { guardCartOwnership(); return migrateCart(); },
     saveCart: function (items) {
       try { localStorage.setItem(CART_KEY, JSON.stringify(items || [])); } catch (e) {}
+      setCartOwner((items && items.length) ? (authUidSync() || 'guest') : null);
       window.dispatchEvent(new Event('cartUpdated'));
     },
     clearCart: function () {
       try { localStorage.removeItem(CART_KEY); } catch (e) {}
+      setCartOwner(null);
       window.dispatchEvent(new Event('cartUpdated'));
     },
     cartCount: function () {
@@ -159,8 +224,9 @@
     }
   };
 
-  // 読み込み時点で旧カートを統一キーへ移行しておく
+  // 読み込み時点で旧カートを統一キーへ移行し、残留カートを破棄する
   migrateCart();
+  guardCartOwnership();
 
   // 商品ページ: 法人会員には価格下に控えめに割引適用を明示する
   // （割引額の確定はカート／決済ページ。個人会員には表示しない）。

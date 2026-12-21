@@ -336,7 +336,7 @@
       .add-to-cart-btn { padding: 14px; font-size: 11px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
 </head>
 <body>
 
@@ -549,13 +549,13 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
-  <script src="js/nav.js?v=20261221fixed"></script>
+  <script src="js/hinoka-mode.js?v=20261221nav"></script>
+  <script src="js/nav.js?v=20261221nav"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firebase-sync.js?v=20261221nav"></script>
   <script src="js/firestore-products.js?v=20261221newarrival"></script>
   <script src="js/public-content.js?v=20261221c"></script>
   <script>
@@ -1042,7 +1042,7 @@
             }
             else if (Number(cart[i].qty) > minQty) cart[i].qty = Number(cart[i].qty) - 1;
             else { alert(`当該商品の最低注文数量は${minQty}点です。`); return; }
-            localStorage.setItem(_ck(), JSON.stringify(cart));
+            if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(cart); else localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
             renderSidebar();
           });
@@ -1051,7 +1051,7 @@
           btn.addEventListener('click', () => {
             const cart = readCartSafe();
             cart.splice(parseInt(btn.dataset.idx), 1);
-            localStorage.setItem(_ck(), JSON.stringify(cart));
+            if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(cart); else localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
             renderSidebar();
           });
@@ -1141,7 +1141,7 @@
                        color: selectedColor, colorName: selectedColorName || selectedColor,
                        size: selectedSize, img: product.images[0], qty, moq });
         }
-        localStorage.setItem(_ck(), JSON.stringify(items));
+        if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(items); else localStorage.setItem(_ck(), JSON.stringify(items));
         window.dispatchEvent(new Event('cartUpdated'));
         openCartSidebar();
       });
