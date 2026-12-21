@@ -330,6 +330,11 @@ function validateShippingAddress(input) {
   const city = str(a.city, 100);
   const line1 = str(a.line1 || a.address, 200);
   const line2 = str(a.line2 || a.address2, 200);
+  // 会社・部署・担当者宛てのお届け用（法人会員は会社名必須：
+  // 会員種別の判定後に createCheckoutSession 側で検証する）
+  const companyName = str(a.companyName || a.company, 100);
+  const departmentName = str(a.departmentName || a.department, 100);
+  const contactName = str(a.contactName || a.contact, 100);
   const bad = (msg) => { throw new HttpsError('invalid-argument', msg); };
   if (!name) bad('お届け先のお名前をご入力ください。');
   if (!/^0\d{9,10}$/.test(phone.replace(/[\s\-()]/g, ''))) {
@@ -343,7 +348,14 @@ function validateShippingAddress(input) {
     name, phone,
     postalCode: postalDigits.slice(0, 3) + '-' + postalDigits.slice(3),
     prefecture, city, line1, line2,
+    companyName, departmentName, contactName,
   };
+}
+
+/** 送り状の宛名（会社名・部署名・担当者名を先頭に。担当者未入力時は受取人名） */
+function deliveryDisplayName(addr) {
+  return [addr.companyName, addr.departmentName,
+    addr.contactName || addr.name].filter(Boolean).join(' ');
 }
 
 /** Stripe Address 形式へ変換する */
@@ -725,6 +737,11 @@ exports.createCheckoutSession = onCall(
     let tier = null;
     let discountAmount = 0; // 法人会員割引額
     if (userData.accountType === 'b2b') { // 登録定型: modeパラメータは無視し会員種別で判定
+      // 法人会員のお届け先は会社名必須（送り状・請求先の宛名に使う）
+      if (!shippingAddress.companyName) {
+        throw new HttpsError('invalid-argument',
+          '法人会員の方は、お届け先の会社名をご入力ください。');
+      }
       effectiveMode = 'b2b';
       tier = b2bTierFor(userData.totalSpent);
       // 与前端 checkout.html 完全一致的取整
@@ -824,11 +841,11 @@ exports.createCheckoutSession = onCall(
     // customer_update により変更内容が Customer へ反映される）。
     // Customer ID は users/{uid}.stripeCustomerId に保持して再利用する。
     const stripeCustomerData = {
-      name: shippingAddress.name,
+      name: deliveryDisplayName(shippingAddress),
       phone: shippingAddress.phone,
       address: stripeAddressOf(shippingAddress),
       shipping: {
-        name: shippingAddress.name,
+        name: deliveryDisplayName(shippingAddress),
         phone: shippingAddress.phone,
         address: stripeAddressOf(shippingAddress),
       },
@@ -878,7 +895,7 @@ exports.createCheckoutSession = onCall(
       ],
       payment_intent_data: {
         shipping: {
-          name: shippingAddress.name,
+          name: deliveryDisplayName(shippingAddress),
           phone: shippingAddress.phone,
           address: stripeAddressOf(shippingAddress),
         },
@@ -898,6 +915,10 @@ exports.createCheckoutSession = onCall(
         couponDiscount: String(couponDiscount),
         pointsUsed: String(pointsUsed),
         receiptName,
+        shipName: shippingAddress.name,
+        shipCompany: shippingAddress.companyName,
+        shipDepartment: shippingAddress.departmentName,
+        shipContact: shippingAddress.contactName,
         shipPrefecture: shippingAddress.prefecture,
         shipPostalCode: shippingAddress.postalCode,
         cart: JSON.stringify(cartSummary).slice(0, 500),
@@ -1105,7 +1126,14 @@ async function fulfillOrder(stripe, session) {
 
   const shippingDetails = session.shipping_details || session.customer_details || {};
   const addr = shippingDetails.address || {};
+  const shipMeta = session.metadata || {};
+  const shipCompany = String(shipMeta.shipCompany || '').trim();
+  const shipDepartment = String(shipMeta.shipDepartment || '').trim();
+  const shipContact = String(shipMeta.shipContact || '').trim();
   const addrText = [
+    shipCompany,
+    shipDepartment,
+    shipContact ? shipContact + ' 様' : '',
     addr.postal_code ? '〒' + addr.postal_code : '',
     addr.state || '',
     addr.city || '',
@@ -1265,7 +1293,12 @@ async function fulfillOrder(stripe, session) {
       userId: uid,
       orderNumber,
       date: now,
-      name: shippingDetails.name || (session.customer_details && session.customer_details.name) || '',
+      // 氏名は受取人名（決済ページの宛名は会社・部署込みのため metadata を正とする）
+      name: String(shipMeta.shipName || '').trim() ||
+        shippingDetails.name || (session.customer_details && session.customer_details.name) || '',
+      companyName: shipCompany,
+      departmentName: shipDepartment,
+      contactName: shipContact,
       email: (session.customer_details && session.customer_details.email) || '',
       phone: shippingDetails.phone ||
         (session.customer_details && session.customer_details.phone) || '',
@@ -1584,6 +1617,9 @@ function normalizeOrder(orderId, data) {
   return {
     orderNumber: String(d.orderNumber || d.ref || orderId || ''),
     name: String(d.name || d.customerName || ''),
+    companyName: String(d.companyName || d.company || ''),
+    departmentName: String(d.departmentName || d.department || ''),
+    contactName: String(d.contactName || d.contact || ''),
     email: String(d.email || d.customerEmail || ''),
     addr: String(d.addr || d.shippingAddress || d.address || ''),
     paymentMethod: String(d.paymentMethod || d.paymentType || ''),
@@ -1653,6 +1689,9 @@ function orderMetaTable(order) {
   return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
     row('注文番号', order.orderNumber) +
     row('お支払い方法', order.paymentMethod.replace(/^[^\w\u3000-\u30ff\u4e00-\u9fff]+/, '')) +
+    (order.companyName ? row('会社名', order.companyName) : '') +
+    (order.departmentName ? row('部署名', order.departmentName) : '') +
+    (order.contactName ? row('ご担当者名', order.contactName + ' 様') : '') +
     row('お届け先', order.addr) +
     '</table>';
 }
@@ -1711,8 +1750,8 @@ exports.onOrderCreated = onDocumentCreated(
             {
               kind: 'confirmation', title: '注 文 確 認 書',
               number: order.orderNumber,
-              addressee: order.name || 'お客様',
-              honorific: documentHonorific(order.name || 'お客様'),
+              addressee: order.companyName || order.name || 'お客様',
+              honorific: documentHonorific(order.companyName || order.name || 'お客様'),
               metaRows: [
                 ['注文番号', order.orderNumber],
                 ['発行日', formatDocumentDate(new Date())],
@@ -1768,6 +1807,8 @@ exports.onOrderCreated = onDocumentCreated(
           '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
           '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td><td style="padding:6px 0;">' + escHtml(order.orderNumber) + '</td></tr>' +
           '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お客様名</td><td style="padding:6px 0;">' + escHtml(order.name || '—') + '</td></tr>' +
+          (order.companyName ? '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">会社名・部署名</td><td style="padding:6px 0;">' + escHtml([order.companyName, order.departmentName].filter(Boolean).join(' ')) + '</td></tr>' : '') +
+          (order.contactName ? '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">ご担当者名</td><td style="padding:6px 0;">' + escHtml(order.contactName) + ' 様</td></tr>' : '') +
           '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">メールアドレス</td><td style="padding:6px 0;">' + escHtml(order.email || '—') + '</td></tr>' +
           '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お支払い方法</td><td style="padding:6px 0;">' + escHtml(order.paymentMethod || '—') + '</td></tr>' +
           '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">ステータス</td><td style="padding:6px 0;">' + escHtml(order.status || '—') + '</td></tr>' +

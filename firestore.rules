@@ -335,7 +335,9 @@ service cloud.firestore {
       return d.keys().hasAll(['orderNumber', 'date', 'amount', 'items', 'status'])
         && d.keys().hasOnly([
              'uid', 'userId', 'orderNumber', 'date', 'type', 'amount',
-             'status', 'items', 'paymentMethod', 'name', 'email', 'addr'
+             'status', 'items', 'paymentMethod', 'name', 'email', 'addr',
+             'couponCode', 'pointsUsed', 'receiptName',
+             'companyName', 'departmentName', 'contactName'
            ])
         && d.orderNumber is string
         && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
@@ -347,7 +349,13 @@ service cloud.firestore {
         && optStr(d, 'paymentMethod', 50)
         && optStr(d, 'name', 100)
         && optStr(d, 'email', 200)
-        && optStr(d, 'addr', 500);
+        && optStr(d, 'addr', 500)
+        && optStr(d, 'couponCode', 64)
+        && optNonNegNum(d, 'pointsUsed')
+        && optStr(d, 'receiptName', 100)
+        && optStr(d, 'companyName', 100)
+        && optStr(d, 'departmentName', 100)
+        && optStr(d, 'contactName', 100);
     }
 
     match /users/{uid}/b2b_orders/{orderId} {
@@ -384,7 +392,8 @@ service cloud.firestore {
              'appliedCoupon', 'appliedPoints', 'paymentMethod',
              'items', 'status', 'mode', 'receiptName', 'estimateId',
              'couponCode', 'couponDiscount', 'pointsUsed', 'pointsDiscount',
-             'userCouponId', 'phone'
+             'userCouponId', 'phone',
+             'companyName', 'departmentName', 'contactName'
            ])
         && d.orderNumber is string
         && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
@@ -408,6 +417,9 @@ service cloud.firestore {
         && optStr(d, 'couponCode', 64)
         && optStr(d, 'userCouponId', 128)
         && optStr(d, 'phone', 30)
+        && optStr(d, 'companyName', 100)
+        && optStr(d, 'departmentName', 100)
+        && optStr(d, 'contactName', 100)
         && optNonNegNum(d, 'couponDiscount')
         && optNonNegNum(d, 'pointsUsed')
         && optNonNegNum(d, 'pointsDiscount');

@@ -1803,7 +1803,11 @@
         '<div class="sl-meta">注文番号：' + esc(o.orderNumber || o._id || '—') +
           '　注文日：' + fmtDate(o._dateObj) + '</div>' +
         '<div class="sl-box"><div class="sl-caption">お届け先</div>' +
-          '<div class="sl-name">' + esc(o.name || '—') + '　様</div>' +
+          (o.companyName
+            ? '<div class="sl-name">' + esc(o.companyName) +
+              (o.departmentName ? '　' + esc(o.departmentName) : '') + '</div>' +
+              '<div class="sl-name">' + esc(o.contactName || o.name || '—') + '　様</div>'
+            : '<div class="sl-name">' + esc(o.name || '—') + '　様</div>') +
           '<div class="sl-addr">' + esc(o.addr || '住所未登録') + '</div>' +
           '<div class="sl-tel">電話：' + esc(o.phone || '—') + '</div></div>' +
         '<div class="sl-box"><div class="sl-caption">品名・数量</div>' +
