@@ -2184,7 +2184,7 @@
     var list = getAddresses();
     document.getElementById('view-addresses').innerHTML = head(biHead('ADDRESS', 'お届け先住所'), '最大20件までお届け先住所を登録できます。', '<button class="add-action-btn" id="addAddressBtn" type="button">＋ 住所を追加</button>') +
       '<div class="address-list">' + (list.length ? list.map(function (a) {
-        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc(a.name) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#b05a4a;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(176,90,74,.35);transition:color .2s;" data-delete-address="' + esc(a.id) + '" type="button">削除</button></div></article>';
+        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc([a.companyName || a.company, a.name].filter(Boolean).join('　')) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#b05a4a;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(176,90,74,.35);transition:color .2s;" data-delete-address="' + esc(a.id) + '" type="button">削除</button></div></article>';
       }).join('') : empty('お届け先住所が登録されていません。<br>「住所を追加」ボタンから登録できます。')) + '</div>';
     document.getElementById('addAddressBtn').addEventListener('click', function () { openAddressModal(); });
     document.querySelectorAll('[data-edit-address]').forEach(function (b) { b.addEventListener('click', function () { openAddressModal(b.dataset.editAddress); }); });
@@ -2196,6 +2196,9 @@
     var a = getAddresses().find(function (x) { return x.id === id; }) || {};
     state.editingAddressId = id || null;
     document.getElementById('addrName').value    = a.name   || '';
+    document.getElementById('addrCompany').value = a.companyName || a.company || '';
+    document.getElementById('addrDepartment').value = a.departmentName || a.department || '';
+    document.getElementById('addrContact').value = a.contactName || a.contact || '';
     document.getElementById('addrPhone').value   = a.phone  || '';
     document.getElementById('addrZip').value     = a.zip    || '';
     document.getElementById('addrPref').value    = a.pref   || '';
@@ -2246,6 +2249,9 @@
     var item = {
       id:        state.editingAddressId || ('a' + Date.now() + Math.random().toString(36).slice(2, 8)),
       name:      document.getElementById('addrName').value.trim(),
+      companyName: document.getElementById('addrCompany').value.trim().slice(0, 100),
+      departmentName: document.getElementById('addrDepartment').value.trim().slice(0, 100),
+      contactName: document.getElementById('addrContact').value.trim().slice(0, 100),
       phone:     document.getElementById('addrPhone').value.trim(),
       zip:       zipDigits.length === 7 ? zipDigits.slice(0, 3) + '-' + zipDigits.slice(3) : zipRaw,
       pref:      document.getElementById('addrPref').value.trim(),
@@ -2267,7 +2273,7 @@
     if (saveBtn) saveBtn.disabled = true;
     if (item.isDefault) list.forEach(function (a) { a.isDefault = false; });
     var index = list.findIndex(function (a) { return a.id === item.id; });
-    if (index >= 0) list[index] = item; else list.push(item);
+    if (index >= 0) list[index] = Object.assign({}, list[index], item); else list.push(item);
     if (!list.some(function (a) { return a.isDefault; })) list[0].isDefault = true;
     setLS('hinoka_addresses', list);
     window.dispatchEvent(new Event('addressUpdated'));

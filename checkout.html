@@ -1206,10 +1206,12 @@
         </div>
         <div id="addressFields">
         <div class="form-group address-book-row" id="addressBookRow" style="display:none;">
-          <label class="form-label" for="addressBookSelect">登録済みのお届け先から選ぶ</label>
-          <select class="form-input" id="addressBookSelect">
-            <option value="">新しい住所を入力する</option>
-          </select>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;">
+            <span class="form-label" style="margin:0;">登録済みのお届け先（タップで自動入力）</span>
+            <a href="account.html#addresses" style="font-size:11px;color:#8b6f47;white-space:nowrap;">住所録を管理</a>
+          </div>
+          <div id="addressBookCards" style="display:grid;gap:8px;margin-top:8px;"></div>
+          <p class="postal-hint" id="addressBookHint" style="min-height:0;">マイアカウントのお届け先住所と連携しています。</p>
         </div>
         <div class="form-error" id="form-error" role="alert" aria-live="assertive" style="display:none;"></div>
 
@@ -1219,7 +1221,6 @@
           <div class="form-group">
             <label class="form-label" for="company-name">会社名 <span class="required" id="companyRequiredMark" style="display:none;">*</span><span class="optional-note" id="companyOptionalNote">（任意）</span></label>
             <input type="text" class="form-input" id="company-name" maxlength="100" placeholder="会社名を入力" autocomplete="organization" aria-describedby="form-error">
-            <p class="postal-hint" id="companyNameHint" style="display:none;min-height:0;">法人会員登録の会社名を自動入力しています。お届け先が異なる場合は修正してください。</p>
           </div>
           <div class="form-group">
             <label class="form-label" for="department-name">部署名 <span class="optional-note">（任意）</span></label>
@@ -1298,6 +1299,16 @@
           <label class="form-label" for="address2">建物名・部屋番号</label>
           <input type="text" class="form-input" id="address2" placeholder="〇〇マンション 101号室" autocomplete="address-line2">
         </div>
+        </div>
+        <div class="form-group" id="saveAddressRow" style="margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(139,111,71,.18);">
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.7;cursor:pointer;">
+            <input type="checkbox" id="saveAddressCheck" style="margin-top:3px;">
+            <span>このお届け先を住所録に保存する（マイアカウントのお届け先住所にも表示されます）</span>
+          </label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin:6px 0 0 24px;cursor:pointer;">
+            <input type="checkbox" id="saveAddressDefaultCheck"> 既定のお届け先にする
+          </label>
+          <p class="postal-hint" id="saveAddressHint" style="min-height:0;"></p>
         </div>
         </div><!-- /#addressFields -->
       </div>
@@ -1617,7 +1628,8 @@
           // フォームの都道府県で確定表示に上書きする。合計は送料込み。
           var shipping = 550;
           try {
-            var addrs = JSON.parse(localStorage.getItem('hinoka_addresses') || '[]');
+            var _uid = (typeof HinokaMode !== 'undefined' && HinokaMode.authUidSync) ? HinokaMode.authUidSync() : null;
+            var addrs = _uid ? JSON.parse(localStorage.getItem('hinoka_addresses_' + _uid) || '[]') : [];
             var def = addrs.find(function (a) { return a.isDefault; }) || addrs[0];
             if (def && (def.pref === '北海道' || def.pref === '沖縄県')) shipping = 1500;
           } catch (e2) {}
@@ -1864,107 +1876,166 @@
 
     // 登録済み住所（アドレス帳）からお届け先を選ぶ／自動入力する。
     // 住所は hinoka_addresses（firebase-sync でアカウント同期）から読む。
+    function checkoutUid() {
+      if (typeof HinokaMode !== 'undefined' && HinokaMode.authUidSync) return HinokaMode.authUidSync();
+      try { return (window.firebase && firebase.auth && firebase.auth().currentUser || {}).uid || null; } catch (e) { return null; }
+    }
+    // 住所録はアカウント別キー hinoka_addresses_<uid> が正（マイアカウントと
+    // 同一データ・firebase-sync で同期）。旧・無uidキーは読まない
+    // （前ユーザー／テスト時の旧住所・会社名が残留表示される原因だった）。
     function savedAddresses() {
-      try { return JSON.parse(localStorage.getItem('hinoka_addresses') || '[]'); }
-      catch (e) { return []; }
+      var uid = checkoutUid();
+      if (!uid) return [];
+      try {
+        var v = JSON.parse(localStorage.getItem('hinoka_addresses_' + uid) || '[]');
+        return Array.isArray(v) ? v : [];
+      } catch (e) { return []; }
     }
-    // 法人申請時の会社名（users/{uid}.companyName）。法人判定が
-    // 確定した時点で入り、お届け先の会社名へ自動入力する。
-    var registeredCompanyName = '';
-    var autoFilledCompanyName = '';
-    var companyNameUserEdited = false;
-    var companyNameFromAddressBook = false;
-    function updateCompanyNameHint(show) {
-      var hint = document.getElementById('companyNameHint');
-      if (hint) hint.style.display = show ? '' : 'none';
+    function writeSavedAddresses(list) {
+      var uid = checkoutUid();
+      if (!uid) return false;
+      try { localStorage.setItem('hinoka_addresses_' + uid, JSON.stringify(list)); } catch (e) { return false; }
+      window.dispatchEvent(new Event('addressUpdated'));
+      if (window.hinokaSyncSave) window.hinokaSyncSave();
+      return true;
     }
-    document.getElementById('company-name').addEventListener('input', function () {
-      companyNameUserEdited = true;
-      updateCompanyNameHint(false);
-    });
-    // 申請会社名を会社名欄へ入れる。手入力済み・アドレス帳で明示選択
-    // した会社名は上書きしない（空欄なら申請会社名で補う）。
-    function prefillRegisteredCompanyName() {
-      if (!registeredCompanyName) return;
-      var el = document.getElementById('company-name');
-      if (el.value.trim() && (companyNameUserEdited || companyNameFromAddressBook)) return;
-      el.value = registeredCompanyName;
-      autoFilledCompanyName = registeredCompanyName;
-      updateCompanyNameHint(true);
-    }
-    function applySavedAddress(def, userSelected) {
+    // 会社名は自動入力しない。法人登録時の会社名（テスト入力含む）を
+    // 勝手に表示せず、住所録で明示選択した住所の会社名か手入力のみ使う。
+    var selectedAddressId = null;
+    var addressBookAppliedUid = null;
+    var addressFormTouched = false;
+    ['company-name','department-name','contact-name','last-name','first-name','phone','postal','prefecture','city','address','address2']
+      .forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', function () { addressFormTouched = true; });
+        if (el) el.addEventListener('change', function () { addressFormTouched = true; });
+      });
+    function applySavedAddress(def) {
       if (!def) return;
-      if (def.name) {
-        var parts = String(def.name).split(/\s+/);
-        document.getElementById('last-name').value  = parts[0] || '';
-        document.getElementById('first-name').value = parts.slice(1).join(' ') || '';
+      selectedAddressId = def.id || null;
+      var parts = String(def.name || '').split(/\s+/).filter(Boolean);
+      document.getElementById('last-name').value  = parts[0] || '';
+      document.getElementById('first-name').value = parts.slice(1).join(' ') || '';
+      document.getElementById('company-name').value    = def.companyName || def.company || '';
+      document.getElementById('department-name').value = def.departmentName || def.department || '';
+      document.getElementById('contact-name').value    = def.contactName || def.contact || '';
+      document.getElementById('phone').value = def.phone || '';
+      var z = String(def.zip || '').replace(/\D/g, '');
+      document.getElementById('postal').value = z.length > 3 ? z.slice(0,3)+'-'+z.slice(3,7) : z;
+      var sel = document.getElementById('prefecture');
+      sel.selectedIndex = 0;
+      for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === def.pref || sel.options[i].text === def.pref) { sel.selectedIndex = i; break; }
       }
-      if ((def.companyName || def.company) && userSelected) {
-        // 会社名はアドレス帳を明示選択したときだけ反映する。
-        // ページを開いただけで既定住所の旧会社名（テスト入力等）が
-        // 勝手に入らないようにする（法人は登録会社名を別途自動入力）。
-        document.getElementById('company-name').value = def.companyName || def.company;
-        companyNameFromAddressBook = true;
-        updateCompanyNameHint(false);
-      } else if (registeredCompanyName) {
-        // 会社名のない登録住所を選んでも、法人の会社名欄を空にしない
-        if (userSelected) companyNameFromAddressBook = false;
-        document.getElementById('company-name').value = registeredCompanyName;
-        autoFilledCompanyName = registeredCompanyName;
-        updateCompanyNameHint(true);
-      }
-      if (userSelected && (def.departmentName || def.department)) document.getElementById('department-name').value = def.departmentName || def.department;
-      if (userSelected && (def.contactName || def.contact)) document.getElementById('contact-name').value = def.contactName || def.contact;
-      if (def.phone) document.getElementById('phone').value = def.phone;
-      if (def.zip) {
-        var z = String(def.zip).replace(/\D/g, '');
-        document.getElementById('postal').value = z.length > 3 ? z.slice(0,3)+'-'+z.slice(3,7) : z;
-      }
-      if (def.pref) {
-        var sel = document.getElementById('prefecture');
-        for (var i = 0; i < sel.options.length; i++) {
-          if (sel.options[i].value === def.pref || sel.options[i].text === def.pref) {
-            sel.selectedIndex = i; break;
-          }
-        }
-      }
-      if (def.city) document.getElementById('city').value = def.city;
-      if (def.detail) {
-        var parts2 = String(def.detail).split(' ');
-        document.getElementById('address').value  = parts2[0] || '';
-        document.getElementById('address2').value = parts2.slice(1).join(' ') || '';
-      }
+      document.getElementById('city').value = def.city || '';
+      var detail = String(def.detail || '');
+      var sp = detail.indexOf(' ');
+      document.getElementById('address').value  = def.line1 || (sp >= 0 ? detail.slice(0, sp) : detail);
+      document.getElementById('address2').value = def.line2 || (sp >= 0 ? detail.slice(sp + 1) : '');
+      var chk = document.getElementById('saveAddressCheck');
+      if (chk) chk.checked = false;
+      renderAddressBook();
       renderSummary();
     }
+    function clearAddressForm() {
+      selectedAddressId = null;
+      ['company-name','department-name','contact-name','last-name','first-name','phone','postal','city','address','address2']
+        .forEach(function (id) { document.getElementById(id).value = ''; });
+      document.getElementById('prefecture').selectedIndex = 0;
+      var chk = document.getElementById('saveAddressCheck');
+      if (chk) chk.checked = true;
+      renderAddressBook();
+      renderSummary();
+    }
+    function escAddr(v) {
+      return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) {
+        return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c];
+      });
+    }
+    function renderAddressBook() {
+      var row = document.getElementById('addressBookRow');
+      var cards = document.getElementById('addressBookCards');
+      if (!row || !cards) return;
+      var addresses = savedAddresses();
+      if (!checkoutUid() || !addresses.length) { row.style.display = 'none'; cards.innerHTML = ''; return; }
+      row.style.display = '';
+      cards.innerHTML = addresses.map(function (a) {
+        var sel = a.id && a.id === selectedAddressId;
+        return '<button type="button" data-address-id="' + escAddr(a.id || '') + '" style="text-align:left;width:100%;padding:12px 14px;border-radius:10px;cursor:pointer;font-family:inherit;background:' +
+          (sel ? '#f7efe0' : '#fff') + ';border:1px solid ' + (sel ? '#b9975b' : 'rgba(20,22,26,.14)') + ';">' +
+          '<span style="display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#14161a;"><b>' +
+          escAddr([a.companyName || a.company, a.name].filter(Boolean).join('　') || 'お届け先') + '</b>' +
+          (a.isDefault ? '<span style="font-size:10px;color:#8b6f47;letter-spacing:.08em;">既定</span>' : '') + '</span>' +
+          '<span style="display:block;margin-top:4px;font-size:12px;line-height:1.7;color:#5b5f66;">' +
+          escAddr([a.zip ? '〒' + a.zip : '', a.pref, a.city, a.detail, a.phone].filter(Boolean).join(' ')) +
+          '</span></button>';
+      }).join('') +
+      '<button type="button" data-address-new="1" style="text-align:left;width:100%;padding:10px 14px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12px;color:#8b6f47;background:transparent;border:1px dashed rgba(139,111,71,.45);">＋ 新しい住所を入力する</button>';
+      cards.querySelectorAll('[data-address-id]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var a = savedAddresses().find(function (x) { return x.id === b.dataset.addressId; });
+          if (a) { addressFormTouched = false; applySavedAddress(a); }
+        });
+      });
+      var nb = cards.querySelector('[data-address-new]');
+      if (nb) nb.addEventListener('click', clearAddressForm);
+    }
+    // 初回（同期ダウンロード後含む）は既定住所を自動入力。以後は
+    // 手入力を上書きしない。住所録が更新されたらカードだけ再描画する。
     function fillDefaultAddress() {
-      try {
-        var addresses = savedAddresses();
-        var row = document.getElementById('addressBookRow');
-        var select = document.getElementById('addressBookSelect');
-        if (row && select && addresses.length) {
-          row.style.display = '';
-          addresses.forEach(function (a, i) {
-            var opt = document.createElement('option');
-            opt.value = String(i);
-            opt.textContent = (a.name || 'お届け先') + '　' +
-              [a.zip ? '〒' + a.zip : '', a.pref || '', a.city || '', a.detail || '']
-                .filter(Boolean).join(' ') + (a.isDefault ? '（既定）' : '');
-            select.appendChild(opt);
-          });
-          select.addEventListener('change', function () {
-            if (select.value === '') return; // 新しい住所を入力する
-            applySavedAddress(addresses[Number(select.value)], true);
-          });
-        }
-        var defIndex = addresses.findIndex(function (a) { return a.isDefault; });
-        if (defIndex < 0) defIndex = addresses.length ? 0 : -1;
-        if (defIndex >= 0) {
-          if (select) select.value = String(defIndex);
-          applySavedAddress(addresses[defIndex]);
-        }
-      } catch(e) {}
+      var uid = checkoutUid();
+      renderAddressBook();
+      if (!uid || addressBookAppliedUid === uid || addressFormTouched) return;
+      var addresses = savedAddresses();
+      if (!addresses.length) {
+        var chk = document.getElementById('saveAddressCheck');
+        if (chk && !addressFormTouched) chk.checked = true;
+        return;
+      }
+      var def = addresses.find(function (a) { return a.isDefault; }) || addresses[0];
+      addressBookAppliedUid = uid;
+      applySavedAddress(def);
     }
     fillDefaultAddress();
+    window.addEventListener('addressUpdated', fillDefaultAddress);
+    if (window.firebase && firebase.auth) {
+      firebase.auth().onAuthStateChanged(function () { fillDefaultAddress(); });
+    }
+    // 結账で入力した新住所を住所録へ保存（重複は更新）。注文確定時の
+    // validate() 成功時と、チェック時のみ呼ばれる。
+    window.HINOKA_SAVE_CHECKOUT_ADDRESS = function () {
+      var chk = document.getElementById('saveAddressCheck');
+      if (!chk || !chk.checked || !checkoutUid()) return;
+      var a = shippingAddressState();
+      var item = {
+        id: selectedAddressId || ('a' + Date.now() + Math.random().toString(36).slice(2, 8)),
+        name: [a.lastName, a.firstName].filter(Boolean).join(' '),
+        companyName: a.companyName, departmentName: a.departmentName, contactName: a.contactName,
+        phone: a.phone, zip: a.postalCode, pref: a.prefecture, city: a.city,
+        detail: [a.line1, a.line2].filter(Boolean).join(' '),
+        isDefault: !!(document.getElementById('saveAddressDefaultCheck') || {}).checked
+      };
+      var list = savedAddresses();
+      var same = list.findIndex(function (x) {
+        return x.id === item.id ||
+          (x.zip === item.zip && x.detail === item.detail && x.name === item.name &&
+           (x.companyName || '') === item.companyName);
+      });
+      if (same >= 0) { item.id = list[same].id; item.isDefault = item.isDefault || !!list[same].isDefault; list[same] = item; }
+      else {
+        if (list.length >= 20) return;
+        list.push(item);
+      }
+      if (item.isDefault) list.forEach(function (x) { x.isDefault = x.id === item.id; });
+      if (!list.some(function (x) { return x.isDefault; })) list[0].isDefault = true;
+      selectedAddressId = item.id;
+      if (writeSavedAddresses(list)) {
+        var hint = document.getElementById('saveAddressHint');
+        if (hint) hint.textContent = '住所録に保存しました。次回からワンタップで入力できます。';
+        chk.checked = false;
+        renderAddressBook();
+      }
+    };
     // ログイン中ユーザーのメールを自動入力（未入力時のみ）
     if (window.firebase && firebase.auth) {
       firebase.auth().onAuthStateChanged(function (user) {
@@ -2737,8 +2808,7 @@
           // 法人申請時の会社名を必ず自動入力する（手入力・アドレス帳で
           // 明示選択した会社名がある場合のみそちらを優先）。
           var ud = info.userData || {};
-          registeredCompanyName = String(ud.companyName || ud.company || '').trim().slice(0, 100);
-          prefillRegisteredCompanyName();
+          // 会社名は登録情報から自動入力しない（住所録選択／手入力のみ）
           // その他のご登録情報は未入力の項目のみ自動入力
           if (!document.getElementById('contact-name').value && ud.contactName) {
             document.getElementById('contact-name').value = ud.contactName;
@@ -2759,16 +2829,6 @@
         } else {
           // 個人会員：法人会員割引・請求書払いは適用しない（会社名は任意）
           isB2BUser = false;
-          // 前の法人アカウントの申請会社名が残らないよう自動入力分を消す
-          if (autoFilledCompanyName && !companyNameUserEdited &&
-              document.getElementById('company-name').value === autoFilledCompanyName) {
-            document.getElementById('company-name').value = '';
-            updateCompanyNameHint(false);
-          }
-          registeredCompanyName = '';
-          autoFilledCompanyName = '';
-          companyNameUserEdited = false;
-          companyNameFromAddressBook = false;
           updateCompanyRequirement();
           b2bDiscount = 0;
           b2bTierName = '';
@@ -2996,7 +3056,6 @@
           typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
         isB2BUser = true;
         updateCompanyRequirement();
-        prefillRegisteredCompanyName();
       }
       // 会社名はお届け先の先頭項目のため、法人では最初に検証する
       if (isB2BUser && !document.getElementById('company-name').value.trim()) {
@@ -3029,6 +3088,7 @@
       });
       errEl.textContent = '';
       errEl.style.display = 'none';
+      if (window.HINOKA_SAVE_CHECKOUT_ADDRESS) window.HINOKA_SAVE_CHECKOUT_ADDRESS();
       return true;
     }
 
@@ -3199,12 +3259,7 @@
           defaultAddress: bankDefaultAddress
         });
         localStorage.setItem('hinoka_orders', JSON.stringify(bankOrders));
-        const bankAddresses = JSON.parse(localStorage.getItem('hinoka_addresses') || '[]');
-        bankAddresses.forEach(function(a) { a.isDefault = false; });
-        bankAddresses.push(bankDefaultAddress);
-        localStorage.setItem('hinoka_addresses', JSON.stringify(bankAddresses));
         window.dispatchEvent(new Event('orderUpdated'));
-        window.dispatchEvent(new Event('addressUpdated'));
         if (window.hinokaSyncSave) window.hinokaSyncSave();
 
         // ── B2B自動記録：法人会員の注文をFirestoreに自動保存 ──

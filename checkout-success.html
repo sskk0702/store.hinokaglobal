@@ -485,7 +485,8 @@
 
     // デフォルト住所を保存
     if (fromPending && order.defaultAddress) {
-      var addresses = JSON.parse(localStorage.getItem('hinoka_addresses') || '[]');
+      var _auid = (typeof HinokaMode !== 'undefined' && HinokaMode.authUidSync) ? HinokaMode.authUidSync() : null;
+      var addresses = _auid ? JSON.parse(localStorage.getItem('hinoka_addresses_' + _auid) || '[]') : [];
       var da = order.defaultAddress;
       da.id = da.id || ('addr-' + Date.now());
       if (da.isDefault) {
@@ -493,7 +494,7 @@
       }
       var addrIdx = addresses.findIndex(function(a) { return a.id === da.id; });
       if (addrIdx >= 0) addresses[addrIdx] = da; else addresses.push(da);
-      localStorage.setItem('hinoka_addresses', JSON.stringify(addresses));
+      if (_auid) localStorage.setItem('hinoka_addresses_' + _auid, JSON.stringify(addresses));
       window.dispatchEvent(new Event('addressUpdated'));
     }
 
