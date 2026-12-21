@@ -249,6 +249,7 @@
                   <input type="tel" id="reg-phone" placeholder="06-0000-0000" autocomplete="tel" inputmode="tel" maxlength="20" required>
                 </div>
               </div>
+              <p style="font-size:12px;color:#6b6256;line-height:1.8;">お申し込み後、審査を行います（目安：1〜3営業日）。結果はメールでご連絡いたします。審査にあたり、登記簿謄本・会社概要等の確認書類のご提出をお願いする場合がございます。その際はメールでご案内し、マイアカウントの「法人会員」からアップロードいただけます（申請時点での提出は任意です）。</p>
             </div>
 
             <div class="pa-form-row-2" id="reg-personal-fields">
@@ -292,11 +293,12 @@
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
               </div>
+              <p id="pwMatchHint" aria-live="polite" style="font-size:11px;line-height:1.8;margin:4px 0 0;"></p>
             </div>
 
             <div class="pa-consent-box">
-              <label><input id="consentPrivacy" type="checkbox"> <span><a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</span></label>
-              <label><input id="consentMarketing" type="checkbox"> <span>新商品・キャンペーンのお知らせを受け取ります。</span></label>
+              <label id="consentPrivacyLabel"><input id="consentPrivacy" type="checkbox"> <span><strong style="color:#b05a4a;">【必須】</strong><a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</span></label>
+              <label><input id="consentMarketing" type="checkbox"> <span>【任意】新商品・キャンペーンのお知らせを受け取ります。チェックの有無はご登録に影響いたしません。後からマイアカウントで変更できます。</span></label>
             </div>
 
             <button class="pa-login-btn" id="registerBtn" type="button">登録する</button>
@@ -436,6 +438,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
   <script>
     var _loadFallback = setTimeout(function(){
       var ls = document.getElementById('loadingSection');
@@ -461,7 +464,7 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script src="js/products.js"></script>
   <script src="js/public-content.js?v=20261221c"></script>
-  <script src="js/account-dashboard.js?v=20261221coupon"></script>
+  <script src="js/account-dashboard.js?v=20261221reg"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 </body>
 </html>

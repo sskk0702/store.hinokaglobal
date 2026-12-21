@@ -736,6 +736,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
@@ -2486,7 +2487,7 @@
           return;
         }
         var html = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-          '<th>申請日</th><th>会社名</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査</th>' +
+          '<th>申請日</th><th>会社名</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>確認書類</th><th>審査</th>' +
           '</tr></thead><tbody id="b2bTbody"></tbody></table></div>';
         area.innerHTML = html;
         var tbody = document.getElementById('b2bTbody');
@@ -2503,6 +2504,8 @@
             '<td>' + esc(a.contactName || a.displayName || '—') + '</td>' +
             '<td>' + esc(a.phone || a.phoneNumber || '—') + '</td>' +
             '<td style="font-size:11px;">' + esc(a.email || '—') + '</td>' +
+            '<td style="font-size:11px;">' + (a.b2bDocumentPath ? '<button type="button" data-b2b-doc="' + esc(a.b2bDocumentPath) + '">書類を見る</button>' : '未提出') +
+            ' <a href="mailto:' + esc(a.email||'') + '?subject=' + encodeURIComponent('【HINOKA】法人会員審査 確認書類ご提出のお願い') + '&body=' + encodeURIComponent('法人会員審査にあたり、登記簿謄本・会社概要等の確認書類のご提出をお願いいたします。マイアカウントの「法人会員」画面からアップロードいただけます。') + '">補件依頼メール</a></td>' +
             '<td><div class="b2b-actions">' +
             '<button class="approve" data-b2b-action="approve" data-uid="' + esc(a._uid) + '">承認</button>' +
             '<button class="reject" data-b2b-action="reject" data-uid="' + esc(a._uid) + '">却下</button>' +
@@ -2510,8 +2513,9 @@
           tbody.appendChild(tr);
         });
         tbody.addEventListener('click', function(e) {
-          var btn = e.target.closest('button[data-b2b-action]');
+          var btn = e.target.closest('button[data-b2b-action],button[data-b2b-doc]');
           if (!btn || btn.disabled) return;
+          if (btn.dataset.b2bDoc) { firebase.storage().ref(btn.dataset.b2bDoc).getDownloadURL().then(function(u){window.open(u,'_blank');}).catch(function(){alert('書類を開けませんでした。Storageルールのデプロイをご確認ください。');}); return; }
           var uid = btn.dataset.uid;
           var app = apps.find(function(x) { return x._uid === uid; });
           var company = (app && (app.companyName || app.company)) || 'この申請';

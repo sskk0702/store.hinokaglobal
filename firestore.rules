@@ -227,7 +227,8 @@ service cloud.firestore {
                'companyName', 'company', 'contactName',
                'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
                'address', 'paymentMethod', 'marketingConsent',
-               'email', 'emailVerified', 'updatedAt', 'b2bStatus'
+               'email', 'emailVerified', 'updatedAt', 'b2bStatus',
+               'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt'
              ])
         // 法人申請は本人で ''/未設定 → 'pending' の一方向のみ可。
         // 承認・却下（'approved' 等への変更）は管理者のみ。
@@ -254,7 +255,9 @@ service cloud.firestore {
         && optStr(d, 'prefecture', 50)
         && optStr(d, 'city', 100)
         && optStr(d, 'address', 500)
-        && optStr(d, 'paymentMethod', 50);
+        && optStr(d, 'paymentMethod', 50)
+        && optStr(d, 'b2bDocumentName', 200)
+        && optStr(d, 'b2bDocumentPath', 500);
     }
 
     match /users/{uid} {

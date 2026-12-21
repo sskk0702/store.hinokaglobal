@@ -974,8 +974,8 @@
         '<div class="biz-status-main">' +
           '<span class="biz-status-icon">' + svgIcon(ICONS.clock, 26) + '</span>' +
           '<div><div class="biz-status-title">法人会員 <span class="biz-badge biz-badge-pending">審査中</span></div>' +
-          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員として法人会員割引および請求書払いをご利用いただけます（個人会員への変更はできません）。審査結果はメールにてご連絡いたします。</p></div>' +
-        '</div></div>' + bizBenefitsHtml();
+          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員として法人会員割引および請求書払いをご利用いただけます（個人会員への変更はできません）。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。</p></div>' +
+        '</div>' + b2bDocUploadHtml() + '</div>' + bizBenefitsHtml();
     } else if (state.b2bStatus === 'rejected') {
       // 却下後の再申請は本人更新では行えない（Firestore ルール）ため、
       // 押しても失敗するボタンは出さず、窓口をご案内する。
@@ -997,12 +997,48 @@
           '<label class="biz-field"><span>電話番号 <em>*</em></span><input id="b2bApplyPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="06-0000-0000" value="' + esc(d.phone || '') + '"></label>' +
           '<p id="b2bApplyMsg" class="biz-apply-msg" style="display:none;" role="alert"></p>' +
           '<button type="button" id="b2bApplyBtn" class="biz-btn-primary">法人会員を申し込む</button>' +
-          '<p class="biz-apply-note">審査結果はメールにてご連絡いたします。審査完了までは個人会員としてご利用いただけます。</p>' +
+          '<p class="biz-apply-note">審査には通常1〜3営業日をいただき、結果はメールにてご連絡いたします。確認書類（登記簿謄本・会社概要等）のご提出をお願いする場合がございます。審査完了までは個人会員としてご利用いただけます。</p>' +
           '</div></div>';
     }
     return html;
   }
 
+  function b2bDocUploadHtml() {
+    var d = state.b2bData || {};
+    var cur = d.b2bDocumentName ? '<p class="biz-status-desc">提出済み：' + esc(d.b2bDocumentName) + '</p>' : '';
+    return '<div style="margin-top:16px;border-top:1px solid #ece5d8;padding-top:16px;">' +
+      '<div class="biz-status-title" style="font-size:15px;">確認書類のご提出（任意・補件用）</div>' +
+      '<p class="biz-status-desc">登記簿謄本・会社概要・名刺等（PDF/JPG/PNG、10MBまで）。審査担当からご依頼があった場合、または事前にご提出いただく場合にご利用ください。</p>' + cur +
+      '<input type="file" id="b2bDocFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">' +
+      '<button type="button" id="b2bDocUploadBtn" class="biz-btn-primary" style="margin-left:8px;">アップロード</button>' +
+      '<p id="b2bDocMsg" class="biz-apply-msg" style="display:none;" role="alert"></p></div>';
+  }
+  function bindB2BDocUpload() {
+    var btn = document.getElementById('b2bDocUploadBtn');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function () {
+      var f = document.getElementById('b2bDocFile').files[0];
+      var msg = document.getElementById('b2bDocMsg');
+      function show(t, ok){ msg.textContent=t; msg.style.display='block'; msg.style.color=ok?'#2e7d32':'#b05a4a'; }
+      if (!f) return show('ファイルをお選びください。', false);
+      if (f.size > 10*1024*1024) return show('ファイルは10MBまでです。', false);
+      if (!/(pdf|jpe?g|png)$/i.test(f.name)) return show('PDF/JPG/PNG形式でご提出ください。', false);
+      if (!window.firebase || !firebase.storage) return show('アップロード機能を読み込めませんでした。再読み込みしてお試しください。', false);
+      btn.disabled = true; show('アップロード中です…', true);
+      var path = 'b2b-documents/' + state.user.uid + '/' + Date.now() + '_' + f.name.replace(/[^\w.\-]/g,'_');
+      firebase.storage().ref(path).put(f, {contentType: f.type}).then(function(){
+        return db.collection('users').doc(state.user.uid).update({
+          b2bDocumentName: f.name.slice(0,200), b2bDocumentPath: path,
+          b2bDocumentUploadedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }).then(function(){
+        state.b2bData = Object.assign({}, state.b2bData, {b2bDocumentName: f.name});
+        show('ご提出ありがとうございます。審査担当が確認いたします。', true);
+        renderBusiness();
+      }).catch(function(){ btn.disabled=false; show('アップロードに失敗しました。時間をおいて再度お試しください。', false); });
+    });
+  }
   function bindModeCard() {
     var applyBtn = document.getElementById('b2bApplyBtn');
     if (!applyBtn || applyBtn.dataset.bound) return;
@@ -1065,6 +1101,7 @@
       head(biHead('BUSINESS', '法人会員'), '法人会員の審査状況とお申し込みはこちらです。会員種別は登録時に確定し、個人から法人への移行は審査制です。') +
       modeCardHtml();
     bindModeCard();
+    bindB2BDocUpload();
   }
 
   function renderOverview() {
@@ -2464,6 +2501,18 @@
         lbl.textContent = '弱い：英字・数字・記号を組み合わせることを推奨いたします。';
       }
     });
+    var pw2El = document.getElementById('reg-pass2');
+    var pw1El = document.getElementById('reg-pass');
+    var matchHint = document.getElementById('pwMatchHint');
+    function checkMatch() {
+      if (!matchHint || !pw2El.value) { if (matchHint) matchHint.textContent=''; return; }
+      var ok = pw1El.value === pw2El.value;
+      matchHint.textContent = ok ? 'パスワードが一致しています。' : 'パスワード（確認）が一致しません。';
+      matchHint.style.color = ok ? '#2e7d32' : '#b05a4a';
+    }
+    if (pw1El && pw2El) { pw1El.addEventListener('input', checkMatch); pw2El.addEventListener('input', checkMatch); }
+    var consentEl = document.getElementById('consentPrivacy');
+    if (consentEl) consentEl.addEventListener('change', function(){ var l=document.getElementById('consentPrivacyLabel'); if(l) l.style.outline=''; });
     // Enter キーで送信（連打防止は各処理側の disabled で行う）
     [['login-email', login], ['login-pass', login],
      ['reset-email', resetPassword],
@@ -2549,7 +2598,7 @@
     if (pass.length < 8)  return showError('reg-error', 'パスワードは8文字以上でご設定ください。英字・数字・記号を組み合わせるとより安全です。');
     if (pass.length > 128) return showError('reg-error', 'パスワードは128文字以内でご設定ください。');
     if (pass !== pass2)   return showError('reg-error', 'パスワード（確認）が一致しません。ご確認ください。');
-    if (!privacy)         return showError('reg-error', '利用規約およびプライバシーポリシーへの同意が必要です。');
+    if (!privacy) { var cl=document.getElementById('consentPrivacyLabel'); if(cl){cl.style.outline='2px solid #b05a4a';cl.scrollIntoView({behavior:'smooth',block:'center'});} return showError('reg-error', '【必須】利用規約およびプライバシーポリシーへの同意が必要です。チェックを入れてから再度お試しください。'); }
     var registerBtn = document.getElementById('registerBtn');
     if (_registering || (registerBtn && registerBtn.disabled)) return;
     setLoading('registerBtn', true);
@@ -2566,7 +2615,7 @@
         .then(function () { return user.sendEmailVerification(); })
         .then(function () {
           showSuccess('reg-success', isB2B
-            ? '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査完了後、法人価格および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。'
+            ? '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。'
             : 'ご登録ありがとうございます。確認メールを送信いたしました。メール内のリンクをクリックして確認を完了してから、ログインしてください。');
           return auth.signOut();
         });
