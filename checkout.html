@@ -1213,6 +1213,13 @@
           <div id="addressBookCards" style="display:grid;gap:8px;margin-top:8px;"></div>
           <p class="postal-hint" id="addressBookHint" style="min-height:0;">マイアカウントのお届け先住所と連携しています。</p>
         </div>
+        <div class="form-group" id="companyProfileRow" style="display:none;">
+          <button type="button" id="companyProfileBtn" style="text-align:left;width:100%;padding:12px 14px;border-radius:10px;cursor:pointer;font-family:inherit;background:#fff;border:1px solid rgba(185,151,91,.55);">
+            <span style="display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#14161a;"><b id="companyProfileName"></b><span style="font-size:11px;color:#8b6f47;white-space:nowrap;">会社情報を使う</span></span>
+            <span id="companyProfileDetail" style="display:block;margin-top:4px;font-size:12px;line-height:1.7;color:#5b5f66;"></span>
+          </button>
+          <p class="postal-hint" style="min-height:0;">マイアカウントに保存した会社情報です。タップしたときだけ入力します（自動では入りません）。</p>
+        </div>
         <div class="form-error" id="form-error" role="alert" aria-live="assertive" style="display:none;"></div>
 
         <!-- 会社・部署・担当者宛てのお届け用。法人会員は会社名必須、
@@ -1996,6 +2003,73 @@
       addressBookAppliedUid = uid;
       applySavedAddress(def);
     }
+    // マイアカウント（法人会員ポータル／法人申請）に保存した会社情報は
+    // 自動入力しない。カードをタップしたときだけ一括で带入する。
+    var companyProfileData = null;
+    var companyProfileUid = null;
+    var companyProfileApplied = null;
+    function renderCompanyProfile(info) {
+      var row = document.getElementById('companyProfileRow');
+      if (!row) return;
+      var d = info && info.userData;
+      var uid = checkoutUid();
+      if (!uid || !d || !(d.companyName || d.company)) {
+        row.style.display = 'none'; companyProfileData = null; companyProfileUid = null;
+        if (companyProfileApplied) {
+          Object.keys(companyProfileApplied).forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && el.value === companyProfileApplied[id]) el.value = '';
+          });
+          companyProfileApplied = null; renderSummary();
+        }
+        return;
+      }
+      if (companyProfileUid && companyProfileUid !== uid && companyProfileApplied) {
+        Object.keys(companyProfileApplied).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && el.value === companyProfileApplied[id]) el.value = '';
+        });
+        companyProfileApplied = null;
+      }
+      companyProfileData = d; companyProfileUid = uid;
+      document.getElementById('companyProfileName').textContent = d.companyName || d.company;
+      document.getElementById('companyProfileDetail').textContent =
+        [d.contactName, d.phone || d.phoneNumber,
+         d.postal ? '〒' + d.postal : '', d.prefecture, d.city, d.address]
+        .filter(Boolean).join(' ');
+      row.style.display = '';
+    }
+    var companyProfileBtn = document.getElementById('companyProfileBtn');
+    if (companyProfileBtn) companyProfileBtn.addEventListener('click', function () {
+      var d = companyProfileData;
+      if (!d || companyProfileUid !== checkoutUid()) return;
+      var set = function (id, v) {
+        if (v == null || v === '') return;
+        document.getElementById(id).value = String(v).slice(0, 100);
+      };
+      set('company-name', d.companyName || d.company);
+      set('department-name', d.departmentName || d.department);
+      set('contact-name', d.contactName);
+      set('phone', d.phone || d.phoneNumber);
+      var z = String(d.postal || '').replace(/\D/g, '');
+      if (z) document.getElementById('postal').value = z.length > 3 ? z.slice(0,3)+'-'+z.slice(3,7) : z;
+      if (d.prefecture) {
+        var sel = document.getElementById('prefecture'); sel.selectedIndex = 0;
+        for (var i = 0; i < sel.options.length; i++) {
+          if (sel.options[i].value === d.prefecture || sel.options[i].text === d.prefecture) { sel.selectedIndex = i; break; }
+        }
+      }
+      set('city', d.city);
+      set('address', d.address);
+      selectedAddressId = null;
+      addressFormTouched = true;
+      addressBookAppliedUid = companyProfileUid;
+      companyProfileApplied = {};
+      ['company-name','department-name','contact-name','phone','postal','prefecture','city','address']
+        .forEach(function (id) { companyProfileApplied[id] = document.getElementById(id).value; });
+      renderAddressBook(); renderSummary();
+    });
+    if (window._onB2BInfo) window._onB2BInfo(renderCompanyProfile);
     fillDefaultAddress();
     window.addEventListener('addressUpdated', fillDefaultAddress);
     if (window.firebase && firebase.auth) {
