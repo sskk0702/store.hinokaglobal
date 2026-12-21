@@ -617,9 +617,87 @@ function parseDateValue(value) {
 // ════════════════════════════════════════════════════════════
 // createCheckoutSession
 // ════════════════════════════════════════════════════════════
-exports.createCheckoutSession = onCall(
-  { secrets: [STRIPE_SECRET_KEY], cors: [SITE] },
-  async (request) => {
+/**
+ * Stripe 密钥的形态判定（只看前缀，绝不记录/返回密钥本体）。
+ * 沙盒 = sk_test_、正式 = sk_live_。粘贴时带入的首尾空白/换行
+ * 是常见事故源，检出后 trim 并在日志里标记。
+ */
+function stripeSecretInfo(raw) {
+  const value = String(raw == null ? '' : raw);
+  const trimmed = value.trim();
+  let mode = 'unknown';
+  if (!trimmed) mode = 'empty';
+  else if (trimmed.startsWith('sk_test_')) mode = 'test';
+  else if (trimmed.startsWith('sk_live_')) mode = 'live';
+  else if (trimmed.startsWith('rk_test_')) mode = 'restricted-test';
+  else if (trimmed.startsWith('rk_live_')) mode = 'restricted-live';
+  else if (trimmed.startsWith('pk_test_') || trimmed.startsWith('pk_live_')) {
+    mode = 'publishable';
+  }
+  return { key: trimmed, mode, hadWhitespace: value !== trimmed };
+}
+
+/** Stripe 错误信息脱敏：抹掉任何密钥形态的字符串并截断。 */
+function sanitizeStripeMessage(message) {
+  return String(message == null ? '' : message)
+    .replace(/\b(?:sk|rk|pk)_(?:test|live)_[A-Za-z0-9]+/g, '[key-redacted]')
+    .replace(/\bwhsec_[A-Za-z0-9]+/g, '[webhook-secret-redacted]')
+    .slice(0, 300);
+}
+
+/** Stripe 错误的结构化摘要（日志与前端详情共用，均不含密钥/PII）。 */
+function stripeErrorInfo(err) {
+  return {
+    type: (err && err.type) || null,
+    code: (err && err.code) || null,
+    param: (err && err.param) || null,
+    statusCode: (err && err.statusCode) || null,
+    requestId: (err && err.requestId) || null,
+    message: sanitizeStripeMessage(err && err.message),
+  };
+}
+
+const CHECKOUT_STAGE_LABELS = {
+  validate: '入力検証',
+  'resolve-products': '商品・在庫確認',
+  'read-user': '会員情報確認',
+  coupon: 'クーポン確認',
+  secret: '決済キー設定',
+  'discount-coupon': '割引作成',
+  'customer-update': '顧客情報更新',
+  'customer-create': '顧客情報作成',
+  session: '決済ページ作成',
+  unknown: '不明',
+};
+
+/**
+ * 阶段化错误：服务端结构化日志（stage/secretMode/Stripe code/param/
+ * requestId）+ 前端可读的脱敏详情。以前 coupons.create /
+ * customers.create 等建单前调用未捕获，失败只剩笼统 INTERNAL，
+ * 无从判断是密钥、参数还是支付方式的问题。
+ */
+function checkoutStageError(stage, err, secretMode) {
+  const info = stripeErrorInfo(err);
+  console.error('createCheckoutSession failed', {
+    stage, secretMode: secretMode || null, ...info,
+  });
+  const label = CHECKOUT_STAGE_LABELS[stage] || stage;
+  const detailBits = [
+    `段階:${label}`,
+    info.code ? `コード:${info.code}` : (info.type ? `種別:${info.type}` : null),
+    info.param ? `項目:${info.param}` : null,
+    secretMode ? `キー:${secretMode}` : null,
+    info.requestId ? `照会番号:${info.requestId}` : null,
+  ].filter(Boolean).join(' / ');
+  return new HttpsError(
+    'internal',
+    `決済ページを作成できませんでした（${detailBits}）。` +
+    '少し時間をおいて再度お試しください。解決しない場合は、' +
+    '上記の内容を添えてお問い合わせください。',
+    { stage, secretMode: secretMode || null, ...info });
+}
+
+async function createCheckoutSessionHandler(request, ctx) {
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'ログインが必要です。');
     }
@@ -680,6 +758,7 @@ exports.createCheckoutSession = onCall(
       merged.set(key, { id, size, qty: (prev ? prev.qty : 0) + qty });
     }
 
+    ctx.stage = 'resolve-products';
     // 商品マスタを解決する（静的マスタ＋Firestore products の上書き／新規商品）
     const resolvedById = new Map();
     await Promise.all(
@@ -717,7 +796,20 @@ exports.createCheckoutSession = onCall(
           `「${product.name}」の在庫が不足しています（残り${stock}点）。`
         );
       }
+      if (qty > 999) {
+        throw new HttpsError('invalid-argument', `数量が不正です: ${id}`);
+      }
       const price = unitPrice(product, size);
+      // Stripe の unit_amount は正の整数（JPY は円単位）。
+      // 静的マスタ・Firestore 上書き・サイズ別価格のいずれが
+      // 壊れていても、Stripe へ送る前にここで止めて原因を明示する。
+      if (!Number.isInteger(price) || price <= 0) {
+        console.error('createCheckoutSession invalid unit price', {
+          productId: id, size: size || null, price: String(price),
+        });
+        throw new HttpsError('failed-precondition',
+          `「${product.name}」の価格情報に不備があるため、現在ご注文いただけません。お手数ですが管理者へお問い合わせください。`);
+      }
       subtotal += price * qty;
       cartSummary.push({ id, size, qty, price });
       lineItems.push({
@@ -733,11 +825,33 @@ exports.createCheckoutSession = onCall(
       });
     }
 
-    const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+    ctx.stage = 'secret';
+    const secretInfo = stripeSecretInfo(STRIPE_SECRET_KEY.value());
+    ctx.secretMode = secretInfo.mode;
+    if (secretInfo.hadWhitespace) {
+      console.warn('createCheckoutSession: STRIPE_SECRET_KEY had ' +
+        'leading/trailing whitespace (trimmed before use)');
+    }
+    if (secretInfo.mode === 'empty' || secretInfo.mode === 'publishable' ||
+        secretInfo.mode === 'unknown') {
+      // pk_（公開キー）や空・形式不明のまま Stripe を呼ぶと
+      // 認証エラーが笼统な INTERNAL に化けるため、先に明示する。
+      throw checkoutStageError('secret', {
+        type: 'configuration_error',
+        code: `secret_key_${secretInfo.mode}`,
+        message: 'STRIPE_SECRET_KEY is not a secret key (sk_test_/sk_live_)',
+      }, secretInfo.mode);
+    }
+    const stripe = new Stripe(secretInfo.key);
+    console.info('createCheckoutSession start', {
+      secretMode: secretInfo.mode,
+      itemKinds: merged.size, subtotal, shipping,
+    });
 
     // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
     // 会員種別は登録定型。旧フロントの mode パラメータは互換のため受け取るが判定には使わない。
     // ポイント残高の確認にも使うため users ドキュメントは常に読む。
+    ctx.stage = 'read-user';
     const userSnap = await db.collection('users').doc(uid).get();
     const userData = userSnap.exists ? (userSnap.data() || {}) : {};
     let effectiveMode = 'personal';
@@ -765,6 +879,7 @@ exports.createCheckoutSession = onCall(
     // 期限・マスター有効）。couponCode のみの場合は受け取り（claim）
     // してから同じ検証を通す。割引額は保有スナップショットで算出する
     // ため、受け取り後にマスターが編集されても保有分は変わらない。
+    ctx.stage = 'coupon';
     let couponDiscount = 0;
     if (!userCouponId && couponCode) {
       userCouponId = await claimCouponForUser(uid, couponCode);
@@ -819,6 +934,17 @@ exports.createCheckoutSession = onCall(
     // 法人割引＋クーポン＋ポイントの合計（送料には適用せず、小計を超えない）
     const totalDiscount = Math.min(
       subtotal, discountAmount + couponDiscount + pointsUsed);
+    // 金額パラメータの最終検証（Stripe へ送る前に整数・範囲を確認）
+    if (![subtotal, shipping, totalDiscount].every(
+      (n) => Number.isInteger(n) && n >= 0) || subtotal <= 0 ||
+        subtotal - totalDiscount + shipping <= 0) {
+      console.error('createCheckoutSession invalid amounts', {
+        subtotal, shipping, totalDiscount,
+        discountAmount, couponDiscount, pointsUsed,
+      });
+      throw new HttpsError('failed-precondition',
+        '注文金額の計算に不備があるため、現在ご注文いただけません。お手数ですが管理者へお問い合わせください。');
+    }
 
     // amount_off coupon 精确扣减折扣额（percent_off 的逐行取整可能与
     // 前端 Math.round(subtotal*率/100) 差 1 円，故不用）。
@@ -828,18 +954,26 @@ exports.createCheckoutSession = onCall(
       if (discountAmount > 0) parts.push(`法人会員割引（${tier.name} ${tier.discount}%OFF）`);
       if (couponDiscount > 0) parts.push(`クーポン割引（${couponCode}）`);
       if (pointsUsed > 0) parts.push('ポイント利用');
-      const stripeCoupon = await stripe.coupons.create({
-        amount_off: totalDiscount,
-        currency: 'jpy',
-        duration: 'once',
-        name: parts.join('・'),
-        metadata: {
-          uid,
-          tier: tier ? tier.name : '',
-          couponCode,
-          pointsUsed: String(pointsUsed),
-        },
-      });
+      ctx.stage = 'discount-coupon';
+      let stripeCoupon;
+      try {
+        stripeCoupon = await stripe.coupons.create({
+          amount_off: totalDiscount,
+          currency: 'jpy',
+          duration: 'once',
+          name: parts.join('・').slice(0, 100),
+          metadata: {
+            uid,
+            tier: tier ? tier.name : '',
+            couponCode,
+            pointsUsed: String(pointsUsed),
+          },
+        });
+      } catch (err) {
+        // 法人割引がある注文はここを必ず通る。未捕捉だと
+        // セッション作成以前の失敗が INTERNAL に化けていた。
+        throw checkoutStageError('discount-coupon', err, ctx.secretMode);
+      }
       discounts = [{ coupon: stripeCoupon.id }];
     }
 
@@ -861,16 +995,32 @@ exports.createCheckoutSession = onCall(
     if (email) stripeCustomerData.email = email;
     let stripeCustomerId = String(userData.stripeCustomerId || '').trim();
     if (stripeCustomerId) {
+      ctx.stage = 'customer-update';
       try {
         await stripe.customers.update(stripeCustomerId, stripeCustomerData);
       } catch (err) {
-        // 削除済み・別アカウントのID等は作り直す（sandbox→live 切替時含む）
-        console.warn('stripe customer update failed, recreating:', err.message);
+        const info = stripeErrorInfo(err);
+        // 認証・権限エラーは作り直しても直らない（キー自体の問題）。
+        // 握り潰さず段階付きで返し、キー形態と照合できるようにする。
+        if (info.type === 'StripeAuthenticationError' ||
+            info.type === 'StripePermissionError' ||
+            info.statusCode === 401 || info.statusCode === 403) {
+          throw checkoutStageError('customer-update', err, ctx.secretMode);
+        }
+        // 削除済み・別アカウント/別モードのID等は作り直す
+        // （sandbox→live 切替時含む）
+        console.warn('stripe customer update failed, recreating', info);
         stripeCustomerId = '';
       }
     }
     if (!stripeCustomerId) {
-      const customer = await stripe.customers.create(stripeCustomerData);
+      ctx.stage = 'customer-create';
+      let customer;
+      try {
+        customer = await stripe.customers.create(stripeCustomerData);
+      } catch (err) {
+        throw checkoutStageError('customer-create', err, ctx.secretMode);
+      }
       stripeCustomerId = customer.id;
       await db.collection('users').doc(uid).set(
         { stripeCustomerId, updatedAt: admin.firestore.FieldValue.serverTimestamp() },
@@ -947,16 +1097,13 @@ exports.createCheckoutSession = onCall(
       cancel_url: `${SITE}/checkout-cancel.html`,
     };
     // Alipay / WeChat Pay の有効化状態は Stripe のモード（sandbox/live）
-    // ごとに別々で、未有効だとセッション作成自体が失敗する。エラー文に
-    // 手段名が含まれない場合もあるため、param/code も含めて判定し、
-    // 片方だけでも使える組み合わせから順に試す。最後はカードのみで
-    // 必ず決済へ進める（有効化後は自動で表示される）。
-    const isPaymentMethodError = (err) => {
-      const detail = [err && err.message, err && err.param, err && err.code,
-        err && err.type].filter(Boolean).join(' ');
-      return /alipay|wechat|payment[_ ]?method|not (?:yet )?(?:activated|enabled|available)|invalid.*payment/i
-        .test(detail);
-    };
+    // ごとに別々で、未有効だとセッション作成自体が失敗する。
+    // 以前はエラー文が支付手段起因と判定できた場合のみ絞り込んでいたが、
+    // 判定漏れだとカードのみを試さず全体が失敗した。認証・権限エラー
+    // 以外は必ずカードのみまで絞り込み、最終エラー（カードのみの
+    // 試行結果）を段階付きで返すことで、支付手段の問題か
+    // パラメータ/キーの問題かを切り分けられるようにする。
+    ctx.stage = 'session';
     const attempts = [
       ['card', 'alipay', 'wechat_pay'],
       ['card', 'alipay'],
@@ -970,23 +1117,28 @@ exports.createCheckoutSession = onCall(
       if (!methods.includes('wechat_pay')) delete params.payment_method_options;
       try {
         session = await stripe.checkout.sessions.create(params);
-        if (methods.length < attempts[0].length) {
-          console.warn('checkout session created with fallback methods:', methods.join(','));
-        }
+        console.info('createCheckoutSession session created', {
+          secretMode: ctx.secretMode,
+          livemode: session.livemode === true,
+          methods: methods.join(','),
+          fallback: methods.length < attempts[0].length,
+        });
         break;
       } catch (err) {
         lastErr = err;
-        if (!isPaymentMethodError(err)) break;
-        console.warn('payment methods unavailable, retrying narrower:',
-          methods.join(','), String((err && err.message) || err));
+        const info = stripeErrorInfo(err);
+        console.warn('createCheckoutSession session attempt failed', {
+          methods: methods.join(','), secretMode: ctx.secretMode, ...info,
+        });
+        if (info.type === 'StripeAuthenticationError' ||
+            info.type === 'StripePermissionError' ||
+            info.statusCode === 401 || info.statusCode === 403) {
+          break; // キー自体の問題は絞り込んでも直らない
+        }
       }
     }
     if (!session) {
-      // 生の Stripe エラーや INTERNAL を画面に出さず、対処可能な日本語で返す。
-      console.error('createCheckoutSession: Stripe session creation failed:', lastErr);
-      throw new HttpsError('internal',
-        '決済ページを作成できませんでした。少し時間をおいて再度お試しください。' +
-        '解決しない場合は、銀行振込等ほかのお支払い方法をご利用ください。');
+      throw checkoutStageError('session', lastErr, ctx.secretMode);
     }
 
     return {
@@ -1006,7 +1158,28 @@ exports.createCheckoutSession = onCall(
       totalWithoutShipping: subtotal - totalDiscount,
       mode: effectiveMode,
       tier: tier ? tier.name : null,
+      // 診断用（秘密情報なし）：実際に作成されたセッションのモード。
+      // secretMode='test' かつ livemode=false なら沙盒で確定。
+      livemode: session.livemode === true,
+      secretMode: ctx.secretMode || null,
     };
+}
+
+exports.createCheckoutSession = onCall(
+  // index.js 全体（pdf-lib 等）を読み込むため既定メモリでは
+  // コールドスタートが不安定になり得る（LINE 関数で実績あり）。
+  { secrets: [STRIPE_SECRET_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    const ctx = { stage: 'validate', secretMode: null };
+    try {
+      return await createCheckoutSessionHandler(request, ctx);
+    } catch (err) {
+      if (err instanceof HttpsError) throw err;
+      // Firestore 読み取り等の未捕捉エラーも段階付きで返す
+      // （以前は笼统な INTERNAL になり原因が追えなかった）。
+      throw checkoutStageError(ctx.stage || 'unknown', err, ctx.secretMode);
+    }
   }
 );
 

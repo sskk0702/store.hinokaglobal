@@ -3269,10 +3269,26 @@
         btn.textContent = 'オンライン決済へ進む';
         if (typeof renderSummary === 'function') renderSummary();
         var msg = err && err.message ? String(err.message) : '';
-        // Firebase の汎用 INTERNAL 等はそのまま出さず、対処可能な案内にする。
-        if (!msg || /^(internal|INTERNAL|deadline-exceeded|unavailable)$/i.test(msg) ||
-            (err && /^(internal|deadline-exceeded|unavailable)$/.test(String(err.code || '').replace(/^functions\//, '')))) {
+        // サーバーが段階・コード付きの詳細（脱敏済み）を返した場合は
+        // そのまま表示する。以前は code=internal というだけで詳細
+        // メッセージまで汎用文に置き換え、原因が画面から消えていた。
+        var details = (err && err.details && typeof err.details === 'object')
+          ? err.details : null;
+        var hasDetail = !!(details && (details.stage || details.code)) ||
+          /段階:|コード:|照会番号:/.test(msg);
+        if (!hasDetail &&
+            (!msg || /^(internal|INTERNAL|deadline-exceeded|unavailable)$/i.test(msg) ||
+            (err && /^(internal|deadline-exceeded|unavailable)$/.test(String(err.code || '').replace(/^functions\//, ''))))) {
           msg = '決済ページを作成できませんでした。通信状態をご確認のうえ、少し時間をおいて再度お試しください。';
+        }
+        if (details && !/段階:/.test(msg)) {
+          var bits = [];
+          if (details.stage) bits.push('段階:' + details.stage);
+          if (details.code) bits.push('コード:' + details.code);
+          if (details.param) bits.push('項目:' + details.param);
+          if (details.secretMode) bits.push('キー:' + details.secretMode);
+          if (details.requestId) bits.push('照会番号:' + details.requestId);
+          if (bits.length) msg += '（' + bits.join(' / ') + '）';
         }
         setNote(msg, true);
       }
