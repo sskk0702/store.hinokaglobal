@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>HINOKA | ご注文手続き</title>
   <meta name="description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
   <meta name="robots" content="noindex, nofollow">
@@ -928,6 +928,160 @@
       .co-header{padding:10px 14px 2px}
       .co-back{top:calc(var(--nav-height,60px) + 10px);left:12px;width:34px;height:34px}
       .co-title{font-size:14px;letter-spacing:.3em;text-indent:.3em}
+    }
+  </style>
+  <style id="checkout-mobile-adaptive">
+    /* 手机端全面自适应（≤900px）：单栏顺序 お届け先→ご注文内容→お支払い。
+       只覆盖移动端，不改变桌面两栏与任何业务逻辑。 */
+    @media (max-width:900px){
+      html,body{max-width:100%;overflow-x:clip}
+      body{padding-top:var(--nav-height,60px)}
+      /* 标题区预留购物车按钮高度；左右对称内边距保证标题居中且不重叠 */
+      .co-header{min-height:54px;padding:8px 62px 6px;display:flex;
+        align-items:center;justify-content:center}
+      .co-back{top:calc(var(--nav-height,60px) + 6px);
+        left:max(10px,env(safe-area-inset-left));width:44px;height:44px}
+      .co-back::after{display:none}
+      .co-title{max-width:100%;font-size:14px;letter-spacing:.24em;
+        text-indent:.24em;white-space:nowrap}
+      .checkout-wrap{width:100%;max-width:100%;
+        grid-template-columns:minmax(0,1fr);grid-template-rows:none;
+        padding:8px max(12px,env(safe-area-inset-right))
+          calc(40px + env(safe-area-inset-bottom))
+          max(12px,env(safe-area-inset-left));gap:12px}
+      .checkout-col,.checkout-col-left,.checkout-col-right,.checkout-col-mid{
+        width:100%;min-width:0;max-width:100%}
+      .checkout-col-left{grid-column:1;grid-row:1;padding:4px 0 10px}
+      .checkout-col-right{grid-column:1;grid-row:2}
+      .checkout-col-mid{grid-column:1;grid-row:3}
+      .form-card,.checkout-summary{padding:16px;border-radius:16px}
+      .checkout-col-left>.form-card{padding:14px 16px}
+      .checkout-col-left>#receiptNameCard,
+      .checkout-col-left>#discountSection{margin-left:16px;margin-right:16px}
+      .card-title{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+      /* iOS Safari：所有可输入控件≥16px，聚焦不自动放大 */
+      .form-input,.discount-input,.pts-input,select.form-input,
+      .form-group input,.form-group select,.form-group textarea,
+      #searchInput{font-size:16px !important}
+      .form-input,.discount-input,.pts-input{width:100%;min-width:0;max-width:100%;
+        min-height:48px;padding:10px 2px}
+      select.form-input{padding-right:34px;text-overflow:ellipsis}
+      .form-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .form-row>*,.form-group{min-width:0}
+      .form-label,.discount-label{overflow-wrap:anywhere}
+      .postal-wrap{display:flex;flex-direction:row;align-items:stretch;gap:8px}
+      .postal-wrap .form-input{flex:1 1 auto;width:auto;max-width:none;min-width:0}
+      .postal-lookup-btn{flex:0 0 auto;min-height:48px;height:auto;
+        padding:0 14px;font-size:12px}
+      #receiptNameCard .form-group{grid-template-columns:44px minmax(0,1fr)}
+      #receiptNameCard .form-input{min-width:0}
+      /* 优惠券横滑只在卡片区内滚动，不带动整页横移 */
+      .coupon-cards{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;
+        overscroll-behavior-x:contain;scroll-padding-inline:2px;
+        -webkit-overflow-scrolling:touch;padding:4px 2px 10px}
+      .coupon-card{flex:0 0 min(148px,74vw);min-height:96px;min-width:0}
+      .coupon-none-card{flex-basis:min(96px,42vw)}
+      .coupon-cards>p{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+      .coupon-card-value,.coupon-card-title,.coupon-card-meta{overflow-wrap:anywhere}
+      .coupon-claim-row{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+      .coupon-claim-row .discount-label{white-space:normal}
+      .discount-input-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+      .coupon-claim-row .discount-input-row{width:100%}
+      .discount-input{flex:1 1 160px;width:auto}
+      .discount-apply-btn{flex:0 0 auto;min-height:44px;padding:10px 18px}
+      #pointsRow .discount-input-row{align-items:center}
+      #pointsRow .hnk-stepper{flex:0 0 auto;max-width:100%}
+      #pointsRow .hnk-stepper-btn{width:44px;min-width:44px;min-height:48px}
+      #pointsRow .hnk-stepper .pts-input{width:64px;min-height:48px}
+      #pointsAvailLabel{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;line-height:1.6}
+      #discountLoginOverlay a{display:inline-flex !important;align-items:center;
+        justify-content:center;min-height:48px}
+      /* 支付 tab：覆盖法人显示时 JS 写入的桌面四列内联样式 */
+      .pay-tabs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px}
+      .pay-tab{min-width:0;min-height:68px;padding:10px 6px;overflow-wrap:anywhere}
+      .pay-tabs:has(>#invoiceTab[style*="display:none"])>.pay-tab[data-tab="bank"],
+      .pay-tabs:has(>#invoiceTab[style*="display: none"])>.pay-tab[data-tab="bank"]{
+        grid-column:1/-1}
+      .pay-brands{max-width:100%}
+      .brand-chip{min-width:28px;padding:0 4px}
+      .paypal-panel-box,.info-box{padding:16px;max-height:none;overflow:visible;
+        overflow-wrap:anywhere}
+      .info-box ul{padding-left:18px !important}
+      .info-box code{overflow-wrap:anywhere}
+      #paypal-button-container{width:100%;max-width:100%;min-height:48px}
+      #paypal-button-container>*{max-width:100%}
+      .stripe-pay-btn,.pay-btn{width:100%;min-height:52px;padding:12px 16px;
+        line-height:1.5;overflow-wrap:anywhere}
+      /* 订单详情：标题/折叠按钮/金额行不挤压溢出 */
+      .summary-header{align-items:center;gap:8px}
+      .summary-header h3{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+      .summary-count{display:inline-block}
+      .summary-toggle-btn{flex:0 0 auto;min-height:44px;padding:8px 4px}
+      .summary-items-wrap.open{max-height:300px;overflow-y:auto;
+        overscroll-behavior:contain}
+      .summary-many .summary-items-wrap.open{max-height:260px}
+      .summary-item{min-width:0}
+      .summary-item img{flex:0 0 auto}
+      .summary-item-info{min-width:0}
+      .summary-item-name,.summary-item-meta,.summary-item-price{overflow-wrap:anywhere}
+      .summary-row,.summary-total-row{gap:12px}
+      .summary-row>span:first-child,.summary-total-row>span:first-child{
+        min-width:0;overflow-wrap:anywhere}
+      .summary-row>span:last-child{flex:0 0 auto;white-space:nowrap;
+        font-variant-numeric:tabular-nums}
+      .summary-total-row>span:last-child{min-width:0;text-align:right;
+        overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+      #emptyCartNotice a{display:inline-flex !important;align-items:center;
+        justify-content:center;min-height:48px;margin:0 0 8px !important}
+      .success-modal{padding:16px}
+      .success-box{width:100%;max-width:460px;max-height:calc(100dvh - 32px);
+        overflow-y:auto;padding:32px 20px}
+      .success-title,.success-msg,#successOrderRef{overflow-wrap:anywhere}
+      .success-btn{width:100%;min-height:52px}
+      .store-footer{padding-left:max(18px,env(safe-area-inset-left));
+        padding-right:max(18px,env(safe-area-inset-right));
+        padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+      .store-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}
+      .store-footer-grid>*{min-width:0}
+      .store-footer-grid>div:first-child{grid-column:1/-1}
+      .footer-col a{display:flex;align-items:center;min-height:44px}
+      .footer-contact,.footer-copy{overflow-wrap:anywhere}
+    }
+    @media (max-width:640px){
+      /* 长字段单列；姓名、都道府县/市区町村仍并排节省高度 */
+      .form-row:has(#company-name),.form-row:has(#email),
+      .form-row:has(#address){grid-template-columns:minmax(0,1fr);gap:0}
+      #receiptNameCard .form-group{grid-template-columns:minmax(0,1fr);gap:4px}
+      #receiptNameCard .postal-hint{grid-column:1}
+    }
+    @media (max-width:480px){
+      .checkout-wrap{padding-left:max(10px,env(safe-area-inset-left));
+        padding-right:max(10px,env(safe-area-inset-right))}
+      .form-card,.checkout-summary{padding:15px 14px}
+      .checkout-col-left>.form-card{padding:13px 14px}
+      .checkout-col-left>#receiptNameCard,
+      .checkout-col-left>#discountSection{margin-left:14px;margin-right:14px}
+      .form-row{grid-template-columns:minmax(0,1fr);gap:0}
+      .form-row:has(#last-name),.form-row:has(#prefecture){
+        grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .postal-lookup-btn{padding:0 11px}
+      .pay-tab{min-height:72px;font-size:12px}
+      .brand-chip{min-width:26px}
+      .store-footer-grid{grid-template-columns:minmax(0,1fr)}
+      .store-footer-grid>div:first-child{grid-column:auto}
+    }
+    @media (max-width:380px){
+      .co-header{padding-left:56px;padding-right:56px}
+      .co-title{font-size:13px;letter-spacing:.18em;text-indent:.18em}
+      .form-row:has(#prefecture){grid-template-columns:minmax(0,1fr);gap:0}
+      .postal-wrap{flex-direction:column}
+      .postal-lookup-btn{width:100%}
+      #pointsAvailLabel{flex-basis:100%}
+      #pointsApplyBtn{flex:1 1 auto}
+      .pay-tabs{grid-template-columns:minmax(0,1fr) !important}
+      .pay-tab{min-height:60px}
+      .summary-header{align-items:flex-start}
+      .summary-count{display:block;margin:2px 0 0 24px}
     }
   </style>
 </head>
