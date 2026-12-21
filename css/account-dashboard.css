@@ -1151,3 +1151,18 @@ body { background: #faf8f4; background-image: none; color: #101623; }
   #accountShell .rules-table tbody th{width:92px;white-space:normal}
   #accountShell .rank-hero-name{font-size:34px}
 }
+
+/* ── 商品カードの操作ボタン：長いラベル（カラー・サイズを選ぶ等）を
+   折り返して収める。nowrap＋固定高＋flex縮小不可だと隣のボタンと重なる ── */
+#accountShell .product-card .action-row,
+#accountShell .product-card .product-actions { flex-wrap: nowrap; align-items: stretch; }
+#accountShell .product-card .mini-btn {
+  flex: 1 1 0; min-width: 0; width: auto;
+  height: auto; min-height: 38px;
+  padding: 8px 10px;
+  white-space: normal; overflow-wrap: anywhere; word-break: break-all;
+  line-height: 1.45; letter-spacing: .02em; text-align: center;
+}
+@media (max-width: 640px) {
+  #accountShell .product-card .mini-btn { min-height: 44px; padding: 8px 6px; font-size: 11.5px; }
+}

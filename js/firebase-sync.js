@@ -104,11 +104,25 @@
       : (v && typeof v === 'object' ? Object.keys(v).length > 0 : false);
   }
 
-  // ── 統一カート同期 ───────────────────────────────────────────
+  // ── 統一カート同期（ローカル優先）────────────────────────────
+  // 競合解決は「未同期のローカル変更（dirty）があればローカルが正」。
+  // 再購入で入れた直後に閲覧履歴から追加するような連続操作でも、
+  // ページ読み込み時のダウンロードやリモートスナップショットが
+  // 古い内容（空／追加前）でローカルを上書きしない。
+  //  - ダウンロードは取得完了時点でローカルを読み直す（取得開始時の
+  //    スナップショットで上書きしない）。
+  //  - アップロードは直列化し、実行時点で最新のローカルを読む
+  //    （並行書き込みが後着でリモートを巻き戻さない）。
+  //  - dirty でないローカルはアップロードしない（未ダウンロードの
+  //    空カートや古いタブの flush でリモートを消さない）。
   var CART_KEY = 'hinoka_cart';
   var LEGACY_CART_BASES = ['cartItems', 'b2bCartItems'];
   var _cartTimer = null;
   var _applyingCart = false;
+  var _cartSaveChain = Promise.resolve();
+  var _cartReadyUid = null;        // 初回ダウンロード完了済みの uid
+  var _cartDownloadPromise = null; // 初回ダウンロード（アップロードは待つ）
+  var _guestCartPendingUid = null; // ゲストカート合算待ちの uid
 
   function readCart() {
     try {
@@ -116,27 +130,53 @@
       return Array.isArray(v) ? v : [];
     } catch (e) { return []; }
   }
-  // ローカルカートの最終書き込み時刻。同期用 ts と hinoka-mode の
-  // 書き込みスタンプの新しい方を使う（遷移でデバウンス保存が
-  // 間に合わなかった直近の書き込みを古いリモートで潰さないため）。
-  // 別ユーザー所有のカートのスタンプは使わない。
+  function cartOwner() {
+    try { return localStorage.getItem('hinoka_cart_owner'); } catch (e) { return null; }
+  }
+  function cartStamp() {
+    try { return Number(localStorage.getItem('hinoka_cart_updated_at')) || 0; } catch (e) { return 0; }
+  }
+  function cartDirtyAt() {
+    if (typeof HinokaMode !== 'undefined' && HinokaMode.cartDirtyAt) return HinokaMode.cartDirtyAt();
+    try { return Number(localStorage.getItem('hinoka_cart_dirty_at')) || 0; } catch (e) { return 0; }
+  }
+  function markCartDirty(ts) {
+    if (typeof HinokaMode !== 'undefined' && HinokaMode.markCartDirty) { HinokaMode.markCartDirty(ts); return; }
+    try { localStorage.setItem('hinoka_cart_dirty_at', String(ts || Date.now())); } catch (e) {}
+  }
+  function clearCartDirty(upToTs) {
+    if (typeof HinokaMode !== 'undefined' && HinokaMode.clearCartDirty) { HinokaMode.clearCartDirty(upToTs); return; }
+    if (upToTs && cartDirtyAt() > upToTs) return;
+    try { localStorage.removeItem('hinoka_cart_dirty_at'); } catch (e) {}
+  }
+  // ローカルカートの最終書き込み時刻。別ユーザー所有のスタンプは使わない。
   function localCartTs(uid) {
     var ts = getLocalTs('cart', uid);
-    try {
-      var owner = localStorage.getItem('hinoka_cart_owner');
-      if (!owner || owner === 'guest' || owner === uid) {
-        var stamp = Number(localStorage.getItem('hinoka_cart_updated_at')) || 0;
-        if (stamp > ts) ts = stamp;
-      }
-    } catch (e) {}
+    var owner = cartOwner();
+    if (!owner || owner === 'guest' || owner === uid) {
+      var stamp = cartStamp();
+      if (stamp > ts) ts = stamp;
+    }
     return ts;
   }
-  function writeCart(items) {
+  // 同期側からの書き込み。opts.dirty: 未同期のローカル変更として残す
+  // （合算結果など、アップロードで収束させるもの）。
+  // opts.clean: リモート適用。dirty を消し、スタンプをリモート時刻にする。
+  function writeCart(items, opts) {
+    opts = opts || {};
     _applyingCart = true;
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(items || []));
       if (_uid && items && items.length &&
           typeof HinokaMode !== 'undefined') HinokaMode.setCartOwner(_uid);
+      if (opts.dirty) {
+        var ts = Date.now();
+        if (typeof HinokaMode !== 'undefined') HinokaMode.stampCartUpdated(ts);
+        markCartDirty(ts);
+      } else if (opts.clean) {
+        if (opts.ts && typeof HinokaMode !== 'undefined') HinokaMode.stampCartUpdated(opts.ts);
+        clearCartDirty(opts.ts || undefined);
+      }
       window.dispatchEvent(new Event('cartUpdated'));
     } catch (e) {} finally { _applyingCart = false; }
   }
@@ -172,60 +212,114 @@
         } catch (e) {}
       });
     });
-    if (found) writeCart(mergeCarts(lists));
+    if (found) writeCart(mergeCarts(lists), { dirty: true });
     return readCart();
   }
+  // アップロードは直列化する。各書き込みは実行時点で最新のローカルを
+  // 読み、書き込み中に更に変更があれば続けて最新を送る。dirty でない
+  // 場合は送らない（古いローカルでリモートを巻き戻さない）。
   function saveCartRemote() {
     if (!_uid) return Promise.resolve();
     var uid = _uid;
-    var now = Date.now();
-    setLocalTs('cart', now, uid);
-    return db.collection('users').doc(uid).collection('sync').doc('cart')
-      .set({ ts: now, server: firebase.firestore.FieldValue.serverTimestamp(), items: readCart() })
-      .catch(function (e) { console.warn('[hinoka-sync] cart upload failed:', e && e.code); });
+    // 初回ダウンロード完了前に送ると、未合算のリモート（アカウント側
+    // カート／ゲスト合算分）を上書きし得るため完了を待つ。dirty は
+    // ローカルに残るので、待機中に遷移しても次ページで収束する。
+    var gate = (_cartReadyUid === uid || !_cartDownloadPromise)
+      ? Promise.resolve() : _cartDownloadPromise;
+    var run = function () {
+      if (_uid !== uid) return Promise.resolve();
+      // ゲスト合算が済むまでは送らない（アカウント側カートを消さない）。
+      if (_guestCartPendingUid === uid) return Promise.resolve();
+      var owner = cartOwner();
+      if (owner && owner !== 'guest' && owner !== uid) return Promise.resolve();
+      if (!cartDirtyAt()) return Promise.resolve();
+      var items = readCart();
+      var stamp = cartStamp();
+      var dirtyAt = cartDirtyAt();
+      var now = Math.max(Date.now(), stamp, dirtyAt);
+      return db.collection('users').doc(uid).collection('sync').doc('cart')
+        .set({ ts: now, server: firebase.firestore.FieldValue.serverTimestamp(), items: items })
+        .then(function () {
+          setLocalTs('cart', now, uid);
+          // 書き込み中に新しい変更がなければ dirty を消す。
+          // あれば最新ローカルを続けて送る（再購入→履歴追加の連続操作）。
+          if (cartDirtyAt() > dirtyAt || cartStamp() !== stamp) return run();
+          clearCartDirty(dirtyAt);
+          return undefined;
+        })
+        .catch(function (e) {
+          // dirty を残し、次回イベント／ダウンロードで再送する。
+          console.warn('[hinoka-sync] cart upload failed:', e && e.code);
+        });
+    };
+    _cartSaveChain = _cartSaveChain.then(function () { return gate; }).then(run, run);
+    return _cartSaveChain;
   }
   function debounceSaveCart() {
     if (!_uid) return;
-    setLocalTs('cart', Date.now());
     clearTimeout(_cartTimer);
     _cartTimer = setTimeout(saveCartRemote, 600);
   }
-  // ログイン時: ローカル（旧カート移行済み）とリモート cart / 旧 b2b_cart を収束させる
+  // ログイン時: ローカルとリモート cart / 旧 b2b_cart を収束させる。
+  // 取得完了時点でローカルを読み直し、dirty ならローカルを正とする。
   function downloadCart() {
-    if (!_uid) return;
+    if (!_uid) return Promise.resolve();
     var uid = _uid;
-    var local = migrateLegacyCarts(uid);
-    var localTs = localCartTs(uid);
+    migrateLegacyCarts(uid);
     var syncCol = db.collection('users').doc(uid).collection('sync');
-    Promise.all([
+    var promise = Promise.all([
       syncCol.doc('cart').get({ source: 'server' }).catch(function () { return null; }),
       syncCol.doc('b2b_cart').get({ source: 'server' }).catch(function () { return null; })
     ]).then(function (snaps) {
       if (_uid !== uid) return;
-      var remoteLists = [];
-      var remoteTs = 0;
-      var hadB2B = false;
-      snaps.forEach(function (snap, i) {
-        if (!snap || !snap.exists) return;
-        var d = snap.data();
-        var ts = typeof d.ts === 'number' ? d.ts : 0;
-        var items = Array.isArray(d.items) ? d.items : [];
-        if (i === 1 && items.length) hadB2B = true;
-        // ローカルより新しいリモートだけを取り込む（注文後の空カートを
-        // 古いリモートで復活させない）。未同期のゲストカート
-        // （localTs=0）は合算して引き継ぐ。
-        if (ts > localTs || localTs === 0) {
-          if (items.length) remoteLists.push(items);
-          if (ts > remoteTs) remoteTs = ts;
+      var cartSnap = snaps[0];
+      var b2bSnap = snaps[1];
+      var remote = (cartSnap && cartSnap.exists) ? cartSnap.data() : null;
+      var remoteTs = remote && typeof remote.ts === 'number' ? remote.ts : 0;
+      var remoteItems = remote && Array.isArray(remote.items) ? remote.items : [];
+      var b2bItems = (b2bSnap && b2bSnap.exists && Array.isArray(b2bSnap.data().items))
+        ? b2bSnap.data().items : [];
+
+      // ★ 取得開始時ではなく完了時点のローカルで判定する。取得中に
+      // 再購入／閲覧履歴から追加されていれば、それが最新である。
+      var local = readCart();
+      var dirtyAt = cartDirtyAt();
+      var stamp = localCartTs(uid);
+      var guestPending = _guestCartPendingUid === uid;
+
+      _cartReadyUid = uid;
+      if (cartSnap) _guestCartPendingUid = null;
+
+      if (guestPending && cartSnap) {
+        // ゲストカートはアカウント側カートと合算して引き継ぐ。
+        // 取得中に追加された分も local に含まれるため二重にならない。
+        var mergedGuest = mergeCarts([local, remoteItems, b2bItems]);
+        if (JSON.stringify(mergedGuest) !== JSON.stringify(local)) {
+          writeCart(mergedGuest, { dirty: true });
+        } else if (mergedGuest.length) {
+          markCartDirty(Date.now());
         }
-      });
-      var merged = mergeCarts([local].concat(remoteLists));
-      if (JSON.stringify(merged) !== JSON.stringify(local)) writeCart(merged);
-      if (remoteTs > localTs) setLocalTs('cart', remoteTs, uid);
-      if (hadB2B || JSON.stringify(merged) !== JSON.stringify(remoteLists[0] || [])) {
         saveCartRemote();
+      } else if (dirtyAt || stamp > remoteTs) {
+        // ローカルが正。リモートで上書きせずアップロードで収束させる。
+        // 旧 b2b_cart が残っていれば一度だけ合算する。
+        if (b2bItems.length) {
+          writeCart(mergeCarts([local, b2bItems]), { dirty: true });
+        } else if (!dirtyAt && local.length) {
+          // dirty フラグ導入前のローカル変更（スタンプのみ新しい）。
+          markCartDirty(stamp);
+        }
+        if (cartDirtyAt()) saveCartRemote();
+      } else if (remoteTs > stamp || (!local.length && remoteItems.length)) {
+        // ローカルに未同期変更がなく、リモートが新しい場合のみ適用。
+        var applied = b2bItems.length ? mergeCarts([remoteItems, b2bItems]) : remoteItems;
+        setLocalTs('cart', remoteTs, uid);
+        writeCart(applied, b2bItems.length ? { dirty: true } : { clean: true, ts: remoteTs });
+        if (b2bItems.length) saveCartRemote();
       }
-      if (hadB2B) {
+      // それ以外（同内容／双方空）は何もしない。
+
+      if (b2bItems.length) {
         // 旧法人カートは統一済みのため空にして二重合算を防ぐ
         syncCol.doc('b2b_cart').set({
           ts: Date.now(),
@@ -234,6 +328,8 @@
         }).catch(function () {});
       }
     });
+    if (_cartReadyUid !== uid) _cartDownloadPromise = promise;
+    return promise;
   }
   function listenCart() {
     if (!_uid) return;
@@ -243,23 +339,32 @@
         if (_uid !== uid || !snap.exists) return;
         var d = snap.data();
         var ts = typeof d.ts === 'number' ? d.ts : 0;
-        if (ts <= localCartTs(uid)) {
-          // ローカルの方が新しい（再購入直後など）: 古いリモートで
-          // 上書きせず、ローカルをアップロードして収束させる。
-          if (JSON.stringify(d.items || []) !== JSON.stringify(readCart())) saveCartRemote();
+        var items = Array.isArray(d.items) ? d.items : [];
+        if (_guestCartPendingUid === uid) { downloadCart(); return; }
+        // 未同期のローカル変更がある間は、リモート時刻が新しくても
+        // 上書きしない（古い内容を新しい時刻で書いた別タブ／別ページの
+        // flush に、直前の追加を消されないため）。ローカルを送って収束。
+        if (cartDirtyAt() || ts <= localCartTs(uid)) {
+          if (JSON.stringify(items) !== JSON.stringify(readCart())) {
+            if (!cartDirtyAt() && readCart().length) markCartDirty(cartStamp() || Date.now());
+            if (cartDirtyAt()) debounceSaveCart();
+          }
           return;
         }
-        var items = Array.isArray(d.items) ? d.items : [];
         setLocalTs('cart', ts, uid);
-        if (typeof HinokaMode !== 'undefined' && HinokaMode.stampCartUpdated) {
-          HinokaMode.stampCartUpdated(ts);
+        if (JSON.stringify(items) !== JSON.stringify(readCart())) {
+          writeCart(items, { clean: true, ts: ts });
+        } else {
+          if (typeof HinokaMode !== 'undefined') HinokaMode.stampCartUpdated(ts);
+          clearCartDirty(ts);
         }
-        if (JSON.stringify(items) !== JSON.stringify(readCart())) writeCart(items);
       }, function (e) { console.warn('[hinoka-sync] cart snapshot error:', e && e.code); });
     _unsubs.push(unsub);
   }
   window.addEventListener('cartUpdated', function () {
     if (!_uid || _applyingCart) return;
+    // HinokaMode を経由しない直接書き込みも未同期変更として扱う。
+    if (!cartDirtyAt()) markCartDirty(Date.now());
     debounceSaveCart();
   });
 
@@ -471,7 +576,7 @@
   // 他タブの localStorage 変更も検知（分離キーと旧キーの両方）
   window.addEventListener('storage', function (e) {
     if (!_uid || !e.key) return;
-    if (e.key === CART_KEY) { debounceSaveCart(); return; }
+    if (e.key === CART_KEY) { if (!cartDirtyAt()) markCartDirty(Date.now()); debounceSaveCart(); return; }
     if (e.key === tsKey(_uid)) return;
     var t = TARGETS.find(function (x) {
       return e.key === scopedKey(x.key, _uid) || e.key === x.key;
@@ -497,6 +602,8 @@
     // 統一カートと旧・分離カートも残さない
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     try { localStorage.removeItem('hinoka_cart_owner'); } catch (e) {}
+    try { localStorage.removeItem('hinoka_cart_updated_at'); } catch (e) {}
+    try { localStorage.removeItem('hinoka_cart_dirty_at'); } catch (e) {}
     LEGACY_CART_BASES.forEach(function (base) {
       try { localStorage.removeItem(scopedKey(base, uid)); } catch (e) {}
       try { localStorage.removeItem(base); } catch (e) {}
@@ -517,11 +624,15 @@
       if (typeof HinokaMode !== 'undefined') {
         var owner = HinokaMode.cartOwner();
         if (owner && owner !== 'guest' && owner !== user.uid) {
-          HinokaMode.clearCart();
+          // 別ユーザーの残留。dirty にすると本人のリモートを空で
+          // 上書きしてしまうため、破棄専用の dropCart を使う。
+          HinokaMode.dropCart();
         } else if (owner === 'guest') {
+          if (readCart().length) _guestCartPendingUid = user.uid;
           HinokaMode.setCartOwner(user.uid);
         }
       }
+      if (_cartReadyUid !== user.uid) _cartDownloadPromise = null;
       // 旧キーは前回ユーザー（last_uid）へ帰属させてから本人へ切替える
       migrateAllLegacy(user.uid);
       try { localStorage.setItem(LAST_UID_KEY, user.uid); } catch (e) {}
@@ -538,9 +649,12 @@
       if (prevUid) clearUserData(prevUid);
       // ページ表示時点で既に未ログイン（セッション切れ等）でも、
       // ログイン中ユーザー所有のカート残留は消す。ゲストカートは保持。
+      _cartReadyUid = null;
+      _cartDownloadPromise = null;
+      _guestCartPendingUid = null;
       if (typeof HinokaMode !== 'undefined') {
         var o = HinokaMode.cartOwner();
-        if (o && o !== 'guest') HinokaMode.clearCart();
+        if (o && o !== 'guest') HinokaMode.dropCart();
         else HinokaMode.guardCartOwnership();
       }
     }

@@ -362,6 +362,9 @@
   function clearAccountLocalData(uid) {
     if (!uid) return;
     try { localStorage.removeItem('hinoka_cart'); } catch (e) {}
+    ['hinoka_cart_owner', 'hinoka_cart_updated_at', 'hinoka_cart_dirty_at'].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
     ['cartItems', 'b2bCartItems'].forEach(function (base) {
       try { localStorage.removeItem(scopedLocalKey(base, uid)); } catch (e) {}
       try { localStorage.removeItem(base); } catch (e) {}
@@ -1632,7 +1635,7 @@
   }
   function cartActionLabel(p, fallback) {
     var master = masterProduct(p && p.id);
-    return productNeedsVariant(master) ? 'カラー・サイズを選ぶ' : fallback;
+    return productNeedsVariant(master) ? 'カラー・<wbr>サイズを選ぶ' : fallback;
   }
 
   function productCard(p, meta) {
@@ -1700,7 +1703,7 @@
                       '<div style="font-size:10px;color:var(--muted);margin-bottom:8px;">閲覧 ' + esc(p.time || '') + '</div>' +
                     '</div>' +
                   '</a>' +
-                  '<div style="display:flex;gap:6px;padding:0 13px 13px;">' +
+                  '<div class="product-actions" style="display:flex;gap:6px;padding:0 13px 13px;">' +
                     '<button class="mini-btn primary" style="flex:1;" data-product-action="cart" data-product-id="' + esc(p.id) + '">' + cartActionLabel(p, 'カートに追加') + '</button>' +
                     '<a class="mini-btn" href="product-detail.html?id=' + esc(p.id) + '" style="flex:1;text-align:center;text-decoration:none;">詳細を見る</a>' +
                   '</div>' +

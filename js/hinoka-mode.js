@@ -44,11 +44,27 @@
     return null;
   }
   var CART_UPDATED_KEY = 'hinoka_cart_updated_at';
+  // 未同期のローカル変更（dirty）の時刻。リモートのスナップショットや
+  // ページ読み込み時のダウンロードが、直前に追加した商品（再購入・
+  // 閲覧履歴からの追加など）を古い内容で上書きしないよう、dirty の
+  // 間はローカルを正としてリモート適用を止め、アップロードで収束させる。
+  var CART_DIRTY_KEY = 'hinoka_cart_dirty_at';
   function stampCartUpdated(ts) {
     try { localStorage.setItem(CART_UPDATED_KEY, String(ts || Date.now())); } catch (e) {}
   }
   function cartUpdatedAt() {
     try { return Number(localStorage.getItem(CART_UPDATED_KEY)) || 0; } catch (e) { return 0; }
+  }
+  function markCartDirty(ts) {
+    try { localStorage.setItem(CART_DIRTY_KEY, String(ts || Date.now())); } catch (e) {}
+  }
+  function cartDirtyAt() {
+    try { return Number(localStorage.getItem(CART_DIRTY_KEY)) || 0; } catch (e) { return 0; }
+  }
+  function clearCartDirty(upToTs) {
+    // アップロード中に更に新しいローカル変更があった場合は消さない。
+    if (upToTs && cartDirtyAt() > upToTs) return;
+    try { localStorage.removeItem(CART_DIRTY_KEY); } catch (e) {}
   }
   function cartOwner() {
     try { return localStorage.getItem(CART_OWNER_KEY); } catch (e) { return null; }
@@ -60,8 +76,12 @@
     } catch (e) {}
   }
   function dropCart() {
+    // 残留カートの破棄は「本人のカートを空にした」変更ではないため、
+    // dirty にも新しい書き込み時刻にもしない（次のログインで
+    // リモートの本人カートを復元できるようにする）。
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
-    stampCartUpdated();
+    try { localStorage.removeItem(CART_UPDATED_KEY); } catch (e) {}
+    clearCartDirty();
     setCartOwner(null);
     window.dispatchEvent(new Event('cartUpdated'));
   }
@@ -208,6 +228,10 @@
     cartOwner: cartOwner,
     cartUpdatedAt: cartUpdatedAt,
     stampCartUpdated: stampCartUpdated,
+    cartDirtyAt: cartDirtyAt,
+    markCartDirty: markCartDirty,
+    clearCartDirty: clearCartDirty,
+    dropCart: dropCart,
     setCartOwner: setCartOwner,
     authUidSync: authUidSync,
     guardCartOwnership: guardCartOwnership,
@@ -215,16 +239,24 @@
     loadCart: function () { guardCartOwnership(); return migrateCart(); },
     saveCart: function (items) {
       try { localStorage.setItem(CART_KEY, JSON.stringify(items || [])); } catch (e) {}
-      // ローカル書き込み時刻を残す。直後にページ遷移して Firestore
-      // 同期（600msデバウンス）が間に合わなくても、遷移先で古い
-      // リモート（購入後の空カート等）に上書きされないようにする。
-      stampCartUpdated();
+      // ローカル書き込み時刻と未同期フラグを残す。直後にページ遷移して
+      // Firestore 同期（600msデバウンス）が間に合わなくても、遷移先の
+      // ダウンロード／スナップショットで古いリモートに上書きされない。
+      // ゲストの変更はログイン時の合算対象のため dirty にはしない
+      // （空のゲストカートでアカウント側カートを消さないため）。
+      var ts = Date.now();
+      stampCartUpdated(ts);
+      if (authUidSync()) markCartDirty(ts);
       setCartOwner((items && items.length) ? (authUidSync() || 'guest') : null);
       window.dispatchEvent(new Event('cartUpdated'));
     },
     clearCart: function () {
       try { localStorage.removeItem(CART_KEY); } catch (e) {}
-      stampCartUpdated();
+      var ts = Date.now();
+      stampCartUpdated(ts);
+      // ログイン中の空化（購入完了など）は同期対象。ログアウト後の
+      // 空化は本人のリモートカートを消す変更ではないため dirty にしない。
+      if (authUidSync()) markCartDirty(ts); else clearCartDirty();
       setCartOwner(null);
       window.dispatchEvent(new Event('cartUpdated'));
     },
