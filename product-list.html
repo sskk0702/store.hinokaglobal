@@ -281,15 +281,27 @@
     .page-heading-note{font-size:12px;line-height:2;letter-spacing:.06em;color:#8a8175;margin:12px auto 0;max-width:520px}
     .subcat-tabs{justify-content:center}
     .products-section{padding:22px 48px 72px;background:#faf8f4;background-image:none}
-    .sort-bar{max-width:1280px;margin:0 auto 26px}
-    /* 在庫なし表示：低調な小字スイッチ（既定は在庫ありのみ表示） */
-    .soldout-toggle{gap:6px;padding:6px 2px;font-size:10.5px;letter-spacing:.08em;color:#a89c88;opacity:.85;transition:opacity .2s,color .2s}
-    .soldout-toggle:hover,.soldout-toggle:focus-within{opacity:1;color:#6b6252}
-    .soldout-toggle input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:28px;height:16px;margin:0;border:1px solid #ddd2bd;border-radius:999px;background:#f3ecdd;cursor:pointer;transition:background .2s,border-color .2s}
-    .soldout-toggle input::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fffdf9;box-shadow:0 1px 3px rgba(16,22,35,.18);transition:transform .2s}
-    .soldout-toggle input:checked{background:#101623;border-color:#101623}
-    .soldout-toggle input:checked::after{transform:translateX(12px);background:#e8d5a8}
-    .soldout-toggle input:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
+    .sort-bar{max-width:1280px;margin:0 auto 26px;gap:8px}
+    /* 並び替え：文字と釣り合う小ぶりなドロップダウン */
+    .sort-bar-label{font-size:10.5px;letter-spacing:.12em;color:#a89c88}
+    .sort-trigger{gap:6px;height:30px;padding:0 12px;border:1px solid #e3d9c6;border-radius:999px;background:#fffdf9;box-shadow:none;font-size:11.5px;letter-spacing:.04em;color:#5c5344;line-height:1}
+    .sort-trigger:hover{background:#fff;border-color:#d9c9a3;box-shadow:0 2px 8px rgba(139,111,71,.08)}
+    .sort-trigger .sort-caret{width:6px;height:6px;border-right-width:1.2px;border-bottom-width:1.2px;border-color:#b8943f}
+    .sort-menu{top:calc(100% + 6px);min-width:148px;border:1px solid #ece5d8;border-radius:10px;box-shadow:0 10px 28px rgba(16,22,35,.10)}
+    .sort-option{gap:7px;padding:8px 12px;font-size:11.5px;letter-spacing:.03em;color:#5c5344;border-bottom-color:#f3ecdd}
+    .sort-option .sort-check{width:12px;height:12px}
+    /* 在庫なし表示：標準トグル（トラック＋丸ノブ、ONで右へ）。
+       design-system の checkbox 汎用スタイル（20px角＋チェックマーク）を明示的に打ち消す */
+    .soldout-toggle{gap:8px;padding:6px 2px;font-size:11px;letter-spacing:.06em;color:#8a8175;transition:color .2s}
+    .soldout-toggle:hover,.soldout-toggle:focus-within{color:#101623}
+    .soldout-toggle:has(input:checked){color:#101623;font-weight:500}
+    .soldout-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;position:relative;display:block;flex:none;width:36px!important;height:20px!important;min-width:36px;min-height:20px!important;margin:0;padding:0!important;border:1px solid #ddd2bd;border-radius:999px;background:#ece4d4;box-shadow:none;cursor:pointer;transition:background .2s,border-color .2s}
+    .soldout-toggle input[type="checkbox"]::before{content:none!important;display:none!important}
+    .soldout-toggle input[type="checkbox"]::after{content:'';position:absolute;top:1px;left:1px;width:16px;height:16px;border-radius:50%;background:#fffdf9;box-shadow:0 1px 3px rgba(16,22,35,.25);transition:transform .2s}
+    .soldout-toggle input[type="checkbox"]:hover{border-color:#c9a96e;background:#e8dfcc}
+    .soldout-toggle input[type="checkbox"]:checked{background:#101623;border-color:#101623}
+    .soldout-toggle input[type="checkbox"]:checked::after{transform:translateX(16px);background:#e8d5a8}
+    .soldout-toggle input[type="checkbox"]:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
     .soldout-toggle-count{font-size:9.5px;color:#b8ae9c}
     .products-grid{max-width:1280px;margin:0 auto}
     .product-image-wrapper{background:#f7f1e5;border-radius:14px}
