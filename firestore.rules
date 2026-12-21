@@ -187,7 +187,8 @@ service cloud.firestore {
              'companyName', 'company', 'contactName', 'corporateNumber',
              'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
              'address', 'paymentMethod', 'b2bStatus',
-             'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt'
+             'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt',
+             'b2bApplicationRound', 'b2bIsReapplication'
            ])
         && d.email is string
         && 'email' in request.auth.token
@@ -221,6 +222,10 @@ service cloud.firestore {
         && optStr(d, 'b2bDocumentPath', 500)
         && (!('b2bDocumentUploadedAt' in d)
             || d.b2bDocumentUploadedAt == request.time)
+        && (!('b2bApplicationRound' in d)
+            || (d.b2bApplicationRound is int
+                && d.b2bApplicationRound >= 0 && d.b2bApplicationRound <= 20))
+        && (!('b2bIsReapplication' in d) || d.b2bIsReapplication is bool)
         // 法人審査ステータスは自己申告では 'pending'（申請中）のみ可。
         // 承認（accountType='b2b' 化）は管理者のみが行う。
         && (!('b2bStatus' in d) || d.b2bStatus in ['', 'pending']);
@@ -239,7 +244,8 @@ service cloud.firestore {
                'phone', 'phoneNumber', 'postal', 'prefecture', 'city',
                'address', 'paymentMethod', 'marketingConsent',
                'email', 'emailVerified', 'updatedAt', 'b2bStatus',
-               'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt'
+               'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt',
+               'b2bApplicationRound', 'b2bIsReapplication'
              ])
         // 法人申請は本人で ''/未設定/'rejected' → 'pending' のみ可
         // （却下後の再申請を含む）。承認・却下（'approved'/'rejected'
@@ -275,7 +281,11 @@ service cloud.firestore {
         && optStr(d, 'b2bDocumentName', 200)
         && optStr(d, 'b2bDocumentPath', 500)
         && (!('b2bDocumentUploadedAt' in changed)
-            || d.b2bDocumentUploadedAt == request.time);
+            || d.b2bDocumentUploadedAt == request.time)
+        && (!('b2bApplicationRound' in d)
+            || (d.b2bApplicationRound is int
+                && d.b2bApplicationRound >= 0 && d.b2bApplicationRound <= 20))
+        && (!('b2bIsReapplication' in d) || d.b2bIsReapplication is bool);
     }
 
     match /users/{uid} {
@@ -324,6 +334,27 @@ service cloud.firestore {
     match /users/{uid}/points_log/{logId} {
       allow get, list: if isOwner(uid) || isAdmin();
       allow create, update, delete: if false;
+    }
+
+    // ── 法人審査書類の提出履歴 ───────────────────────────────
+    // 再申請・追加提出のたびに1件追加し、新旧書類を残す。
+    // 本人は自分の履歴の作成・閲覧のみ。改変・削除は不可
+    // （管理者も履歴は消せない。最新参照は users 本体側）。
+    function validB2BDocumentVersion(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'path', 'kind', 'applicationRound', 'uploadedAt'])
+        && d.name is string && d.name.size() <= 200
+        && d.path is string
+        && d.path.matches('^b2b-documents/' + uid + '/[^/]+$')
+        && d.kind in ['application', 'reapplication', 'additional']
+        && d.applicationRound is int
+        && d.applicationRound >= 1 && d.applicationRound <= 20
+        && d.uploadedAt == request.time;
+    }
+    match /users/{uid}/b2b_documents/{docId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && validB2BDocumentVersion(uid);
+      allow update, delete: if false;
     }
 
     // ── 本人専用サブコレクション ─────────────────────────────

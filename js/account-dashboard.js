@@ -690,6 +690,25 @@
     return firebase.storage().ref(path).put(f, { contentType: f.type })
       .then(function () { return { b2bDocumentName: f.name.slice(0, 200), b2bDocumentPath: path }; });
   }
+  // 審査書類は上書きせず、提出のたびに履歴（バージョン）として残す。
+  // users 本体には最新書類への参照を持ち、過去分は
+  // users/{uid}/b2b_documents に1提出1ドキュメントで保存する。
+  // 管理画面はこの履歴を新しい順に表示し、新旧を比較できる。
+  function b2bDocumentVersionData(doc, kind, round) {
+    return {
+      name: doc.b2bDocumentName || '',
+      path: doc.b2bDocumentPath,
+      kind: kind || 'application',
+      applicationRound: round || 1,
+      uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+  }
+  function addB2BDocumentVersion(batch, uid, doc, kind, round) {
+    if (!doc || !doc.b2bDocumentPath) return;
+    var ref = db.collection('users').doc(uid)
+      .collection('b2b_documents').doc();
+    batch.set(ref, b2bDocumentVersionData(doc, kind, round));
+  }
   // Firebase Auth のエラーコードを正規のビジネス日本語へ変換する。
   // 生の英語メッセージは画面に出さない。
   function authError(code) {
@@ -1139,10 +1158,15 @@
       btn.disabled = true; show('アップロード中です…', true);
       var path = 'b2b-documents/' + state.user.uid + '/' + Date.now() + '_' + f.name.replace(/[^\w.\-]/g,'_');
       firebase.storage().ref(path).put(f, {contentType: f.type}).then(function(){
-        return db.collection('users').doc(state.user.uid).update({
+        var batch = db.batch();
+        batch.update(db.collection('users').doc(state.user.uid), {
           b2bDocumentName: f.name.slice(0,200), b2bDocumentPath: path,
           b2bDocumentUploadedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        addB2BDocumentVersion(batch, state.user.uid,
+          { b2bDocumentName: f.name.slice(0,200), b2bDocumentPath: path },
+          'additional', Number((state.b2bData || {}).b2bApplicationRound) || 1);
+        return batch.commit();
       }).then(function(){
         state.b2bData = Object.assign({}, state.b2bData, {b2bDocumentName: f.name});
         var fileEl = document.getElementById('b2bDocFile');
@@ -1193,7 +1217,13 @@
       if (state.b2bPending || state.b2bStatus === 'pending') { showMsg('法人会員のお申し込みはすでに受け付けており、現在審査中です。審査には通常1〜3営業日をいただいております。結果はメールにてご連絡いたします。', true); return; }
       applyBtn.disabled = true;
       var ref = db.collection('users').doc(state.user.uid);
-      var fields = { companyName: company, contactName: contact, phone: phone, corporateNumber: corporateNumber };
+      var isReapply = state.b2bStatus === 'rejected';
+      var prevRound = Number((state.b2bData || {}).b2bApplicationRound) || 0;
+      var applicationRound = Math.max(prevRound, isReapply ? 1 : 0) + 1;
+      var fields = { companyName: company, contactName: contact, phone: phone,
+        corporateNumber: corporateNumber,
+        b2bApplicationRound: applicationRound,
+        b2bIsReapplication: isReapply };
       // 審査書類を先にアップロードし、成功した場合のみ申請（pending）にする。
       // b2bStatus ''→'pending' の自己更新は Firestore ルールで許可済み。
       // 遷移を Cloud Functions が検知し、管理者通知＋受付確認メールを送る。
@@ -1201,7 +1231,11 @@
         Object.assign(fields, doc, {
           b2bDocumentUploadedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        return ref.update(Object.assign({ b2bStatus: 'pending' }, fields));
+        var batch = db.batch();
+        batch.update(ref, Object.assign({ b2bStatus: 'pending' }, fields));
+        addB2BDocumentVersion(batch, state.user.uid, doc,
+          isReapply ? 'reapplication' : 'application', applicationRound);
+        return batch.commit();
       })
         .catch(function (err) {
           // ユーザードキュメント未作成の場合のみ、正規の作成フローで申請する。
@@ -2273,14 +2307,23 @@
         contactName:      extra.contactName || '',
         phone:            extra.phone || '',
         corporateNumber:  extra.corporateNumber || '',
-        b2bStatus:        extra.b2bStatus || ''
+        b2bStatus:        extra.b2bStatus || '',
+        b2bApplicationRound: extra.b2bApplicationRound || 0,
+        b2bIsReapplication: !!extra.b2bIsReapplication
       };
       if (extra.b2bDocumentPath) {
         doc.b2bDocumentName = extra.b2bDocumentName || '';
         doc.b2bDocumentPath = extra.b2bDocumentPath;
         doc.b2bDocumentUploadedAt = firebase.firestore.FieldValue.serverTimestamp();
       }
-      return ref.set(doc).then(function () { return { isNew: true }; });
+      var batch = db.batch();
+      batch.set(ref, doc);
+      if (extra.b2bDocumentPath) {
+        addB2BDocumentVersion(batch, user.uid, extra,
+          extra.b2bIsReapplication ? 'reapplication' : 'application',
+          extra.b2bApplicationRound || 1);
+      }
+      return batch.commit().then(function () { return { isNew: true }; });
     });
   }
 
@@ -2833,6 +2876,7 @@
       var extra = isB2B
         ? { lastName: '', firstName: '', companyName: company, contactName: contact,
             phone: phone, corporateNumber: corporateNumber, b2bStatus: 'pending',
+            b2bApplicationRound: 1, b2bIsReapplication: false,
             marketingConsent: marketing, provider: 'email' }
         : { lastName: last, firstName: first, marketingConsent: marketing, provider: 'email' };
       var docUploaded = !isB2B;

@@ -81,13 +81,44 @@
     .b2b-actions button.reject { color:#c00; border-color:#c00; }
     .b2b-actions button.reject:hover { background:#fff5f5; }
     .b2b-actions button:disabled { opacity:0.4; cursor:default; }
-    .b2b-doc-request { display:flex; flex-direction:column; gap:6px; min-width:190px; margin-top:8px; }
-    .b2b-doc-request select { width:100%; padding:7px 8px; border:1px solid #ddd; background:#fff; font-size:11px; font-family:inherit; }
+    /* 法人申請：審査書類まわりは詰め込まず、1申請をゆったり見せる */
+    .table-wrap .orders-table.b2b-table { min-width:1240px; }
+    .b2b-table th { padding:14px 18px; }
+    .b2b-table td { padding:18px; vertical-align:top; line-height:1.75; }
+    .b2b-new-badge { display:inline-block; margin-top:6px; padding:3px 10px; border-radius:999px; background:#b05a4a; color:#fff; font-size:10px; font-weight:700; letter-spacing:.08em; white-space:nowrap; }
+    .b2b-new-badge.first { background:#8a6420; }
+    .b2b-doc-cell { min-width:320px; }
+    .b2b-doc-versions { display:flex; flex-direction:column; gap:10px; }
+    .b2b-doc-version { border:1px solid #ece5d8; background:#fffdf9; padding:12px 14px; }
+    .b2b-doc-version.latest { border-color:#c9a96e; background:#faf5eb; }
+    .b2b-doc-version-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+    .b2b-doc-version-tag { padding:2px 8px; border-radius:999px; background:#101623; color:#fff; font-size:9px; font-weight:700; letter-spacing:.08em; }
+    .b2b-doc-version-tag.old { background:#e8e2d4; color:#6f5a2e; }
+    .b2b-doc-version-meta { color:#8a7a5c; font-size:10px; }
+    .b2b-doc-version-name { font-size:11px; word-break:break-all; margin:2px 0 10px; }
+    .b2b-doc-view { padding:8px 18px; border:1px solid #101623; background:#fff; color:#101623; font-size:11px; font-family:inherit; letter-spacing:.06em; cursor:pointer; }
+    .b2b-doc-view:hover { background:#101623; color:#fff; }
+    .b2b-doc-empty { color:#b05a4a; font-size:11px; }
+    .b2b-doc-request { display:flex; flex-direction:column; gap:8px; margin-top:16px; padding-top:16px; border-top:1px solid #ece5d8; }
+    .b2b-doc-request-label { font-size:10px; font-weight:700; letter-spacing:.1em; color:#8a6420; }
+    .b2b-doc-request select { width:100%; padding:9px 10px; border:1px solid #ddd; background:#fff; font-size:11px; font-family:inherit; }
     .b2b-doc-request select:focus { outline:none; border-color:#c9a96e; }
-    .b2b-doc-request button { padding:7px 10px; border:1px solid #101623; background:#101623; color:#fff; font-size:11px; font-family:inherit; letter-spacing:.06em; cursor:pointer; }
+    .b2b-doc-request button { padding:9px 10px; border:1px solid #101623; background:#101623; color:#fff; font-size:11px; font-family:inherit; letter-spacing:.06em; cursor:pointer; }
     .b2b-doc-request button:hover { background:#26314a; }
     .b2b-doc-request button:disabled { opacity:.45; cursor:default; }
-    .b2b-doc-request-last { color:#8a7a5c; font-size:10px; line-height:1.6; }
+    .b2b-doc-request-last { color:#8a7a5c; font-size:10px; line-height:1.7; }
+    /* 審査書類プレビュー（同一画面のモーダル。非同期 window.open は
+       ポップアップブロックに掛かるため使わない） */
+    .b2b-preview-overlay { position:fixed; inset:0; z-index:1200; background:rgba(16,22,35,.62); display:flex; align-items:center; justify-content:center; padding:20px; }
+    .b2b-preview-dialog { background:#fff; width:min(960px,100%); height:min(88vh,100%); display:flex; flex-direction:column; box-shadow:0 18px 60px rgba(0,0,0,.35); }
+    .b2b-preview-head { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid #ece5d8; }
+    .b2b-preview-title { flex:1; min-width:0; font-size:12px; font-weight:700; letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .b2b-preview-open { font-size:11px; color:#8a6420; white-space:nowrap; }
+    .b2b-preview-close { border:1px solid #ddd; background:#fff; width:34px; height:34px; font-size:16px; cursor:pointer; flex:none; }
+    .b2b-preview-body { flex:1; min-height:0; background:#faf8f4; display:flex; align-items:center; justify-content:center; overflow:auto; }
+    .b2b-preview-body iframe { width:100%; height:100%; border:0; background:#fff; }
+    .b2b-preview-body img { max-width:100%; max-height:100%; object-fit:contain; }
+    .b2b-preview-msg { padding:32px; font-size:12px; color:#6b6256; line-height:1.9; text-align:center; }
     .inventory-section { margin-bottom:32px; }
     .inventory-controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:12px; background:#fff; padding:14px 16px; box-shadow:0 1px 4px rgba(0,0,0,.06); font-size:12px; }
     .inventory-controls label { color:#666; }
@@ -2592,6 +2623,67 @@
       }
     }
 
+    function b2bDocKindLabel(kind) {
+      return { application: '新規申請時の提出', reapplication: '再申請時の提出',
+               additional: '追加・差し替え提出' }[kind] || '提出書類';
+    }
+    function b2bDocDate(v) {
+      var d = (v && v.toDate) ? v.toDate() : (v instanceof Date ? v : null);
+      return d ? d.toLocaleString('ja-JP') : '';
+    }
+    // 審査書類プレビュー：クリック直後に同一画面モーダルを開き、
+    // URL取得後に中身を差し込む（非同期 window.open のブロック回避）。
+    function openB2BDocumentPreview(path, name) {
+      var prev = document.querySelector('.b2b-preview-overlay');
+      if (prev) prev.remove();
+      var overlay = document.createElement('div');
+      overlay.className = 'b2b-preview-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', '審査書類プレビュー');
+      overlay.innerHTML =
+        '<div class="b2b-preview-dialog">' +
+          '<div class="b2b-preview-head">' +
+            '<div class="b2b-preview-title">' + esc(name || '審査書類') + '</div>' +
+            '<a class="b2b-preview-open" target="_blank" rel="noopener" style="display:none;">別タブで開く</a>' +
+            '<button type="button" class="b2b-preview-close" aria-label="閉じる">×</button>' +
+          '</div>' +
+          '<div class="b2b-preview-body"><div class="b2b-preview-msg">書類を読み込んでいます…</div></div>' +
+        '</div>';
+      var prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.body.appendChild(overlay);
+      function close() {
+        document.removeEventListener('keydown', onKey);
+        document.body.style.overflow = prevOverflow;
+        overlay.remove();
+      }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      document.addEventListener('keydown', onKey);
+      overlay.addEventListener('click', function(e) {
+        if (e.target === overlay || e.target.closest('.b2b-preview-close')) close();
+      });
+      overlay.querySelector('.b2b-preview-close').focus();
+      var body = overlay.querySelector('.b2b-preview-body');
+      firebase.storage().ref(path).getDownloadURL().then(function(u) {
+        if (!overlay.isConnected) return;
+        var open = overlay.querySelector('.b2b-preview-open');
+        open.href = u; open.style.display = '';
+        var ext = String(name || path).split('.').pop().toLowerCase();
+        if (ext === 'pdf') {
+          body.innerHTML = '<iframe title="審査書類PDF" src="' + esc(u) + '"></iframe>';
+        } else if (['jpg', 'jpeg', 'png'].indexOf(ext) !== -1) {
+          body.innerHTML = '<img alt="審査書類" src="' + esc(u) + '">';
+        } else {
+          body.innerHTML = '<div class="b2b-preview-msg">この形式は画面内で表示できません。上の「別タブで開く」からご確認ください。</div>';
+        }
+      }).catch(function() {
+        if (!overlay.isConnected) return;
+        body.innerHTML = '<div class="b2b-preview-msg">書類を開けませんでした。<br>' +
+          'Storage の有効化と storage.rules のデプロイ、ログイン中の管理者メールをご確認のうえ、再度お試しください。</div>';
+      });
+    }
+
     async function loadB2BApplications() {
       var area = document.getElementById('b2bArea');
       area.innerHTML = '<div class="loading">読み込み中...</div>';
@@ -2609,6 +2701,25 @@
           return (a._appliedObj ? a._appliedObj.getTime() : 0) -
                  (b._appliedObj ? b._appliedObj.getTime() : 0);
         });
+        // 審査書類の提出履歴（新旧バージョン）。履歴が無い旧申請は
+        // users 本体の最新参照を1件として表示する。
+        await Promise.all(apps.map(async function(a) {
+          var versions = [];
+          try {
+            var vs = await db.collection('users').doc(a._uid)
+              .collection('b2b_documents').orderBy('uploadedAt', 'desc').get();
+            vs.forEach(function(doc) { versions.push(doc.data()); });
+          } catch(e) { /* 履歴取得失敗時は本体参照で表示 */ }
+          if (a.b2bDocumentPath && !versions.some(function(v) {
+            return v.path === a.b2bDocumentPath;
+          })) {
+            versions.unshift({ name: a.b2bDocumentName || '', path: a.b2bDocumentPath,
+              kind: a.b2bIsReapplication ? 'reapplication' : 'application',
+              applicationRound: a.b2bApplicationRound || 1,
+              uploadedAt: a.b2bDocumentUploadedAt || null });
+          }
+          a._docVersions = versions;
+        }));
         var badge = document.getElementById('b2bCount');
         badge.textContent = apps.length;
         badge.style.display = apps.length ? '' : 'none';
@@ -2624,7 +2735,7 @@
           '②審査書類（登記簿謄本＝履歴事項全部証明書／印鑑証明書）が発行から3ヶ月以内で、商号・本店所在地・代表者名が法人番号の公表情報と一致するか確認　' +
           '③登記簿謄本は会社法人等番号（12桁）が法人番号の下12桁と一致するか確認。' +
           '不一致・期限切れ等の場合は、各申請の「補件依頼」から該当テンプレートを選んで送信してください。</p>' +
-          '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+          '<div class="table-wrap"><table class="orders-table b2b-table"><thead><tr>' +
           '<th>申請日</th><th>会社名</th><th>法人番号</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査書類</th><th>審査</th>' +
           '</tr></thead><tbody id="b2bTbody"></tbody></table></div>';
         area.innerHTML = html;
@@ -2637,8 +2748,30 @@
           }
           var tr = document.createElement('tr');
           var corpNo = /^[0-9]{13}$/.test(a.corporateNumber || '') ? a.corporateNumber : '';
+          var round = Number(a.b2bApplicationRound) || 1;
+          var isReapply = !!a.b2bIsReapplication || round > 1;
+          var badge = isReapply
+            ? '<br><span class="b2b-new-badge">再申請（第' + round + '回）</span>'
+            : '<br><span class="b2b-new-badge first">新規申請</span>';
+          var versionsHtml = (a._docVersions && a._docVersions.length)
+            ? '<div class="b2b-doc-versions">' + a._docVersions.map(function(v, i) {
+                return '<div class="b2b-doc-version' + (i === 0 ? ' latest' : '') + '">' +
+                  '<div class="b2b-doc-version-head">' +
+                    '<span class="b2b-doc-version-tag' + (i === 0 ? '' : ' old') + '">' +
+                      (i === 0 ? '最新' : '旧バージョン') + '</span>' +
+                    '<span class="b2b-doc-version-meta">' +
+                      esc(b2bDocKindLabel(v.kind)) +
+                      (v.applicationRound ? '・第' + Number(v.applicationRound) + '回申請' : '') +
+                      (b2bDocDate(v.uploadedAt) ? '<br>' + esc(b2bDocDate(v.uploadedAt)) : '') +
+                    '</span></div>' +
+                  '<div class="b2b-doc-version-name">' + esc(v.name || '審査書類') + '</div>' +
+                  '<button type="button" class="b2b-doc-view" data-b2b-doc="' + esc(v.path) +
+                    '" data-b2b-doc-name="' + esc(v.name || '審査書類') + '">プレビュー</button>' +
+                '</div>';
+              }).join('') + '</div>'
+            : '<span class="b2b-doc-empty">未提出</span>';
           tr.innerHTML =
-            '<td>' + dateStr + '</td>' +
+            '<td>' + dateStr + badge + '</td>' +
             '<td style="font-weight:500;">' + esc(a.companyName || a.company || '—') + '</td>' +
             '<td style="font-size:11px;white-space:nowrap;">' + (corpNo
               ? esc(corpNo) + '<br><a href="https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=' + corpNo + '" target="_blank" rel="noopener">国税庁で照合</a>'
@@ -2646,11 +2779,9 @@
             '<td>' + esc(a.contactName || a.displayName || '—') + '</td>' +
             '<td>' + esc(a.phone || a.phoneNumber || '—') + '</td>' +
             '<td style="font-size:11px;">' + esc(a.email || '—') + '</td>' +
-            '<td style="font-size:11px;">' + (a.b2bDocumentPath
-              ? '<button type="button" data-b2b-doc="' + esc(a.b2bDocumentPath) + '">書類を見る</button>' +
-                (a.b2bDocumentName ? '<br>' + esc(a.b2bDocumentName) : '')
-              : '<span style="color:#b05a4a;">未提出</span>') +
+            '<td class="b2b-doc-cell">' + versionsHtml +
             '<div class="b2b-doc-request">' +
+              '<div class="b2b-doc-request-label">補件依頼（資料不足の場合）</div>' +
               '<select data-b2b-template aria-label="補件依頼テンプレート">' +
                 '<option value="">補件テンプレートを選択</option>' +
                 B2B_DOCUMENT_REQUEST_TEMPLATES.map(function(t) {
@@ -2678,7 +2809,7 @@
         tbody.addEventListener('click', function(e) {
           var btn = e.target.closest('button[data-b2b-action],button[data-b2b-doc],button[data-b2b-mail]');
           if (!btn || btn.disabled) return;
-          if (btn.dataset.b2bDoc) { firebase.storage().ref(btn.dataset.b2bDoc).getDownloadURL().then(function(u){window.open(u,'_blank');}).catch(function(){alert('書類を開けませんでした。Storageルールのデプロイをご確認ください。');}); return; }
+          if (btn.dataset.b2bDoc) { openB2BDocumentPreview(btn.dataset.b2bDoc, btn.dataset.b2bDocName); return; }
           var uid = btn.dataset.uid;
           var app = apps.find(function(x) { return x._uid === uid; });
           if (btn.dataset.b2bMail !== undefined) {
