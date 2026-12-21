@@ -647,13 +647,15 @@ function sanitizeStripeMessage(message) {
 
 /** Stripe 错误的结构化摘要（日志与前端详情共用，均不含密钥/PII）。 */
 function stripeErrorInfo(err) {
+  const raw = (err && err.raw && typeof err.raw === 'object') ? err.raw : {};
   return {
-    type: (err && err.type) || null,
-    code: (err && err.code) || null,
-    param: (err && err.param) || null,
-    statusCode: (err && err.statusCode) || null,
-    requestId: (err && err.requestId) || null,
-    message: sanitizeStripeMessage(err && err.message),
+    type: (err && err.type) || raw.type || null,
+    code: (err && err.code) || raw.code || null,
+    param: (err && err.param) || raw.param || null,
+    statusCode: (err && err.statusCode) || raw.statusCode || null,
+    requestId: (err && err.requestId) || raw.requestId || null,
+    message: sanitizeStripeMessage(
+      (err && err.message) || raw.message || ''),
   };
 }
 
@@ -686,6 +688,7 @@ function checkoutStageError(stage, err, secretMode) {
     `段階:${label}`,
     info.code ? `コード:${info.code}` : (info.type ? `種別:${info.type}` : null),
     info.param ? `項目:${info.param}` : null,
+    info.message ? `詳細:${info.message}` : null,
     secretMode ? `キー:${secretMode}` : null,
     info.requestId ? `照会番号:${info.requestId}` : null,
   ].filter(Boolean).join(' / ');
@@ -1104,31 +1107,80 @@ async function createCheckoutSessionHandler(request, ctx) {
     // 試行結果）を段階付きで返すことで、支付手段の問題か
     // パラメータ/キーの問題かを切り分けられるようにする。
     ctx.stage = 'session';
+    // 逐項排除マトリクス。金額（line_items / discounts /
+    // shipping_options）はどの試行でも変えず、任意パラメータの
+    // 組み合わせだけを段階的に外す:
+    //  1) 支付手段の絞り込み（wechat client / alipay 未有効対策）
+    //  2) payment_method_types 自体を外し Dashboard 設定
+    //     （dynamic payment methods）に任せる
+    //  3) customer_update.address を外す（billing 未収集との競合対策）
+    //  4) customer_update 全体を外す
+    //  5) payment_intent_data.shipping を外す
+    //     （shipping_address_collection との二重指定対策）
+    //  6) shipping_address_collection も外す（住所は Customer と
+    //     metadata に保存済み。送料は shipping_options で確定済み）
+    // discounts / shipping_options は金額そのものなので外さない。
+    // ここまで全滅した場合は最終試行の param/message を画面に出す。
+    const variant = (label, methods, mutate) => {
+      const params = { ...sessionParams };
+      if (methods) params.payment_method_types = methods;
+      else delete params.payment_method_types;
+      if (!methods || !methods.includes('wechat_pay')) {
+        // dynamic 時は Dashboard 有効化済み WeChat のため client を残す
+        if (methods) delete params.payment_method_options;
+      }
+      if (!params.discounts) delete params.discounts;
+      if (mutate) mutate(params);
+      return { label, methods: methods ? methods.join(',') : 'dynamic', params };
+    };
     const attempts = [
-      ['card', 'alipay', 'wechat_pay'],
-      ['card', 'alipay'],
-      ['card', 'wechat_pay'],
-      ['card'],
+      variant('full', ['card', 'alipay', 'wechat_pay']),
+      variant('no-wechat', ['card', 'alipay']),
+      variant('no-alipay', ['card', 'wechat_pay']),
+      variant('card-only', ['card']),
+      variant('dynamic-methods', null),
+      variant('card-no-customer-address', ['card'], (p) => {
+        p.customer_update = { shipping: 'auto' };
+      }),
+      variant('card-no-customer-update', ['card'], (p) => {
+        delete p.customer_update;
+      }),
+      variant('card-no-pi-shipping', ['card'], (p) => {
+        delete p.customer_update;
+        delete p.payment_intent_data;
+      }),
+      variant('card-minimal-address', ['card'], (p) => {
+        delete p.customer_update;
+        delete p.payment_intent_data;
+        delete p.shipping_address_collection;
+      }),
+      variant('card-no-customer', ['card'], (p) => {
+        delete p.customer;
+        delete p.customer_update;
+        delete p.payment_intent_data;
+        delete p.shipping_address_collection;
+        if (email) p.customer_email = email;
+      }),
     ];
     let session = null;
     let lastErr = null;
-    for (const methods of attempts) {
-      const params = { ...sessionParams, payment_method_types: methods };
-      if (!methods.includes('wechat_pay')) delete params.payment_method_options;
+    for (const attempt of attempts) {
       try {
-        session = await stripe.checkout.sessions.create(params);
+        session = await stripe.checkout.sessions.create(attempt.params);
         console.info('createCheckoutSession session created', {
           secretMode: ctx.secretMode,
           livemode: session.livemode === true,
-          methods: methods.join(','),
-          fallback: methods.length < attempts[0].length,
+          variant: attempt.label,
+          methods: attempt.methods,
+          fallback: attempt.label !== 'full',
         });
         break;
       } catch (err) {
         lastErr = err;
         const info = stripeErrorInfo(err);
         console.warn('createCheckoutSession session attempt failed', {
-          methods: methods.join(','), secretMode: ctx.secretMode, ...info,
+          variant: attempt.label, methods: attempt.methods,
+          secretMode: ctx.secretMode, ...info,
         });
         if (info.type === 'StripeAuthenticationError' ||
             info.type === 'StripePermissionError' ||

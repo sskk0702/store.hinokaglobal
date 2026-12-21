@@ -3281,13 +3281,14 @@
             (err && /^(internal|deadline-exceeded|unavailable)$/.test(String(err.code || '').replace(/^functions\//, ''))))) {
           msg = '決済ページを作成できませんでした。通信状態をご確認のうえ、少し時間をおいて再度お試しください。';
         }
-        if (details && !/段階:/.test(msg)) {
+        if (details) {
           var bits = [];
-          if (details.stage) bits.push('段階:' + details.stage);
-          if (details.code) bits.push('コード:' + details.code);
-          if (details.param) bits.push('項目:' + details.param);
-          if (details.secretMode) bits.push('キー:' + details.secretMode);
-          if (details.requestId) bits.push('照会番号:' + details.requestId);
+          if (details.stage && !/段階:/.test(msg)) bits.push('段階:' + details.stage);
+          if (details.code && msg.indexOf(details.code) < 0) bits.push('コード:' + details.code);
+          if (details.param && msg.indexOf(details.param) < 0) bits.push('項目:' + details.param);
+          if (details.message && msg.indexOf(details.message) < 0) bits.push('詳細:' + details.message);
+          if (details.secretMode && !/キー:/.test(msg)) bits.push('キー:' + details.secretMode);
+          if (details.requestId && msg.indexOf(details.requestId) < 0) bits.push('照会番号:' + details.requestId);
           if (bits.length) msg += '（' + bits.join(' / ') + '）';
         }
         setNote(msg, true);
