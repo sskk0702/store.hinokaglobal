@@ -560,7 +560,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1660,25 +1660,46 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
-  <script src="js/nav.js?v=20261221fixed"></script>
+  <script src="js/hinoka-mode.js?v=20261221nav"></script>
+  <script src="js/nav.js?v=20261221nav"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <!-- Cloud Functions（Stripe Checkout カート決済用。未デプロイ時はボタン側でエラー表示） -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="js/firebase-sync.js?v=20261221nav"></script>
   <script src="js/firestore-products.js?v=20261221newarrival"></script>
   <!-- B2B法人会員検出 -->
   <script>
   (function() {
-    window._b2bReady = new Promise(function(resolve) {
-      if (typeof firebase === 'undefined' || !firebase.auth) { resolve(null); return; }
-      var unsub = firebase.auth().onAuthStateChanged(function(user) {
-        unsub();
-        if (!user) { resolve({ eligible: false }); return; }
+    // 法人判定は一回限り・3秒タイムアウトにしない。以前は取得が
+    // 遅い／失敗すると「個人」扱いのまま確定し、法人でも会社名が
+    // 任意表示・未入力のままになることがあった。認証状態の変化を
+    // 継続監視し、取得失敗時はリトライ、確定結果は購読者へ都度通知する。
+    var listeners = [];
+    var latest; // undefined=未確定、null=取得不能（個人とは判定しない）
+    var resolveReady;
+    window._b2bReady = new Promise(function(resolve) { resolveReady = resolve; });
+    function emit(info) {
+      latest = info;
+      if (info) resolveReady(info);
+      listeners.slice().forEach(function(cb) {
+        try { cb(info); } catch (e) {}
+      });
+    }
+    window._onB2BInfo = function(cb) {
+      listeners.push(cb);
+      if (latest !== undefined) cb(latest);
+    };
+    if (typeof firebase === 'undefined' || !firebase.auth) { emit(null); return; }
+    var fetchSeq = 0;
+    firebase.auth().onAuthStateChanged(function(user) {
+      var seq = ++fetchSeq;
+      if (!user) { emit({ eligible: false }); return; }
+      (function attempt(n) {
         firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
+          if (seq !== fetchSeq) return; // 別ユーザーへ切替済み
           var data = doc.exists ? doc.data() : {};
           if (data.accountType === 'b2b') {
             var TIERS = [
@@ -1691,11 +1712,18 @@
             for (var i = TIERS.length - 1; i >= 0; i--) {
               if (spent >= TIERS[i].min) { tier = TIERS[i]; break; }
             }
-            resolve({ eligible: true, tier: tier.name, discount: tier.discount, userData: data, email: user.email });
-          } else { resolve({ eligible: false, pending: data.b2bStatus === 'pending', userData: data, email: user.email }); }
-        }).catch(function() { resolve(null); }); // 通信失敗時は不明として扱う
-      });
-      setTimeout(function() { resolve(null); }, 3000);
+            emit({ eligible: true, tier: tier.name, discount: tier.discount, userData: data, email: user.email });
+          } else {
+            emit({ eligible: false, pending: data.b2bStatus === 'pending', userData: data, email: user.email });
+          }
+        }).catch(function() {
+          if (seq !== fetchSeq) return;
+          // 通信失敗を「個人会員」と誤判定しない。数回リトライし、
+          // それでも駄目なら不明（null）として現状表示を維持する。
+          if (n < 3) setTimeout(function() { attempt(n + 1); }, 800 * n);
+          else emit(null);
+        });
+      })(1);
     });
   })();
   </script>
@@ -1784,14 +1812,40 @@
       try { return JSON.parse(localStorage.getItem('hinoka_addresses') || '[]'); }
       catch (e) { return []; }
     }
-    function applySavedAddress(def) {
+    // 法人申請時の会社名（users/{uid}.companyName）。法人判定が
+    // 確定した時点で入り、お届け先の会社名へ自動入力する。
+    var registeredCompanyName = '';
+    var autoFilledCompanyName = '';
+    var companyNameUserEdited = false;
+    var companyNameFromAddressBook = false;
+    document.getElementById('company-name').addEventListener('input', function () {
+      companyNameUserEdited = true;
+    });
+    // 申請会社名を会社名欄へ入れる。手入力済み・アドレス帳で明示選択
+    // した会社名は上書きしない（空欄なら申請会社名で補う）。
+    function prefillRegisteredCompanyName() {
+      if (!registeredCompanyName) return;
+      var el = document.getElementById('company-name');
+      if (el.value.trim() && (companyNameUserEdited || companyNameFromAddressBook)) return;
+      el.value = registeredCompanyName;
+      autoFilledCompanyName = registeredCompanyName;
+    }
+    function applySavedAddress(def, userSelected) {
       if (!def) return;
       if (def.name) {
         var parts = String(def.name).split(/\s+/);
         document.getElementById('last-name').value  = parts[0] || '';
         document.getElementById('first-name').value = parts.slice(1).join(' ') || '';
       }
-      if (def.companyName || def.company) document.getElementById('company-name').value = def.companyName || def.company;
+      if (def.companyName || def.company) {
+        document.getElementById('company-name').value = def.companyName || def.company;
+        if (userSelected) companyNameFromAddressBook = true;
+      } else if (registeredCompanyName) {
+        // 会社名のない登録住所を選んでも、法人の会社名欄を空にしない
+        if (userSelected) companyNameFromAddressBook = false;
+        document.getElementById('company-name').value = registeredCompanyName;
+        autoFilledCompanyName = registeredCompanyName;
+      }
       if (def.departmentName || def.department) document.getElementById('department-name').value = def.departmentName || def.department;
       if (def.contactName || def.contact) document.getElementById('contact-name').value = def.contactName || def.contact;
       if (def.phone) document.getElementById('phone').value = def.phone;
@@ -1832,7 +1886,7 @@
           });
           select.addEventListener('change', function () {
             if (select.value === '') return; // 新しい住所を入力する
-            applySavedAddress(addresses[Number(select.value)]);
+            applySavedAddress(addresses[Number(select.value)], true);
           });
         }
         var defIndex = addresses.findIndex(function (a) { return a.isDefault; });
@@ -2589,14 +2643,20 @@
       var input = document.getElementById('company-name');
       if (mark) mark.style.display = isB2BUser ? '' : 'none';
       if (opt) opt.style.display = isB2BUser ? 'none' : '';
-      if (input) input.setAttribute('aria-required', String(!!isB2BUser));
+      if (input) {
+        input.required = !!isB2BUser;
+        input.setAttribute('aria-required', String(!!isB2BUser));
+      }
     }
-    if (window._b2bReady) {
-      window._b2bReady.then(function(info) {
-        if (!info) { return; } // 確認不能時は個人表示
+    // 前ページで確認済みの法人判定があれば、確定待ちの間も必須表示にする
+    // （確定結果が個人なら下の購読で即座に任意へ戻る）。
+    if (typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) isB2BUser = true;
+    updateCompanyRequirement();
+    if (typeof window._onB2BInfo === 'function') {
+      window._onB2BInfo(function(info) {
+        if (!info) { return; } // 確認不能時は現状維持（個人へ落とさない）
         if (typeof HinokaMode !== 'undefined') HinokaMode.setB2BEligible(!!info.eligible);
-        var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-        if (info.eligible && b2bMode) {
+        if (info.eligible) {
           isB2BUser = true;
           b2bDiscount = info.discount;
           b2bTierName = info.tier;
@@ -2607,11 +2667,12 @@
           var invoiceGroup = document.getElementById('invoiceGroup');
           if (invoiceGroup) invoiceGroup.style.display = '';
           updateCompanyRequirement();
-          // ご登録情報で自動入力（未入力の項目のみ）
+          // 法人申請時の会社名を必ず自動入力する（手入力・アドレス帳で
+          // 明示選択した会社名がある場合のみそちらを優先）。
           var ud = info.userData || {};
-          if (!document.getElementById('company-name').value && (ud.companyName || ud.company)) {
-            document.getElementById('company-name').value = ud.companyName || ud.company;
-          }
+          registeredCompanyName = String(ud.companyName || ud.company || '').trim().slice(0, 100);
+          prefillRegisteredCompanyName();
+          // その他のご登録情報は未入力の項目のみ自動入力
           if (!document.getElementById('contact-name').value && ud.contactName) {
             document.getElementById('contact-name').value = ud.contactName;
           }
@@ -2631,6 +2692,15 @@
         } else {
           // 個人会員：法人会員割引・請求書払いは適用しない（会社名は任意）
           isB2BUser = false;
+          // 前の法人アカウントの申請会社名が残らないよう自動入力分を消す
+          if (autoFilledCompanyName && !companyNameUserEdited &&
+              document.getElementById('company-name').value === autoFilledCompanyName) {
+            document.getElementById('company-name').value = '';
+          }
+          registeredCompanyName = '';
+          autoFilledCompanyName = '';
+          companyNameUserEdited = false;
+          companyNameFromAddressBook = false;
           updateCompanyRequirement();
           b2bDiscount = 0;
           b2bTierName = '';
@@ -2852,13 +2922,22 @@
         if (target) { target.focus(); target.scrollIntoView({ behavior:'smooth', block:'center' }); }
         return false;
       };
+      // 法人判定の確定が遅れていても、確認済みキャッシュが法人なら
+      // 会社名必須として扱う（サーバー側でも同じ検証を行う）。
+      if (!isB2BUser && typeof HinokaMode !== 'undefined' && HinokaMode.isB2B() &&
+          typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        isB2BUser = true;
+        updateCompanyRequirement();
+        prefillRegisteredCompanyName();
+      }
+      // 会社名はお届け先の先頭項目のため、法人では最初に検証する
+      if (isB2BUser && !document.getElementById('company-name').value.trim()) {
+        return fail('company-name', '法人会員の方は、お届け先の「会社名」をご入力ください。');
+      }
       for (const f of fields) {
         if (!document.getElementById(f.id).value.trim()) {
           return fail(f.id, '「' + f.label + '」をご入力ください。');
         }
-      }
-      if (isB2BUser && !document.getElementById('company-name').value.trim()) {
-        return fail('company-name', '法人会員の方は、お届け先の「会社名」をご入力ください。');
       }
       const email = document.getElementById('email').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
