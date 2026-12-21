@@ -282,6 +282,15 @@
     .subcat-tabs{justify-content:center}
     .products-section{padding:22px 48px 72px;background:#faf8f4;background-image:none}
     .sort-bar{max-width:1280px;margin:0 auto 26px}
+    /* 在庫なし表示：低調な小字スイッチ（既定は在庫ありのみ表示） */
+    .soldout-toggle{gap:6px;padding:6px 2px;font-size:10.5px;letter-spacing:.08em;color:#a89c88;opacity:.85;transition:opacity .2s,color .2s}
+    .soldout-toggle:hover,.soldout-toggle:focus-within{opacity:1;color:#6b6252}
+    .soldout-toggle input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:28px;height:16px;margin:0;border:1px solid #ddd2bd;border-radius:999px;background:#f3ecdd;cursor:pointer;transition:background .2s,border-color .2s}
+    .soldout-toggle input::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fffdf9;box-shadow:0 1px 3px rgba(16,22,35,.18);transition:transform .2s}
+    .soldout-toggle input:checked{background:#101623;border-color:#101623}
+    .soldout-toggle input:checked::after{transform:translateX(12px);background:#e8d5a8}
+    .soldout-toggle input:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
+    .soldout-toggle-count{font-size:9.5px;color:#b8ae9c}
     .products-grid{max-width:1280px;margin:0 auto}
     .product-image-wrapper{background:#f7f1e5;border-radius:14px}
     .new-badge{position:absolute;top:12px;left:12px;z-index:2;font-size:9.5px;font-weight:600;letter-spacing:.18em;text-indent:.18em;padding:4px 10px 4px 8px;border-radius:999px;background:#101623;color:#e8d5a8}
@@ -341,8 +350,8 @@
           <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="name"><span class="sort-check" aria-hidden="true"></span>商品名順</button>
         </div>
       </div>
-      <label class="soldout-toggle">
-        <input type="checkbox" id="showSoldOutToggle">
+      <label class="soldout-toggle" title="在庫切れの商品も一覧に表示します">
+        <input type="checkbox" id="showSoldOutToggle" aria-label="在庫なしの商品も表示する">
         <span>在庫なしも表示</span>
         <span class="soldout-toggle-count" id="soldOutCount"></span>
       </label>
@@ -468,7 +477,7 @@
     } else if (cat === 'new-arrival') {
       document.getElementById('pageHeadingSub').textContent = 'New Arrivals';
       const note = document.getElementById('pageHeadingNote');
-      note.textContent = '登録から30日以内の新着商品を、最新のものから最大24点までご紹介いたします。';
+      note.textContent = '新しく入荷したばかりの注目アイテムを、いち早くご紹介いたします。気になる商品がございましたら、ぜひお早めにご覧くださいませ。';
       note.style.display = '';
     }
 
@@ -591,7 +600,7 @@
           <p class="list-empty-copy">${isFeatured
             ? 'おすすめ商品を厳選しております。公開まで今しばらくお待ちくださいませ。<br>よろしければ、ほかのカテゴリーもぜひご覧ください。'
             : (isNewArrival
-              ? '新しい商品が入荷いたしましたら、こちらでご紹介いたします。<br>よろしければ、ほかのカテゴリーもぜひご覧ください。'
+              ? '次回の新着商品をただいま準備しております。入荷いたしましたら、こちらでいち早くご紹介いたします。<br>よろしければ、ほかのカテゴリーもぜひご覧ください。'
               : (hiddenSoldOutCount ? '在庫のある商品はございません。「在庫なしも表示」を選択いただくと、在庫なしの商品も表示されます。' : '条件に一致する商品はございませんでした。ほかのカテゴリーもぜひご覧ください。'))}</p>
           <div class="list-empty-actions">
             <a class="list-empty-primary" href="product-list.html">すべての商品を見る</a>
