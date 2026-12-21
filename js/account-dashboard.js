@@ -2277,17 +2277,31 @@
       showError('login-error', 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。');
       return;
     }
-    fetch(LINE_LOGIN_EXCHANGE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data: { code: code } })
-    }).then(function (resp) {
-      return resp.json().then(function (json) {
-        if (!resp.ok || !json || !json.result || !json.result.token) {
-          throw new Error((json && json.error && json.error.message) || 'exchange failed');
+    // コールドスタート時にプリフライト/初回リクエストが 503 になることが
+    // あるため、ネットワークエラー・503 の場合のみ1回だけ再試行する。
+    // （コードは使い捨てだが、503 は関数未到達のため消費されていない）
+    function exchangeOnce() {
+      return fetch(LINE_LOGIN_EXCHANGE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: { code: code } })
+      }).then(function (resp) {
+        if (resp.status === 503) {
+          var e = new Error('exchange 503'); e.retryable = true; throw e;
         }
-        return json.result.token;
+        return resp.json().then(function (json) {
+          if (!resp.ok || !json || !json.result || !json.result.token) {
+            throw new Error((json && json.error && json.error.message) || 'exchange failed');
+          }
+          return json.result.token;
+        });
       });
+    }
+    exchangeOnce().catch(function (err) {
+      if (err && (err.retryable || err.name === 'TypeError')) {
+        return new Promise(function (r) { setTimeout(r, 1500); }).then(exchangeOnce);
+      }
+      throw err;
     }).then(function (token) {
       var preSignOut = auth.currentUser ? logout() : Promise.resolve();
       return preSignOut.then(function () {
@@ -2296,6 +2310,9 @@
     }).then(function (result) {
       if (result && result.user) createUserDoc(result.user, { provider: 'line' });
     }).catch(function (err) {
+      if (window.console && console.error) {
+        console.error('LINE login failed:', err && (err.code || err.message || err));
+      }
       showError('login-error',
         (err && err.message && /LINE/.test(err.message))
           ? err.message

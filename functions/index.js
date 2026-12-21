@@ -250,7 +250,7 @@ const MAIL_LOGO_ETAG = '"hinoka-logo-066fa0cc65e1dfad"';
 
 // 公開ロゴ画像（メール落款用）。認証不要・長期キャッシュ。
 exports.logoImage = onRequest(
-  { invoker: 'public', memory: '128MiB', timeoutSeconds: 10 },
+  { invoker: 'public', memory: '512MiB', timeoutSeconds: 30 },
   (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.set('Allow', 'GET, HEAD');
@@ -2903,7 +2903,7 @@ const LINE_AUTHORIZE_URL = 'https://access.line.me/oauth2/v2.1/authorize';
 const LINE_TOKEN_URL = 'https://api.line.me/oauth2/v2.1/token';
 const LINE_VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify';
 const LINE_STATE_TTL_MS = 10 * 60 * 1000; // state / nonce 有効期限
-const LINE_CODE_TTL_MS = 2 * 60 * 1000; // 一次性コード有効期限
+const LINE_CODE_TTL_MS = 5 * 60 * 1000; // 一次性コード有効期限
 
 function lineRandomToken() {
   return crypto.randomBytes(32).toString('hex');
@@ -2919,7 +2919,7 @@ function lineAccountRedirect(res, query) {
 
 // LINE 認可画面へリダイレクトする入口（account.html のボタン遷移先）。
 exports.lineLoginStart = onRequest(
-  { invoker: 'public', memory: '128MiB', timeoutSeconds: 15 },
+  { invoker: 'public', memory: '512MiB', timeoutSeconds: 30 },
   async (req, res) => {
     if (req.method !== 'GET') {
       res.set('Allow', 'GET');
@@ -3069,7 +3069,7 @@ async function ensureLineUser(sub, claims) {
 // LINE からのコールバック。検証後、一次性コード付きで店舗へ戻す。
 exports.lineAuthCallback = onRequest(
   { invoker: 'public', secrets: [LINE_CHANNEL_SECRET],
-    memory: '256MiB', timeoutSeconds: 30 },
+    memory: '512MiB', timeoutSeconds: 30 },
   async (req, res) => {
     try {
       if (req.method !== 'GET') {
@@ -3137,7 +3137,7 @@ exports.lineAuthCallback = onRequest(
 
 // 一次性コード → Firebase custom token 交換（フロント専用）。
 exports.lineLoginExchange = onCall(
-  { cors: [SITE], memory: '128MiB', timeoutSeconds: 15 },
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 30 },
   async (request) => {
     const code = request.data && request.data.code;
     if (!code || typeof code !== 'string' || code.length > 256) {
