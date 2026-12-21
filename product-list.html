@@ -322,8 +322,9 @@
     .list-empty-categories span{font-size:9px;letter-spacing:.3em;color:#b8943f;margin-right:2px}
     .list-empty-chip{padding:7px 16px;border:1px solid #ece5d8;border-radius:999px;background:#fffdf9;font-size:11px;letter-spacing:.08em;color:#6b6252;text-decoration:none;transition:.2s}
     .list-empty-chip:hover{border-color:#d9c9a3;color:#101623}
-    /* モバイル：cart.html と完全統一（44px｜1fr｜44px、padding14px、タイトル15px/.22em、英字非表示、金線はタイトル直下5px） */
-    @media(max-width:900px){.page-header-inner{padding:14px;grid-template-columns:44px minmax(0,1fr) 44px}.page-header-center{display:flex;flex-direction:column;align-items:center;gap:5px}.page-heading{font-size:15px;letter-spacing:.22em;text-indent:.22em}.page-heading-sub{display:none}.page-heading-rule{margin:0}.page-heading-note{font-size:11px;line-height:1.9;margin:7px auto 0;max-width:320px}.products-section{padding:16px 12px 56px}}
+    /* モバイル：左右アイコンは拡大してタイトル行の両角へ（中央ブロック全体への縦中央寄せをやめる）、
+       説明文の下の余白を詰める（inner下padding＋空のsubcat margin＋section上paddingの積み重なり解消） */
+    @media(max-width:900px){.page-header-inner{padding:16px 12px 4px;grid-template-columns:48px minmax(0,1fr) 48px;align-items:start}.page-header-icon{width:44px;height:44px;margin-top:-11px}.page-header-icon svg{width:28px;height:28px}.page-header-cart-badge{top:1px;right:0}.page-header-center{display:flex;flex-direction:column;align-items:center;gap:5px}.page-heading{font-size:15px;line-height:1.4;letter-spacing:.22em;text-indent:.22em}.page-heading-sub{display:none}.page-heading-rule{margin:0}.page-heading-note{font-size:11px;line-height:1.9;margin:5px auto 0;max-width:320px}.subcat-tabs{margin-top:8px}.subcat-tabs:empty{display:none}.products-section{padding:8px 12px 56px}}
   </style>
 </head>
 <body>
