@@ -864,6 +864,29 @@
       .checkout-col-left{padding:4px 0 8px}
     }
   </style>
+  <style id="checkout-two-columns">
+    /* 桌面两栏一屏：左=①お届け先（住所＋領収書宛名＋クーポン・ポイント）
+       右=②ご注文内容（上）＋③お支払い方法（下）の上下排版。
+       手机单栏：お届け先→ご注文内容→お支払い方法 の順に上下スクロール */
+    .co-header,.co-member-note{max-width:1280px}
+    .checkout-wrap{max-width:1280px;
+      grid-template-columns:minmax(420px,1.3fr) minmax(380px,1fr);
+      grid-template-rows:auto auto}
+    .checkout-col-left{grid-column:1;grid-row:1/span 2}
+    .checkout-col-right{grid-column:2;grid-row:1}
+    .checkout-col-mid{grid-column:2;grid-row:2}
+    /* 右栏上下排版のため、注文内容の sticky は解除して支払いと一体に流す */
+    .checkout-summary{position:static}
+    .summary-items-wrap.open{max-height:180px}
+    @media (max-width:900px){
+      .checkout-wrap{grid-template-columns:1fr;grid-template-rows:none;
+        padding:10px 14px 40px;gap:12px}
+      .checkout-col-left{grid-column:1;grid-row:1;padding:4px 0 8px}
+      .checkout-col-right{grid-column:1;grid-row:2}
+      .checkout-col-mid{grid-column:1;grid-row:3}
+      .summary-items-wrap.open{max-height:none;overflow:visible}
+    }
+  </style>
 </head>
 <body>
 
@@ -1045,7 +1068,7 @@
       <!-- お支払い方法 -->
       <div class="form-card">
         <div class="card-title">
-          <span class="card-title-num">2</span>お支払い方法
+          <span class="card-title-num">3</span>お支払い方法
         </div>
 
         <div class="pay-tabs">
@@ -1188,7 +1211,7 @@
       <div class="checkout-summary">
         <!-- ヘッダー -->
         <div class="summary-header">
-          <h3><span class="card-title-num">3</span>ご注文内容</h3>
+          <h3><span class="card-title-num">2</span>ご注文内容</h3>
           <button type="button" class="summary-toggle-btn" id="summaryToggleBtn" aria-expanded="true" aria-controls="summaryItemsWrap">
             <span id="summaryToggleIcon">▲</span> 閉じる
           </button>
