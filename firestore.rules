@@ -478,7 +478,14 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow get:  if isAdmin() || orderOwnerMatches(resource.data);
+      // 決済完了画面は Webhook 到達まで orders/{session_id} を
+      // ポーリングする。ドキュメント未作成の間は resource が null で
+      // orderOwnerMatches がエラーになり permission-denied になるため、
+      // ログイン済みユーザーには「存在しない」ことだけを返す
+      // （データは返らない。session_id は推測困難）。
+      allow get:  if isAdmin()
+                  || (isSignedIn() && resource == null)
+                  || orderOwnerMatches(resource.data);
       allow list: if isAdmin()
                   || (isSignedIn()
                       && 'uid' in resource.data

@@ -135,7 +135,7 @@
       padding: 80px 0; color: var(--gray-dark); font-size: 14px;
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
 </head>
 <body>
 
@@ -223,15 +223,278 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
-  <script src="js/nav.js?v=20261221fixed"></script>
+  <script src="js/hinoka-mode.js?v=20261221nav"></script>
+  <script src="js/nav.js?v=20261221nav"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261220c"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+  <script src="js/firebase-sync.js?v=20261221nav"></script>
   <script>
   (function () {
     var escHtml = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+    // ── Stripe Checkout からの復帰（?payment=stripe&session_id=cs_...）──
+    // 注文は Webhook が orders/{session_id} に書くため、復帰直後は
+    // まだ存在しないことがある（Webhook 遅延）。以前は session_id を
+    // 一切見ず localStorage の pending 注文だけを探していたため、
+    // Stripe 決済では常に「ご注文情報が見つかりませんでした」になっていた。
+    // ここでは session_id で注文ドキュメントをポーリングし、見つかるまで
+    // 「確認中」を表示する。あわせて getCheckoutOrder（未デプロイなら
+    // 失敗を無視）を数回だけ呼び、Webhook が届いていない場合は
+    // サーバー側で Stripe へ照会して注文を補完させる。
+    var params = new URLSearchParams(location.search);
+    var sessionIdParam = params.get('session_id') || '';
+    var stripeSessionId = /^cs_[A-Za-z0-9_]+$/.test(sessionIdParam) &&
+      sessionIdParam.length <= 255 ? sessionIdParam : '';
+
+    var orderShown = false;
+    function showOrder(order) {
+      if (orderShown) return;
+      orderShown = true;
+      var isBankTransfer = order.paymentMethod &&
+        order.paymentMethod.indexOf('銀行振込') !== -1;
+      document.getElementById('orderCard').style.display = '';
+
+      var refRow = document.createElement('div');
+      refRow.className = 'order-row';
+      refRow.style.fontWeight = '600';
+      refRow.style.fontSize = '14px';
+      refRow.innerHTML = '<span>注文番号</span><span>' + escHtml(order.id) + '</span>';
+      document.getElementById('orderItems').before(refRow);
+
+      var itemsEl = document.getElementById('orderItems');
+      (order.items || []).forEach(function(item) {
+        var row = document.createElement('div');
+        row.className = 'order-item-row';
+        row.innerHTML = '<span style="text-align:left;">'+escHtml(item.name)+(item.size?' ['+escHtml(item.size)+']':'')+(item.colorName && item.colorName !== item.color ? '（'+escHtml(item.colorName)+'）':'')+' × '+(Number(item.qty)||0)+'点</span><span>¥'+(Number(item.price)*Number(item.qty)).toLocaleString()+'</span>';
+        itemsEl.appendChild(row);
+      });
+
+      var totalsEl = document.getElementById('orderTotals');
+      var shipping = typeof order.shipping === 'number' ? order.shipping : 550;
+      var discount = order.discount || 0;
+      var taxIncluded = Math.round((order.total || 0) / 11); // 内税（送料含む合計の10/110）
+      totalsEl.innerHTML =
+        '<div class="order-row"><span>商品小計</span><span>¥'+(order.subtotal||0).toLocaleString()+'</span></div>'+
+        '<div class="order-row"><span>送料</span><span>¥'+shipping.toLocaleString()+'</span></div>'+
+        (discount > 0 ? '<div class="order-row"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
+        (Number(order.pointsUsed) > 0 ? '<div class="order-row"><span>ポイント利用（割引に含む）</span><span>'+Number(order.pointsUsed).toLocaleString()+'pt</span></div>' : '')+
+        (Number(order.pointsEarned) > 0 ? '<div class="order-row"><span>獲得ポイント</span><span>'+Number(order.pointsEarned).toLocaleString()+'pt</span></div>' : '')+
+        '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
+        '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'ご注文時に入力された住所')+'</span></div>'+
+        (order.name ? '<div class="order-row"><span>お名前</span><span>'+escHtml(order.name)+' 様</span></div>' : '')+
+        (order.receiptName ? '<div class="order-row"><span>請求書・領収書の宛名</span><span>'+escHtml(order.receiptName)+'</span></div>' : '')+
+        (order.email ? '<div class="order-row"><span>メールアドレス</span><span>'+escHtml(order.email)+'</span></div>' : '')+
+        ((order.phone || (order.defaultAddress && order.defaultAddress.phone)) ? '<div class="order-row"><span>電話番号</span><span>'+escHtml(order.phone || order.defaultAddress.phone)+'</span></div>' : '')+
+        (order.paymentMethod ? '<div class="order-row"><span>お支払い方法</span><span>'+escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, ''))+'</span></div>' : '')+
+        '<div class="order-row"><span>お届け予定</span><span>ご注文から最短翌々日</span></div>'+
+        '<div class="total-row"><span>合計（税込）</span><span>¥'+(Number(order.total)||0).toLocaleString()+'</span></div>';
+
+      // 銀行振込案内（口座情報・金額・依頼人名のコピー付き）
+      if (isBankTransfer) {
+        // checkout.html CONFIG.bank / functions BANK_ACCOUNT と一致させること
+        var BANK = { name: 'GMOあおぞらネット銀行（金融機関コード0310）', branch: '法人営業部（支店コード101）', number: '2569980', holder: 'カ）ヒノカ' };
+        var payer = order.id + ' ' + (order.companyName || order.name || '');
+        var amount = String(Number(order.total) || 0);
+        var copyBtn = function (kind, label) { return '<button type="button" class="bank-copy-btn" data-bank-copy="' + kind + '">' + label + '</button>'; };
+        document.getElementById('bankCardBody').innerHTML =
+          '銀行名：<strong>' + escHtml(BANK.name) + '</strong>' + copyBtn('name', 'コピー') + '<br>' +
+          '支店名：<strong>' + escHtml(BANK.branch) + '</strong>' + copyBtn('branch', 'コピー') + '<br>' +
+          '口座種別：普通　口座番号：<strong>' + escHtml(BANK.number) + '</strong>' + copyBtn('number', 'コピー') + '<br>' +
+          '口座名義：<strong>' + escHtml(BANK.holder) + '</strong>' + copyBtn('holder', 'コピー') + '<br>' +
+          'お振込金額：<strong>¥' + (Number(order.total) || 0).toLocaleString() + '</strong>' + copyBtn('amount', '金額をコピー') + '<br>' +
+          '振込依頼人名：<strong>' + escHtml(payer) + '</strong>' + copyBtn('payer', '依頼人名をコピー') + '<br>' +
+          copyBtn('all', '口座情報を一括コピー');
+        document.getElementById('bankCard').style.display = '';
+        var subB = document.querySelector('.success-sub');
+        if (subB) subB.innerHTML = 'ご注文を承りました。下記の口座へ3営業日以内にお振込みください。<br>発送はご入金の確認後に開始いたします。確認メールもあわせてご確認ください。';
+        document.querySelectorAll('[data-bank-copy]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var kind = btn.getAttribute('data-bank-copy');
+            var text = kind === 'name' ? BANK.name : kind === 'branch' ? BANK.branch :
+              kind === 'number' ? BANK.number : kind === 'holder' ? BANK.holder :
+              kind === 'amount' ? amount : kind === 'payer' ? payer :
+              '銀行名：' + BANK.name + '\n支店名：' + BANK.branch + '\n口座種別：普通\n口座番号：' + BANK.number +
+              '\n口座名義：' + BANK.holder + '\nお振込金額：' + amount + '円\n振込依頼人名：' + payer;
+            var done = function () { var o = btn.textContent; btn.textContent = 'コピーしました'; setTimeout(function () { btn.textContent = o; }, 1600); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(done, function () {});
+            } else {
+              var ta = document.createElement('textarea');
+              ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+              document.body.appendChild(ta); ta.select();
+              try { document.execCommand('copy'); done(); } catch (e) {}
+              ta.remove();
+            }
+          });
+        });
+      }
+    }
+
+    function saveLocalOrder(order) {
+      try {
+        var orders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]');
+        if (!Array.isArray(orders)) orders = [];
+        var key = order.ref || order.id;
+        var exists = orders.some(function(o) { return (o.ref || o.id) === key; });
+        if (!exists) orders.push(order);
+        localStorage.setItem('hinoka_orders', JSON.stringify(orders));
+      } catch (e) {}
+    }
+
+    function clearCartAfterOrder() {
+      localStorage.removeItem('hinoka_pending_order');
+      if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart();
+      else { localStorage.removeItem('hinoka_cart'); window.dispatchEvent(new Event('cartUpdated')); }
+      window.dispatchEvent(new Event('orderUpdated'));
+      if (window.hinokaSyncSave) window.hinokaSyncSave();
+    }
+
+    function waitForAuthUser() {
+      return new Promise(function (resolve) {
+        if (typeof firebase === 'undefined' || !firebase.auth) { resolve(null); return; }
+        var done = false;
+        var unsub = null;
+        var timer = setTimeout(function () {
+          if (!done) { done = true; if (unsub) unsub(); resolve(firebase.auth().currentUser); }
+        }, 5000);
+        unsub = firebase.auth().onAuthStateChanged(function (user) {
+          if (!done) { done = true; clearTimeout(timer); if (unsub) unsub(); resolve(user); }
+        });
+      });
+    }
+
+    function sleepMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    // Firestore の注文（Webhook 作成）／getCheckoutOrder の戻りを
+    // 画面表示用の形へそろえる。date は Timestamp / millis / 文字列のいずれも可。
+    function mapServerOrder(data) {
+      var dateText = '';
+      try {
+        if (data.date && typeof data.date.toDate === 'function') {
+          dateText = data.date.toDate().toLocaleDateString('ja-JP');
+        } else if (typeof data.date === 'number' && data.date > 0) {
+          dateText = new Date(data.date).toLocaleDateString('ja-JP');
+        } else if (typeof data.date === 'string') {
+          dateText = data.date;
+        }
+      } catch (e) {}
+      return {
+        id: data.orderNumber || ('HNK-' + stripeSessionId.slice(-8).toUpperCase()),
+        ref: stripeSessionId,
+        name: data.name || '',
+        email: data.email || '',
+        phone: data.phone || '',
+        addr: data.addr || '',
+        companyName: data.companyName || '',
+        departmentName: data.departmentName || '',
+        contactName: data.contactName || '',
+        subtotal: Number(data.subtotal) || 0,
+        shipping: typeof data.shipping === 'number' ? data.shipping : 550,
+        discount: Number(data.discount) || 0,
+        total: Number(data.total) || 0,
+        pointsUsed: Number(data.pointsUsed) || 0,
+        pointsEarned: Number(data.pointsEarned) || 0,
+        paymentMethod: data.paymentMethod || 'オンライン決済（Stripe）',
+        receiptName: data.receiptName || '',
+        items: Array.isArray(data.items) ? data.items : [],
+        status: 'done',
+        statusText: data.status || '注文完了',
+        date: dateText || new Date().toLocaleDateString('ja-JP')
+      };
+    }
+
+    function finishStripeOrder(data) {
+      var order = mapServerOrder(data || {});
+      var titleEl = document.querySelector('.success-title');
+      if (titleEl) titleEl.textContent = 'ご注文ありがとうございます';
+      var subEl = document.querySelector('.success-sub');
+      if (subEl) subEl.innerHTML = 'オンライン決済でのお支払いが完了いたしました。<br>ご登録のメールアドレスへ確認メールをお送りいたします。';
+      try { sessionStorage.setItem('hinoka_last_order_ref', order.ref || order.id); } catch (e) {}
+      saveLocalOrder(order);
+      showOrder(order);
+      clearCartAfterOrder();
+    }
+
+    async function fetchOrderDoc() {
+      if (typeof firebase === 'undefined' || !firebase.firestore) return null;
+      try {
+        var snap = await firebase.firestore().collection('orders').doc(stripeSessionId).get();
+        return snap.exists ? (snap.data() || {}) : null;
+      } catch (e) {
+        // Webhook 未到達でドキュメントが無い間は、旧ルールでは
+        // permission-denied になることがある。「まだ無い」として扱い、
+        // ポーリングを続ける（本人の注文でない場合も最終文案で案内する）。
+        return null;
+      }
+    }
+
+    async function tryGetCheckoutOrder() {
+      if (typeof firebase === 'undefined' || !firebase.functions) return null;
+      try {
+        var callable = firebase.app().functions('asia-northeast1')
+          .httpsCallable('getCheckoutOrder', { timeout: 30000 });
+        var result = await callable({ sessionId: stripeSessionId });
+        return result.data || null;
+      } catch (e) {
+        // 未デプロイ（functions/not-found）等は無視してポーリング継続
+        return null;
+      }
+    }
+
+    async function stripeReturnFlow() {
+      var titleEl = document.querySelector('.success-title');
+      var subEl = document.querySelector('.success-sub');
+      if (titleEl) titleEl.textContent = 'ご注文を確認しています…';
+      if (subEl) subEl.innerHTML = 'お支払いの確認に少し時間がかかる場合がございます。<br>この画面のまま、しばらくお待ちください。';
+
+      var user = await waitForAuthUser();
+      var startedAt = Date.now();
+      var deadline = startedAt + 60000;
+      var callableCalls = 0;
+      var awaitingPayment = false;
+
+      while (true) {
+        var data = await fetchOrderDoc();
+        if (data) { finishStripeOrder(data); return; }
+
+        var elapsed = Date.now() - startedAt;
+        // Webhook が遅れている／届いていない場合の自己修復。
+        // サーバーが Stripe へ照会し、入金済みなら注文を作成して返す。
+        if (user && (callableCalls === 0 || (elapsed > 25000 && callableCalls < 2))) {
+          callableCalls++;
+          var res = await tryGetCheckoutOrder();
+          if (res && res.order) { finishStripeOrder(res.order); return; }
+          if (res && res.status === 'awaiting_payment') awaitingPayment = true;
+          data = await fetchOrderDoc();
+          if (data) { finishStripeOrder(data); return; }
+        }
+
+        if (Date.now() >= deadline) break;
+        await sleepMs(2500);
+      }
+
+      // 60秒待っても反映されない場合。「見つかりません」で終わらせず、
+      // 注文番号（session_id から一意に決まる）と確認先を案内する。
+      var orderNumber = 'HNK-' + stripeSessionId.slice(-8).toUpperCase();
+      if (titleEl) titleEl.textContent = 'ご注文の確認中です';
+      if (subEl) {
+        subEl.innerHTML =
+          (awaitingPayment
+            ? 'お支払いの入金確認中です。確認が完了次第、確認メールをお送りいたします。<br>'
+            : 'お支払い手続きは完了しておりますが、注文情報の反映に時間がかかっております。<br>') +
+          'ご注文内容は、確認メール、またはマイアカウントの注文履歴をご確認ください。<br>' +
+          (user ? '' : '注文履歴の表示には、ご注文時のアカウントでログインが必要です。<br>') +
+          'お問い合わせの際は、注文番号 ' + escHtml(orderNumber) + ' をお知らせください。';
+      }
+    }
+
+    if (stripeSessionId) {
+      stripeReturnFlow();
+      return;
+    }
+
+    function pendingFlow() {
     // Stripe Payment Link 決済後のリダイレクト先として
     // checkout-success.html?payment=stripe を想定。
     // 【注意】静的サイトでは Stripe の入金を検証できない（Webhook が必要）。
@@ -318,84 +581,7 @@
       }
     } catch(e) { console.log('Global order save skipped:', e.message); }
 
-    // Show order card
-    document.getElementById('orderCard').style.display = '';
-
-    // Order number
-    var refRow = document.createElement('div');
-    refRow.className = 'order-row';
-    refRow.style.fontWeight = '600';
-    refRow.style.fontSize = '14px';
-    refRow.innerHTML = '<span>注文番号</span><span>' + escHtml(order.id) + '</span>';
-    document.getElementById('orderItems').before(refRow);
-
-    // Order items
-    var itemsEl = document.getElementById('orderItems');
-    (order.items || []).forEach(function(item) {
-      var row = document.createElement('div');
-      row.className = 'order-item-row';
-      row.innerHTML = '<span style="text-align:left;">'+escHtml(item.name)+(item.size?' ['+escHtml(item.size)+']':'')+(item.colorName && item.colorName !== item.color ? '（'+escHtml(item.colorName)+'）':'')+' × '+(Number(item.qty)||0)+'点</span><span>¥'+(Number(item.price)*Number(item.qty)).toLocaleString()+'</span>';
-      itemsEl.appendChild(row);
-    });
-
-    // Totals
-    var totalsEl = document.getElementById('orderTotals');
-    var shipping = typeof order.shipping === 'number' ? order.shipping : 550;
-    var discount = order.discount || 0;
-    var taxIncluded = Math.round((order.total || 0) / 11); // 内税（送料含む合計の10/110）
-    totalsEl.innerHTML =
-      '<div class="order-row"><span>商品小計</span><span>¥'+(order.subtotal||0).toLocaleString()+'</span></div>'+
-      '<div class="order-row"><span>送料</span><span>¥'+shipping.toLocaleString()+'</span></div>'+
-      (discount > 0 ? '<div class="order-row"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
-      '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
-      '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'ご注文時に入力された住所')+'</span></div>'+
-      (order.name ? '<div class="order-row"><span>お名前</span><span>'+escHtml(order.name)+' 様</span></div>' : '')+
-      (order.receiptName ? '<div class="order-row"><span>請求書・領収書の宛名</span><span>'+escHtml(order.receiptName)+'</span></div>' : '')+
-      (order.email ? '<div class="order-row"><span>メールアドレス</span><span>'+escHtml(order.email)+'</span></div>' : '')+
-      ((order.phone || (order.defaultAddress && order.defaultAddress.phone)) ? '<div class="order-row"><span>電話番号</span><span>'+escHtml(order.phone || order.defaultAddress.phone)+'</span></div>' : '')+
-      (order.paymentMethod ? '<div class="order-row"><span>お支払い方法</span><span>'+escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, ''))+'</span></div>' : '')+
-      '<div class="order-row"><span>お届け予定</span><span>ご注文から最短翌々日</span></div>'+
-      '<div class="total-row"><span>合計（税込）</span><span>¥'+(Number(order.total)||0).toLocaleString()+'</span></div>';
-
-    // 銀行振込案内（口座情報・金額・依頼人名のコピー付き）
-    if (isBankTransfer) {
-      // checkout.html CONFIG.bank / functions BANK_ACCOUNT と一致させること
-      var BANK = { name: 'GMOあおぞらネット銀行（金融機関コード0310）', branch: '法人営業部（支店コード101）', number: '2569980', holder: 'カ）ヒノカ' };
-      var payer = order.id + ' ' + (order.companyName || order.name || '');
-      var amount = String(Number(order.total) || 0);
-      var copyBtn = function (kind, label) { return '<button type="button" class="bank-copy-btn" data-bank-copy="' + kind + '">' + label + '</button>'; };
-      document.getElementById('bankCardBody').innerHTML =
-        '銀行名：<strong>' + escHtml(BANK.name) + '</strong>' + copyBtn('name', 'コピー') + '<br>' +
-        '支店名：<strong>' + escHtml(BANK.branch) + '</strong>' + copyBtn('branch', 'コピー') + '<br>' +
-        '口座種別：普通　口座番号：<strong>' + escHtml(BANK.number) + '</strong>' + copyBtn('number', 'コピー') + '<br>' +
-        '口座名義：<strong>' + escHtml(BANK.holder) + '</strong>' + copyBtn('holder', 'コピー') + '<br>' +
-        'お振込金額：<strong>¥' + (Number(order.total) || 0).toLocaleString() + '</strong>' + copyBtn('amount', '金額をコピー') + '<br>' +
-        '振込依頼人名：<strong>' + escHtml(payer) + '</strong>' + copyBtn('payer', '依頼人名をコピー') + '<br>' +
-        copyBtn('all', '口座情報を一括コピー');
-      document.getElementById('bankCard').style.display = '';
-      var subB = document.querySelector('.success-sub');
-      if (subB) subB.innerHTML = 'ご注文を承りました。下記の口座へ3営業日以内にお振込みください。<br>発送はご入金の確認後に開始いたします。確認メールもあわせてご確認ください。';
-      document.querySelectorAll('[data-bank-copy]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var kind = btn.getAttribute('data-bank-copy');
-          var text = kind === 'name' ? BANK.name : kind === 'branch' ? BANK.branch :
-            kind === 'number' ? BANK.number : kind === 'holder' ? BANK.holder :
-            kind === 'amount' ? amount : kind === 'payer' ? payer :
-            '銀行名：' + BANK.name + '\n支店名：' + BANK.branch + '\n口座種別：普通\n口座番号：' + BANK.number +
-            '\n口座名義：' + BANK.holder + '\nお振込金額：' + amount + '円\n振込依頼人名：' + payer;
-          var done = function () { var o = btn.textContent; btn.textContent = 'コピーしました'; setTimeout(function () { btn.textContent = o; }, 1600); };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done, function () {});
-          } else {
-            var ta = document.createElement('textarea');
-            ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-            document.body.appendChild(ta); ta.select();
-            try { document.execCommand('copy'); done(); } catch (e) {}
-            ta.remove();
-          }
-        });
-      });
-    }
+    showOrder(order);
 
     // Clear pending order and cart（再表示時は実行しない）
     if (fromPending) {
@@ -405,6 +591,8 @@
       window.dispatchEvent(new Event('orderUpdated'));
       if (window.hinokaSyncSave) window.hinokaSyncSave();
     }
+    }
+    pendingFlow();
   })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>

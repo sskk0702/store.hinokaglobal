@@ -149,6 +149,12 @@
  *    issueCouponToUser は管理者が指定ユーザー（uid またはメール）へ
  *    既存コードのクーポンを配布する。
  *
+ * 19. getCheckoutOrder (onCall, 需登录)
+ *    入参 { sessionId }。決済完了画面が session_id で注文を照会する。
+ *    orders/{sessionId} があれば本人確認のうえ返し、無ければ Stripe
+ *    セッションを照会して入金済みなら fulfillOrder で補完作成する
+ *    （Webhook 遅延・未達時の自己修復）。入金待ちは awaiting_payment。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
@@ -1750,6 +1756,105 @@ async function fulfillOrder(stripe, session) {
     }
   });
 }
+
+// ════════════════════════════════════════════════════════════
+// getCheckoutOrder (onCall, 需登录)
+// 決済完了画面が session_id で注文を照会するための自己修復経路。
+// Webhook が遅れている／届いていない場合でも、Stripe セッションを
+// 直接照会し、入金済み（payment_status='paid'）なら fulfillOrder
+// （session id で冪等）で注文を作成して返す。非同期決済の入金待ちは
+// awaiting_payment を返し、注文は作らない（確定は Webhook 側）。
+// 本人確認：注文ドキュメント／セッション metadata の uid が
+// 呼び出し本人と一致する場合のみ返す。
+// ※ 新規関数のため workflow の FUNCTIONS リストへ
+//   functions:getCheckoutOrder の追加が必要（未追加の間、フロントは
+//   Firestore ポーリングのみで動作する）。
+// ════════════════════════════════════════════════════════════
+function checkoutOrderSummary(data) {
+  const d = data || {};
+  return {
+    orderNumber: d.orderNumber || '',
+    date: d.date && typeof d.date.toMillis === 'function' ? d.date.toMillis() : null,
+    name: d.name || '',
+    companyName: d.companyName || '',
+    departmentName: d.departmentName || '',
+    contactName: d.contactName || '',
+    email: d.email || '',
+    phone: d.phone || '',
+    addr: d.addr || '',
+    subtotal: Number(d.subtotal) || 0,
+    shipping: typeof d.shipping === 'number' ? d.shipping : 550,
+    total: Number(d.total) || 0,
+    discount: Number(d.discount) || 0,
+    pointsUsed: Number(d.pointsUsed) || 0,
+    pointsEarned: Number(d.pointsEarned) || 0,
+    paymentMethod: d.paymentMethod || '',
+    receiptName: d.receiptName || '',
+    status: d.status || '',
+    items: Array.isArray(d.items) ? d.items : [],
+  };
+}
+
+exports.getCheckoutOrder = onCall(
+  { secrets: [STRIPE_SECRET_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const sessionId = String((request.data && request.data.sessionId) || '').trim();
+    if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId) || sessionId.length > 255) {
+      throw new HttpsError('invalid-argument',
+        '決済セッションの形式が正しくありません。');
+    }
+
+    const orderRef = db.collection('orders').doc(sessionId);
+    const existing = await orderRef.get();
+    if (existing.exists) {
+      const data = existing.data() || {};
+      if (data.uid !== uid && data.userId !== uid) {
+        throw new HttpsError('permission-denied',
+          'この注文を表示する権限がありません。');
+      }
+      return { status: 'confirmed', order: checkoutOrderSummary(data) };
+    }
+
+    // 注文がまだ無い：Webhook 遅延の可能性があるため Stripe へ照会する
+    const stripe = new Stripe(String(STRIPE_SECRET_KEY.value() || '').trim());
+    let session;
+    try {
+      session = await stripe.checkout.sessions.retrieve(sessionId);
+    } catch (err) {
+      if (err && err.code === 'resource_missing') {
+        throw new HttpsError('not-found',
+          '決済セッションが見つかりませんでした。');
+      }
+      console.error('getCheckoutOrder session retrieve failed:', err && err.message);
+      throw new HttpsError('unavailable',
+        '決済状況を確認できませんでした。少し時間をおいて再度お試しください。');
+    }
+    const ownerUid = (session.metadata && session.metadata.uid) ||
+      session.client_reference_id || '';
+    if (!ownerUid || ownerUid !== uid) {
+      throw new HttpsError('permission-denied',
+        'この注文を表示する権限がありません。');
+    }
+    if (session.payment_status !== 'paid') {
+      // Alipay / WeChat Pay 等の非同期決済：入金確定後に Webhook が作成する
+      return { status: 'awaiting_payment', paymentStatus: session.payment_status || '' };
+    }
+
+    await fulfillOrder(stripe, session);
+    const created = await orderRef.get();
+    if (!created.exists) {
+      // fulfillOrder は冪等のため通常ここには来ないが、競合時は
+      // フロントのポーリングに委ねる
+      return { status: 'processing' };
+    }
+    return { status: 'confirmed', order: checkoutOrderSummary(created.data() || {}) };
+  }
+);
 
 // ════════════════════════════════════════════════════════════
 // 法人会員申請の自動通知メール
