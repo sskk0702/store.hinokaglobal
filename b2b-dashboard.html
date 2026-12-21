@@ -18,435 +18,151 @@
   <meta name="twitter:title" content="HINOKA | 法人会員ポータル">
   <meta name="twitter:description" content="HINOKA法人会員専用ポータルです。注文履歴、請求情報等をご確認いただけます。">
   <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
-  <meta name="theme-color" content="#1a1710">
+  <meta name="theme-color" content="#faf8f4">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
   <style>
-    :root {
-      --gold: #c9a96e;
-      --gold-dark: #a8884f;
-      --gold-light: #e6d5b3;
-      --ivory: #fdf8f0;
-      --dark: #1a1710;
-      --muted: #6b6457;
-      --border: #ece3d2;
-    }
-    body {
-      padding-top: var(--nav-height);
-      background-color: var(--ivory) !important;
-      background-image:
-        radial-gradient(ellipse at 20% 50%, rgba(201,169,110,0.08) 0%, transparent 60%),
-        radial-gradient(ellipse at 80% 20%, rgba(201,169,110,0.06) 0%, transparent 50%),
-        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23c9a96e' stroke-opacity='0.07' stroke-width='0.5'%3E%3Cpath d='M30 4L56 30L30 56L4 30Z'/%3E%3Cpath d='M30 14L46 30L30 46L14 30Z'/%3E%3Ccircle cx='30' cy='30' r='3'/%3E%3C/g%3E%3C/svg%3E") !important;
-      background-size: auto, auto, 60px 60px !important;
-      font-family: 'Noto Sans JP', sans-serif;
-      color: var(--dark);
-    }
-    h1, h2, h3, .serif {
-      font-family: 'Cormorant Garamond', serif;
-      font-weight: 400;
-      letter-spacing: 0.08em;
-    }
+:root{--gold:#c9a96e;--gold-dark:#8a6420;--gold-light:#e6d5b3;--ivory:#faf8f4;--dark:#101623;--muted:#8a8175;--border:#ece5d8}
+body{padding-top:var(--nav-height);background:#faf8f4!important;font-family:'Noto Sans JP',sans-serif;color:var(--dark)}
+h1,h2,h3,.serif{font-weight:600;letter-spacing:.06em}
+.loading-wrap{min-height:60vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:var(--muted);font-size:13px;letter-spacing:.12em}
+.spinner{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dash-shell{max-width:1240px;margin:0 auto;padding:40px 24px 72px}
+/* hero */
+.b2b-hero{background:linear-gradient(150deg,#141c2e 0%,#101623 55%,#0c1019 100%);border-radius:22px;padding:40px 44px 36px;position:relative;overflow:hidden;box-shadow:0 26px 56px rgba(16,22,35,.22);margin-bottom:18px;color:#fff}
+.b2b-hero::after{content:'';position:absolute;right:-70px;top:-70px;width:230px;height:230px;border:1px solid rgba(201,169,110,.28);border-radius:50%;pointer-events:none}
+.hero-profile{display:flex;align-items:center;gap:20px;margin-bottom:30px;position:relative;z-index:1}
+.hero-avatar-ring{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:24px;color:#e9dcc0;background:rgba(255,255,255,.06);border:1px solid rgba(201,169,110,.55);flex-shrink:0}
+.hero-info{flex:1;min-width:0}
+.hero-info-sub{font-size:10px;letter-spacing:.38em;color:var(--gold);font-weight:600;margin-bottom:8px}
+.hero-info-name{font-size:23px;font-weight:600;letter-spacing:.06em;color:#fff;line-height:1.45;overflow-wrap:anywhere}
+.hero-info-rank{display:inline-block;margin-top:10px;font-size:10.5px;font-weight:700;letter-spacing:.16em;color:#e9dcc0;border:1px solid rgba(201,169,110,.55);border-radius:999px;padding:4px 13px}
+.hero-meta{text-align:right;position:relative;z-index:1}
+.hero-meta .last-login{font-size:11px;color:rgba(255,255,255,.5);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 40px;padding-top:28px;border-top:1px solid rgba(255,255,255,.14);position:relative;z-index:1}
+.hero-stat{display:flex;flex-direction:column;gap:5px;min-width:0}
+.hero-stat-num{font-size:22px;font-weight:300;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hero-stat-label{font-size:10.5px;letter-spacing:.14em;color:rgba(255,255,255,.55)}
+/* tiers */
+.tier-info{background:#fff;border:1px solid var(--border);border-radius:20px;padding:30px 36px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05)}
+.tier-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:var(--dark);margin-bottom:22px}
+.tier-eyebrow{display:block;font-size:10px;letter-spacing:.38em;color:#a39a8b;font-weight:600;margin-bottom:9px}
+.tier-title-sub{display:block;margin-top:7px;font-size:12px;font-weight:400;letter-spacing:.03em;color:var(--muted)}
+.tier-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tier-col{border:1px solid var(--border);border-radius:16px;padding:24px 20px;text-align:center;background:#fffdf9;position:relative}
+.tier-col.current{border-color:var(--gold);background:#fdfaf3;box-shadow:inset 0 2px 0 var(--gold)}
+.tier-col .tier-name{font-family:'Cormorant Garamond',serif;font-size:15px;letter-spacing:.24em;color:var(--dark);margin-bottom:10px}
+.tier-col .tier-discount{font-size:26px;font-weight:300;color:var(--dark);font-variant-numeric:tabular-nums;margin-bottom:8px}
+.tier-col.current .tier-discount{color:var(--gold-dark);font-weight:600}
+.tier-col .tier-cond{font-size:11.5px;color:var(--muted);line-height:1.8}
+.tier-col .tier-badge{display:inline-block;margin-top:12px;font-size:10px;font-weight:700;padding:3px 12px;border:1px solid #e3d3ae;border-radius:999px;color:var(--gold-dark);letter-spacing:.12em}
+.tier-note{font-size:12px;color:var(--muted);margin-top:18px;line-height:1.9;font-variant-numeric:tabular-nums}
+/* layout */
+.dash-grid{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:22px;align-items:start}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;margin:34px 0 16px}
+.section-head:first-child{margin-top:6px}
+.section-head h2{font-size:16px;margin:0;color:var(--dark)}
+.head-eyebrow{display:block;font-size:9.5px;letter-spacing:.38em;color:#a39a8b;font-weight:600;margin-bottom:8px}
+.section-head .head-sub{font-size:11px;color:var(--muted)}
+/* actions */
+.actions-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:8px}
+.action-card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:22px 24px;text-decoration:none;color:var(--dark);display:flex;align-items:center;gap:17px;box-shadow:0 14px 34px rgba(16,22,35,.04);transition:border-color .25s,box-shadow .25s,transform .15s;cursor:pointer}
+.action-card:hover{border-color:var(--gold);box-shadow:0 18px 40px rgba(16,22,35,.08)}
+.action-card:active{transform:scale(.995)}
+.action-icon{width:44px;height:44px;flex-shrink:0;border-radius:50%;border:1px solid #e3d3ae;background:#fdfaf3;display:grid;place-items:center;color:var(--gold-dark)}
+.action-text{min-width:0}
+.action-text .action-title{font-size:14px;font-weight:600;letter-spacing:.04em;margin-bottom:4px}
+.action-text .action-desc{font-size:11.5px;color:var(--muted);line-height:1.7}
+.action-arrow{margin-left:auto;color:var(--gold);font-size:20px;line-height:1}
+/* pricing banner */
+.pricing-banner{background:linear-gradient(150deg,#141c2e,#101623 60%,#0c1019);color:#fff;padding:30px 34px;margin-bottom:8px;border-radius:20px;box-shadow:0 22px 48px rgba(16,22,35,.18);position:relative;overflow:hidden}
+.pricing-banner::after{content:'';position:absolute;right:-56px;bottom:-84px;width:190px;height:190px;border:1px solid rgba(201,169,110,.3);border-radius:50%;pointer-events:none}
+.pricing-banner h3{font-size:16px;font-weight:600;letter-spacing:.06em;color:#e9dcc0;margin:0 0 10px;position:relative;z-index:1}
+.pricing-banner p{font-size:12.5px;margin:0 0 20px;color:rgba(255,255,255,.72);line-height:1.95;position:relative;z-index:1}
+.pricing-cta{display:inline-flex;align-items:center;min-height:46px;padding:0 28px;background:var(--gold);color:#101623;border-radius:999px;text-decoration:none;font-size:12.5px;font-weight:700;letter-spacing:.12em;position:relative;z-index:1;transition:background .25s}
+.pricing-cta:hover{background:#dcbf8a}
+/* activity / panels */
+.activity-card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:28px 30px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05)}
+.activity-card h3{font-size:15px;color:var(--dark)}
+.activity-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.activity-table th{text-align:left;padding:11px 12px;font-weight:600;font-size:10.5px;color:#a39a8b;letter-spacing:.16em;border-bottom:1px solid var(--border)}
+.activity-table td{padding:15px 12px;border-bottom:1px solid #f3ecdd;color:#4a4438}
+.activity-table tbody tr{transition:background .2s}
+.activity-table tbody tr:hover{background:#fdfaf3}
+.activity-table tr:last-child td{border-bottom:none}
+.status-pill{display:inline-block;padding:4px 12px;font-size:11px;font-weight:600;border-radius:999px;letter-spacing:.06em;white-space:nowrap}
+.status-pill.completed{background:#eaf5ec;color:#2f7d46}
+.status-pill.processing{background:#fdf1e2;color:#a86a14}
+.status-pill.quote{background:#fdfaf3;color:var(--gold-dark);border:1px solid #e3d3ae}
+.empty-state{text-align:center;padding:40px 12px;color:var(--muted);font-size:13px;line-height:2.1}
+.empty-state a{color:var(--gold-dark)}
+/* sidebar */
+.sidebar-col{display:flex;flex-direction:column;gap:16px}
+.side-card,.pw-card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:26px 28px;box-shadow:0 18px 44px rgba(16,22,35,.05)}
+.side-card h3,.pw-card h3{font-size:13px;font-weight:600;letter-spacing:.1em;color:var(--dark);padding-bottom:14px;margin:0 0 8px;border-bottom:1px solid #f0eadd}
+.info-row{display:flex;flex-direction:column;gap:3px;padding:10px 0;font-size:13px;border-bottom:1px solid #faf5ec}
+.info-row:last-child{border-bottom:none}
+.info-row .info-label{font-size:10px;color:#a39a8b;letter-spacing:.16em;font-weight:600}
+.info-row .info-val{color:var(--dark);line-height:1.7;overflow-wrap:anywhere}
+.gold-status{color:var(--gold-dark);font-weight:600}
+.gold-status::before{content:'●';color:var(--gold);margin-right:7px;font-size:9px;vertical-align:2px}
+.payment-select{width:100%;height:46px;padding:0 34px 0 14px;font-size:13px;font-family:inherit;border:1px solid #ddd3c2;border-radius:12px;background:#fff;color:var(--dark);cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23c9a96e'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;margin-top:4px}
+.payment-select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,169,110,.15)}
+.payment-save-btn{width:100%;margin-top:10px;min-height:44px;background:var(--dark);border:none;border-radius:999px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;letter-spacing:.12em;display:none;transition:background .25s}
+.payment-save-btn:hover{background:#1d2740}
+.support-row{font-size:13px;padding:10px 0;color:var(--dark);border-bottom:1px solid #faf5ec}
+.support-row:last-child{border-bottom:none}
+.support-row strong{display:block;font-size:10px;color:#a39a8b;letter-spacing:.16em;font-weight:600;margin-bottom:4px}
+.support-row a{color:var(--dark);text-decoration:none}
+.support-row a:hover{color:var(--gold-dark)}
+/* password */
+.pw-card h3{cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:0}
+.pw-card h3 .pw-arrow{font-size:10px;transition:transform .3s;color:var(--muted)}
+.pw-card h3.open .pw-arrow{transform:rotate(180deg)}
+.pw-card h3.open{margin-bottom:18px}
+.pw-body{display:none}
+.pw-body.open{display:block}
+.pw-field{margin-bottom:16px}
+.pw-field label{display:block;font-size:10.5px;font-weight:600;color:#8a8175;letter-spacing:.12em;margin-bottom:2px;line-height:1.7}
+.pw-input-wrap{position:relative}
+.pw-input{width:100%;height:46px;padding:0 42px 0 2px;font-size:16px;font-family:inherit;border:0;border-bottom:1px solid #ddd3c2;border-radius:0;background:transparent;color:var(--dark);outline:none;box-shadow:none;transition:border-color .25s}
+.pw-input:focus{border-bottom-color:var(--gold);box-shadow:0 1px 0 var(--gold)}
+.pw-eye{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;background:none;border:none;cursor:pointer;color:#a39a8b;padding:0}
+.pw-eye:hover,.pw-eye.is-on{color:var(--gold-dark)}
+.pw-save{width:100%;min-height:48px;background:var(--dark);border:none;border-radius:999px;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;letter-spacing:.12em;transition:background .25s}
+.pw-save:hover:not(:disabled){background:#1d2740}
+.pw-save:disabled{opacity:.45;cursor:not-allowed}
+.pw-msg{font-size:11.5px;margin-top:10px;text-align:center;line-height:1.8}
+#profileEditBtn{border-radius:999px!important;padding:5px 14px!important}
+#profileCancelBtn{border-radius:999px!important;min-height:48px}
+.logout-btn-bottom{width:100%;min-height:50px;background:transparent;border:1px solid #ddd3c2;border-radius:999px;color:#6f675c;font-size:12px;font-weight:600;letter-spacing:.14em;font-family:inherit;cursor:pointer;transition:border-color .25s,color .25s,background .25s}
+.logout-btn-bottom:hover{border-color:#b05a4a;color:#b05a4a;background:#fdf6f4}
+html,body{max-width:100%;overflow-x:clip}
+.dash-shell,.dash-grid>*,.sidebar-col,.activity-card{min-width:0;max-width:100%}
+.activity-card{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.activity-table{min-width:560px}
+.info-val,.hero-info-name,.action-title,.action-desc{overflow-wrap:anywhere}
+button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:980px){
+.dash-grid{grid-template-columns:minmax(0,1fr)}
+.hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tier-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+.dash-shell{padding:24px 16px 56px}
+.b2b-hero,.tier-info,.activity-card,.pricing-banner{padding:26px 22px;border-radius:18px}
+.hero-profile{flex-wrap:wrap;gap:14px}
+.hero-info-name{font-size:19px}
+.hero-meta{text-align:left}
+.actions-grid{grid-template-columns:minmax(0,1fr)}
+.action-card{padding:19px 20px}
+}
+@media(prefers-reduced-motion:reduce){.action-card,.pw-card h3 .pw-arrow{transition:none}}
 
-    .loading-wrap {
-      min-height: 60vh; display: flex; align-items: center;
-      justify-content: center; flex-direction: column; gap: 14px;
-      color: var(--muted); font-size: 13px;
-    }
-    .spinner {
-      width: 28px; height: 28px;
-      border: 2px solid var(--border); border-top-color: var(--gold);
-      border-radius: 50%; animation: spin 1s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .dash-shell { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
-
-    /* Hero card — 3D立体感 */
-    .b2b-hero {
-      background: linear-gradient(135deg, #111827 0%, #1e293b 45%, #0f2040 100%);
-      border-radius: 20px;
-      padding: 28px 32px;
-      position: relative; overflow: hidden;
-      box-shadow: 0 24px 64px rgba(0,0,0,.45), 0 8px 24px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.08);
-      margin-bottom: 28px; color: #fff;
-    }
-    .b2b-hero::before {
-      content: ''; position: absolute; top: -60px; right: -60px;
-      width: 240px; height: 240px; border-radius: 50%;
-      background: rgba(255,255,255,.03); pointer-events: none;
-    }
-    .b2b-hero::after {
-      content: ''; position: absolute; bottom: -80px; left: -30px;
-      width: 280px; height: 280px; border-radius: 50%;
-      background: rgba(201,169,110,.07); pointer-events: none;
-    }
-    .hero-profile {
-      display: flex; align-items: center; gap: 20px; margin-bottom: 24px;
-    }
-    .hero-avatar-ring {
-      width: 64px; height: 64px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700;
-      color: #fff; background: linear-gradient(135deg, #c9a96e, #8b6f47);
-      box-shadow: 0 4px 16px rgba(139,111,71,.45); flex-shrink: 0;
-    }
-    .hero-info { flex: 1; }
-    .hero-info-sub {
-      font-size: 10px; letter-spacing: 0.2em; color: rgba(255,255,255,.45); margin-bottom: 4px;
-    }
-    .hero-info-name {
-      font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #fff; line-height: 1.2;
-    }
-    .hero-info-rank {
-      font-size: 10px; letter-spacing: 0.15em; color: #c9a96e; margin-top: 4px;
-    }
-    .hero-meta {
-      text-align: right; position: relative; z-index: 1;
-    }
-    .hero-meta .last-login {
-      font-size: 10px; color: rgba(255,255,255,.4); letter-spacing: 0.08em; margin-bottom: 10px;
-    }
-    .logout-btn-bottom {
-      width: 100%; padding: 12px;
-      background: none; border: 1px solid var(--border);
-      border-radius: 10px; color: var(--muted);
-      font-size: 12px; letter-spacing: 0.1em;
-      font-family: inherit; cursor: pointer;
-      transition: all .2s;
-    }
-    .logout-btn-bottom:hover {
-      background: var(--dark); color: #fff; border-color: var(--dark);
-    }
-    .hero-stats {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
-    }
-    .hero-stat {
-      background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1);
-      border-radius: 12px; padding: 16px; text-align: center;
-      backdrop-filter: blur(8px); transition: background .2s, border-color .2s;
-    }
-    .hero-stat:hover { background: rgba(255,255,255,.13); border-color: rgba(201,169,110,.4); }
-    .hero-stat-num {
-      font-family: 'Cormorant Garamond', serif; font-size: 24px; color: #c9a96e; line-height: 1;
-    }
-    .hero-stat-label {
-      font-size: 9px; letter-spacing: 0.12em; color: rgba(255,255,255,.45); margin-top: 6px;
-    }
-
-    /* Tier Info Banner */
-    .tier-info {
-      background: linear-gradient(135deg, var(--ivory), #f7eed8);
-      border: 1px solid var(--gold-light);
-      border-radius: 14px;
-      padding: 20px 28px;
-      margin-bottom: 28px;
-      box-shadow: 0 4px 16px rgba(139,111,71,.08), inset 0 1px 0 rgba(255,255,255,.9);
-      position: relative;
-    }
-    .tier-info::before {
-      content: ''; position: absolute; top: 0; left: 0; right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, var(--gold), var(--gold-dark), var(--gold));
-    }
-    .tier-title {
-      font-size: 13px; font-weight: 500; color: var(--gold-dark);
-      letter-spacing: 0.08em; margin-bottom: 14px;
-    }
-    .tier-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr);
-      gap: 12px; background: none;
-      border: none; overflow: hidden;
-    }
-    .tier-col {
-      background: linear-gradient(145deg, #fdf8f3, #f0e6d6);
-      border: 1px solid rgba(201,169,110,.18);
-      border-radius: 12px; padding: 18px;
-      text-align: center; transition: transform .2s, box-shadow .2s;
-      box-shadow: 0 4px 12px rgba(139,111,71,.08), inset 0 1px 0 rgba(255,255,255,.9);
-    }
-    .tier-col:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(139,111,71,.15); }
-    .tier-col.current {
-      background: linear-gradient(145deg, #fdf8f0, #f7eed8);
-      border: 2px solid var(--gold);
-      box-shadow: 0 6px 20px rgba(201,169,110,.2), inset 0 1px 0 rgba(255,255,255,.9);
-    }
-    .tier-col .tier-name {
-      font-size: 12px; font-weight: 500; letter-spacing: 0.1em;
-      margin-bottom: 6px;
-    }
-    .tier-col .tier-discount {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 22px; color: var(--gold-dark); font-weight: 500;
-      margin-bottom: 4px;
-    }
-    .tier-col .tier-cond {
-      font-size: 10px; color: var(--muted); line-height: 1.6;
-    }
-    .tier-col .tier-badge {
-      display: inline-block; margin-top: 6px;
-      font-size: 9px; padding: 2px 8px;
-      background: var(--gold); color: #fff;
-      letter-spacing: 0.1em;
-    }
-    .tier-note {
-      font-size: 11px; color: var(--muted); margin-top: 12px; line-height: 1.7;
-    }
-
-    /* Layout */
-    .dash-grid {
-      display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px;
-    }
-
-    /* Stats — removed, merged into hero card */
-
-    /* Section heading */
-    .section-head {
-      display: flex; align-items: baseline; justify-content: space-between;
-      margin-bottom: 16px; padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .section-head h2 { font-size: 18px; margin: 0; }
-    .section-head .head-sub {
-      font-size: 11px; color: var(--muted); letter-spacing: 0.08em;
-    }
-
-    /* Quick actions */
-    .actions-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr);
-      gap: 14px; margin-bottom: 32px;
-    }
-    .action-card {
-      background: linear-gradient(145deg, #fdf8f3, #f0e6d6);
-      border: 1px solid rgba(201,169,110,.18);
-      border-radius: 14px;
-      padding: 22px 24px; text-decoration: none; color: var(--dark);
-      display: flex; align-items: center; gap: 18px;
-      transition: all .2s;
-      box-shadow: 0 4px 16px rgba(139,111,71,.1), inset 0 1px 0 rgba(255,255,255,.9);
-    }
-    .action-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 10px 28px rgba(139,111,71,.18);
-      border-color: var(--gold);
-    }
-    .action-icon {
-      width: 44px; height: 44px; flex-shrink: 0;
-      background: linear-gradient(135deg, #8b6f47, #c9a96e);
-      border: none; border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 18px;
-      box-shadow: 0 4px 12px rgba(139,111,71,.25);
-    }
-    .action-text .action-title {
-      font-size: 14px; font-weight: 500; margin-bottom: 4px;
-    }
-    .action-text .action-desc {
-      font-size: 11px; color: var(--muted);
-    }
-    .action-arrow { margin-left: auto; color: var(--gold); font-size: 18px; }
-
-    /* Special pricing banner */
-    .pricing-banner {
-      background: linear-gradient(135deg, #1a1710 0%, #2a241a 60%, #1a1710 100%);
-      background-image:
-        linear-gradient(135deg, #1a1710 0%, #2a241a 60%, #1a1710 100%),
-        url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M20 0L40 20L20 40L0 20z' fill='none' stroke='%23c9a96e' stroke-opacity='0.06' stroke-width='0.5'/%3E%3C/svg%3E");
-      color: var(--ivory); padding: 24px 28px;
-      margin-bottom: 28px; position: relative; overflow: hidden;
-      border: 1px solid var(--gold); border-radius: 14px;
-      box-shadow: 0 8px 28px rgba(26,23,16,0.2);
-    }
-    .pricing-banner::before {
-      content: ''; position: absolute; top: 0; right: 0; bottom: 0;
-      width: 4px; background: var(--gold);
-    }
-    .pricing-banner h3 {
-      font-family: 'Noto Sans JP', sans-serif; font-weight: 500;
-      font-size: 16px; color: var(--gold-light); margin-bottom: 8px;
-      letter-spacing: 0.05em;
-    }
-    .pricing-banner p { font-size: 13px; margin-bottom: 16px; opacity: 0.9; line-height: 1.8; }
-    .pricing-cta {
-      display: inline-block; padding: 10px 24px;
-      background: var(--gold); color: var(--dark);
-      text-decoration: none; font-size: 12px;
-      letter-spacing: 0.1em; font-weight: 500;
-      transition: background .2s;
-    }
-    .pricing-cta:hover { background: var(--gold-light); }
-
-    /* Activity table */
-    .activity-card {
-      background: linear-gradient(135deg, var(--ivory), #f7eed8);
-      border: 1px solid var(--gold-light);
-      border-radius: 14px;
-      padding: 24px; margin-bottom: 28px;
-      box-shadow: 0 4px 16px rgba(139,111,71,.08), inset 0 1px 0 rgba(255,255,255,.9);
-      transition: transform .2s, box-shadow .2s;
-    }
-    .activity-card:hover {
-      box-shadow: 0 8px 24px rgba(139,111,71,.12);
-    }
-    .activity-table {
-      width: 100%; border-collapse: collapse; font-size: 13px;
-    }
-    .activity-table th {
-      text-align: left; padding: 10px 12px; font-weight: 500;
-      font-size: 11px; color: var(--muted); letter-spacing: 0.08em;
-      border-bottom: 1px solid var(--border);
-    }
-    .activity-table td {
-      padding: 14px 12px; border-bottom: 1px solid var(--border);
-    }
-    .activity-table tr:last-child td { border-bottom: none; }
-    .status-pill {
-      display: inline-block; padding: 3px 10px; font-size: 11px;
-      border-radius: 2px; letter-spacing: 0.05em;
-    }
-    .status-pill.completed { background: #e8f3ec; color: #2d6b3f; }
-    .status-pill.processing { background: #fff4e0; color: #7a5510; }
-    .status-pill.quote { background: var(--ivory); color: var(--gold-dark); border: 1px solid var(--gold-light); }
-    .empty-state {
-      text-align: center; padding: 36px 12px; color: var(--muted);
-      font-size: 13px; line-height: 2;
-    }
-
-    /* Sidebar */
-    .sidebar-col { display: flex; flex-direction: column; gap: 20px; }
-    .side-card {
-      background: linear-gradient(135deg, var(--ivory), #f7eed8);
-      border: 1px solid var(--gold-light);
-      border-radius: 14px;
-      padding: 22px;
-      box-shadow: 0 4px 16px rgba(139,111,71,.08), inset 0 1px 0 rgba(255,255,255,.9);
-      transition: transform .2s, box-shadow .2s;
-    }
-    .side-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(139,111,71,.12);
-    }
-    .side-card h3 {
-      font-family: 'Noto Sans JP', sans-serif; font-weight: 500;
-      font-size: 13px; letter-spacing: 0.08em; color: var(--gold-dark);
-      padding-bottom: 10px; margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-    }
-    .info-row {
-      display: flex; flex-direction: column; gap: 2px;
-      padding: 8px 0; font-size: 13px;
-    }
-    .info-row .info-label {
-      font-size: 10px; color: var(--muted); letter-spacing: 0.06em;
-    }
-    .info-row .info-val { color: var(--dark); }
-    .gold-status {
-      color: var(--gold-dark); font-weight: 500;
-    }
-    .gold-status::before {
-      content: '●'; color: var(--gold); margin-right: 6px;
-    }
-
-    /* Payment method editable */
-    .payment-select {
-      width: 100%; padding: 8px 10px; font-size: 12px;
-      font-family: inherit; border: 1px solid var(--border);
-      background: #fff; color: var(--dark);
-      cursor: pointer; appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23c9a96e'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 10px center;
-      padding-right: 28px;
-    }
-    .payment-select:focus {
-      outline: none; border-color: var(--gold);
-      box-shadow: 0 0 0 2px rgba(201,169,110,0.12);
-    }
-    .payment-save-btn {
-      width: 100%; margin-top: 8px;
-      padding: 8px; background: var(--gold); border: none;
-      color: #fff; font-size: 11px; cursor: pointer;
-      font-family: inherit; letter-spacing: 0.08em;
-      display: none; transition: opacity .2s;
-    }
-    .payment-save-btn:hover { opacity: 0.85; }
-
-    .support-card h3 { color: var(--gold-dark); }
-    .support-row {
-      font-size: 12px; padding: 6px 0; color: var(--dark);
-    }
-    .support-row strong {
-      display: block; font-size: 10px; color: var(--muted);
-      letter-spacing: 0.06em; font-weight: 400; margin-bottom: 2px;
-    }
-    .support-row a { color: var(--dark); text-decoration: none; }
-    .support-row a:hover { color: var(--gold-dark); }
-
-    /* Password change */
-    .pw-card { background: linear-gradient(135deg, var(--ivory), #f7eed8); border: 1px solid var(--gold-light); border-radius: 14px; padding: 22px; box-shadow: 0 4px 16px rgba(139,111,71,.08); }
-    .pw-card h3 {
-      font-family: 'Noto Sans JP', sans-serif; font-weight: 500;
-      font-size: 13px; letter-spacing: 0.08em; color: var(--gold-dark);
-      padding-bottom: 10px; margin-bottom: 0;
-      border-bottom: 1px solid var(--border);
-      cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-    }
-    .pw-card h3 .pw-arrow { font-size: 11px; transition: transform .3s; color: var(--muted); }
-    .pw-card h3.open .pw-arrow { transform: rotate(180deg); }
-    .pw-card h3.open { margin-bottom: 14px; }
-    .pw-body { display: none; }
-    .pw-body.open { display: block; }
-    .pw-field { margin-bottom: 12px; }
-    .pw-field label {
-      display: block; font-size: 10px; color: var(--muted);
-      letter-spacing: 0.06em; margin-bottom: 4px;
-    }
-    .pw-input-wrap { position: relative; }
-    .pw-input {
-      width: 100%; padding: 8px 36px 8px 10px; font-size: 12px;
-      font-family: inherit; border: 1px solid var(--border);
-      background: #fff; color: var(--dark); outline: none;
-    }
-    .pw-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,169,110,0.12); }
-    .pw-eye {
-      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-      background: none; border: none; cursor: pointer; font-size: 14px;
-      color: var(--muted); padding: 2px;
-    }
-    .pw-eye:hover { color: var(--gold-dark); }
-    .pw-save {
-      width: 100%; padding: 9px; background: var(--gold); border: none;
-      color: #fff; font-size: 11px; cursor: pointer;
-      font-family: inherit; letter-spacing: 0.08em; transition: opacity .2s;
-    }
-    .pw-save:hover { opacity: 0.85; }
-    .pw-save:disabled { opacity: 0.5; cursor: not-allowed; }
-    .pw-msg { font-size: 11px; margin-top: 8px; text-align: center; }
-    
-    html, body { max-width: 100%; overflow-x: clip; }
-    .dash-shell, .dash-grid > *, .sidebar-col, .activity-card { min-width: 0; max-width: 100%; }
-    .activity-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .activity-table { min-width: 560px; }
-    .info-val, .hero-info-name, .action-title, .action-desc { overflow-wrap: anywhere; }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    /* Mobile */
-    @media (max-width: 900px) {
-      .dash-grid { grid-template-columns: minmax(0, 1fr); }
-      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .actions-grid { grid-template-columns: minmax(0, 1fr); }
-      .tier-grid { grid-template-columns: minmax(0, 1fr); }
-      .b2b-hero { padding: 20px 16px; }
-      .hero-profile { flex-wrap: wrap; gap: 12px; }
-      .hero-meta { text-align: left; }
-    }
-    @media (max-width: 480px) {
-      .dash-shell { padding: 20px 14px 48px; }
-      .hero-info-name { font-size: 18px; }
-      .hero-stats { grid-template-columns: 1fr 1fr; }
-    }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221g">
 </head>
 <body>
 
@@ -463,9 +179,9 @@
         <div class="hero-profile">
           <div class="hero-avatar-ring" id="heroAvatar">B</div>
           <div class="hero-info">
-            <div class="hero-info-sub">B2B MEMBER</div>
+            <div class="hero-info-sub">BUSINESS MEMBERSHIP</div>
             <div class="hero-info-name" id="welcomeCompany">— 様</div>
-            <div class="hero-info-rank" id="tierBadgeLabel">★ STANDARD — 5% OFF</div>
+            <div class="hero-info-rank" id="tierBadgeLabel">STANDARD — 5% OFF</div>
           </div>
         </div>
         <div class="hero-meta">
@@ -494,7 +210,7 @@
 
     <!-- Tier System Info -->
     <section class="tier-info" id="tierInfo">
-      <div class="tier-title">📊 会員ランク制度 — ご利用金額に応じて割引率が自動アップグレードされます</div>
+      <div class="tier-title"><span class="tier-eyebrow">MEMBERSHIP TIERS</span>法人会員区分<span class="tier-title-sub">累計対象金額に応じて割引率が自動で上がります</span></div>
       <div class="tier-grid">
         <div class="tier-col" id="tierStandard">
           <div class="tier-name">STANDARD</div>
@@ -523,111 +239,111 @@
 
         <!-- Special Pricing Notice -->
         <section class="pricing-banner" id="pricingBanner">
-          <h3 id="pricingTitle">★ 法人会員様限定 — 全商品 <span id="pricingRate">5</span>% OFF 適用中</h3>
+          <h3 id="pricingTitle">法人会員様限定 — 全商品 <span id="pricingRate">5</span>% OFF 適用中</h3>
           <p>ランクアップで最大15%OFFまで割引率が自動アップグレード。<br>大量注文の場合はお見積もりにて特別価格をご案内いたします。</p>
-          <a href="product-list.html" class="pricing-cta">商品を見る →</a>
+          <a href="product-list.html" class="pricing-cta">商品を見る</a>
         </section>
 
         <!-- Quick Actions -->
         <div class="section-head">
-          <h2>QUICK ACTIONS</h2>
-          <span class="head-sub">よく使う機能</span>
+          <h2><span class="head-eyebrow">QUICK ACTIONS</span>よく使う機能</h2>
+          
         </div>
         <section class="actions-grid">
           <a href="b2b.html#quote-section" class="action-card">
-            <div class="action-icon">✎</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7L19 8v12.5H7z"/><path d="M14 3.5V8h5"/><path d="M10 13h5m-5 3.5h5"/></svg></div>
             <div class="action-text">
               <div class="action-title">新規見積りを依頼する</div>
               <div class="action-desc">数量・仕様に応じたお見積り</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </a>
           <a href="product-list.html" class="action-card">
-            <div class="action-icon">▤</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></div>
             <div class="action-text">
               <div class="action-title">商品カタログを見る</div>
               <div class="action-desc">全商品ラインナップを表示</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </a>
           <a href="#recentOrders" class="action-card" onclick="document.getElementById('activityArea').scrollIntoView({behavior:'smooth'});return false;">
-            <div class="action-icon">▦</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/><path d="M8 6v.01M8 12v.01M8 18v.01"/></svg></div>
             <div class="action-text">
               <div class="action-title">注文履歴を確認する</div>
               <div class="action-desc">法人注文の詳細・追跡</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </a>
           <a href="cart.html" class="action-card">
-            <div class="action-icon">🛒</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 12h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></div>
             <div class="action-text">
               <div class="action-title">ショッピングバッグ</div>
               <div class="action-desc">法人カートの確認・お会計</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </a>
           <a href="mailto:info@hinokaglobal.com" class="action-card">
-            <div class="action-icon">✉</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg></div>
             <div class="action-text">
               <div class="action-title">お問い合わせ</div>
               <div class="action-desc">ご質問・ご相談はお気軽にどうぞ</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </a>
           <a href="mailto:info@hinokaglobal.com?subject=納品書・領収書発行依頼" class="action-card">
-            <div class="action-icon">🧾</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12V21l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21z"/><path d="M9.5 8h5m-5 3.5h5"/></svg></div>
             <div class="action-text">
               <div class="action-title">納品書・領収書の発行</div>
               <div class="action-desc">書類の発行を依頼する</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </a>
         </section>
 
         <!-- B2B Services Section -->
         <div class="section-head">
-          <h2>BUSINESS SERVICES</h2>
-          <span class="head-sub">法人向け便利機能</span>
+          <h2><span class="head-eyebrow">BUSINESS SERVICES</span>法人向け便利機能</h2>
+          
         </div>
         <section class="actions-grid" style="margin-bottom:28px;">
           <div class="action-card" id="btnMonthlyReport" style="cursor:pointer;">
-            <div class="action-icon">📊</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-8m4 8H2"/></svg></div>
             <div class="action-text">
               <div class="action-title">月次購買レポート</div>
               <div class="action-desc">購入実績を確認</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </div>
           <div class="action-card" id="btnRepeatOrder" style="cursor:pointer;">
-            <div class="action-icon">🔄</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3.5V8h-4.5"/></svg></div>
             <div class="action-text">
               <div class="action-title">リピート注文</div>
               <div class="action-desc">前回と同じ内容で再注文</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </div>
           <div class="action-card" id="btnFavorites" style="cursor:pointer;">
-            <div class="action-icon">📋</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16.5" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0"/><path d="M9 11h6m-6 3.5h6"/></svg></div>
             <div class="action-text">
               <div class="action-title">お気に入りリスト</div>
               <div class="action-desc" id="favCount">0件登録中</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </div>
           <div class="action-card" id="btnAddresses" style="cursor:pointer;">
-            <div class="action-icon">🏢</div>
+            <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M15 10h3a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8.5 8h3m-3 4h3m-3 4h3"/></svg></div>
             <div class="action-text">
               <div class="action-title">配送先管理</div>
               <div class="action-desc" id="addrCount">0件登録中</div>
             </div>
-            <div class="action-arrow">→</div>
+            <div class="action-arrow" aria-hidden="true">›</div>
           </div>
         </section>
 
         <!-- Monthly Report Panel (hidden by default) -->
         <section class="activity-card" id="reportPanel" style="display:none;margin-bottom:28px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h3 style="margin:0;font-size:16px;">📊 月次購買レポート</h3>
+            <h3 style="margin:0;font-size:16px;">月次購買レポート</h3>
             <button onclick="document.getElementById('reportPanel').style.display='none'" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;color:var(--muted);">閉じる</button>
           </div>
           <div id="reportContent" style="font-size:13px;line-height:2;color:var(--muted);">読み込み中...</div>
@@ -636,7 +352,7 @@
         <!-- Repeat Order Panel (hidden by default) -->
         <section class="activity-card" id="repeatPanel" style="display:none;margin-bottom:28px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h3 style="margin:0;font-size:16px;">🔄 リピート注文</h3>
+            <h3 style="margin:0;font-size:16px;">リピート注文</h3>
             <button onclick="document.getElementById('repeatPanel').style.display='none'" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;color:var(--muted);">閉じる</button>
           </div>
           <div id="repeatContent" style="font-size:13px;line-height:2;color:var(--muted);">読み込み中...</div>
@@ -645,7 +361,7 @@
         <!-- Favorites Panel (hidden by default) -->
         <section class="activity-card" id="favPanel" style="display:none;margin-bottom:28px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h3 style="margin:0;font-size:16px;">📋 お気に入りリスト</h3>
+            <h3 style="margin:0;font-size:16px;">お気に入りリスト</h3>
             <button onclick="document.getElementById('favPanel').style.display='none'" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;color:var(--muted);">閉じる</button>
           </div>
           <div id="favContent" style="font-size:13px;line-height:2;color:var(--muted);">読み込み中...</div>
@@ -654,7 +370,7 @@
         <!-- Addresses Panel (hidden by default) -->
         <section class="activity-card" id="addrPanel" style="display:none;margin-bottom:28px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h3 style="margin:0;font-size:16px;">🏢 配送先管理</h3>
+            <h3 style="margin:0;font-size:16px;">配送先管理</h3>
             <button onclick="document.getElementById('addrPanel').style.display='none'" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit;color:var(--muted);">閉じる</button>
           </div>
           <div id="addrContent" style="font-size:13px;line-height:2;color:var(--muted);">読み込み中...</div>
@@ -662,8 +378,8 @@
 
         <!-- Recent Activity -->
         <div class="section-head">
-          <h2>RECENT ACTIVITY</h2>
-          <span class="head-sub">最近のご注文・見積り</span>
+          <h2><span class="head-eyebrow">RECENT ACTIVITY</span>最近のご注文・見積り</h2>
+          
         </div>
         <section class="activity-card" id="activityArea">
           <div id="activityContent">
@@ -774,21 +490,21 @@
             <label>現在のパスワード</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwCurrent" placeholder="現在のパスワード">
-              <button type="button" class="pw-eye" data-target="pwCurrent">👁</button>
+              <button type="button" class="pw-eye" data-target="pwCurrent" aria-label="パスワード表示切替"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
           <div class="pw-field">
             <label>新しいパスワード（8文字以上、英字・数字・記号の組み合わせを推奨）</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwNew" placeholder="新しいパスワード">
-              <button type="button" class="pw-eye" data-target="pwNew">👁</button>
+              <button type="button" class="pw-eye" data-target="pwNew" aria-label="パスワード表示切替"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
           <div class="pw-field">
             <label>新しいパスワード（確認）</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwConfirm" placeholder="再度入力">
-              <button type="button" class="pw-eye" data-target="pwConfirm">👁</button>
+              <button type="button" class="pw-eye" data-target="pwConfirm" aria-label="パスワード表示切替"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
           <button type="button" class="pw-save" id="pwSaveBtn">パスワードを変更する</button>
@@ -849,8 +565,8 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
-  <script src="js/nav.js?v=20261221fixed"></script>
+  <script src="js/hinoka-mode.js?v=20261221cartrace"></script>
+  <script src="js/nav.js?v=20261221nav"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1097,7 +813,7 @@
       el.innerHTML = '<div style="max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;border:1px solid var(--border);border-radius:14px;text-align:center;line-height:1.9;">' +
         '<h2 style="font-size:17px;margin:0 0 14px;">' + esc(title) + '</h2>' +
         '<p style="font-size:13px;color:var(--muted);margin:0 0 20px;">' + esc(body) + '</p>' +
-        (canResend ? '<button type="button" id="gateResendBtn" style="display:block;width:100%;padding:12px;margin-bottom:10px;background:var(--gold);border:none;color:#fff;cursor:pointer;font-family:inherit;">確認メールを再送信する</button>' : '') +
+        (canResend ? '<button type="button" id="gateResendBtn" style="display:block;width:100%;padding:12px;margin-bottom:10px;background:#101623;border:none;color:#fff;cursor:pointer;font-family:inherit;border-radius:999px;">確認メールを再送信する</button>' : '') +
         '<a href="account.html" style="display:block;padding:12px;border:1px solid var(--border);color:var(--dark);text-decoration:none;">マイアカウントへ戻る</a>' +
         '<p id="gateMsg" style="font-size:12px;margin:14px 0 0;"></p></div>';
       el.style.display = 'flex';
@@ -1199,7 +915,7 @@
         var tier = getTier(totalSpent);
 
         // Update tier badge
-        document.getElementById('tierBadgeLabel').textContent = '★ ' + tier.name + ' — ' + tier.discount + '% OFF';
+        document.getElementById('tierBadgeLabel').textContent = tier.name + ' — ' + tier.discount + '% OFF';
         highlightTier(tier.name);
 
         // Update sidebar tier & discount
@@ -1319,8 +1035,8 @@
     document.querySelectorAll('.pw-eye').forEach(function(btn) {
       btn.addEventListener('click', function() {
         var inp = document.getElementById(btn.dataset.target);
-        if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🔒'; }
-        else { inp.type = 'password'; btn.textContent = '👁'; }
+        if (inp.type === 'password') { inp.type = 'text'; btn.classList.add('is-on'); }
+        else { inp.type = 'password'; btn.classList.remove('is-on'); }
       });
     });
 
@@ -1465,7 +1181,7 @@
       completedOrders.slice(0, 5).forEach(function(o, idx) {
         var d = orderDateObj(o);
         var dateStr = d ? d.getFullYear() + '/' + ('0'+(d.getMonth()+1)).slice(-2) + '/' + ('0'+d.getDate()).slice(-2) : '—';
-        html += '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;background:linear-gradient(145deg,#fdf8f3,#f0e6d6);">';
+        html += '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;background:#fffdf9;">';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">';
         html += '<span style="font-weight:500;font-size:13px;overflow-wrap:anywhere;">' + esc(o.orderNumber || '注文#' + (idx+1)) + '</span>';
         html += '<span style="font-size:11px;color:var(--muted);">' + dateStr + '</span>';
@@ -1476,7 +1192,7 @@
         });
         if (o.items.length > 3) html += '他' + (o.items.length - 3) + '点';
         html += '</div>';
-        html += '<button class="repeat-order-btn" data-order-index="' + idx + '" style="background:linear-gradient(135deg,#1e293b,#0f2040);color:var(--gold-light);border:none;border-radius:8px;padding:10px 20px;font-size:11px;letter-spacing:0.12em;cursor:pointer;font-family:inherit;transition:opacity .2s;">カートに追加する</button>';
+        html += '<button class="repeat-order-btn" data-order-index="' + idx + '" style="background:#101623;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:11px;letter-spacing:0.12em;cursor:pointer;font-family:inherit;transition:opacity .2s;">カートに追加する</button>';
         html += '</div>';
       });
       document.getElementById('repeatContent').innerHTML = html;
@@ -1522,7 +1238,7 @@
           '<div style="text-align:center;padding:20px;">' +
           '<div style="color:var(--muted);margin-bottom:16px;">お気に入りに商品が登録されていません。</div>' +
           '<div style="font-size:12px;color:var(--muted);line-height:1.8;">商品ページから「お気に入り」ボタンで登録できます。<br>よく購入する商品をリスト化して、素早く再注文が可能です。</div>' +
-          '<a href="product-list.html" style="display:inline-block;margin-top:16px;padding:10px 24px;border:1px solid var(--gold);border-radius:8px;color:var(--gold-dark);font-size:12px;letter-spacing:0.1em;text-decoration:none;">商品一覧を見る →</a>' +
+          '<a href="product-list.html" style="display:inline-block;margin-top:16px;padding:10px 24px;border:1px solid var(--gold);border-radius:8px;color:var(--gold-dark);font-size:12px;letter-spacing:0.1em;text-decoration:none;">商品一覧を見る</a>' +
           '</div>';
         return;
       }
@@ -1537,7 +1253,7 @@
         html += '<div style="font-size:12px;font-weight:500;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(fav.name || '商品') + '</div>';
         html += '<div style="font-size:13px;color:var(--gold-dark);font-weight:500;">' + fmtCurrency(fav.price) + '</div>';
         html += '</div>';
-        html += '<button class="fav-cart-btn" data-fav-id="' + esc(fav.id) + '" style="flex-shrink:0;background:var(--gold);color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer;">カートへ</button>';
+        html += '<button class="fav-cart-btn" data-fav-id="' + esc(fav.id) + '" style="flex-shrink:0;background:#101623;color:#fff;border:none;border-radius:999px;padding:6px 10px;font-size:10px;cursor:pointer;">カートへ</button>';
         html += '</div>';
       });
       html += '</div>';
@@ -1600,20 +1316,20 @@
         : null;
       if (_editingAddrId && !editing) _editingAddrId = null;
       var v = function(k) { return esc(editing ? (editing[k] || '') : ''); };
-      html += '<div style="margin-top:16px;border:2px dashed var(--border);border-radius:10px;padding:20px;">';
+      html += '<div style="margin-top:16px;border:1px dashed #ddd3c2;border-radius:10px;padding:20px;">';
       html += '<div style="font-weight:500;font-size:13px;margin-bottom:12px;">' + (editing ? '配送先を編集する' : '新しい配送先を追加') + '</div>';
       html += '<div id="addrFormError" role="alert" style="display:none;color:#c0392b;font-size:12px;margin-bottom:10px;line-height:1.8;"></div>';
       html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;">';
-      html += '<input id="addrLabel" placeholder="名称（必須・例：東京本社）" maxlength="100" value="' + v('label') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
-      html += '<input id="addrPostal" placeholder="郵便番号（必須・例：556-0014）" inputmode="numeric" maxlength="8" value="' + v('postal') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
-      html += '<input id="addrPref" placeholder="都道府県（必須）" maxlength="20" value="' + v('prefecture') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
-      html += '<input id="addrCity" placeholder="市区町村（必須）" maxlength="100" value="' + v('city') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrLabel" placeholder="名称（必須・例：東京本社）" maxlength="100" value="' + v('label') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
+      html += '<input id="addrPostal" placeholder="郵便番号（必須・例：556-0014）" inputmode="numeric" maxlength="8" value="' + v('postal') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
+      html += '<input id="addrPref" placeholder="都道府県（必須）" maxlength="20" value="' + v('prefecture') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
+      html += '<input id="addrCity" placeholder="市区町村（必須）" maxlength="100" value="' + v('city') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
       html += '<input id="addrDetail" placeholder="番地・建物名（必須）" maxlength="200" value="' + v('address') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);grid-column:1/-1;min-width:0;">';
-      html += '<input id="addrName" placeholder="届け先氏名（必須）" maxlength="100" value="' + v('name') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
-      html += '<input id="addrPhone" placeholder="電話番号（必須）" type="tel" inputmode="tel" maxlength="20" value="' + v('phone') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);min-width:0;">';
+      html += '<input id="addrName" placeholder="届け先氏名（必須）" maxlength="100" value="' + v('name') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
+      html += '<input id="addrPhone" placeholder="電話番号（必須）" type="tel" inputmode="tel" maxlength="20" value="' + v('phone') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
       html += '</div>';
       html += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
-        '<button id="addrSaveBtn" style="background:linear-gradient(135deg,#1e293b,#0f2040);color:var(--gold-light);border:none;border-radius:8px;padding:10px 24px;font-size:12px;letter-spacing:0.1em;cursor:pointer;font-family:inherit;">' + (editing ? '変更を保存する' : '登録する') + '</button>' +
+        '<button id="addrSaveBtn" style="background:#101623;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:12px;letter-spacing:0.1em;cursor:pointer;font-family:inherit;">' + (editing ? '変更を保存する' : '登録する') + '</button>' +
         (editing ? '<button id="addrCancelEditBtn" style="background:none;border:1px solid var(--border);border-radius:8px;padding:10px 20px;font-size:12px;cursor:pointer;font-family:inherit;color:var(--muted);">キャンセル</button>' : '') +
         '</div>';
       html += '</div>';

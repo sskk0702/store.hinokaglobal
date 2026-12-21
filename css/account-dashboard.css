@@ -1271,3 +1271,152 @@ body { background: #faf8f4; background-image: none; color: #101623; }
   #accountShell .bank-pay-label{flex-basis:86px}
   #accountShell .bank-pay-actions .mini-btn{flex:1 1 100%}
 }
+
+/* ══ 会員ランク／法人会員 リデザイン (lx-) ══ */
+#accountShell .lx-eyebrow{font-size:10px;letter-spacing:.38em;color:#a39a8b;font-weight:600}
+#accountShell .lx-eyebrow-light{color:#c9a96e}
+#accountShell .lx-card{background:#fff;border:1px solid #ece5d8;border-radius:20px;padding:32px 36px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05)}
+#accountShell .lx-card-title{margin:0;font-size:15px;font-weight:600;letter-spacing:.08em;color:#101623}
+#accountShell .lx-card-title::after{content:"";display:block;width:34px;height:1px;background:#c9a96e;margin-top:12px}
+#accountShell .lx-card-desc{margin:12px 0 0;font-size:12.5px;line-height:1.9;color:#8a8175}
+#accountShell .lx-card-cta{display:inline-flex;margin-top:22px;text-decoration:none}
+#accountShell .lx-badge{padding:4px 12px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.1em;vertical-align:3px;margin-left:12px;white-space:nowrap}
+#accountShell .lx-badge-ok{background:#eaf5ec;color:#2f7d46}
+#accountShell .lx-badge-pending{background:#fdf1e2;color:#a86a14}
+#accountShell .lx-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 34px;background:#101623;color:#fff;border:0;border-radius:999px;font:inherit;font-size:13px;font-weight:600;letter-spacing:.14em;cursor:pointer;transition:background .25s,box-shadow .25s,transform .15s}
+#accountShell .lx-btn-primary:hover:not(:disabled){background:#1d2740;box-shadow:0 12px 26px rgba(16,22,35,.18)}
+#accountShell .lx-btn-primary:active{transform:scale(.99)}
+#accountShell .lx-btn-primary:disabled{opacity:.45;cursor:not-allowed}
+#accountShell .lx-btn-sm{min-height:44px;padding:0 26px}
+#accountShell .lx-btn-gold{display:inline-flex;align-items:center;min-height:48px;padding:0 30px;background:#c9a96e;color:#101623;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.12em;text-decoration:none;transition:background .25s,transform .15s}
+#accountShell .lx-btn-gold:hover{background:#dcbf8a}
+#accountShell .lx-btn-gold:active{transform:scale(.99)}
+#accountShell .lx-btn-ghost-light{display:inline-flex;align-items:center;min-height:48px;padding:0 26px;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;font-size:13px;letter-spacing:.1em;text-decoration:none;transition:border-color .25s,background .25s}
+#accountShell .lx-btn-ghost-light:hover{border-color:#c9a96e;background:rgba(255,255,255,.06)}
+#accountShell .lx-hero-stat{display:flex;flex-direction:column;gap:5px;min-width:0}
+#accountShell .lx-hero-num{font-size:21px;font-weight:300;letter-spacing:.02em;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+#accountShell .lx-hero-num small{font-size:11px;margin-left:3px;color:#c9a96e}
+#accountShell .lx-hero-num-sm{font-size:15px;padding-top:4px}
+#accountShell .lx-hero-label{font-size:10.5px;letter-spacing:.14em;color:rgba(255,255,255,.55)}
+/* rank hero */
+#accountShell .lx-rank-hero{background:linear-gradient(150deg,#141c2e 0%,#101623 55%,#0c1019 100%);border-radius:22px;padding:40px 44px 34px;margin-bottom:18px;color:#fff;box-shadow:0 26px 56px rgba(16,22,35,.22);position:relative;overflow:hidden}
+#accountShell .lx-rank-hero::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border:1px solid rgba(201,169,110,.28);border-radius:50%;pointer-events:none}
+#accountShell .lx-rank-hero-main{position:relative;z-index:1}
+#accountShell .lx-rank-name{font-family:'Cormorant Garamond',serif;font-size:48px;font-weight:500;letter-spacing:.24em;line-height:1.15;margin-top:16px}
+#accountShell .lx-rank-sub{margin-top:10px;font-size:13px;letter-spacing:.1em;color:#e9dcc0}
+#accountShell .lx-rank-hero-stats{display:flex;flex-wrap:wrap;gap:18px 56px;margin-top:32px;padding-top:26px;border-top:1px solid rgba(255,255,255,.14);position:relative;z-index:1}
+#accountShell .lx-rank-track{margin-top:34px;position:relative;z-index:1}
+#accountShell .lx-rank-track-bar{height:2px;background:rgba(255,255,255,.16);border-radius:2px;overflow:hidden}
+#accountShell .lx-rank-track-bar span{display:block;height:100%;background:linear-gradient(90deg,#c9a96e,#e9dcc0);border-radius:2px;transition:width .6s cubic-bezier(.22,1,.36,1)}
+#accountShell .lx-rank-milestones{display:flex;justify-content:space-between;margin-top:12px}
+#accountShell .lx-milestone{display:flex;flex-direction:column;gap:3px;font-size:9.5px;letter-spacing:.22em;color:rgba(255,255,255,.42)}
+#accountShell .lx-milestone i{width:7px;height:7px;border-radius:50%;border:1px solid rgba(255,255,255,.4);margin-bottom:4px}
+#accountShell .lx-milestone small{font-size:10px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+#accountShell .lx-milestone.is-done{color:#e9dcc0}
+#accountShell .lx-milestone.is-done i{background:#c9a96e;border-color:#c9a96e}
+#accountShell .lx-milestone.is-current{color:#fff;font-weight:700}
+#accountShell .lx-milestone:last-child{align-items:flex-end;text-align:right}
+#accountShell .lx-milestone:nth-child(2),#accountShell .lx-milestone:nth-child(3){align-items:center;text-align:center}
+/* tier list */
+#accountShell .lx-two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+#accountShell .lx-two-col .lx-card{margin-bottom:0}
+#accountShell .lx-tier-list{margin-top:20px;border-top:1px solid #f0eadd}
+#accountShell .lx-tier-row{display:flex;align-items:center;gap:12px;padding:16px 12px;border-bottom:1px solid #f0eadd;border-radius:0 0 4px 4px}
+#accountShell .lx-tier-row.is-current{background:#fdfaf3;box-shadow:inset 2px 0 0 #c9a96e}
+#accountShell .lx-tier-mark{flex:none;width:20px;height:20px;display:grid;place-items:center;color:#8a6420}
+#accountShell .lx-tier-name{flex:1;min-width:0;font-family:'Cormorant Garamond',serif;font-size:16px;letter-spacing:.14em;color:#101623}
+#accountShell .lx-tier-name small{font-family:'Noto Sans JP',sans-serif;font-size:11px;color:#a39a8b;margin-left:9px;letter-spacing:.05em}
+#accountShell .lx-tier-name em{font-style:normal;font-family:'Noto Sans JP',sans-serif;font-size:10px;font-weight:700;color:#8a6420;border:1px solid #e3d3ae;border-radius:999px;padding:2px 9px;margin-left:10px;letter-spacing:.1em;vertical-align:2px;white-space:nowrap}
+#accountShell .lx-tier-cond{font-size:12px;color:#8a8175;font-variant-numeric:tabular-nums;white-space:nowrap}
+#accountShell .lx-tier-value{flex:none;min-width:74px;text-align:right;font-size:15px;font-weight:600;color:#101623;font-variant-numeric:tabular-nums}
+#accountShell .lx-notes{margin:18px 0 0;padding-left:18px;font-size:12px;line-height:2;color:#8a8175}
+/* business */
+#accountShell .lx-biz-hero{background:linear-gradient(150deg,#141c2e 0%,#101623 55%,#0c1019 100%);border-radius:22px;padding:40px 44px;margin-bottom:18px;color:#fff;box-shadow:0 26px 56px rgba(16,22,35,.22);display:flex;flex-wrap:wrap;gap:28px 48px;justify-content:space-between;position:relative;overflow:hidden}
+#accountShell .lx-biz-hero::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border:1px solid rgba(201,169,110,.28);border-radius:50%;pointer-events:none}
+#accountShell .lx-biz-hero-main{flex:1 1 340px;position:relative;z-index:1}
+#accountShell .lx-biz-hero-title{font-size:24px;font-weight:600;letter-spacing:.06em;margin-top:16px;line-height:1.5;overflow-wrap:anywhere}
+#accountShell .lx-biz-hero-desc{margin:12px 0 0;font-size:13px;line-height:2;color:rgba(255,255,255,.72);max-width:520px}
+#accountShell .lx-biz-hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+#accountShell .lx-biz-hero-stats{display:flex;flex-direction:column;gap:22px;justify-content:center;position:relative;z-index:1;padding-left:40px;border-left:1px solid rgba(255,255,255,.14)}
+#accountShell .lx-biz-intro{background:linear-gradient(180deg,#fffdf9,#faf6ee);border:1px solid #e7ddcb;border-radius:22px;padding:40px 44px 34px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05)}
+#accountShell .lx-biz-intro-title{font-size:25px;font-weight:600;letter-spacing:.06em;line-height:1.65;color:#101623;margin-top:16px}
+#accountShell .lx-biz-intro-desc{margin:14px 0 0;font-size:13px;line-height:2.05;color:#6f675c;max-width:640px}
+#accountShell .lx-steps{display:flex;list-style:none;margin:32px 0 0;padding:0}
+#accountShell .lx-step{flex:1;display:flex;flex-direction:column;gap:9px;position:relative;padding-right:14px}
+#accountShell .lx-step::before{content:"";position:absolute;left:30px;right:6px;top:13px;height:1px;background:#e3d9c6}
+#accountShell .lx-step:last-child::before{display:none}
+#accountShell .lx-step-dot{width:27px;height:27px;border-radius:50%;border:1px solid #ddd3c2;background:#fff;color:#a39a8b;display:grid;place-items:center;font-size:11px;font-weight:700;position:relative;z-index:1}
+#accountShell .lx-step.is-current .lx-step-dot{background:#101623;border-color:#101623;color:#e9dcc0}
+#accountShell .lx-step.is-done .lx-step-dot{background:#c9a96e;border-color:#c9a96e;color:#fff}
+#accountShell .lx-step-label{font-size:11.5px;letter-spacing:.05em;color:#a39a8b;line-height:1.6}
+#accountShell .lx-step.is-current .lx-step-label{color:#101623;font-weight:700}
+#accountShell .lx-step.is-done .lx-step-label{color:#8a6420}
+#accountShell .lx-benefits{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+#accountShell .lx-benefit{display:flex;gap:15px;background:#fff;border:1px solid #ece5d8;border-radius:18px;padding:24px;box-shadow:0 14px 34px rgba(16,22,35,.04)}
+#accountShell .lx-benefit-icon{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid #e3d3ae;color:#8a6420;display:grid;place-items:center;background:#fdfaf3}
+#accountShell .lx-benefit-title{font-size:14px;font-weight:600;letter-spacing:.05em;color:#101623}
+#accountShell .lx-benefit-desc{margin-top:6px;font-size:12px;line-height:1.9;color:#8a8175}
+#accountShell .lx-status-head{display:flex;gap:18px;align-items:flex-start}
+#accountShell .lx-status-icon{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid #e3d3ae;color:#8a6420;display:grid;place-items:center;background:#fdfaf3}
+#accountShell .lx-status-title{font-size:17px;font-weight:600;letter-spacing:.05em;color:#101623;display:flex;align-items:center;flex-wrap:wrap}
+#accountShell .lx-status-desc{margin:9px 0 0;font-size:13px;line-height:2;color:#6f675c}
+#accountShell .lx-status-desc a{color:#8a6420}
+#accountShell .lx-status-card .lx-steps{margin-top:30px;padding-top:28px;border-top:1px solid #f0eadd}
+#accountShell .lx-note{margin-top:28px;background:#fdfaf3;border:1px solid #ece0c8;border-radius:14px;padding:20px 22px}
+#accountShell .lx-note strong{font-size:13px;letter-spacing:.06em;color:#101623}
+#accountShell .lx-note p{margin:8px 0 0;font-size:12.5px;line-height:2;color:#6f675c}
+#accountShell .lx-doc{margin-top:28px;padding-top:26px;border-top:1px solid #f0eadd}
+#accountShell .lx-doc-title{font-size:15px;font-weight:600;letter-spacing:.06em;color:#101623}
+#accountShell .lx-doc-current{margin:10px 0 0;font-size:12.5px;color:#8a6420;overflow-wrap:anywhere}
+#accountShell .lx-doc-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+#accountShell .lx-file{display:block;border:1px dashed #ddd3c2;border-radius:14px;background:#fffdf9;padding:14px 16px;transition:border-color .25s}
+#accountShell .lx-file:hover{border-color:#c9a96e}
+#accountShell .lx-file input[type=file]{width:100%;font:inherit;font-size:12.5px;color:#6f675c}
+#accountShell .lx-doc-row .lx-file{flex:1 1 280px}
+/* apply form */
+#accountShell .lx-apply{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:44px}
+#accountShell .lx-apply-form{display:grid;grid-template-columns:1fr 1fr;gap:24px 28px;margin-top:26px}
+#accountShell .lx-field{display:grid;gap:2px;min-width:0}
+#accountShell .lx-field-wide{grid-column:1/-1}
+#accountShell .lx-field>span:first-child{font-size:11px;font-weight:600;letter-spacing:.16em;color:#8a8175}
+#accountShell .lx-field em{color:#b05a4a;font-style:normal}
+#accountShell .lx-field input[type=text],#accountShell .lx-field input[type=tel]{width:100%;height:48px;padding:0 2px;background:transparent;border:0;border-bottom:1px solid #ddd3c2;border-radius:0;font:inherit;font-size:16px;color:#101623;outline:none;box-shadow:none;transition:border-color .25s}
+#accountShell .lx-field input::placeholder{color:#c4bcb0;font-size:14px}
+#accountShell .lx-field input:focus{border-bottom-color:#c9a96e;box-shadow:0 1px 0 #c9a96e}
+#accountShell .lx-apply-note{margin:0;font-size:11.5px;line-height:1.95;color:#a39a8b}
+#accountShell .lx-apply-msg{margin:0;font-size:12.5px;line-height:1.8}
+#accountShell .lx-apply-side{border-left:1px solid #f0eadd;padding-left:36px}
+#accountShell .lx-side-title{font-size:11px;font-weight:700;letter-spacing:.22em;color:#8a6420;margin-bottom:16px}
+#accountShell .lx-side-title:not(:first-child){margin-top:30px}
+#accountShell .lx-side-list{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+#accountShell .lx-side-list li{font-size:13px;font-weight:600;color:#101623;line-height:1.7;padding-left:16px;position:relative}
+#accountShell .lx-side-list li::before{content:"";position:absolute;left:0;top:10px;width:6px;height:6px;border-radius:50%;background:#c9a96e}
+#accountShell .lx-side-list span{display:block;font-size:11.5px;font-weight:400;color:#8a8175;line-height:1.8}
+@media(max-width:980px){
+#accountShell .lx-two-col{grid-template-columns:1fr}
+#accountShell .lx-apply{grid-template-columns:1fr;gap:32px}
+#accountShell .lx-apply-side{border-left:0;border-top:1px solid #f0eadd;padding:28px 0 0}
+#accountShell .lx-benefits{grid-template-columns:1fr}
+#accountShell .lx-biz-hero-stats{flex-direction:row;flex-wrap:wrap;gap:18px 44px;padding:24px 0 0;border-left:0;border-top:1px solid rgba(255,255,255,.14);width:100%}
+}
+@media(max-width:640px){
+#accountShell .lx-card,#accountShell .lx-rank-hero,#accountShell .lx-biz-hero,#accountShell .lx-biz-intro{padding:26px 22px;border-radius:18px}
+#accountShell .lx-rank-name{font-size:34px}
+#accountShell .lx-biz-intro-title{font-size:20px}
+#accountShell .lx-biz-hero-title{font-size:20px}
+#accountShell .lx-rank-hero-stats{gap:16px 32px}
+#accountShell .lx-hero-num{font-size:18px}
+#accountShell .lx-milestone{font-size:8.5px;letter-spacing:.14em}
+#accountShell .lx-steps{flex-direction:column;gap:16px}
+#accountShell .lx-step{flex-direction:row;align-items:center;gap:13px;padding-right:0}
+#accountShell .lx-step::before{left:13px;right:auto;top:32px;bottom:-14px;width:1px;height:auto}
+#accountShell .lx-status-head{flex-direction:column}
+#accountShell .lx-apply-form{grid-template-columns:1fr}
+#accountShell .lx-apply-form .lx-btn-primary{width:100%}
+#accountShell .lx-tier-row{flex-wrap:wrap;row-gap:4px}
+#accountShell .lx-tier-cond{order:3;width:100%;padding-left:32px}
+#accountShell .lx-doc-row .lx-btn-primary{width:100%}
+#accountShell .lx-biz-hero-actions a{flex:1;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){#accountShell .lx-rank-track-bar span{transition:none}}
+#accountShell .lx-file input[type=file]{border:0;padding:0;background:transparent;box-shadow:none;border-radius:0}

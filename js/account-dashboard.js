@@ -1352,85 +1352,125 @@
   // 法人→個人への変更・切替はできない。
   function bizBenefitsHtml() {
     var rows = [
-      [ICONS.percent, '法人会員割引', 'ご購入金額に応じた法人価格を自動適用いたします。'],
-      [ICONS.doc, '請求書払い', '月末締め翌月末払いで、経理処理をまとめて行えます。'],
-      [ICONS.building, '法人会員ポータル', '見積・発注・請求の確認を専用ポータルで行えます。']
+    [ICONS.percent, '法人会員割引', '区分に応じて5〜15%の法人価格を自動適用いたします。'],
+    [ICONS.doc, '請求書払い', '月末締め翌月末払いで、経理処理をまとめて行えます。'],
+    [ICONS.building, '法人会員ポータル', '注文・見積・請求の確認を専用ポータルで行えます。']
     ];
-    return '<div class="biz-benefits">' + rows.map(function (r) {
-      return '<div class="biz-benefit"><span class="biz-benefit-icon">' + svgIcon(r[0], 22) + '</span>' +
-        '<div><div class="biz-benefit-title">' + r[1] + '</div>' +
-        '<div class="biz-benefit-desc">' + r[2] + '</div></div></div>';
+    return '<div class="lx-benefits">' + rows.map(function (r) {
+    return '<div class="lx-benefit"><span class="lx-benefit-icon">' + svgIcon(r[0], 20) + '</span>' +
+    '<div><div class="lx-benefit-title">' + r[1] + '</div>' +
+    '<div class="lx-benefit-desc">' + r[2] + '</div></div></div>';
     }).join('') + '</div>';
-  }
+    }
 
-  function modeCardHtml() {
+    function bizStepsHtml(current) {
+    var steps = ['お申し込み', '審査（1〜3営業日）', '結果をメールで通知', '法人価格・請求書払い開始'];
+    return '<ol class="lx-steps">' + steps.map(function (t, i) {
+    var cls = i < current? ' is-done': (i === current? ' is-current': '');
+    return '<li class="lx-step' + cls + '"><span class="lx-step-dot">' +
+    (i < current? svgIcon(ICONS.check, 13): (i + 1)) + '</span>' +
+    '<span class="lx-step-label">' + t + '</span></li>';
+    }).join('') + '</ol>';
+    }
+
+ function modeCardHtml() {
+    var d = state.b2bData || {};
+    var spend = calcTotalSpend();
+    var tier = getB2BTier(spend);
     var html = '';
     if (state.b2bEligible) {
-      html += '<div class="biz-status-card">' +
-        '<div class="biz-status-main">' +
-          '<span class="biz-status-icon">' + svgIcon(ICONS.building, 26) + '</span>' +
-          '<div><div class="biz-status-title">法人会員 <span class="biz-badge biz-badge-ok">承認済み</span></div>' +
-          '<p class="biz-status-desc">法人会員割引および請求書払いが自動的に適用されます。会員種別の変更はできません。</p></div>' +
-        '</div>' +
-        '<div class="biz-status-actions">' +
-          '<a href="b2b-dashboard.html" class="biz-btn-ghost">法人会員ポータルを開く</a>' +
-        '</div></div>' + bizBenefitsHtml();
+    html += '<section class="lx-biz-hero">' +
+    '<div class="lx-biz-hero-main">' +
+    '<div class="lx-eyebrow lx-eyebrow-light">BUSINESS MEMBERSHIP</div>' +
+    '<div class="lx-biz-hero-title">' + esc(d.companyName || '法人会員') +
+    '<span class="lx-badge lx-badge-ok">承認済み</span></div>' +
+    '<p class="lx-biz-hero-desc">法人会員割引と請求書払い（月末締め翌月末払い）が自動的に適用されます。会員種別の変更はできません。</p>' +
+    '<div class="lx-biz-hero-actions">' +
+    '<a href="b2b-dashboard.html" class="lx-btn-gold">法人会員ポータルを開く</a>' +
+    '<a href="product-list.html" class="lx-btn-ghost-light">商品を見る</a>' +
+    '</div>' +
+    '</div>' +
+    '<div class="lx-biz-hero-stats">' +
+    '<div class="lx-hero-stat"><span class="lx-hero-num">' + tier.discount + '<small>% OFF</small></span><span class="lx-hero-label">適用割引（' + tier.name + '）</span></div>' +
+    '<div class="lx-hero-stat"><span class="lx-hero-num">' + yen(spend) + '</span><span class="lx-hero-label">累計対象金額</span></div>' +
+    (d.corporateNumber? '<div class="lx-hero-stat"><span class="lx-hero-num lx-hero-num-sm">' + esc(d.corporateNumber) + '</span><span class="lx-hero-label">法人番号</span></div>': '') +
+    '</div></section>' + bizBenefitsHtml();
     } else if (state.b2bPending) {
-      html += '<div class="biz-status-card">' +
-        '<div class="biz-status-main">' +
-          '<span class="biz-status-icon">' + svgIcon(ICONS.clock, 26) + '</span>' +
-          '<div><div class="biz-status-title">法人会員 <span class="biz-badge biz-badge-pending">審査中</span></div>' +
-          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。</p>' +
-          '<p class="biz-status-desc"><strong>審査中のご利用について：</strong>ログインおよびご購入は個人会員としてそのままご利用いただけます。ただし、法人会員割引（法人価格）と請求書払いは、審査が完了し承認されるまでご利用いただけません。審査中のお買い物は個人会員価格・通常のお支払い方法（オンライン決済／銀行振込）でのご精算となります。承認後は自動的に法人会員へ切り替わり、法人価格と請求書払いが適用されます。</p></div>' +
-        '</div>' + b2bDocUploadHtml() + '</div>' + bizBenefitsHtml();
+    html += '<section class="lx-card lx-status-card">' +
+    '<div class="lx-status-head"><span class="lx-status-icon">' + svgIcon(ICONS.clock, 22) + '</span>' +
+    '<div><div class="lx-status-title">法人会員<span class="lx-badge lx-badge-pending">審査中</span></div>' +
+    '<p class="lx-status-desc">お申し込みを受け付けております。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。</p></div></div>' +
+    bizStepsHtml(1) +
+    '<div class="lx-note"><strong>審査中のご利用について</strong>' +
+    '<p>ログインおよびご購入は個人会員としてそのままご利用いただけます。ただし、法人会員割引（法人価格）と請求書払いは、審査が完了し承認されるまでご利用いただけません。審査中のお買い物は個人会員価格・通常のお支払い方法（オンライン決済／銀行振込）でのご精算となります。承認後は自動的に法人会員へ切り替わり、法人価格と請求書払いが適用されます。</p></div>' +
+    b2bDocUploadHtml() + '</section>' + bizBenefitsHtml();
     } else if (state.b2bStatus === 'rejected') {
-      // 却下後も再申請可（書類不備等を直して再提出いただく）。
-      // rejected→'pending' の本人更新は Firestore ルールで許可済み。
-      // 前回入力は引き継ぐが、審査書類は毎回あらためて提出いただく。
-      html += '<div class="biz-status-card">' +
-        '<div class="biz-status-main">' +
-          '<span class="biz-status-icon">' + svgIcon(ICONS.mail, 26) + '</span>' +
-          '<div><div class="biz-status-title">法人会員：審査結果のご案内</div>' +
-          '<p class="biz-status-desc">恐れ入りますが、前回の法人会員のお申し込みは承認に至りませんでした。書類の不備等を整えていただいたうえで、下のフォームから再度お申し込みいただけます（審査書類はあらためてご提出ください）。個人会員としてのご利用は引き続き可能です。ご不明な点はカスタマーサービス（<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a>／06-7166-9902）までお問い合わせください。</p></div>' +
-        '</div></div>' + b2bApplyFormHtml(true);
+    // 却下後も再申請可（書類不備等を直して再提出いただく）。
+    // rejected→'pending' の本人更新は Firestore ルールで許可済み。
+    // 前回入力は引き継ぐが、審査書類は毎回あらためて提出いただく。
+    html += '<section class="lx-card lx-status-card">' +
+    '<div class="lx-status-head"><span class="lx-status-icon">' + svgIcon(ICONS.mail, 22) + '</span>' +
+    '<div><div class="lx-status-title">法人会員：審査結果のご案内</div>' +
+    '<p class="lx-status-desc">恐れ入りますが、前回の法人会員のお申し込みは承認に至りませんでした。書類の不備等を整えていただいたうえで、下のフォームから再度お申し込みいただけます（審査書類はあらためてご提出ください）。個人会員としてのご利用は引き続き可能です。ご不明な点はカスタマーサービス（<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a>／06-7166-9902）までお問い合わせください。</p></div></div>' +
+    '</section>' + b2bApplyFormHtml(true);
     } else {
-      html += bizBenefitsHtml() + b2bApplyFormHtml(false);
+    html += '<section class="lx-biz-intro">' +
+    '<div class="lx-eyebrow">BUSINESS MEMBERSHIP</div>' +
+    '<div class="lx-biz-intro-title">法人価格と請求書払いで、<br>調達をもっと効率的に。</div>' +
+    '<p class="lx-biz-intro-desc">法人会員は審査制です。承認後は、ご購入金額に応じた法人会員割引（5〜15%）と請求書払い（月末締め翌月末払い）を自動でご利用いただけます。なお、承認後は個人会員へ戻ることはできません。</p>' +
+    bizStepsHtml(0) + '</section>' +
+    bizBenefitsHtml() + b2bApplyFormHtml(false);
     }
     return html;
-  }
+    }
 
-  // 法人会員申請フォーム（新規・却下後の再申請で共用）
+ // 法人会員申請フォーム（新規・却下後の再申請で共用）
   function b2bApplyFormHtml(isReapply) {
-      var d = state.b2bData || {};
-      return '<div class="biz-apply-card">' +
-          '<h3 class="biz-apply-title">法人会員のお申し込み' + (isReapply ? '（再申請）' : '') + '</h3>' +
-          '<p class="biz-status-desc">法人会員へ移行いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。なお、承認後は個人会員へ戻ることはできません。</p>' +
-          '<div class="biz-apply-form">' +
-          '<label class="biz-field"><span>会社名 <em>*</em></span><input id="b2bApplyCompany" type="text" autocomplete="organization" maxlength="200" placeholder="株式会社○○" value="' + esc(d.companyName || '') + '"></label>' +
-          '<label class="biz-field"><span>ご担当者名 <em>*</em></span><input id="b2bApplyContact" type="text" autocomplete="name" maxlength="100" placeholder="山田 太郎" value="' + esc(d.contactName || '') + '"></label>' +
-          '<label class="biz-field"><span>電話番号 <em>*</em></span><input id="b2bApplyPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="06-0000-0000" value="' + esc(d.phone || '') + '"></label>' +
-          '<label class="biz-field"><span>法人番号 <em>*</em></span><input id="b2bApplyCorporateNumber" type="text" autocomplete="off" inputmode="numeric" maxlength="17" placeholder="13桁の法人番号" value="' + esc(d.corporateNumber || '') + '"></label>' +
-          '<label class="biz-field"><span>審査書類 <em>*</em></span><input id="b2bApplyDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>' +
-          '<p class="biz-apply-note">審査書類は、登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）をご提出ください。</p>' +
-          '<p id="b2bApplyMsg" class="biz-apply-msg" style="display:none;" role="alert"></p>' +
-          '<button type="button" id="b2bApplyBtn" class="biz-btn-primary">' + (isReapply ? '再度申し込む' : '法人会員を申し込む') + '</button>' +
-          '<p class="biz-apply-note">ご提出書類と法人番号をもとに審査を行います（通常1〜3営業日）。結果はメールにてご連絡いたします。審査中も個人会員としてログイン・ご購入いただけますが、法人価格および請求書払いは審査完了までご利用いただけません。</p>' +
-          '</div></div>';
-  }
-
-  function b2bDocUploadHtml() {
     var d = state.b2bData || {};
-    var cur = d.b2bDocumentName ? '<p class="biz-status-desc">提出済み：' + esc(d.b2bDocumentName) + '</p>' : '';
-    var corp = d.corporateNumber ? '<p class="biz-status-desc">法人番号：' + esc(d.corporateNumber) + '</p>' : '';
-    return '<div style="margin-top:16px;border-top:1px solid #ece5d8;padding-top:16px;">' +
-      '<div class="biz-status-title" style="font-size:15px;">審査書類' + (d.b2bDocumentName ? '（再提出・追加提出）' : 'のご提出【必須】') + '</div>' + corp +
-      '<p class="biz-status-desc">登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）が必要です。' +
-      (d.b2bDocumentName ? '差し替え・追加のご提出はこちらからお願いいたします。' : '書類のご提出が確認できるまで審査は完了いたしません。') + '</p>' + cur +
-      '<input type="file" id="b2bDocFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">' +
-      '<button type="button" id="b2bDocUploadBtn" class="biz-btn-primary" style="margin-left:8px;">アップロード</button>' +
-      '<p id="b2bDocMsg" class="biz-apply-msg" style="display:none;" role="alert"></p></div>';
-  }
-  function bindB2BDocUpload() {
+    return '<section class="lx-card lx-apply">' +
+    '<div class="lx-apply-main">' +
+    '<h3 class="lx-card-title">法人会員のお申し込み' + (isReapply? '（再申請）': '') + '</h3>' +
+    '<p class="lx-status-desc">法人会員へ移行いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。なお、承認後は個人会員へ戻ることはできません。</p>' +
+    '<div class="lx-apply-form">' +
+    '<label class="lx-field lx-field-wide"><span>会社名 <em>*</em></span><input id="b2bApplyCompany" type="text" autocomplete="organization" maxlength="200" placeholder="株式会社○○" value="' + esc(d.companyName || '') + '"></label>' +
+    '<label class="lx-field"><span>ご担当者名 <em>*</em></span><input id="b2bApplyContact" type="text" autocomplete="name" maxlength="100" placeholder="山田 太郎" value="' + esc(d.contactName || '') + '"></label>' +
+    '<label class="lx-field"><span>電話番号 <em>*</em></span><input id="b2bApplyPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="06-0000-0000" value="' + esc(d.phone || '') + '"></label>' +
+    '<label class="lx-field lx-field-wide"><span>法人番号 <em>*</em></span><input id="b2bApplyCorporateNumber" type="text" autocomplete="off" inputmode="numeric" maxlength="17" placeholder="13桁の法人番号" value="' + esc(d.corporateNumber || '') + '"></label>' +
+    '<label class="lx-field lx-field-wide"><span>審査書類 <em>*</em></span><span class="lx-file"><input id="b2bApplyDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></span></label>' +
+    '<p class="lx-apply-note lx-field-wide">審査書類は、登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）をご提出ください。</p>' +
+    '<p id="b2bApplyMsg" class="lx-apply-msg lx-field-wide" style="display:none;" role="alert"></p>' +
+    '<div class="lx-field-wide"><button type="button" id="b2bApplyBtn" class="lx-btn-primary">' + (isReapply? '再度申し込む': '法人会員を申し込む') + '</button></div>' +
+    '<p class="lx-apply-note lx-field-wide">ご提出書類と法人番号をもとに審査を行います（通常1〜3営業日）。結果はメールにてご連絡いたします。審査中も個人会員としてログイン・ご購入いただけますが、法人価格および請求書払いは審査完了までご利用いただけません。</p>' +
+    '</div></div>' +
+    '<aside class="lx-apply-side">' +
+    '<div class="lx-side-title">審査に必要なもの</div>' +
+    '<ul class="lx-side-list">' +
+    '<li>法人番号（13桁）<span>国税庁「法人番号公表サイト」に掲載の番号</span></li>' +
+    '<li>登記簿謄本または印鑑証明書<span>発行から3ヶ月以内・1点</span></li>' +
+    '<li>会社名・ご担当者名・電話番号<span>審査のご連絡に使用いたします</span></li>' +
+    '</ul>' +
+    '<div class="lx-side-title">承認後の特典</div>' +
+    '<ul class="lx-side-list">' +
+    '<li>法人会員割引 5〜15%<span>累計対象金額に応じて自動適用</span></li>' +
+    '<li>請求書払い<span>月末締め翌月末払い</span></li>' +
+    '<li>法人会員ポータル<span>注文・見積・請求の確認</span></li>' +
+    '</ul>' +
+    '</aside></section>';
+    }
+
+ function b2bDocUploadHtml() {
+    var d = state.b2bData || {};
+    var cur = d.b2bDocumentName? '<p class="lx-doc-current">提出済み：' + esc(d.b2bDocumentName) + '</p>': '';
+    var corp = d.corporateNumber? '<p class="lx-doc-current">法人番号：' + esc(d.corporateNumber) + '</p>': '';
+    return '<div class="lx-doc">' +
+    '<div class="lx-doc-title">審査書類' + (d.b2bDocumentName? '（再提出・追加提出）': 'のご提出') + '</div>' + corp +
+    '<p class="lx-status-desc">登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）が必要です。' +
+    (d.b2bDocumentName? '差し替え・追加のご提出はこちらからお願いいたします。': '書類のご提出が確認できるまで審査は完了いたしません。') + '</p>' + cur +
+    '<div class="lx-doc-row"><span class="lx-file"><input type="file" id="b2bDocFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></span>' +
+    '<button type="button" id="b2bDocUploadBtn" class="lx-btn-primary lx-btn-sm">アップロード</button></div>' +
+    '<p id="b2bDocMsg" class="lx-apply-msg" style="display:none;" role="alert"></p></div>';
+    }
+ function bindB2BDocUpload() {
     var btn = document.getElementById('b2bDocUploadBtn');
     if (!btn || btn.dataset.bound) return;
     btn.dataset.bound = '1';
@@ -1557,13 +1597,13 @@
   // ══════════════════════════════════
   function renderBusiness() {
     document.getElementById('view-business').innerHTML =
-      head(biHead('BUSINESS', '法人会員'), '法人会員の審査状況とお申し込みはこちらです。会員種別は登録時に確定し、個人から法人への移行は審査制です。') +
-      modeCardHtml();
+    head(biHead('BUSINESS', '法人会員'), '法人会員の審査状況とお申し込みはこちらです。会員種別は登録時に確定し、個人から法人への移行は審査制です。') +
+    modeCardHtml();
     bindModeCard();
     bindB2BDocUpload();
-  }
+    }
 
-  function renderOverview() {
+ function renderOverview() {
     if (heldCouponsCache === null) loadHeldCoupons();
     if (state.user) loadRemoteOrders(state.user.uid);
     var orders  = getOrders();
@@ -2485,56 +2525,78 @@
     var spend = calcTotalSpend();
     var rank = getMemberRank(spend);
     var next = nextRankOf(rank);
-    var progress = next ? Math.min(100, Math.max(0, Math.round((spend - rank.min) / (next.min - rank.min) * 100))) : 100;
+    var pts = calcPoints();
+    var rankIdx = RANK_TABLE.findIndex(function (r) { return r.name === rank.name;});
+    var within = next? Math.min(1, Math.max(0, (spend - rank.min) / (next.min - rank.min))): 1;
+    var progress = Math.round((rankIdx + within) / (RANK_TABLE.length - 1) * 100);
     var tier = getB2BTier(spend);
 
-    function rankRows() {
-      return RANK_TABLE.map(function (r) {
-        var cur = r.name === rank.name;
-        return '<tr' + (cur ? ' class="is-current"' : '') + '>' +
-          '<td class="rank-name">' + r.name + '<span>' + r.label + '</span>' + (cur ? '<em>現在</em>' : '') + '</td>' +
-          '<td>¥' + r.min.toLocaleString('ja-JP') + ' 以上</td>' +
-          '<td>' + r.pointRate + '</td></tr>';
-      }).join('');
-    }
-    function b2bRows() {
-      return B2B_TABLE.map(function (t) {
-        var cur = state.b2bEligible && t.name === tier.name;
-        return '<tr' + (cur ? ' class="is-current"' : '') + '>' +
-          '<td class="rank-name">' + t.name + '<span>' + t.label + '</span>' + (cur ? '<em>現在</em>' : '') + '</td>' +
-          '<td>¥' + t.min.toLocaleString('ja-JP') + ' 以上</td>' +
-          '<td>' + t.discount + '% OFF</td></tr>';
-      }).join('');
+    function tierList(table, currentName, valueFn, achievedFn) {
+    return '<div class="lx-tier-list">' + table.map(function (r) {
+    var cur = r.name === currentName;
+    var done = achievedFn(r);
+    return '<div class="lx-tier-row' + (cur? ' is-current': '') + (done? ' is-done': '') + '">' +
+    '<span class="lx-tier-mark">' + (done? svgIcon(ICONS.check, 14): '') + '</span>' +
+    '<span class="lx-tier-name">' + r.name + '<small>' + r.label + '</small>' +
+    (cur? '<em>現在</em>': '') + '</span>' +
+    '<span class="lx-tier-cond">' + yen(r.min) + ' 以上</span>' +
+    '<span class="lx-tier-value">' + valueFn(r) + '</span></div>';
+    }).join('') + '</div>';
     }
 
     document.getElementById('view-member').innerHTML =
-      head(biHead('MEMBER RANK', '会員ランク'),
-        '個人会員ランクと法人会員区分は、それぞれ独立した制度です。') +
-      '<section class="rank-hero">' +
-        '<div class="rank-hero-eyebrow">PERSONAL MEMBERSHIP</div>' +
-        '<div class="rank-hero-name">' + rank.name + '</div>' +
-        '<div class="rank-hero-sub">' + rank.label + '会員 ／ ポイント付与率 ' + rank.pointRate + '</div>' +
-        '<div class="rank-progress"><span style="width:' + progress + '%"></span></div>' +
-        '<div class="rank-progress-meta"><span>累計対象金額 ¥' + spend.toLocaleString('ja-JP') + '</span>' +
-        '<span>' + (next ? next.label + 'まで あと ¥' + (next.min - spend).toLocaleString('ja-JP') : '最高ランク') + '</span></div>' +
-      '</section>' +
-      '<section class="rules-block"><h3 class="rules-title">個人会員ランク</h3>' +
-        '<table class="rules-table rank-table"><thead><tr><th>ランク</th><th>累計対象金額</th><th>ポイント付与率</th></tr></thead>' +
-        '<tbody>' + rankRows() + '</tbody></table>' +
-        '<ul class="rules-notes">' +
-        '<li>累計対象金額は、割引後・送料を除く実支払商品額の累計です（クレジットカード決済完了分）。</li>' +
-        '<li>ランクは累計で判定し、降格はございません。付与率は、ご注文時点のランクで決まります。</li>' +
-        '<li>個人会員ランクによる商品割引はございません。特典はポイント付与率のみです。</li>' +
-        '</ul></section>' +
-      '<section class="rules-block"><h3 class="rules-title">法人会員区分</h3>' +
-        '<table class="rules-table rank-table"><thead><tr><th>区分</th><th>累計対象金額</th><th>法人会員割引</th></tr></thead>' +
-        '<tbody>' + b2bRows() + '</tbody></table>' +
-        '<ul class="rules-notes">' +
-        '<li>法人会員として承認されたお客様が、法人会員としてご注文の際に自動適用されます。請求書払い（月末締め翌月末払い）もご利用いただけます。</li>' +
-        '<li>法人会員のご注文のポイント付与は一律1%です（個人ランクの付与率とは重なりません）。</li>' +
-        (state.b2bEligible ? '' : '<li>法人会員のお申し込みは「法人会員」ページから承っております。</li>') +
-        '</ul></section>';
-  }
+    head(biHead('MEMBER RANK', '会員ランク'),
+    '個人会員ランクと法人会員区分は、それぞれ独立した制度です。') +
+    '<section class="lx-rank-hero">' +
+    '<div class="lx-rank-hero-main">' +
+    '<div class="lx-eyebrow lx-eyebrow-light">PERSONAL MEMBERSHIP</div>' +
+    '<div class="lx-rank-name">' + rank.name + '</div>' +
+    '<div class="lx-rank-sub">' + rank.label + '会員 ／ ポイント付与率 ' + rank.pointRate + '</div>' +
+    '</div>' +
+    '<div class="lx-rank-hero-stats">' +
+    '<div class="lx-hero-stat"><span class="lx-hero-num">' + yen(spend) + '</span><span class="lx-hero-label">累計対象金額</span></div>' +
+    '<div class="lx-hero-stat"><span class="lx-hero-num">' + pts.available.toLocaleString('ja-JP') + '<small>pt</small></span><span class="lx-hero-label">ポイント残高</span></div>' +
+    '<div class="lx-hero-stat"><span class="lx-hero-num">' +
+    (next? yen(next.min - spend): '—') + '</span><span class="lx-hero-label">' +
+    (next? next.label + 'まで': '最高ランク') + '</span></div>' +
+    '</div>' +
+    '<div class="lx-rank-track">' +
+    '<div class="lx-rank-track-bar"><span style="width:' + progress + '%"></span></div>' +
+    '<div class="lx-rank-milestones">' + RANK_TABLE.map(function (r, i) {
+    return '<span class="lx-milestone' + (i <= rankIdx? ' is-done': '') +
+    (r.name === rank.name? ' is-current': '') + '">' +
+    '<i></i>' + r.name + '<small>' + yen(r.min) + '</small></span>';
+    }).join('') + '</div>' +
+    '</div>' +
+    '</section>' +
+    '<div class="lx-two-col">' +
+    '<section class="lx-card"><h3 class="lx-card-title">個人会員ランク</h3>' +
+    '<p class="lx-card-desc">累計対象金額に応じて、ポイント付与率が上がります。</p>' +
+    tierList(RANK_TABLE, rank.name,
+    function (r) { return r.pointRate;},
+    function (r) { return spend >= r.min;}) +
+    '<ul class="lx-notes">' +
+    '<li>累計対象金額は、割引後・送料を除く実支払商品額の累計です（クレジットカード決済完了分）。</li>' +
+    '<li>ランクは累計で判定し、降格はございません。付与率は、ご注文時点のランクで決まります。</li>' +
+    '<li>個人会員ランクによる商品割引はございません。特典はポイント付与率のみです。</li>' +
+    '</ul></section>' +
+    '<section class="lx-card"><h3 class="lx-card-title">法人会員区分</h3>' +
+    '<p class="lx-card-desc">法人会員として承認されたお客様に、法人会員割引が自動適用されます。</p>' +
+    tierList(B2B_TABLE, state.b2bEligible? tier.name: '',
+    function (t) { return t.discount + '% OFF';},
+    function (t) { return state.b2bEligible && spend >= t.min;}) +
+    '<ul class="lx-notes">' +
+    '<li>請求書払い（月末締め翌月末払い）もご利用いただけます。</li>' +
+    '<li>法人会員のご注文のポイント付与は一律1%です（個人ランクの付与率とは重なりません）。</li>' +
+    '</ul>' +
+    (state.b2bEligible
+    ? '<a href="b2b-dashboard.html" class="lx-btn-primary lx-btn-sm lx-card-cta">法人会員ポータルを開く</a>'
+    : '<button type="button" id="lxGoBusiness" class="lx-btn-primary lx-btn-sm lx-card-cta">法人会員のお申し込みへ</button>') +
+    '</section></div>';
+
+    var go = document.getElementById('lxGoBusiness');
+    if (go) go.addEventListener('click', function () { switchView('business');});
+    }
 
   // ══════════════════════════════════
   //  カスタマーサポート（プレミアムUI）
