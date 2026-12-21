@@ -150,7 +150,8 @@
     ordersLoading: false,
     ordersError: false,
     ordersLoadedUid: null,
-    ordersLoadedAt: 0
+    ordersLoadedAt: 0,
+    expandedBankOrderId: '' // お支払い待ち（銀行振込）の手続きパネルを開いている注文
   };
 
   // 線画SVGアイコン（24x24, stroke=currentColor）。絵文字は使わない。
@@ -465,6 +466,10 @@
       rawStatus: String(o.status || ''),
       statusText: o.statusText || (remote && o.status && ['pay','ship','receive','review','done','cancel','refund'].indexOf(o.status) === -1 ? o.status : statusText(status)),
       paymentMethod: o.paymentMethod || '',
+      name: o.name || '',
+      companyName: o.companyName || '',
+      email: o.email || '',
+      transferNotifiedAt: orderTimestampRaw(o.transferNotifiedAt),
       total: Number(o.total != null ? o.total : (o.amount || 0)) || 0,
       subtotal: Number(o.subtotal || 0) || 0,
       shipping: Number(o.shipping || 0) || 0,
@@ -505,6 +510,9 @@
       if (prev) {
         // 同一注文はサーバー記録を正としつつ、時刻は新しい方を採用する
         if (n.timestamp > prev.timestamp) { prev.timestamp = n.timestamp; prev.date = n.date; }
+        if (n.transferNotifiedAt > (prev.transferNotifiedAt || 0)) prev.transferNotifiedAt = n.transferNotifiedAt;
+        if (!prev.name && n.name) prev.name = n.name;
+        if (!prev.companyName && n.companyName) prev.companyName = n.companyName;
         return;
       }
       byId[String(n.id)] = n; out.push(n);
@@ -984,6 +992,7 @@
       extra += '<div style="margin-top:8px;padding:8px 12px;background:#f0fff4;border:1px solid #9ae6b4;font-size:11px;color:#276749;">' + (order.items || []).length + '点の商品のレビューをお待ちしています。レビューへのご協力をお願いいたします。</div>';
     }
     if (extra) extra = '<div style="padding:0 16px 12px;">' + extra + '</div>';
+    extra += bankPanelHtml(order);
     return '<article class="order-card"><div class="order-head"><span class="order-id">注文番号：' + esc(order.id) + '</span><span class="order-time">' + esc(order.date) + '</span><span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div><div class="order-body">' + items + '</div>' + extra + '<div class="order-foot"><div class="order-total">合計 <strong>' + yen(order.total) + '</strong></div><div class="action-row">' + orderActions(order) + '</div></div></article>';
   }
 
@@ -993,6 +1002,191 @@
     number: '2569980',
     holder: 'カ）ヒノカ'
   };
+
+
+  // ── 銀行振込・お支払い待ちの手続きパネル ─────────────────────
+  // 注文カードの「お振込先・お支払い手続き」から開く。振込先のコピー、
+  // お振込期限（注文日より3営業日）のカウントダウン、振込完了後の
+  // 店舗への通知までをこの画面で完結させる。
+  function isBankAwaiting(order) {
+    return !!order && order.status === 'pay' &&
+      (String(order.paymentMethod || '').indexOf('銀行振込') !== -1 ||
+       order.rawStatus === 'お支払い待ち');
+  }
+  function bankPayerName(order) {
+    var who = order.companyName || order.name || '';
+    return who ? order.id + ' ' + who : String(order.id || '');
+  }
+  // 注文日の翌日から数えて3営業日目（土日を除く。祝日は考慮しない）の
+  // 終わり（23:59:59）を期限とする。
+  function bankDeadlineTs(order) {
+    if (!order || !order.timestamp) return 0;
+    var d = new Date(order.timestamp);
+    d.setHours(0, 0, 0, 0);
+    var added = 0;
+    while (added < 3) {
+      d.setDate(d.getDate() + 1);
+      if (d.getDay() !== 0 && d.getDay() !== 6) added++;
+    }
+    d.setHours(23, 59, 59, 999);
+    return d.getTime();
+  }
+  function bankCountdownText(deadlineTs) {
+    if (!deadlineTs) return 'お振込期限は確認メールをご確認ください';
+    var diff = deadlineTs - Date.now();
+    var abs = Math.abs(diff);
+    var days = Math.floor(abs / 864e5);
+    var hours = Math.floor((abs % 864e5) / 36e5);
+    var mins = Math.floor((abs % 36e5) / 6e4);
+    var span = days > 0 ? days + '日' + hours + '時間'
+      : (hours > 0 ? hours + '時間' + mins + '分' : mins + '分');
+    return diff >= 0 ? '期限まであと ' + span : '期限を ' + span + ' 超過しています';
+  }
+  function bankDeadlineDateText(deadlineTs) {
+    if (!deadlineTs) return '';
+    var d = new Date(deadlineTs);
+    var wk = ['日','月','火','水','木','金','土'][d.getDay()];
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + wk + '）まで';
+  }
+  function bankCopyValue(order, kind) {
+    if (kind === 'bank') return BANK_INFO.name;
+    if (kind === 'branch') return BANK_INFO.branch;
+    if (kind === 'number') return BANK_INFO.number;
+    if (kind === 'holder') return BANK_INFO.holder;
+    if (kind === 'amount') return String(Math.round(Number(order.total) || 0));
+    if (kind === 'payer') return bankPayerName(order);
+    return '振込先：' + BANK_INFO.name + '\n支店名：' + BANK_INFO.branch +
+      '\n口座種別：普通\n口座番号：' + BANK_INFO.number +
+      '\n口座名義：' + BANK_INFO.holder +
+      '\nお振込金額：' + Math.round(Number(order.total) || 0) + '円' +
+      '\n振込依頼人名：' + bankPayerName(order);
+  }
+  function copyText(text, doneLabel) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      showToast(ok ? doneLabel : 'コピーできませんでした。長押しでコピーしてください。');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast(doneLabel);
+      }).catch(fallback);
+    } else fallback();
+  }
+  function bankPanelHtml(order) {
+    if (!isBankAwaiting(order) || state.expandedBankOrderId !== String(order.id)) return '';
+    var deadline = bankDeadlineTs(order);
+    var overdue = deadline && Date.now() > deadline;
+    var urgent = deadline && !overdue && deadline - Date.now() < 36e5 * 24;
+    var notifiedAt = order.transferNotifiedAt || 0;
+    var notifiedRecent = notifiedAt && Date.now() - notifiedAt < 12 * 36e5;
+    var rows = [
+      ['振込先', BANK_INFO.name, 'bank'],
+      ['支店名', BANK_INFO.branch, 'branch'],
+      ['口座', '普通　' + BANK_INFO.number, 'number'],
+      ['口座名義', BANK_INFO.holder, 'holder'],
+      ['お振込金額', yen(order.total), 'amount'],
+      ['振込依頼人名', bankPayerName(order), 'payer']
+    ].map(function (r) {
+      return '<div class="bank-pay-row"><span class="bank-pay-label">' + r[0] + '</span>' +
+        '<span class="bank-pay-value">' + esc(r[1]) + '</span>' +
+        '<button class="bank-copy-btn" type="button" data-bank-copy="' + r[2] +
+        '" data-order-id="' + esc(order.id) + '">コピー</button></div>';
+    }).join('');
+    return '<div class="bank-pay-panel" id="bankPanel-' + esc(order.id) + '">' +
+      '<div class="bank-pay-head"><div><div class="bank-pay-eyebrow">BANK TRANSFER</div>' +
+      '<div class="bank-pay-title">お振込先・お支払い手続き</div></div>' +
+      '<div class="bank-deadline' + (overdue ? ' overdue' : (urgent ? ' urgent' : '')) + '">' +
+      '<span class="bank-deadline-date">お振込期限：' + esc(bankDeadlineDateText(deadline) || '注文日より3営業日以内') + '</span>' +
+      '<span class="bank-countdown" data-bank-countdown="' + deadline + '">' + esc(bankCountdownText(deadline)) + '</span></div></div>' +
+      '<p class="bank-pay-lead">まだお支払いは完了しておりません。下記の口座へ、期限内にお振込みください。' +
+      'ご入金の確認後、発送手続きを開始いたします。</p>' +
+      '<div class="bank-pay-rows">' + rows + '</div>' +
+      '<div class="bank-pay-actions">' +
+      '<button class="mini-btn" type="button" data-bank-copy="all" data-order-id="' + esc(order.id) + '">振込先を一括コピー</button>' +
+      (notifiedRecent
+        ? '<button class="mini-btn primary" type="button" disabled>振込完了を通知済み</button>'
+        : '<button class="mini-btn primary" type="button" data-bank-notify="' + esc(order.id) + '">' +
+          (notifiedAt ? '振込完了を再通知する' : '振込が完了しました（店舗へ通知）') + '</button>') +
+      '</div>' +
+      (notifiedAt
+        ? '<p class="bank-notified-note">' + esc(orderDateText(null, notifiedAt)) +
+          ' に振込完了のご連絡を受け付けました。入金確認が完了しましたら、メールでお知らせいたします。</p>'
+        : '') +
+      '<ul class="bank-pay-notes">' +
+      '<li>お振込金額はご注文合計と正確に一致させてください（振込手数料はお客様のご負担・差し引き不可）。</li>' +
+      '<li>振込依頼人名は上記の表示をそのままご入力ください（注文番号＋注文者名／会社名）。</li>' +
+      '<li>土曜・日曜・祝日のお振込みは、翌営業日以降の入金確認となります。</li>' +
+      '<li>期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。</li>' +
+      '</ul></div>';
+  }
+  // 期限カウントダウンを1分ごとに更新（パネル表示中のみ実質動作）
+  setInterval(function () {
+    document.querySelectorAll('[data-bank-countdown]').forEach(function (el) {
+      el.textContent = bankCountdownText(Number(el.dataset.bankCountdown) || 0);
+    });
+  }, 60000);
+  function bindBankPanelActions(root) {
+    (root || document).querySelectorAll('[data-bank-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var order = getOrders().find(function (o) { return String(o.id) === b.dataset.orderId; });
+        if (!order) return;
+        copyText(bankCopyValue(order, b.dataset.bankCopy),
+          b.dataset.bankCopy === 'all' ? '振込先をコピーしました' : 'コピーしました');
+      });
+    });
+    (root || document).querySelectorAll('[data-bank-notify]').forEach(function (b) {
+      b.addEventListener('click', function () { notifyBankTransfer(b.dataset.bankNotify, b); });
+    });
+  }
+  function notifyBankTransfer(orderId, btn) {
+    var order = getOrders().find(function (o) { return String(o.id) === String(orderId); });
+    if (!order) return;
+    if (!confirm('銀行振込の手続きは完了していますか？\n\n注文番号：' + order.id +
+        '\nお振込金額：' + yen(order.total) +
+        '\n\n「OK」を押すと、店舗へ振込完了のご連絡を送信します。入金確認が完了しましたら、メールでお知らせいたします。')) return;
+    if (!window.firebase || !firebase.functions) {
+      showToast('通知を送信できませんでした。時間をおいて再度お試しください。');
+      return;
+    }
+    btn.disabled = true;
+    var original = btn.textContent;
+    btn.textContent = '送信中…';
+    firebase.app().functions('asia-northeast1').httpsCallable('notifyBankTransfer')({
+      orderId: order.docId || '',
+      orderNumber: String(order.id)
+    }).then(function (res) {
+      var data = (res && res.data) || {};
+      var ts = Number(data.notifiedAt) || Date.now();
+      (state.remoteOrders || []).forEach(function (o) {
+        if ((o.orderNumber || o.ref || o.id) === order.id || o._docId === order.docId) {
+          o.transferNotifiedAt = ts;
+        }
+      });
+      var stored = getLS('hinoka_orders', []);
+      stored.forEach(function (o) {
+        if ((o.ref || o.id) === order.id) o.transferNotifiedAt = ts;
+      });
+      setLS('hinoka_orders', stored);
+      showToast(data.alreadyNotified
+        ? 'すでに振込完了のご連絡を受け付けています。'
+        : '振込完了のご連絡を店舗へ送信しました。');
+      renderCurrentView();
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.textContent = original;
+      var msg = err && err.message ? String(err.message) : '';
+      showToast(msg && msg.indexOf('INTERNAL') === -1
+        ? msg
+        : '通知を送信できませんでした。時間をおいて再度お試しいただくか、info@hinokaglobal.com へご連絡ください。');
+    });
+  }
 
   function orderActions(order) {
     var map = {
@@ -1005,7 +1199,12 @@
       refund:  [['サポートへ','contact-support']]
     };
     var actions = map[order.status] || [['詳細を見る','detail']];
-    if (order.remote) {
+    if (isBankAwaiting(order)) {
+      var open = state.expandedBankOrderId === String(order.id);
+      actions = [[open ? 'お振込手続きを閉じる' : 'お振込先・お支払い手続き', 'bank-panel']];
+      if (!order.remote) actions.push(['注文をキャンセル','cancel-order']);
+      actions.push(['お問い合わせ','contact-support']);
+    } else if (order.remote) {
       // Firestore の実注文は端末内だけの操作で状態を変えられないため、
       // キャンセル・削除・受け取り確認は表示しない。
       actions = [];
@@ -1071,7 +1270,16 @@
     var order  = orders.find(function (o) { return o.id === orderId; });
     if (!order && action !== 'delete-order') return;
 
-    if (action === 'pay-now') {
+    if (action === 'bank-panel') {
+      state.expandedBankOrderId =
+        state.expandedBankOrderId === String(orderId) ? '' : String(orderId);
+      renderCurrentView();
+      if (state.expandedBankOrderId) {
+        var panel = document.getElementById('bankPanel-' + orderId);
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+    } else if (action === 'pay-now') {
       if (!addOrderItemsToCart(order, 'max')) {
         showToast('この注文の商品は現在ご購入いただけません。');
         return;
@@ -1479,6 +1687,7 @@
     document.querySelectorAll('[data-order-action]').forEach(function (b) {
       b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId); });
     });
+    bindBankPanelActions();
   }
 
   function dataBlock(label, value, goView, assetTab) {
@@ -1589,6 +1798,7 @@
     document.querySelectorAll('[data-order-action]').forEach(function (b) {
       b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId); });
     });
+    bindBankPanelActions();
     var retry = document.getElementById('ordersRetryBtn');
     if (retry) retry.addEventListener('click', function () {
       retry.disabled = true;

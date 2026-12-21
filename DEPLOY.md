@@ -11,6 +11,7 @@
 | `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], mode?, userCouponId?, usePoints?, receiptName?, shippingAddress}`（shippingAddress 必須）。服务端按 `functions/products.json` 校验价格/MOQ/库存/住所/保有クーポン/ポイント，创建 Stripe Checkout Session（`locale:'ja'` 固定）返回 `{url, shipping, total, ...}`。お届け先は当サイトで入力済みのものを Stripe Customer（`users/{uid}.stripeCustomerId` に保持）へ保存して決済ページへ事前入力（確認のみ、変更可）。送料は都道府県から確定（通常 ¥550／北海道・沖縄・離島 ¥1,500）し単一 `shipping_options` で提示、合計は送料込み |
 | `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、保有クーポンを使用済み化（競合は `couponHeldConflict` + `needsReview`）、マスター `coupons.usedCount` 加算、記録実際の送料 `shipping`/`shippingLabel`（決済ページで住所変更され送料不足の場合は `shippingMismatch: true` + `needsReview: true` で管理者確認）、累加 `users.totalSpent`（商品小计口径） |
 | `claimCoupon` | onCall，需登录。入参 `{code}`。マスター `coupons/{CODE}` を検証し `users/{uid}/coupons/code_{CODE}` へスナップショット保存（同一コード1ユーザー1枚、使用済みの再受け取り不可）。結帳画面のコード入力はこの受け取り専用で、利用は保有カード選択 |
+| `notifyBankTransfer` | onCall，需登录。入参 `{orderId?, orderNumber}`。マイページのお支払い待ち（銀行振込）注文から顧客が振込完了を店舗へ通知する。本人・銀行振込・お支払い待ちのみ受付し、info@ へメール送信＋注文へ `transferNotifiedAt`/`transferNotifyCount` を刻む（12時間以内の再通知は重複送信せず `alreadyNotified` を返す）。入金確認そのものではないため、admin は口座照合後に「入金を確認する」を押す。管理画面の注文一覧・詳細に「振込通知あり」表示 |
 | `getCheckoutOrder` | onCall，需登录。入参 `{sessionId}`。決済完了画面が `session_id` で注文を照会する。`orders/{sessionId}` があれば本人確認のうえ返し、無ければ Stripe セッションを照会して入金済みなら `fulfillOrder`（冪等）で補完作成して返す（Webhook 遅延・未達時の自己修復）。非同期決済の入金待ちは `awaiting_payment`。完了画面はあわせて Firestore の `orders/{session_id}` を最大60秒ポーリングする |
 | `issueCouponToUser` | onCall、role=admin のみ。入参 `{code, uid? , email?}`。既存コードの内容を指定ユーザーの保有クーポンとして配布（自動ID、複数枚可）。管理画面「クーポン・ポイント → 指定ユーザーへ配布」から呼ぶ |
 | `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
@@ -627,6 +628,9 @@ orders 白名单へ `userCouponId`/`phone` 追加）のデプロイも必要。
   2026-12-21 決済完了画面の注文照会で `getCheckoutOrder` を追加したため、
   FUNCTIONS リストへ `functions:getCheckoutOrder` の追加が必要
   （未追加の間も完了画面は Firestore ポーリングのみで動作する）。
+- 2026-12-21 銀行振込完了通知で `notifyBankTransfer` を追加したため、
+  FUNCTIONS リストへ `functions:notifyBankTransfer` の追加が必要
+  （未追加だとマイページの「振込が完了しました」通知が送信できない）。
 - `functions/assets` のフォント（ipaexg.ttf）は base64 テキスト
   （ipaexg.ttf.b64）としてリポジトリに入れ、CI で復元する。印章は
   js/company-seal.js から抽出する。どちらも無いと PDF 添付が無効になる。

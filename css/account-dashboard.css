@@ -1223,3 +1223,51 @@ body { background: #faf8f4; background-image: none; color: #101623; }
   #accountShell .order-tool select{width:100%}
   #accountShell .order-count{margin-left:0;padding-bottom:0}
 }
+
+/* ── 銀行振込・お支払い待ち手続きパネル ── */
+#accountShell .bank-pay-panel{
+  margin:0 16px 16px;padding:20px 22px;border-radius:16px;
+  background:linear-gradient(180deg,#fffdf9,#faf6ee);
+  border:1px solid #e7ddcb;
+}
+#accountShell .bank-pay-head{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;
+  padding-bottom:12px;border-bottom:1px solid #ece2d0;margin-bottom:12px;
+}
+#accountShell .bank-pay-eyebrow{font-size:9.5px;letter-spacing:.32em;color:#a86a14;font-weight:700}
+#accountShell .bank-pay-title{font-size:15px;font-weight:600;letter-spacing:.05em;color:#101623;margin-top:4px}
+#accountShell .bank-deadline{
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+  padding:8px 14px;border-radius:12px;background:#fff;border:1px solid #e8d5ae;
+  font-size:11.5px;color:#7a5510;font-variant-numeric:tabular-nums;
+}
+#accountShell .bank-countdown{font-size:13px;font-weight:700;color:#a86a14}
+#accountShell .bank-deadline.urgent{border-color:#e0a458;background:#fffaf0}
+#accountShell .bank-deadline.overdue{border-color:#e5b4ac;background:#fdf0ee;color:#9c3d2e}
+#accountShell .bank-deadline.overdue .bank-countdown{color:#b05a4a}
+#accountShell .bank-pay-lead{font-size:12.5px;line-height:1.9;color:#4a4438;margin:0 0 14px}
+#accountShell .bank-pay-rows{background:#fff;border:1px solid #ece5d8;border-radius:12px;overflow:hidden}
+#accountShell .bank-pay-row{
+  display:flex;align-items:center;gap:12px;padding:11px 14px;
+  border-bottom:1px solid #f3ecdd;font-size:13px;
+}
+#accountShell .bank-pay-row:last-child{border-bottom:0}
+#accountShell .bank-pay-label{flex:0 0 104px;font-size:11px;letter-spacing:.08em;color:#a39a8b}
+#accountShell .bank-pay-value{flex:1;min-width:0;font-weight:600;color:#101623;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#accountShell .bank-copy-btn{
+  flex:none;height:30px;padding:0 14px;border-radius:999px;cursor:pointer;
+  border:1px solid #ddd3c2;background:#fffdf9;color:#6f5a2e;
+  font:inherit;font-size:11px;letter-spacing:.06em;transition:border-color .2s,color .2s;
+}
+#accountShell .bank-copy-btn:hover{border-color:#c9a96e;color:#8a6420}
+#accountShell .bank-pay-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#accountShell .bank-pay-actions .mini-btn{height:auto;min-height:40px;padding:9px 18px;white-space:normal;line-height:1.5}
+#accountShell .bank-pay-actions .mini-btn:disabled{opacity:.55;cursor:default}
+#accountShell .bank-notified-note{font-size:12px;line-height:1.9;color:#2f7d46;margin:12px 0 0}
+#accountShell .bank-pay-notes{margin:14px 0 0;padding-left:18px;font-size:11.5px;line-height:2;color:#8a8175}
+@media (max-width:640px){
+  #accountShell .bank-pay-panel{margin:0 10px 12px;padding:16px}
+  #accountShell .bank-deadline{align-items:flex-start;width:100%;box-sizing:border-box}
+  #accountShell .bank-pay-label{flex-basis:86px}
+  #accountShell .bank-pay-actions .mini-btn{flex:1 1 100%}
+}

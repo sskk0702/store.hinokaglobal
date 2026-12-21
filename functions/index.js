@@ -155,6 +155,13 @@
  *    セッションを照会して入金済みなら fulfillOrder で補完作成する
  *    （Webhook 遅延・未達時の自己修復）。入金待ちは awaiting_payment。
  *
+ * 20. notifyBankTransfer (onCall, 需登录)
+ *    入参 { orderId?, orderNumber }。マイページのお支払い待ち注文から
+ *    顧客が「振込完了」を店舗へ通知する。本人注文・銀行振込・
+ *    お支払い待ちのみ受付し、info@ へメール送信＋注文へ
+ *    transferNotifiedAt を刻む（12時間以内の再通知は重複送信しない）。
+ *    入金確認そのものではない（確認は admin の入金確認操作）。
+ *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
  *           并重新部署 functions。
@@ -1853,6 +1860,144 @@ exports.getCheckoutOrder = onCall(
       return { status: 'processing' };
     }
     return { status: 'confirmed', order: checkoutOrderSummary(created.data() || {}) };
+  }
+);
+
+
+// ════════════════════════════════════════════════════════════
+// 銀行振込完了の顧客通知（マイページ → 店舗）
+// ════════════════════════════════════════════════════════════
+exports.notifyBankTransfer = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const orderId = String((request.data && request.data.orderId) || '').trim();
+    const orderNumber = String(
+      (request.data && request.data.orderNumber) || '').trim();
+    if ((!orderId && !orderNumber) || orderId.includes('/') ||
+        orderNumber.length > 64) {
+      throw new HttpsError('invalid-argument', '注文情報の形式が正しくありません。');
+    }
+    // 注文を特定する（docId 優先。無ければ注文番号で引いて本人照合）
+    let orderRef = null;
+    let order = null;
+    if (orderId) {
+      orderRef = db.collection('orders').doc(orderId);
+      const snap = await orderRef.get();
+      if (snap.exists) order = snap.data() || {};
+    }
+    if (!order && orderNumber) {
+      const q = await db.collection('orders')
+        .where('orderNumber', '==', orderNumber).limit(5).get();
+      for (const doc of q.docs) {
+        const d = doc.data() || {};
+        if (d.uid === uid || d.userId === uid) {
+          orderRef = doc.ref; order = d; break;
+        }
+      }
+    }
+    if (!order || !orderRef) {
+      throw new HttpsError('not-found',
+        'ご注文が見つかりませんでした。注文履歴を再読み込みしてお試しください。');
+    }
+    if (order.uid !== uid && order.userId !== uid) {
+      throw new HttpsError('permission-denied',
+        'この注文を操作する権限がありません。');
+    }
+    if (orderNumber && order.orderNumber &&
+        String(order.orderNumber) !== orderNumber) {
+      throw new HttpsError('invalid-argument', '注文番号が一致しません。');
+    }
+    if (order.status !== 'お支払い待ち' ||
+        String(order.paymentMethod || '').indexOf('銀行振込') === -1) {
+      throw new HttpsError('failed-precondition',
+        'このご注文は銀行振込のお支払い待ちではないため、通知できません。');
+    }
+
+    const notifiedMs = order.transferNotifiedAt &&
+      typeof order.transferNotifiedAt.toMillis === 'function'
+      ? order.transferNotifiedAt.toMillis() : 0;
+    if (notifiedMs && Date.now() - notifiedMs < 12 * 60 * 60 * 1000) {
+      return { alreadyNotified: true, notifiedAt: notifiedMs };
+    }
+    // 送信 claim（同時押し・再試行での二重メール防止）。
+    // メール送信に失敗したら claim を外して再通知できるようにする。
+    const claimAt = Date.now();
+    let claimed = false;
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      const d = snap.data() || {};
+      const lastMs = d.transferNotifiedAt &&
+        typeof d.transferNotifiedAt.toMillis === 'function'
+        ? d.transferNotifiedAt.toMillis() : 0;
+      if (lastMs && Date.now() - lastMs < 12 * 60 * 60 * 1000) return;
+      const claimMs = d.transferNotifyClaimAt &&
+        typeof d.transferNotifyClaimAt.toMillis === 'function'
+        ? d.transferNotifyClaimAt.toMillis() : 0;
+      if (claimMs && Date.now() - claimMs < 5 * 60 * 1000) return;
+      tx.update(orderRef, {
+        transferNotifyClaimAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      claimed = true;
+    });
+    if (!claimed) {
+      const snap = await orderRef.get();
+      const d = snap.data() || {};
+      const lastMs = d.transferNotifiedAt &&
+        typeof d.transferNotifiedAt.toMillis === 'function'
+        ? d.transferNotifiedAt.toMillis() : 0;
+      return { alreadyNotified: true, notifiedAt: lastMs || claimAt };
+    }
+
+    const payer = String(order.orderNumber || orderNumber) + ' ' +
+      (order.companyName || order.name || '');
+    const totalText = '¥' + (Number(order.total) || 0).toLocaleString('ja-JP');
+    try {
+      const messageId = await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【銀行振込完了のご連絡】注文番号：' + (order.orderNumber || orderNumber),
+        mailLayout(
+          '<p>お客様より、銀行振込が完了した旨のご連絡がありました。</p>' +
+          '<p>会社口座で金額と振込依頼人名を照合し、一致した場合のみ' +
+          '管理画面で「入金を確認する」を押してください。' +
+          '未入金のまま発送しないでください。</p>' +
+          '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td>' +
+          '<td style="padding:6px 0;">' + escHtml(order.orderNumber || orderNumber) + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お客様</td>' +
+          '<td style="padding:6px 0;">' +
+          escHtml(order.companyName || order.name || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">メール</td>' +
+          '<td style="padding:6px 0;">' + escHtml(order.email || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お振込金額</td>' +
+          '<td style="padding:6px 0;"><strong>' + escHtml(totalText) + '</strong></td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">振込依頼人名</td>' +
+          '<td style="padding:6px 0;">' + escHtml(payer) + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">通知日時</td>' +
+          '<td style="padding:6px 0;">' + escHtml(formatJst(new Date())) + '</td></tr>' +
+          '</table>' +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" ' +
+          'style="color:#101623;">' + SITE + '/admin.html</a></p>',
+          { autoNotice: false }));
+      await orderRef.update({
+        transferNotifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        transferNotifyCount: admin.firestore.FieldValue.increment(1),
+        transferNotifyMessageId: messageId || '',
+        transferNotifyClaimAt: admin.firestore.FieldValue.delete(),
+      });
+    } catch (err) {
+      await orderRef.update({
+        transferNotifyClaimAt: admin.firestore.FieldValue.delete(),
+      }).catch(() => {});
+      console.error('notifyBankTransfer mail failed:', err && err.message);
+      throw new HttpsError('unavailable',
+        '通知を送信できませんでした。少し時間をおいて再度お試しください。');
+    }
+    return { alreadyNotified: false, notifiedAt: claimAt };
   }
 );
 
