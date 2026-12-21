@@ -19,3 +19,7 @@ functions/.secret.local
 PRODUCTS.md
 BINARIES.txt
 store-fix.muse-github-snapshot-sync.json
+
+# functions/assets のバイナリ実体（CIでは .b64 / js/company-seal.js から復元）
+functions/assets/*.ttf
+functions/assets/*.png

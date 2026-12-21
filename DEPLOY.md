@@ -578,3 +578,36 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
 - 確認手順: account.html「LINE でログイン」→LINE同意→マイアカウント表示、
   users に line: で始まる uid・provider='line' が作られること、
   ログアウト→再ログインで同じ uid になること。
+
+## GitHub Actions 自動デプロイ（2026-12-21 追加）
+
+`.github/workflows/deploy-functions.yml`：main へ push して `functions/**`
+が変わると自動デプロイ。Actions タブから手動実行も可能（関数名を
+カンマ区切りで指定すればその関数だけ、空欄ならソース内全18関数）。
+
+- `--only` にはソース内の関数だけを明示列挙している。プロジェクト内の
+  ソース外関数（Extension の ext-firestore-send-email-processQueue、
+  us-central1 の旧 lineLoginCallback）を削除確認で止めたり消したりしないため。
+  `--only functions` 全量＋`--force` は絶対に使わないこと。
+- 新しい関数を exports に追加したら、workflow の FUNCTIONS リストにも追加する。
+- `functions/assets` のフォント（ipaexg.ttf）は base64 テキスト
+  （ipaexg.ttf.b64）としてリポジトリに入れ、CI で復元する。印章は
+  js/company-seal.js から抽出する。どちらも無いと PDF 添付が無効になる。
+
+### 初回セットアップ（1回だけ・本人が実施、キーはチャットに貼らない）
+
+1. GCP コンソール（プロジェクト hinoka-0304）→ IAM と管理 → サービスアカウント
+   → 「サービスアカウントを作成」：名前 `github-actions-deploy`
+2. ロールを付与：`Firebase 管理者`（roles/firebase.admin）、
+   `サービス アカウント ユーザー`（roles/iam.serviceAccountUser）、
+   `Secret Manager 管理者`（roles/secretmanager.admin）
+3. 作成したサービスアカウント → キー → 鍵を追加 → JSON をダウンロード
+4. GitHub リポジトリ sskk0702/store.hinokaglobal → Settings →
+   Secrets and variables → Actions → New repository secret：
+   名前 `GCP_SA_KEY`、値に JSON ファイルの中身を全文貼り付け
+5. ダウンロードした JSON ファイルはローカルから削除する
+6. Actions タブ → Deploy Firebase Functions → Run workflow で初回実行し、
+   緑チェックを確認する
+
+将来の強化案：JSON キーの代わりに Workload Identity Federation
+（キーレス認証）へ移行すると、長期キーの漏洩リスクが無くなる。
