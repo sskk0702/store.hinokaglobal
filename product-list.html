@@ -284,11 +284,11 @@
     .sort-bar{max-width:1280px;margin:0 auto 26px;gap:8px}
     /* 並び替え：文字と釣り合う小ぶりなドロップダウン */
     .sort-bar-label{font-size:10.5px;letter-spacing:.12em;color:#a89c88}
-    .sort-trigger{gap:6px;height:30px;padding:0 12px;border:1px solid #e3d9c6;border-radius:999px;background:#fffdf9;box-shadow:none;font-size:11.5px;letter-spacing:.04em;color:#5c5344;line-height:1}
+    .sort-trigger{gap:5px;height:26px;min-height:26px;padding:0 10px;border:1px solid #e3d9c6;border-radius:999px;background:#fffdf9;box-shadow:none;font-size:10.5px;font-weight:400;letter-spacing:.06em;color:#5c5344;line-height:1}
     .sort-trigger:hover{background:#fff;border-color:#d9c9a3;box-shadow:0 2px 8px rgba(139,111,71,.08)}
     .sort-trigger .sort-caret{width:6px;height:6px;border-right-width:1.2px;border-bottom-width:1.2px;border-color:#b8943f}
     .sort-menu{top:calc(100% + 6px);min-width:148px;border:1px solid #ece5d8;border-radius:10px;box-shadow:0 10px 28px rgba(16,22,35,.10)}
-    .sort-option{gap:7px;padding:8px 12px;font-size:11.5px;letter-spacing:.03em;color:#5c5344;border-bottom-color:#f3ecdd}
+    .sort-option{gap:7px;padding:8px 12px;font-size:10.5px;letter-spacing:.04em;color:#5c5344;border-bottom-color:#f3ecdd}
     .sort-option .sort-check{width:12px;height:12px}
     /* 在庫なし表示：標準トグル（トラック＋丸ノブ、ONで右へ）。
        design-system の checkbox 汎用スタイル（20px角＋チェックマーク）を明示的に打ち消す */
@@ -322,7 +322,8 @@
     .list-empty-categories span{font-size:9px;letter-spacing:.3em;color:#b8943f;margin-right:2px}
     .list-empty-chip{padding:7px 16px;border:1px solid #ece5d8;border-radius:999px;background:#fffdf9;font-size:11px;letter-spacing:.08em;color:#6b6252;text-decoration:none;transition:.2s}
     .list-empty-chip:hover{border-color:#d9c9a3;color:#101623}
-    @media(max-width:768px){.page-header-inner{padding:14px}.page-heading{font-size:15px;letter-spacing:.22em;text-indent:.22em}.page-heading-sub{display:none}.products-section{padding:16px 12px 56px}}
+    /* モバイル：cart.html と完全統一（44px｜1fr｜44px、padding14px、タイトル15px/.22em、英字非表示、金線はタイトル直下5px） */
+    @media(max-width:900px){.page-header-inner{padding:14px;grid-template-columns:44px minmax(0,1fr) 44px}.page-header-center{display:flex;flex-direction:column;align-items:center;gap:5px}.page-heading{font-size:15px;letter-spacing:.22em;text-indent:.22em}.page-heading-sub{display:none}.page-heading-rule{margin:0}.page-heading-note{font-size:11px;line-height:1.9;margin:7px auto 0;max-width:320px}.products-section{padding:16px 12px 56px}}
   </style>
 </head>
 <body>
