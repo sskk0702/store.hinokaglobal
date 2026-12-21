@@ -577,6 +577,43 @@
   }
   function showError(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
   function showSuccess(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
+
+  // 法人会員申請の受付完了モーダル。申請直後に審査期間・結果通知方法を
+  // 明確に伝え、申請者が「送信できたか分からない」状態にならないようにする。
+  var B2B_APPLICATION_RECEIVED_TEXT =
+    '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。';
+  function showB2BApplicationModal(title, paragraphs, isWarning) {
+    var old = document.getElementById('b2bApplicationModal');
+    if (old) old.remove();
+    var div = document.createElement('div');
+    div.id = 'b2bApplicationModal';
+    div.className = 'modal-mask show';
+    div.setAttribute('role', 'dialog');
+    div.setAttribute('aria-modal', 'true');
+    div.setAttribute('aria-labelledby', 'b2bApplicationModalTitle');
+    var body = (paragraphs || []).map(function (text) {
+      return '<p style="margin:0 0 14px;">' + esc(text) + '</p>';
+    }).join('');
+    div.innerHTML =
+      '<div class="modal" style="max-width:520px;padding:36px 34px 30px;text-align:center;background:#fffdf9;">' +
+        '<div aria-hidden="true" style="width:46px;height:46px;margin:0 auto 18px;border:1px solid ' + (isWarning ? '#d8b7ae' : '#d9c69a') + ';border-radius:50%;display:flex;align-items:center;justify-content:center;color:' + (isWarning ? '#b05a4a' : '#8a6420') + ';font-family:Georgia,serif;font-size:22px;">' + (isWarning ? '!' : '✓') + '</div>' +
+        '<h3 id="b2bApplicationModalTitle" style="margin:0 0 8px;font-family:\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;font-size:19px;font-weight:500;letter-spacing:.12em;color:#101623;">' + esc(title) + '</h3>' +
+        '<div aria-hidden="true" style="width:44px;height:1px;margin:14px auto 20px;background:linear-gradient(90deg,transparent,#c9a96e,transparent);"></div>' +
+        '<div style="font-size:13px;line-height:2;color:#4d463c;text-align:left;">' + body + '</div>' +
+        '<button type="button" id="b2bApplicationModalClose" style="margin-top:10px;min-width:180px;padding:12px 28px;border:1px solid #101623;border-radius:999px;background:#101623;color:#fff;font:inherit;font-size:12px;letter-spacing:.14em;cursor:pointer;">確認しました</button>' +
+      '</div>';
+    document.body.appendChild(div);
+    var closeBtn = document.getElementById('b2bApplicationModalClose');
+    function closeModal() {
+      document.removeEventListener('keydown', onKeydown);
+      div.remove();
+    }
+    function onKeydown(e) { if (e.key === 'Escape') closeModal(); }
+    document.addEventListener('keydown', onKeydown);
+    closeBtn.addEventListener('click', closeModal);
+    div.addEventListener('click', function (e) { if (e.target === div) closeModal(); });
+    closeBtn.focus();
+  }
   function hideMsg(id) { var el = document.getElementById(id); if (!el) return; el.style.display = 'none'; el.textContent = ''; }
   function setLoading(btnId, loading) {
     var btn = document.getElementById(btnId);
@@ -1142,7 +1179,9 @@
           state.b2bStatus = 'pending';
           state.b2bData = Object.assign({}, state.b2bData, fields);
           renderBusiness();
-          showToast('法人会員のお申し込みを受け付けました。');
+          showB2BApplicationModal('法人会員のお申し込みを受け付けました', [
+            '法人会員のお申し込みを受け付けました。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。'
+          ], false);
         })
         .catch(function () {
           applyBtn.disabled = false;
@@ -2740,11 +2779,19 @@
         .then(function () { return createUserDoc(user, extra); })
         .then(function () { return user.sendEmailVerification(); })
         .then(function () {
-          showSuccess('reg-success', isB2B
+          var successText = isB2B
             ? (docUploaded
-              ? '法人会員のお申し込みと審査書類を受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。'
+              ? B2B_APPLICATION_RECEIVED_TEXT
               : '法人会員のお申し込みを受け付けましたが、審査書類のアップロードが完了いたしませんでした。確認メールのリンクより確認後、ログインしてマイアカウントの「法人会員」画面から審査書類（登記簿謄本または印鑑証明書）をご提出ください。書類のご提出が確認できるまで審査は完了いたしません。')
-            : 'ご登録ありがとうございます。確認メールを送信いたしました。メール内のリンクをクリックして確認を完了してから、ログインしてください。');
+            : 'ご登録ありがとうございます。確認メールを送信いたしました。メール内のリンクをクリックして確認を完了してから、ログインしてください。';
+          showSuccess('reg-success', successText);
+          if (isB2B) {
+            showB2BApplicationModal(
+              docUploaded ? '法人会員のお申し込みを受け付けました' : '審査書類のご提出をお願いいたします',
+              [successText],
+              !docUploaded
+            );
+          }
           return auth.signOut();
         });
     }).catch(function (err) {

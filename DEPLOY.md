@@ -13,6 +13,7 @@
 | `claimCoupon` | onCall，需登录。入参 `{code}`。マスター `coupons/{CODE}` を検証し `users/{uid}/coupons/code_{CODE}` へスナップショット保存（同一コード1ユーザー1枚、使用済みの再受け取り不可）。結帳画面のコード入力はこの受け取り専用で、利用は保有カード選択 |
 | `issueCouponToUser` | onCall、role=admin のみ。入参 `{code, uid? , email?}`。既存コードの内容を指定ユーザーの保有クーポンとして配布（自動ID、複数枚可）。管理画面「クーポン・ポイント → 指定ユーザーへ配布」から呼ぶ |
 | `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
+| `sendB2BDocumentRequestMail` | onCall、role=admin/staff。入参 `{uid, templateKey, note?, requestId}`。法人審査の補件テンプレート6種（審査書類未提出／不鮮明／発行から3ヶ月超過／法人番号不一致／会社名不一致／追加書類）を、Firestore の申請者メールへ Brevo API で送信する。送信記録は `b2b_document_requests` と users の `b2bDocumentRequestLast*` に刻み、requestId で二重送信を防ぐ |
 | `onOrderCreated` | Firestore トリガー（`orders/{orderId}` 新規作成）。Brevo API で顧客へ「ご注文確認」メール（明細・送料・割引・合計・支払方法別案内：銀行振込は振込先と3営業日期限、請求書払いは請求書送付案内、Stripe は決済完了案内）＋管理者（info@）へ新規注文通知。送信後 `confirmationEmailSentAt` を刻む。旧フロント `js/brevo-mail.js` は no-op 化済み |
 | `onOrderStatusChange` | Firestore トリガー（`orders/{orderId}` 更新）。`status` 遷移時に顧客へ自動メール：→`発送済み` で発送通知（配送業者・追跡番号・追跡URL）、`お支払い待ち`→`処理中`（admin の入金確認）で入金確認通知、→`キャンセル` でキャンセル通知。送信後 `lastStatusEmailAt`/`statusEmailLog` を刻み重複送信を防ぐ |
 | `functions/products.json` | 在售 17 件产品主数据副本，由脚本从 `js/products.js` 生成 |
@@ -612,8 +613,8 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
 が変わると自動デプロイ。Actions タブから手動実行も可能（関数名を
 カンマ区切りで指定すればその関数だけ、空欄ならソース内全関数）。
 2026-12-21 結帳フロー改修で `claimCoupon` / `issueCouponToUser` を追加したため、
-workflow の FUNCTIONS リストへ `functions:claimCoupon,functions:issueCouponToUser`
-の追加が必要（未追加だと受け取り・配布が未デプロイのままになる）。
+workflow の FUNCTIONS リストへ `functions:claimCoupon,functions:issueCouponToUser,functions:sendB2BDocumentRequestMail`
+の追加が必要（未追加だと受け取り・配布・法人補件メールが未デプロイのままになる）。
 あわせて `firestore.rules`（保有クーポン `users/{uid}/coupons` の読み取り許可、
 orders 白名单へ `userCouponId`/`phone` 追加）のデプロイも必要。
 

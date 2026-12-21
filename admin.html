@@ -81,6 +81,13 @@
     .b2b-actions button.reject { color:#c00; border-color:#c00; }
     .b2b-actions button.reject:hover { background:#fff5f5; }
     .b2b-actions button:disabled { opacity:0.4; cursor:default; }
+    .b2b-doc-request { display:flex; flex-direction:column; gap:6px; min-width:190px; margin-top:8px; }
+    .b2b-doc-request select { width:100%; padding:7px 8px; border:1px solid #ddd; background:#fff; font-size:11px; font-family:inherit; }
+    .b2b-doc-request select:focus { outline:none; border-color:#c9a96e; }
+    .b2b-doc-request button { padding:7px 10px; border:1px solid #101623; background:#101623; color:#fff; font-size:11px; font-family:inherit; letter-spacing:.06em; cursor:pointer; }
+    .b2b-doc-request button:hover { background:#26314a; }
+    .b2b-doc-request button:disabled { opacity:.45; cursor:default; }
+    .b2b-doc-request-last { color:#8a7a5c; font-size:10px; line-height:1.6; }
     .inventory-section { margin-bottom:32px; }
     .inventory-controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:12px; background:#fff; padding:14px 16px; box-shadow:0 1px 4px rgba(0,0,0,.06); font-size:12px; }
     .inventory-controls label { color:#666; }
@@ -208,6 +215,7 @@
     body[data-admin-role="accountant"] .action-btns,
     body[data-admin-role="accountant"] .ship-form,
     body[data-admin-role="accountant"] .b2b-actions,
+    body[data-admin-role="accountant"] .b2b-doc-request,
     body[data-admin-role="accountant"] [data-accountant-hide],
     body[data-admin-role="accountant"] [data-coupon-issue],
     body[data-admin-role="accountant"] #invSettingsSave,
@@ -2523,6 +2531,67 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    var B2B_DOCUMENT_REQUEST_TEMPLATES = [
+      { key: 'missing', label: '① 審査書類が未提出' },
+      { key: 'unclear', label: '② 審査書類が不鮮明' },
+      { key: 'expired', label: '③ 発行から3ヶ月超過' },
+      { key: 'corporate_number_mismatch', label: '④ 法人番号が一致しない' },
+      { key: 'company_name_mismatch', label: '⑤ 会社名が一致しない' },
+      { key: 'additional_documents', label: '⑥ 追加書類のご提出依頼' }
+    ];
+
+    async function sendB2BDocumentRequest(app, templateKey, note, btn) {
+      var template = B2B_DOCUMENT_REQUEST_TEMPLATES.find(function(t) {
+        return t.key === templateKey;
+      });
+      if (!template) { alert('補件テンプレートを選択してください。'); return; }
+      if (!app.email) { alert('申請者のメールアドレスが登録されていません。'); return; }
+      if (templateKey === 'additional_documents') {
+        note = prompt(
+          '追加でご提出をお願いする書類・内容を入力してください。\n' +
+          '例：代表者様の本人確認書類、会社概要、直近の決算書など',
+          note || ''
+        );
+        if (note === null) return;
+        note = note.trim();
+        if (!note) {
+          alert('追加書類の内容を入力してください。');
+          return;
+        }
+      }
+      var company = app.companyName || app.company || 'この申請';
+      if (!confirm(
+        '「' + company + '」様へ、補件テンプレート「' + template.label + '」を送信しますか？\n' +
+        '送信先：' + app.email
+      )) return;
+      btn.disabled = true;
+      var originalText = btn.textContent;
+      btn.textContent = '送信中...';
+      try {
+        var requestId = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID().replace(/-/g, '')
+          : 'req' + Date.now() + Math.random().toString(36).slice(2, 12);
+        var callable = firebase.app().functions('asia-northeast1')
+          .httpsCallable('sendB2BDocumentRequestMail');
+        var result = await callable({
+          uid: app._uid,
+          templateKey: templateKey,
+          note: note || '',
+          requestId: requestId
+        });
+        var data = (result && result.data) || {};
+        writeAdminLog('法人審査 補件依頼メールを送信', app._uid,
+          template.label + '／' + app.email);
+        alert(data.message || '補件依頼メールを送信いたしました。');
+        loadB2BApplications();
+      } catch(e) {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        alert((e && e.message) ||
+          '補件依頼メールを送信できませんでした。時間をおいて再度お試しください。');
+      }
+    }
+
     async function loadB2BApplications() {
       var area = document.getElementById('b2bArea');
       area.innerHTML = '<div class="loading">読み込み中...</div>';
@@ -2554,7 +2623,7 @@
           '真偽確認の手順：①法人番号の「国税庁で照合」リンクで商号・所在地が申請内容と一致するか確認　' +
           '②審査書類（登記簿謄本＝履歴事項全部証明書／印鑑証明書）が発行から3ヶ月以内で、商号・本店所在地・代表者名が法人番号の公表情報と一致するか確認　' +
           '③登記簿謄本は会社法人等番号（12桁）が法人番号の下12桁と一致するか確認。' +
-          '不一致・期限切れの場合は「補件依頼メール」で再提出を求めてください。</p>' +
+          '不一致・期限切れ等の場合は、各申請の「補件依頼」から該当テンプレートを選んで送信してください。</p>' +
           '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
           '<th>申請日</th><th>会社名</th><th>法人番号</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査書類</th><th>審査</th>' +
           '</tr></thead><tbody id="b2bTbody"></tbody></table></div>';
@@ -2581,7 +2650,25 @@
               ? '<button type="button" data-b2b-doc="' + esc(a.b2bDocumentPath) + '">書類を見る</button>' +
                 (a.b2bDocumentName ? '<br>' + esc(a.b2bDocumentName) : '')
               : '<span style="color:#b05a4a;">未提出</span>') +
-            ' <a href="mailto:' + esc(a.email||'') + '?subject=' + encodeURIComponent('【HINOKA】法人会員審査 審査書類ご提出のお願い') + '&body=' + encodeURIComponent('法人会員審査にあたり、登記簿謄本（履歴事項全部証明書）または印鑑証明書（いずれも発行から3ヶ月以内）のご提出をお願いいたします。マイアカウントの「法人会員」画面からアップロードいただけます。') + '">補件依頼メール</a></td>' +
+            '<div class="b2b-doc-request">' +
+              '<select data-b2b-template aria-label="補件依頼テンプレート">' +
+                '<option value="">補件テンプレートを選択</option>' +
+                B2B_DOCUMENT_REQUEST_TEMPLATES.map(function(t) {
+                  return '<option value="' + t.key + '"' +
+                    ((!a.b2bDocumentPath && t.key === 'missing') ? ' selected' : '') +
+                    '>' + esc(t.label) + '</option>';
+                }).join('') +
+              '</select>' +
+              '<button type="button" data-b2b-mail data-uid="' + esc(a._uid) + '">テンプレートメールを送信</button>' +
+              (a.b2bDocumentRequestLastLabel
+                ? '<span class="b2b-doc-request-last">前回送信：' +
+                  esc(a.b2bDocumentRequestLastLabel) +
+                  (a.b2bDocumentRequestLastSentAt && a.b2bDocumentRequestLastSentAt.toDate
+                    ? '<br>' + esc(a.b2bDocumentRequestLastSentAt.toDate().toLocaleString('ja-JP'))
+                    : '') +
+                  '</span>'
+                : '') +
+            '</div></td>' +
             '<td><div class="b2b-actions">' +
             '<button class="approve" data-b2b-action="approve" data-uid="' + esc(a._uid) + '">承認</button>' +
             '<button class="reject" data-b2b-action="reject" data-uid="' + esc(a._uid) + '">却下</button>' +
@@ -2589,11 +2676,17 @@
           tbody.appendChild(tr);
         });
         tbody.addEventListener('click', function(e) {
-          var btn = e.target.closest('button[data-b2b-action],button[data-b2b-doc]');
+          var btn = e.target.closest('button[data-b2b-action],button[data-b2b-doc],button[data-b2b-mail]');
           if (!btn || btn.disabled) return;
           if (btn.dataset.b2bDoc) { firebase.storage().ref(btn.dataset.b2bDoc).getDownloadURL().then(function(u){window.open(u,'_blank');}).catch(function(){alert('書類を開けませんでした。Storageルールのデプロイをご確認ください。');}); return; }
           var uid = btn.dataset.uid;
           var app = apps.find(function(x) { return x._uid === uid; });
+          if (btn.dataset.b2bMail !== undefined) {
+            var row = btn.closest('tr');
+            var select = row ? row.querySelector('select[data-b2b-template]') : null;
+            sendB2BDocumentRequest(app, select ? select.value : '', '', btn);
+            return;
+          }
           var company = (app && (app.companyName || app.company)) || 'この申請';
           if (btn.dataset.b2bAction === 'approve') {
             if (!confirm('「' + company + '」の法人申請を承認しますか？\n承認後、法人会員割引・請求書払いが利用可能になり、申請者へ承認通知メールが送信されます。')) return;

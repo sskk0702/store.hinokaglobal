@@ -136,7 +136,12 @@
  *    「メールアドレス取得権限」申請・承認が必要 (未承認時は
  *    email なしでログインが成立する)。
  *
- * 17. claimCoupon (onCall, 需登录) / issueCouponToUser (onCall, admin)
+ * 17. sendB2BDocumentRequestMail (onCall, role=admin/staff)
+ *    法人審査の補件依頼テンプレート6種（未提出／不鮮明／3ヶ月超過／
+ *    法人番号不一致／会社名不一致／追加書類）を申請者へ送信する。
+ *    宛先は users ドキュメントから取得し、requestId で二重送信を防ぐ。
+ *
+ * 18. claimCoupon (onCall, 需登录) / issueCouponToUser (onCall, admin)
  *    クーポン保有制の受け取り・配布。マスター coupons/{CODE} の
  *    内容を users/{uid}/coupons/{heldId} へスナップショット保存する
  *    （status: unused → 決済完了で used）。コード受け取りは同一
@@ -1651,6 +1656,230 @@ exports.onUserB2BStatusChange = onDocumentWritten(
   }
 );
 
+
+// ════════════════════════════════════════════════════════════
+// 法人会員審査・補件依頼テンプレートメール（管理画面から一括送信）
+// ════════════════════════════════════════════════════════════
+// 管理者はテンプレート種別だけを選ぶ。宛先・会社名・担当者名は
+// Firestore の申請ドキュメントからサーバー側で取得し、任意の宛先や
+// 任意本文への悪用を防ぐ。requestId による送信記録で二重送信も防ぐ。
+const B2B_DOCUMENT_REQUEST_TEMPLATES = {
+  missing: {
+    label: '審査書類が未提出',
+    subject: '【HINOKA】法人会員審査 審査書類ご提出のお願い',
+    reason: '現時点で、審査書類のご提出を確認できておりません。',
+    request:
+    '登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点をご提出ください。いずれも発行から3ヶ月以内のものに限ります。',
+  },
+  unclear: {
+    label: '審査書類が不鮮明',
+    subject: '【HINOKA】法人会員審査 審査書類の再提出のお願い',
+    reason:
+    'ご提出いただいた審査書類について、文字・発行日・印影等の一部が不鮮明で、内容を正確に確認できませんでした。',
+    request:
+    '書類全体が欠けずに写り、商号・本店所在地・代表者名・発行日を判読できる鮮明な画像またはPDFで、再度ご提出ください。可能であれば、原本を正面から撮影したもの、またはスキャンデータをご利用ください。',
+  },
+  expired: {
+    label: '審査書類が発行から3ヶ月超過',
+    subject: '【HINOKA】法人会員審査 最新の審査書類ご提出のお願い',
+    reason:
+    'ご提出いただいた審査書類は、発行から3ヶ月を経過しているため、現在の登記内容を確認する書類としてお取り扱いできませんでした。',
+    request:
+    '発行から3ヶ月以内の登記簿謄本（履歴事項全部証明書）または印鑑証明書を新たに取得のうえ、再度ご提出ください。',
+  },
+  corporate_number_mismatch: {
+    label: '法人番号が一致しない',
+    subject: '【HINOKA】法人会員審査 法人番号ご確認のお願い',
+    reason:
+    'お申し込み時にご入力いただいた法人番号と、審査書類および国税庁「法人番号公表サイト」の公表内容との一致を確認できませんでした。',
+    request:
+    '国税庁「法人番号公表サイト」に掲載されている13桁の法人番号をご確認のうえ、正しい法人番号を本メールへのご返信にてお知らせください。あわせて、該当する法人の登記簿謄本（履歴事項全部証明書）または印鑑証明書（発行から3ヶ月以内）をご提出ください。',
+  },
+  company_name_mismatch: {
+    label: '会社名が一致しない',
+    subject: '【HINOKA】法人会員審査 会社名ご確認のお願い',
+    reason:
+    'お申し込み時にご入力いただいた会社名と、審査書類に記載された商号との一致を確認できませんでした。',
+    request:
+    '登記上の正式な商号をご確認のうえ、正しい会社名を本メールへのご返信にてお知らせください。屋号・略称・旧商号でお申し込みの場合は、その旨もあわせてお知らせください。必要に応じて、登記簿謄本（履歴事項全部証明書）または印鑑証明書（発行から3ヶ月以内）の再提出をお願いいたします。',
+  },
+  additional_documents: {
+    label: '追加書類のご提出依頼',
+    subject: '【HINOKA】法人会員審査 追加書類ご提出のお願い',
+    reason:
+    '審査にあたり、現在ご提出いただいている内容だけでは確認が完了いたしませんでした。',
+    request:
+    '下記の追加書類をご提出ください。ご提出いただいた内容を確認後、審査を再開いたします。',
+  },
+};
+
+function b2bDocumentRequestBody(info, template, note) {
+  const salutation =
+  (info.company ? '<p>' + escHtml(info.company) + ' 御中</p>': '') +
+  (info.contact ? '<p>' + escHtml(info.contact) + ' 様</p>': '');
+  const noteHtml = note
+  ? '<div style="margin:18px 0;padding:16px 18px;background:#faf8f4;border:1px solid #e7ddcb;">' +
+  '<strong>ご提出をお願いする内容</strong><br>' +
+  escHtml(note).replace(/\n/g, '<br>') + '</div>'
+  : '';
+  return salutation +
+  '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
+  '法人会員のお申し込みにつきまして、審査の過程で下記の確認が必要となりました。</p>' +
+  '<p>' + escHtml(template.reason) + '</p>' +
+  '<p>' + escHtml(template.request) + '</p>' +
+  noteHtml +
+  infoTable(info, '') +
+  '<p>審査書類は、マイアカウントへログイン後、「法人会員」画面からアップロードいただけます。<br>' +
+  '<a href="' + SITE + '/account.html#business" style="color:#a8884f;">マイアカウント「法人会員」画面を開く</a></p>' +
+  '<p>ファイル形式はPDF・JPG・PNG、容量は10MBまでです。書類全体が確認できる状態でご提出ください。<br>' +
+  'ご提出内容の確認が完了するまで、法人会員審査は完了いたしません。確認後、審査結果をメールにてご連絡いたします。</p>' +
+  '<p>ご不明な点がございましたら、本メールへご返信ください。<br>' +
+  'お手数をおかけいたしますが、何卒よろしくお願い申し上げます。</p>';
+}
+
+exports.sendB2BDocumentRequestMail = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE] },
+  async (request) => {
+    await requireAdminRole(request, ['admin', 'staff']);
+    const uid = String((request.data && request.data.uid) || '').trim();
+    const templateKey = String(
+      (request.data && request.data.templateKey) || '').trim();
+    const note = String((request.data && request.data.note) || '')
+    .trim().slice(0, 1000);
+    const requestId = String(
+      (request.data && request.data.requestId) || '').trim();
+    const template = B2B_DOCUMENT_REQUEST_TEMPLATES[templateKey];
+    if (!uid || uid.includes('/') || uid.length > 200) {
+      throw new HttpsError('invalid-argument', '申請者が指定されていません。');
+    }
+    if (!template) {
+      throw new HttpsError('invalid-argument',
+        '補件テンプレートを選択してください。');
+    }
+    if (templateKey === 'additional_documents' && !note) {
+      throw new HttpsError('invalid-argument',
+        '追加でご提出をお願いする書類・内容を入力してください。');
+    }
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) {
+      throw new HttpsError('invalid-argument',
+        '送信IDが正しくありません。画面を再読み込みしてお試しください。');
+    }
+
+    const userRef = db.collection('users').doc(uid);
+    const userSnap = await userRef.get();
+    if (!userSnap.exists) {
+      throw new HttpsError('not-found', '該当する法人申請が見つかりませんでした。');
+    }
+    const userData = userSnap.data() || {};
+    if (userData.b2bStatus !== 'pending') {
+      throw new HttpsError('failed-precondition',
+        '審査中の法人申請ではないため、補件依頼メールを送信できません。');
+    }
+    const info = applicantInfo(userData);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(info.email)) {
+      throw new HttpsError('failed-precondition',
+        '申請者のメールアドレスが登録されていないため、送信できません。');
+    }
+
+    const actor = documentActorEmail(request);
+    const claimRef = db.collection('b2b_document_requests')
+    .doc(uid + '_' + requestId);
+    const claimed = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(claimRef);
+        if (snap.exists) {
+          const claim = snap.data() || {};
+          if (claim.status === 'sent') return 'already-sent';
+          if (claim.status === 'sending') return 'sending';
+          // failed の場合は同じ requestId で再送を許可する。
+        }
+        tx.set(claimRef, {
+            uid,
+            templateKey,
+            templateLabel: template.label,
+            email: info.email,
+            note,
+            status: 'sending',
+            sentBy: actor,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          }, { merge: true});
+        return 'claimed';
+    });
+    if (claimed === 'already-sent') {
+      return {
+        sent: true,
+        duplicate: true,
+        email: info.email,
+        templateKey,
+        templateLabel: template.label,
+        message: 'この補件依頼メールは送信済みです。',
+      };
+    }
+    if (claimed === 'sending') {
+      throw new HttpsError('failed-precondition',
+        '補件依頼メールを送信中です。しばらくお待ちください。');
+    }
+
+    try {
+      await sendBrevoMail(
+        info.email,
+        info.contact || info.company,
+        template.subject,
+        mailLayout(
+          b2bDocumentRequestBody(info, template, note),
+          { autoNotice: false}
+        )
+      );
+    } catch (err) {
+      console.error('sendB2BDocumentRequestMail failed:', err.message);
+      try {
+        await claimRef.update({
+            status: 'failed',
+            error: String(err.message || '').slice(0, 300),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } catch (stampErr) {
+        console.warn('B2B document request failure stamp failed:',
+          stampErr.message);
+      }
+      throw new HttpsError('unavailable',
+        '補件依頼メールを送信できませんでした。時間をおいて再度お試しください。');
+    }
+
+    try {
+      const batch = db.batch();
+      batch.update(claimRef, {
+          status: 'sent',
+          sentAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      batch.update(userRef, {
+          b2bDocumentRequestLastTemplate: templateKey,
+          b2bDocumentRequestLastLabel: template.label,
+          b2bDocumentRequestLastSentAt:
+          admin.firestore.FieldValue.serverTimestamp(),
+          b2bDocumentRequestLastSentBy: actor,
+          b2bDocumentRequestCount:
+          admin.firestore.FieldValue.increment(1),
+      });
+      await batch.commit();
+    } catch (err) {
+      // メール自体は送信済み。記録失敗を送信失敗として返すと再送を招くため、
+      // 成功として返し、ログにだけ残す。
+      console.warn('B2B document request send record stamp failed:',
+        err.message);
+    }
+    return {
+      sent: true,
+      duplicate: false,
+      email: info.email,
+      templateKey,
+      templateLabel: template.label,
+      message: '「' + template.label + '」の補件依頼メールを送信いたしました。',
+    };
+  }
+);
+
 // ════════════════════════════════════════════════════════════
 // 注文確認メール（orders 新規作成トリガー）
 // ════════════════════════════════════════════════════════════
@@ -2795,7 +3024,7 @@ lowStockCount: lowStockItems.length,
 
 // 管理画面設定からの手動テスト送信（admin のみ）
 exports.sendWeeklyReportNow = onCall(
-{ secrets: [BREVO_API_KEY], cors: [SITE]},
+{ secrets: [BREVO_API_KEY], cors: [SITE] },
 async (request) => {
 await requireAdminRole(request, ['admin']);
 const email = String(
