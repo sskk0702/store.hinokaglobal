@@ -23,129 +23,66 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
-    body {
-      padding-top: var(--nav-height);
-      background-color: #f9f6f1;
-      background-image: radial-gradient(circle, rgba(184,169,138,0.12) 1px, transparent 1px);
-      background-size: 28px 28px;
-      min-height: 100vh;
-    }
-
-    .success-page {
-      max-width: 640px;
-      margin: 0 auto;
-      padding: 64px 24px 80px;
-      text-align: center;
-    }
-
-    .success-icon {
-      font-size: 56px;
-      margin-bottom: 24px;
-      display: block;
-    }
-
-    .success-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 32px; font-weight: 300;
-      letter-spacing: 0.15em; margin-bottom: 12px;
-    }
-
-    .success-sub {
-      font-size: 13px; color: var(--gray-dark);
-      letter-spacing: 0.05em; line-height: 2;
-      margin-bottom: 40px;
-    }
-
-    .order-card {
-      background: var(--white);
-      padding: 32px;
-      text-align: left;
-      margin-bottom: 32px;
-    }
-
-    .order-card h3 {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 16px; font-weight: 400;
-      letter-spacing: 0.12em;
-      margin-bottom: 20px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--gray-light);
-    }
-
-    .order-row {
-      display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-      font-size: 13px; padding: 8px 0;
-      border-bottom: 1px solid var(--gray-light);
-      letter-spacing: 0.03em;
-    }
-    .order-row:last-child { border-bottom: none; }
-    .order-row span:first-child { color: var(--gray-dark); }
-    .order-row span:last-child, .order-item-row span { overflow-wrap: anywhere; text-align: right; }
-    @media (max-width: 480px) { .order-card { padding: 24px 18px; } .success-page { padding: 48px 16px 64px; } .btn-primary { padding: 16px 24px; max-width: 100%; box-sizing: border-box; } }
-
-    .order-items {
-      margin-bottom: 16px;
-    }
-    .order-item-row {
-      font-size: 12px; padding: 6px 0;
-      border-bottom: 1px solid var(--gray-light);
-      display: flex; justify-content: space-between;
-      letter-spacing: 0.03em;
-    }
-    .order-item-row:last-child { border-bottom: none; }
-
-    .total-row {
-      display: flex; justify-content: space-between;
-      font-size: 15px; font-weight: 500;
-      padding: 14px 0 0; margin-top: 8px;
-      letter-spacing: 0.05em;
-    }
-    .total-row span:last-child { color: #bf0000; }
-
-    .success-note {
-      font-size: 11px; color: var(--gray-dark);
-      line-height: 2; letter-spacing: 0.03em;
-      background: var(--white); padding: 20px 24px;
-      margin-bottom: 32px; text-align: left;
-    }
-
-    .success-actions { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-
-    .btn-primary {
-      display: inline-block; padding: 16px 48px;
-      background: var(--black); color: var(--white);
-      font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
-      border: none; cursor: pointer; font-family: inherit;
-      transition: background var(--transition);
-      text-decoration: none;
-    }
-    .btn-primary:hover { background: #333; }
-
-    .btn-secondary {
-      font-size: 11px; letter-spacing: 0.12em; color: var(--gray-dark);
-      text-decoration: underline; cursor: pointer;
-      transition: color var(--transition);
-    }
-    .btn-secondary:hover { color: var(--black); }
-
-    .bank-copy-btn{font-size:11px;padding:3px 10px;margin-left:8px;border:1px solid #c9a96e;border-radius:999px;background:#fffdf9;color:#8a6420;cursor:pointer;font-family:inherit;vertical-align:middle;}
+    body{padding-top:var(--nav-height);background:#faf8f4;min-height:100vh;color:#14161a;}
+    .success-page{max-width:680px;margin:0 auto;padding:56px 24px 88px;text-align:center;}
+    .success-check{width:64px;height:64px;margin:0 auto 26px;border:1px solid #c9a96e;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;}
+    .success-check svg{width:26px;height:26px;stroke:#101623;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+    .success-kicker{font-size:10px;letter-spacing:.34em;color:#8a6420;margin-bottom:14px;text-indent:.34em;}
+    .success-title{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;font-size:26px;font-weight:500;letter-spacing:.14em;color:#101623;margin:0 0 16px;}
+    .success-gold{width:44px;height:1px;margin:0 auto 18px;background:linear-gradient(90deg,transparent,#c9a96e,transparent);}
+    .success-sub{font-size:12.5px;color:#5c6068;letter-spacing:.04em;line-height:2;margin:0 0 34px;}
+    .success-steps{display:flex;justify-content:center;gap:0;margin:0 auto 40px;max-width:460px;}
+    .success-steps div{flex:1;position:relative;font-size:10.5px;letter-spacing:.12em;color:#9a958a;padding-top:18px;}
+    .success-steps div::before{content:'';position:absolute;top:4px;left:50%;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:#ddd5c3;}
+    .success-steps div::after{content:'';position:absolute;top:7px;left:calc(-50% + 8px);right:calc(50% + 8px);height:1px;background:#e3dccb;}
+    .success-steps div:first-child::after{display:none;}
+    .success-steps div.done{color:#101623;font-weight:600;}
+    .success-steps div.done::before{background:#c9a96e;box-shadow:0 0 0 4px #f3ead6;}
+    .order-card{background:#fff;border:1px solid #e8e2d4;border-radius:16px;padding:34px 36px 28px;text-align:left;margin-bottom:18px;box-shadow:0 12px 34px rgba(16,22,35,.05);}
+    .order-card h3{font-size:11px;font-weight:600;letter-spacing:.26em;color:#8a6420;margin:0 0 6px;}
+    .order-ref{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0 16px;border-bottom:1px solid #101623;margin-bottom:6px;}
+    .order-ref span:first-child{font-size:11px;letter-spacing:.18em;color:#5c6068;}
+    .order-ref span:last-child{font-family:'Cormorant Garamond',serif;font-size:19px;letter-spacing:.08em;color:#101623;font-variant-numeric:tabular-nums;}
+    .order-item-row{display:flex;justify-content:space-between;gap:18px;font-size:13px;padding:11px 0;border-bottom:1px solid #f0ebdf;letter-spacing:.02em;}
+    .order-item-row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;}
+    .order-row{display:flex;justify-content:space-between;gap:18px;font-size:12.5px;padding:7px 0;color:#3c4048;}
+    .order-row span:first-child{color:#8a8f98;}
+    .order-row span:last-child{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;}
+    .order-row.discount span:last-child{color:#8a6420;}
+    .order-amounts{padding:12px 0 4px;}
+    .total-row{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #101623;margin-top:12px;padding-top:16px;}
+    .total-row span:first-child{font-size:11px;letter-spacing:.22em;color:#101623;font-weight:600;}
+    .total-row span:last-child{font-size:24px;font-weight:600;color:#101623;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+    .total-row small{font-size:10px;color:#8a8f98;font-weight:400;margin-left:6px;letter-spacing:.06em;}
+    .order-meta{margin-top:20px;padding-top:18px;border-top:1px solid #f0ebdf;display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;}
+    .order-meta dt{font-size:10px;letter-spacing:.2em;color:#8a6420;margin-bottom:5px;}
+    .order-meta dd{margin:0;font-size:12.5px;line-height:1.8;color:#262a31;overflow-wrap:anywhere;}
+    .bank-copy-btn{font-size:10.5px;padding:3px 11px;margin-left:8px;border:1px solid #c9a96e;border-radius:999px;background:#fffdf9;color:#8a6420;cursor:pointer;font-family:inherit;vertical-align:middle;}
     .bank-copy-btn:hover{background:#faf3e3;}
-    .bank-notes{font-size:12px;line-height:2;padding-left:18px;margin:12px 0 0;color:var(--gray-dark);}
-    .no-order {
-      padding: 80px 0; color: var(--gray-dark); font-size: 14px;
-    }
+    .bank-notes{font-size:11.5px;line-height:2;padding-left:17px;margin:14px 0 0;color:#5c6068;}
+    #bankCardBody{font-size:13px;line-height:2.2;}
+    .success-actions{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:36px;}
+    .btn-primary{display:inline-block;padding:15px 54px;background:#101623;color:#fff;font-size:12px;letter-spacing:.24em;text-indent:.24em;border-radius:999px;text-decoration:none;transition:opacity .2s;}
+    .btn-primary:hover{opacity:.85;}
+    .btn-secondary{font-size:11.5px;letter-spacing:.1em;color:#5c6068;text-decoration:none;border-bottom:1px solid #c9a96e;padding-bottom:2px;}
+    .btn-secondary:hover{color:#101623;}
+    @media(max-width:560px){.success-page{padding:40px 16px 64px;}.order-card{padding:26px 20px 22px;border-radius:14px;}.order-meta{grid-template-columns:1fr;gap:12px;}.success-title{font-size:22px;}.btn-primary{width:100%;box-sizing:border-box;text-align:center;}}
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
 </head>
 <body>
 
   <div class="success-page" id="successPage">
-    <span class="success-icon" aria-hidden="true">✓</span>
+    <div class="success-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></svg></div>
+    <div class="success-kicker">ORDER COMPLETE</div>
     <h1 class="success-title">ご注文ありがとうございます</h1>
+    <div class="success-gold"></div>
     <p class="success-sub">
       ご注文を承りました。<br>
       ご登録のメールアドレスへ確認メールをお送りいたします。
     </p>
+
+    <div class="success-steps" aria-hidden="true"><div class="done">ご注文完了</div><div>発送準備</div><div>お届け</div></div>
 
     <div class="order-card" id="orderCard" style="display:none;">
       <h3>ご注文内容</h3>
@@ -155,7 +92,7 @@
 
     <div class="order-card" id="bankCard" style="display:none;">
       <h3>銀行振込のご案内</h3>
-      <div id="bankCardBody" style="font-size:13px;line-height:2.1;"></div>
+      <div id="bankCardBody"></div>
       <ul class="bank-notes">
         <li>振込依頼人名は、ご注文者名と一致させてください（法人会員の場合は会社名）。注文番号をあわせてご入力ください</li>
         <li>お振込金額は、ご注文合計と正確に一致させてください。振込手数料を差し引いてのお振込みはお受けできません</li>
@@ -166,10 +103,6 @@
       </ul>
     </div>
 
-    <div class="success-note">
-      お届け予定：ご注文から最短翌々日（在庫・配送状況により変動する場合がございます）<br>
-      ご不明な点がございましたら、<a href="mailto:info@hinokaglobal.com" style="color:var(--black);">info@hinokaglobal.com</a> までご連絡ください。
-    </div>
 
     <div class="success-actions">
       <a class="btn-primary" href="store.html">ショッピングを続ける</a>
@@ -223,13 +156,13 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261221nav"></script>
+  <script src="js/hinoka-mode.js?v=20261221cartrace"></script>
   <script src="js/nav.js?v=20261221nav"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261221nav"></script>
+  <script src="js/firebase-sync.js?v=20261221cartrace"></script>
   <script>
   (function () {
     var escHtml = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
@@ -256,9 +189,7 @@
       document.getElementById('orderCard').style.display = '';
 
       var refRow = document.createElement('div');
-      refRow.className = 'order-row';
-      refRow.style.fontWeight = '600';
-      refRow.style.fontSize = '14px';
+      refRow.className = 'order-ref';
       refRow.innerHTML = '<span>注文番号</span><span>' + escHtml(order.id) + '</span>';
       document.getElementById('orderItems').before(refRow);
 
@@ -274,21 +205,23 @@
       var shipping = typeof order.shipping === 'number' ? order.shipping : 550;
       var discount = order.discount || 0;
       var taxIncluded = Math.round((order.total || 0) / 11); // 内税（送料含む合計の10/110）
+      var meta = [];
+      var deliverTo = [order.addr ? escHtml(order.addr) : '', order.name ? escHtml(order.name) + ' 様' : ''].filter(Boolean).join('<br>');
+      if (deliverTo) meta.push('<div><dt>お届け先</dt><dd>' + deliverTo + '</dd></div>');
+      if (order.paymentMethod) meta.push('<div><dt>お支払い方法</dt><dd>' + escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, '')) + '</dd></div>');
+      meta.push('<div><dt>お届け予定</dt><dd>ご注文から最短翌々日<br><span style="color:#8a8f98;font-size:11px;">発送時にメールでお知らせいたします</span></dd></div>');
+      if (order.receiptName) meta.push('<div><dt>請求書・領収書の宛名</dt><dd>' + escHtml(order.receiptName) + '</dd></div>');
       totalsEl.innerHTML =
+        '<div class="order-amounts">' +
         '<div class="order-row"><span>商品小計</span><span>¥'+(order.subtotal||0).toLocaleString()+'</span></div>'+
         '<div class="order-row"><span>送料</span><span>¥'+shipping.toLocaleString()+'</span></div>'+
-        (discount > 0 ? '<div class="order-row"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
+        (discount > 0 ? '<div class="order-row discount"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
         (Number(order.pointsUsed) > 0 ? '<div class="order-row"><span>ポイント利用（割引に含む）</span><span>'+Number(order.pointsUsed).toLocaleString()+'pt</span></div>' : '')+
         (Number(order.pointsEarned) > 0 ? '<div class="order-row"><span>獲得ポイント</span><span>'+Number(order.pointsEarned).toLocaleString()+'pt</span></div>' : '')+
         '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
-        '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'ご注文時に入力された住所')+'</span></div>'+
-        (order.name ? '<div class="order-row"><span>お名前</span><span>'+escHtml(order.name)+' 様</span></div>' : '')+
-        (order.receiptName ? '<div class="order-row"><span>請求書・領収書の宛名</span><span>'+escHtml(order.receiptName)+'</span></div>' : '')+
-        (order.email ? '<div class="order-row"><span>メールアドレス</span><span>'+escHtml(order.email)+'</span></div>' : '')+
-        ((order.phone || (order.defaultAddress && order.defaultAddress.phone)) ? '<div class="order-row"><span>電話番号</span><span>'+escHtml(order.phone || order.defaultAddress.phone)+'</span></div>' : '')+
-        (order.paymentMethod ? '<div class="order-row"><span>お支払い方法</span><span>'+escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, ''))+'</span></div>' : '')+
-        '<div class="order-row"><span>お届け予定</span><span>ご注文から最短翌々日</span></div>'+
-        '<div class="total-row"><span>合計（税込）</span><span>¥'+(Number(order.total)||0).toLocaleString()+'</span></div>';
+        '</div>'+
+        '<div class="total-row"><span>合計</span><span>¥'+(Number(order.total)||0).toLocaleString()+'<small>税込</small></span></div>'+
+        '<dl class="order-meta">' + meta.join('') + '</dl>';
 
       // 銀行振込案内（口座情報・金額・依頼人名のコピー付き）
       if (isBankTransfer) {
