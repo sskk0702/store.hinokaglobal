@@ -1524,6 +1524,8 @@ async function sendBrevoMail(to, toName, subject, html, attachments) {
     const text = await res.text().catch(() => '');
     throw new Error('Brevo API error ' + res.status + ': ' + text.slice(0, 300));
   }
+  const data = await res.json().catch(() => ({}));
+  return data.messageId || '';
 }
 
 function applicantInfo(data) {
@@ -1561,7 +1563,11 @@ function formatJst(date) {
 }
 
 exports.onUserB2BStatusChange = onDocumentWritten(
-  { document: 'users/{uid}', secrets: [BREVO_API_KEY] },
+  // retry:true が無いと Brevo の一時障害・コールドスタート失敗で
+  // イベントが永久に失われ、却下/承認メールが無言で消える（他トリガーと統一）。
+  // index.js 全体（pdf-lib 含む）を読み込むためメモリも確保する。
+  { document: 'users/{uid}', secrets: [BREVO_API_KEY],
+    retry: true, memory: '512MiB', timeoutSeconds: 120 },
   async (event) => {
     const before = event.data && event.data.before && event.data.before.exists
       ? event.data.before.data() : null;
@@ -1577,6 +1583,20 @@ exports.onUserB2BStatusChange = onDocumentWritten(
 
     const info = applicantInfo(after);
     const uid = event.params.uid;
+    console.log('onUserB2BStatusChange', JSON.stringify({
+      uid, prevStatus, nextStatus, hasEmail: !!info.email,
+      eventId: event.id || '',
+    }));
+    // users ドキュメントに email が無い場合（LINE 等）は Auth から補う。
+    // 以前は無言で return して却下メールが消えていた。
+    if (!info.email) {
+      try {
+        const authUser = await admin.auth().getUser(uid);
+        if (authUser && authUser.email) info.email = authUser.email;
+      } catch (err) {
+        console.error('b2b email fallback failed:', uid, err.message);
+      }
+    }
 
     if (nextStatus === 'pending') {
       const appliedAt = new Date();
@@ -1622,9 +1642,41 @@ exports.onUserB2BStatusChange = onDocumentWritten(
       return;
     }
 
-    if (!info.email) return;
+    if (!info.email) {
+      console.error('b2b review mail skipped: no email', uid, nextStatus);
+      return;
+    }
+    // retry 時の二重送信防止: event.id で送信権を claim する。
+    // 'sending' のまま 5 分以上経過した場合は前回失敗とみなし再送を許可。
+    const userRef = db.collection('users').doc(uid);
+    const claimKey = nextStatus + ':' + (event.id || '');
+    const claimed = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(userRef);
+      const d = snap.exists ? (snap.data() || {}) : {};
+      if (d.b2bReviewEmailKey === claimKey) {
+        if (d.b2bReviewEmailState === 'sent') return false;
+        const at = d.b2bReviewEmailClaimedAt &&
+          d.b2bReviewEmailClaimedAt.toMillis
+          ? d.b2bReviewEmailClaimedAt.toMillis() : 0;
+        if (d.b2bReviewEmailState === 'sending' &&
+            Date.now() - at < 5 * 60 * 1000) return false;
+      }
+      tx.update(userRef, {
+        b2bReviewEmailKey: claimKey,
+        b2bReviewEmailState: 'sending',
+        b2bReviewEmailClaimedAt:
+          admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+    if (!claimed) {
+      console.log('b2b review mail dedup skip', uid, claimKey);
+      return;
+    }
+    let messageId = '';
+    try {
     if (nextStatus === 'approved') {
-      await sendBrevoMail(
+      messageId = await sendBrevoMail(
         info.email,
         info.contact || info.company,
         '【HINOKA】法人会員審査完了のお知らせ',
@@ -1640,7 +1692,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
         )
       );
     } else if (nextStatus === 'rejected') {
-      await sendBrevoMail(
+      messageId = await sendBrevoMail(
         info.email,
         info.contact || info.company,
         '【HINOKA】法人会員審査結果のお知らせ',
@@ -1653,6 +1705,18 @@ exports.onUserB2BStatusChange = onDocumentWritten(
         )
       );
     }
+    } catch (err) {
+      console.error('b2b review mail failed (will retry):',
+        uid, nextStatus, err.message);
+      throw err; // retry:true で再試行させる
+    }
+    await userRef.update({
+      b2bReviewEmailState: 'sent',
+      b2bReviewEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+      b2bReviewEmailMessageId: messageId || '',
+    }).catch((err) =>
+      console.error('b2b review mail sent-mark failed:', uid, err.message));
+    console.log('b2b review mail sent', uid, nextStatus, messageId);
   }
 );
 

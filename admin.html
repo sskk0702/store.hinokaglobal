@@ -2713,8 +2713,8 @@
         await db.collection('users').doc(uid).update(update);
         writeAdminLog(approve ? '法人申請を承認' : '法人申請を却下', uid, '');
         alert(approve
-          ? '承認いたしました。申請者へ承認通知メールが自動送信されます。'
-          : '却下いたしました。申請者へ却下通知メールが自動送信されます。');
+          ? '承認いたしました。申請者へ承認通知メールの送信手続きを開始しました（通常数分以内に届きます）。'
+          : '却下いたしました。申請者へ却下通知メールの送信手続きを開始しました（通常数分以内に届きます。届かない場合は迷惑メールフォルダのご確認をご案内ください）。');
         loadB2BApplications();
       } catch(e) {
         btns.forEach(function(b) { b.disabled = false; });
