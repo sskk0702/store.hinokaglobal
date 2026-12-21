@@ -135,6 +135,9 @@
     user: null,
     activeView: location.hash ? location.hash.replace('#', '') : 'overview',
     orderFilter: 'all',
+    orderSort: 'newest',      // newest|oldest|total-desc|total-asc
+    orderPeriod: 'all',       // all|30d|90d|year
+    orderQuery: '',
     assetFilter: 'points',
     reviewFilter: 'pending',
     messageFilter: 'all',
@@ -146,7 +149,8 @@
     remoteOrders: [],     // Firestore orders（uid 一致）の実注文
     ordersLoading: false,
     ordersError: false,
-    ordersLoadedUid: null
+    ordersLoadedUid: null,
+    ordersLoadedAt: 0
   };
 
   // 線画SVGアイコン（24x24, stroke=currentColor）。絵文字は使わない。
@@ -405,21 +409,34 @@
     if (order.paymentMethod && order.paymentMethod.indexOf('銀行振込') !== -1) return 'pay';
     return 'done';
   }
-  function orderDateText(v) {
-    if (!v) return '';
-    var d = null;
-    if (v.toDate) { try { d = v.toDate(); } catch (e) {} }
-    else if (v.seconds) d = new Date(v.seconds * 1000);
-    else if (v instanceof Date) d = v;
-    else return String(v);
-    if (!d || isNaN(d.getTime())) return '';
-    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-    return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
-  }
-  function orderDateValue(o) {
-    var t = Date.parse(String(o.date || '').replace(/\//g, '-'));
+  // 注文時刻（ミリ秒）。Firestore Timestamp / 数値 / 文字列の全形式に対応。
+  // 日付だけ（時刻なし）で並べると同日の注文同士の新旧が不定になり、
+  // 最新の注文がホームの「最近のご注文」に出ないため、必ず時刻まで見る。
+  function orderTimestampRaw(v) {
+    if (v == null || v === '') return 0;
+    if (typeof v === 'number') return v > 1e12 ? v : (v > 1e9 ? v * 1000 : 0);
+    if (v instanceof Date) return isNaN(v.getTime()) ? 0 : v.getTime();
+    if (typeof v.toMillis === 'function') { try { return v.toMillis() || 0; } catch (e) { return 0; } }
+    if (typeof v.toDate === 'function') { try { var d = v.toDate(); return d ? d.getTime() : 0; } catch (e) { return 0; } }
+    if (v.seconds) return v.seconds * 1000 + Math.floor((v.nanoseconds || 0) / 1e6);
+    var t = Date.parse(String(v).replace(/\//g, '-').replace('年', '-').replace('月', '-').replace('日', ''));
     return isNaN(t) ? 0 : t;
   }
+  function orderTimestamp(o) {
+    if (!o) return 0;
+    return orderTimestampRaw(o.createdAt) || orderTimestampRaw(o.date) ||
+      orderTimestampRaw(o.orderedAt) || orderTimestampRaw(o.paidAt) ||
+      orderTimestampRaw(o.timestamp) || 0;
+  }
+  function orderDateText(v, ts) {
+    var t = ts || orderTimestampRaw(v);
+    if (!t) return v && typeof v === 'string' ? v : '';
+    var d = new Date(t);
+    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function orderDateValue(o) { return (o && o.timestamp) || orderTimestamp(o); }
 
   function statusText(status) {
     return ({
@@ -442,7 +459,8 @@
       id: o.orderNumber || o.ref || o.id || ('HKLOCAL' + i),
       docId: o._docId || '',
       remote: !!remote,
-      date: orderDateText(o.date),
+      timestamp: orderTimestamp(o),
+      date: orderDateText(o.date, orderTimestamp(o)),
       status: status,
       rawStatus: String(o.status || ''),
       statusText: o.statusText || (remote && o.status && ['pay','ship','receive','review','done','cancel','refund'].indexOf(o.status) === -1 ? o.status : statusText(status)),
@@ -483,15 +501,27 @@
     });
     getLS('hinoka_orders', []).forEach(function (o, i) {
       var n = normalizeOrder(o, i, false);
-      if (byId[String(n.id)]) return;
+      var prev = byId[String(n.id)];
+      if (prev) {
+        // 同一注文はサーバー記録を正としつつ、時刻は新しい方を採用する
+        if (n.timestamp > prev.timestamp) { prev.timestamp = n.timestamp; prev.date = n.date; }
+        return;
+      }
       byId[String(n.id)] = n; out.push(n);
     });
-    out.sort(function (a, b) { return orderDateValue(b) - orderDateValue(a); });
+    // 常に新しい順。同時刻はサーバー注文を先に（注文番号で安定化）
+    out.sort(function (a, b) {
+      return (orderDateValue(b) - orderDateValue(a)) ||
+        ((b.remote ? 1 : 0) - (a.remote ? 1 : 0)) ||
+        String(b.id).localeCompare(String(a.id));
+    });
     return out;
   }
-  function loadRemoteOrders(uid) {
+  function loadRemoteOrders(uid, force) {
     if (!uid || state.ordersLoading) return Promise.resolve();
-    if (state.ordersLoadedUid === uid && !state.ordersError) return Promise.resolve();
+    // 決済直後にホームへ戻っても最新注文が出るよう、30秒以上経てば再取得
+    if (!force && state.ordersLoadedUid === uid && !state.ordersError &&
+        Date.now() - state.ordersLoadedAt < 30000) return Promise.resolve();
     state.ordersLoading = true;
     state.ordersError = false;
     return db.collection('orders').where('uid', '==', uid).limit(100).get()
@@ -505,6 +535,7 @@
         });
         state.remoteOrders = list;
         state.ordersLoadedUid = uid;
+        state.ordersLoadedAt = Date.now();
       })
       .catch(function () {
         if (state.user && state.user.uid === uid) state.ordersError = true;
@@ -1326,6 +1357,7 @@
 
   function renderOverview() {
     if (heldCouponsCache === null) loadHeldCoupons();
+    if (state.user) loadRemoteOrders(state.user.uid);
     var orders  = getOrders();
     var msgs    = getMessages();
     var spend   = calcTotalSpend();
@@ -1468,8 +1500,60 @@
   // ══════════════════════════════════
   //  ご注文履歴
   // ══════════════════════════════════
+  function orderPeriodStart(period) {
+    var now = new Date();
+    if (period === '30d') return now.getTime() - 30 * 864e5;
+    if (period === '90d') return now.getTime() - 90 * 864e5;
+    if (period === 'year') return new Date(now.getFullYear(), 0, 1).getTime();
+    return 0;
+  }
   function renderOrders() {
-    var list = getOrders().filter(function (o) { return state.orderFilter === 'all' || o.status === state.orderFilter; });
+    if (state.user) loadRemoteOrders(state.user.uid);
+    var all = getOrders();
+    var periodStart = orderPeriodStart(state.orderPeriod);
+    var q = state.orderQuery.trim().toLowerCase();
+    var list = all.filter(function (o) {
+      if (state.orderFilter !== 'all' && o.status !== state.orderFilter) return false;
+      if (periodStart && o.timestamp && o.timestamp < periodStart) return false;
+      if (q) {
+        var hay = (o.id + ' ' + (o.items || []).map(function (i) { return i.name; }).join(' ')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    list = list.slice().sort(function (a, b) {
+      if (state.orderSort === 'oldest') return a.timestamp - b.timestamp;
+      if (state.orderSort === 'total-desc') return b.total - a.total || b.timestamp - a.timestamp;
+      if (state.orderSort === 'total-asc') return a.total - b.total || b.timestamp - a.timestamp;
+      return b.timestamp - a.timestamp;
+    });
+    var toolbar =
+      '<div class="order-toolbar">' +
+        '<label class="order-tool"><span>期間</span><select id="orderPeriodSel">' +
+          [['all','すべての期間'],['30d','直近30日'],['90d','直近3か月'],['year','今年']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (state.orderPeriod === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label>' +
+        '<label class="order-tool"><span>並び替え</span><select id="orderSortSel">' +
+          [['newest','注文日：新しい順'],['oldest','注文日：古い順'],['total-desc','金額：高い順'],['total-asc','金額：低い順']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (state.orderSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label>' +
+        '<label class="order-tool order-tool-search"><span>検索</span>' +
+          '<input id="orderQueryInput" type="search" placeholder="注文番号・商品名" value="' + esc(state.orderQuery) + '"></label>' +
+        '<div class="order-count">' + list.length + '件 ／ 全' + all.length + '件</div>' +
+      '</div>';
+    // 日付順のときは年月で区切る（大手ECの注文履歴形式）
+    var listHtml = '';
+    if (list.length && (state.orderSort === 'newest' || state.orderSort === 'oldest')) {
+      var lastMonth = '';
+      list.forEach(function (o) {
+        var d = o.timestamp ? new Date(o.timestamp) : null;
+        var month = d ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' : '日付不明';
+        if (month !== lastMonth) { listHtml += '<h3 class="order-month">' + month + '</h3>'; lastMonth = month; }
+        listHtml += orderCard(o);
+      });
+    } else {
+      listHtml = list.map(orderCard).join('');
+    }
     var notice = '';
     if (state.ordersLoading) {
       notice = '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">ご注文履歴を読み込んでおります。少々お待ちください。</div>';
@@ -1479,12 +1563,29 @@
     }
     document.getElementById('view-orders').innerHTML =
       head(biHead('ORDERS', '注文履歴'), 'ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。') +
-      tabsHtml(orderTabs, state.orderFilter, 'data-order-tab') + notice +
-      '<div class="order-list">' + (list.length ? list.map(orderCard).join('') :
-        (state.ordersLoading ? '' : empty(state.orderFilter === 'all'
+      tabsHtml(orderTabs, state.orderFilter, 'data-order-tab') + toolbar + notice +
+      '<div class="order-list">' + (list.length ? listHtml :
+        (state.ordersLoading ? '' : empty(all.length === 0
           ? 'ご注文履歴はまだございません。<br>ご注文後、こちらに履歴が表示されます。'
-          : '該当するご注文はありません。'))) + '</div>';
+          : '条件に該当するご注文はありません。期間・検索条件をご確認ください。'))) + '</div>';
     document.querySelectorAll('[data-order-tab]').forEach(function (b) { b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); }); });
+    var periodSel = document.getElementById('orderPeriodSel');
+    if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
+    var sortSel = document.getElementById('orderSortSel');
+    if (sortSel) sortSel.addEventListener('change', function () { state.orderSort = sortSel.value; renderOrders(); });
+    var queryInput = document.getElementById('orderQueryInput');
+    if (queryInput) {
+      var queryTimer = null;
+      queryInput.addEventListener('input', function () {
+        clearTimeout(queryTimer);
+        queryTimer = setTimeout(function () {
+          state.orderQuery = queryInput.value;
+          renderOrders();
+          var again = document.getElementById('orderQueryInput');
+          if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+        }, 350);
+      });
+    }
     document.querySelectorAll('[data-order-action]').forEach(function (b) {
       b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId); });
     });
@@ -1492,7 +1593,7 @@
     if (retry) retry.addEventListener('click', function () {
       retry.disabled = true;
       state.ordersLoadedUid = null;
-      if (state.user) loadRemoteOrders(state.user.uid);
+      if (state.user) loadRemoteOrders(state.user.uid, true);
     });
   }
 

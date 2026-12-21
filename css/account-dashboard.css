@@ -1166,3 +1166,60 @@ body { background: #faf8f4; background-image: none; color: #101623; }
 @media (max-width: 640px) {
   #accountShell .product-card .mini-btn { min-height: 44px; padding: 8px 6px; font-size: 11.5px; }
 }
+
+/* ══ 2026-12-21 数字フォント刷新・注文履歴ツールバー ══
+   Cormorant Garamond の数字は癖が強いため、ポイント等の数字は
+   細身のサンセリフ＋等幅数字で低調に上質にそろえる */
+#accountShell .asset-big-num,
+#accountShell .member-card-num,
+#accountShell .data-value,
+#accountShell .order-total strong,
+#accountShell .item-price{
+  font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;
+  letter-spacing:.01em;
+}
+#accountShell .asset-big-num{font-size:52px;font-weight:300;color:#101623}
+#accountShell .asset-big-num span{font-size:16px;font-weight:400;color:#a39a8b;letter-spacing:.14em}
+#accountShell .member-card-num{font-size:26px;font-weight:500}
+#accountShell .member-card-spend{font-size:21px}
+#accountShell .asset-panel{
+  background:linear-gradient(180deg,#fffdf9,#faf6ee);
+  border-color:#e7ddcb;border-radius:20px;
+}
+#accountShell .asset-eyebrow{color:#8a6420}
+#accountShell .asset-eyebrow::after{content:"";display:block;width:34px;height:1px;background:#c9a96e;margin-top:10px}
+
+/* 注文履歴：期間・並び替え・検索ツールバー＋年月見出し */
+#accountShell .order-toolbar{
+  display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 22px;
+  padding:16px 20px;margin:0 0 18px;background:#fff;
+  border:1px solid #ece5d8;border-radius:16px;
+}
+#accountShell .order-tool{display:flex;flex-direction:column;gap:6px}
+#accountShell .order-tool>span{font-size:10.5px;letter-spacing:.18em;color:#a39a8b}
+#accountShell .order-tool select,
+#accountShell .order-tool input{
+  height:40px;padding:0 12px;border:1px solid #e3dccf;border-radius:10px;
+  background:#fffdf9;font:inherit;font-size:13px;color:#101623;outline:none;
+}
+#accountShell .order-tool select:focus,
+#accountShell .order-tool input:focus{border-color:#c9a96e;box-shadow:0 0 0 3px rgba(201,169,110,.16)}
+#accountShell .order-tool-search{flex:1 1 200px;min-width:160px}
+#accountShell .order-tool-search input{width:100%;box-sizing:border-box}
+#accountShell .order-count{margin-left:auto;font-size:12px;color:#8a8175;font-variant-numeric:tabular-nums;padding-bottom:10px}
+#accountShell .order-month{
+  margin:22px 2px 2px;font-size:13px;font-weight:600;letter-spacing:.14em;color:#8a6420;
+  display:flex;align-items:center;gap:14px;
+}
+#accountShell .order-month::after{content:"";flex:1;height:1px;background:#ece2d0}
+#accountShell .order-month:first-child{margin-top:2px}
+#accountShell .order-head .order-time{font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+  #accountShell .asset-big-num{font-size:42px}
+  #accountShell .member-card-num{font-size:21px}
+  #accountShell .order-toolbar{gap:12px;padding:14px 16px}
+  #accountShell .order-tool{flex:1 1 42%}
+  #accountShell .order-tool select{width:100%}
+  #accountShell .order-count{margin-left:0;padding-bottom:0}
+}

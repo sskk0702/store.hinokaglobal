@@ -1187,7 +1187,8 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label" for="company-name">会社名 <span class="required" id="companyRequiredMark" style="display:none;">*</span><span class="optional-note" id="companyOptionalNote">（任意）</span></label>
-            <input type="text" class="form-input" id="company-name" maxlength="100" placeholder="株式会社○○" autocomplete="organization" aria-describedby="form-error">
+            <input type="text" class="form-input" id="company-name" maxlength="100" placeholder="会社名を入力" autocomplete="organization" aria-describedby="form-error">
+            <p class="postal-hint" id="companyNameHint" style="display:none;min-height:0;">法人会員登録の会社名を自動入力しています。お届け先が異なる場合は修正してください。</p>
           </div>
           <div class="form-group">
             <label class="form-label" for="department-name">部署名 <span class="optional-note">（任意）</span></label>
@@ -1819,8 +1820,13 @@
     var autoFilledCompanyName = '';
     var companyNameUserEdited = false;
     var companyNameFromAddressBook = false;
+    function updateCompanyNameHint(show) {
+      var hint = document.getElementById('companyNameHint');
+      if (hint) hint.style.display = show ? '' : 'none';
+    }
     document.getElementById('company-name').addEventListener('input', function () {
       companyNameUserEdited = true;
+      updateCompanyNameHint(false);
     });
     // 申請会社名を会社名欄へ入れる。手入力済み・アドレス帳で明示選択
     // した会社名は上書きしない（空欄なら申請会社名で補う）。
@@ -1830,6 +1836,7 @@
       if (el.value.trim() && (companyNameUserEdited || companyNameFromAddressBook)) return;
       el.value = registeredCompanyName;
       autoFilledCompanyName = registeredCompanyName;
+      updateCompanyNameHint(true);
     }
     function applySavedAddress(def, userSelected) {
       if (!def) return;
@@ -1838,17 +1845,22 @@
         document.getElementById('last-name').value  = parts[0] || '';
         document.getElementById('first-name').value = parts.slice(1).join(' ') || '';
       }
-      if (def.companyName || def.company) {
+      if ((def.companyName || def.company) && userSelected) {
+        // 会社名はアドレス帳を明示選択したときだけ反映する。
+        // ページを開いただけで既定住所の旧会社名（テスト入力等）が
+        // 勝手に入らないようにする（法人は登録会社名を別途自動入力）。
         document.getElementById('company-name').value = def.companyName || def.company;
-        if (userSelected) companyNameFromAddressBook = true;
+        companyNameFromAddressBook = true;
+        updateCompanyNameHint(false);
       } else if (registeredCompanyName) {
         // 会社名のない登録住所を選んでも、法人の会社名欄を空にしない
         if (userSelected) companyNameFromAddressBook = false;
         document.getElementById('company-name').value = registeredCompanyName;
         autoFilledCompanyName = registeredCompanyName;
+        updateCompanyNameHint(true);
       }
-      if (def.departmentName || def.department) document.getElementById('department-name').value = def.departmentName || def.department;
-      if (def.contactName || def.contact) document.getElementById('contact-name').value = def.contactName || def.contact;
+      if (userSelected && (def.departmentName || def.department)) document.getElementById('department-name').value = def.departmentName || def.department;
+      if (userSelected && (def.contactName || def.contact)) document.getElementById('contact-name').value = def.contactName || def.contact;
       if (def.phone) document.getElementById('phone').value = def.phone;
       if (def.zip) {
         var z = String(def.zip).replace(/\D/g, '');
@@ -2697,6 +2709,7 @@
           if (autoFilledCompanyName && !companyNameUserEdited &&
               document.getElementById('company-name').value === autoFilledCompanyName) {
             document.getElementById('company-name').value = '';
+            updateCompanyNameHint(false);
           }
           registeredCompanyName = '';
           autoFilledCompanyName = '';
