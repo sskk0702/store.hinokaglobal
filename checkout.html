@@ -1084,6 +1084,44 @@
       .summary-count{display:block;margin:2px 0 0 24px}
     }
   </style>
+  <style id="checkout-header-polish">
+    /* 购物车图标去外圈只留图标；标题衬线+金线装饰；
+       手机端改为流式网格布局，图标不再 absolute 压住下方卡片 */
+    .co-header{padding-bottom:8px}
+    .co-back{border:none !important;background:transparent !important;
+      box-shadow:none !important;backdrop-filter:none !important;
+      -webkit-backdrop-filter:none !important;border-radius:0}
+    .co-back svg{width:22px;height:22px}
+    .co-back::after{left:42px}
+    .co-back:hover,.co-back:focus-visible{border:none !important;color:#101623}
+    .co-title{position:relative;padding-bottom:11px;
+      font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+      font-size:17px;font-weight:500;letter-spacing:.32em;text-indent:.32em;
+      color:rgba(16,22,35,.78)}
+    .co-title::after{content:"";position:absolute;left:50%;bottom:0;
+      width:48px;height:1px;transform:translateX(-50%);
+      background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
+    /* 优惠券「選択中」徽章与卡片文字分开，避免重叠 */
+    .coupon-card.selected{padding-top:30px}
+    .coupon-card.selected::after{top:7px;right:8px;padding:2px 8px;
+      border-radius:999px;background:rgba(201,169,110,.18);line-height:1.5}
+    .coupon-none-card.selected{padding-top:32px}
+    .coupon-none-card.selected::after{left:50%;right:auto;
+      transform:translateX(-50%);white-space:nowrap}
+    @media (max-width:900px){
+      .co-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+        align-items:center;min-height:60px;padding:6px 12px 10px}
+      .co-back{position:static;grid-column:1;justify-self:start;
+        width:44px;height:44px}
+      .co-back svg{width:23px;height:23px}
+      .co-title{grid-column:2;justify-self:center;font-size:15px;
+        letter-spacing:.26em;text-indent:.26em}
+      .checkout-wrap{padding-top:12px}
+    }
+    @media (max-width:380px){
+      .co-title{font-size:14px;letter-spacing:.2em;text-indent:.2em}
+    }
+  </style>
 </head>
 <body>
 
