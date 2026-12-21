@@ -832,6 +832,38 @@
       .info-box{max-height:none;overflow:visible}
     }
   </style>
+  <style id="checkout-three-sections">
+    /* 三板块一页：①お届け先（住所＋領収書宛名＋クーポン・ポイントを
+       1枚のパネルに統合）②お支払い方法 ③ご注文内容 sticky。
+       デスクトップ三栏一屏、モバイル単栏で上下スクロール */
+    .checkout-wrap{grid-template-columns:minmax(380px,1.28fr) minmax(320px,1fr) 330px}
+    /* 板块①：左栏全体を1枚のパネルにし、内側カードの枠・影を消して
+       小見出し＋区切り線だけのサブセクションにする */
+    .checkout-col-left{gap:0;background:#fffdf9;border:1px solid #ece5d8;
+      border-radius:16px;box-shadow:0 6px 24px rgba(16,22,35,.05);padding:6px 0 10px}
+    .checkout-col-left>.form-card,.checkout-col-left>.discount-section{
+      background:transparent;border:none;box-shadow:none;border-radius:0;margin:0}
+    .checkout-col-left>#receiptNameCard,.checkout-col-left>#discountSection{
+      border-top:1px solid #f0e9db;margin:4px 18px 0;padding:10px 0 2px}
+    .checkout-col-left>#discountSection .card-title{padding:0 0 6px}
+    .checkout-col-left>#discountSection #discountMethodNote{padding:0 !important}
+    .checkout-col-left>#discountSection .discount-row{padding:7px 0}
+    /* 領収書宛名は1行コンパクトに */
+    #receiptNameCard .card-title{font-size:12px;padding-bottom:4px;margin-bottom:6px}
+    #receiptNameCard .form-group{display:grid;grid-template-columns:44px 1fr;
+      align-items:center;column-gap:10px}
+    #receiptNameCard .form-label{margin:0}
+    #receiptNameCard .postal-hint{grid-column:2;margin-top:2px;min-height:0}
+    /* 板块③見出しに番号を揃える */
+    .summary-header h3{display:flex;align-items:center;gap:9px}
+    @media (max-width:1180px){
+      .checkout-wrap{grid-template-columns:minmax(0,1fr) 320px}
+    }
+    @media (max-width:820px){
+      .checkout-wrap{grid-template-columns:1fr}
+      .checkout-col-left{padding:4px 0 8px}
+    }
+  </style>
 </head>
 <body>
 
@@ -848,7 +880,7 @@
   <!-- ── メインコンテンツ ── -->
   <div class="checkout-wrap">
 
-    <!-- ══ 左：お届け先情報＋クーポン・ポイント ══ -->
+    <!-- ══ 板块① お届け先（住所＋会社・部署・担当＋領収書宛名＋クーポン・ポイント） ══ -->
     <div class="checkout-col checkout-col-left">
 
       <!-- お届け先情報（全お支払い方法共通で当ページで入力する。
@@ -954,6 +986,17 @@
         </div><!-- /#addressFields -->
       </div>
 
+      <!-- 請求書・領収書の宛名（任意。お届け先情報の表示切替とは独立し、
+           クレジットカード決済時も当ページで入力する） -->
+      <div class="form-card" id="receiptNameCard">
+        <div class="card-title">請求書・領収書の宛名（任意）</div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="receipt-name">宛名</label>
+          <input type="text" class="form-input" id="receipt-name" maxlength="100" placeholder="例：株式会社〇〇" autocomplete="organization">
+          <p class="postal-hint" style="min-height:0;">会社名等への変更をご希望の場合にご入力ください。空欄の場合は、ご注文者様のお名前で発行いたします。</p>
+        </div>
+      </div>
+
       <!-- クーポン・ポイント割引
            クーポンは保有制：users/{uid}/coupons の未使用分を横スクロール
            カードで選択する。コード入力は「受け取る」（claimCoupon）専用で、
@@ -971,7 +1014,7 @@
             <p style="font-size:11px;color:var(--co-text-sub);margin:0;">クーポンを読み込んでおります…</p>
           </div>
           <div class="coupon-claim-row">
-            <label class="discount-label" for="couponCodeInput">クーポンコードをお持ちの方（受け取り）</label>
+            <label class="discount-label" for="couponCodeInput">コードをお持ちの方</label>
             <div class="discount-input-row">
               <input class="discount-input" type="text" id="couponCodeInput" placeholder="クーポンコードをご入力ください" autocomplete="off" autocapitalize="characters" spellcheck="false">
               <button type="button" class="discount-apply-btn" id="couponClaimBtn">受け取る</button>
@@ -996,7 +1039,7 @@
 
     </div>
 
-    <!-- ══ 中：お支払い方法＋請求書・領収書宛名 ══ -->
+    <!-- ══ 板块② お支払い方法 ══ -->
     <div class="checkout-col checkout-col-mid">
 
       <!-- お支払い方法 -->
@@ -1137,27 +1180,15 @@
         </p>
         <div id="pay-loading" role="status" aria-live="polite">処理中です。しばらくお待ちください。</div>
       </div>
-      <!-- 請求書・領収書の宛名（任意。お届け先情報の表示切替とは独立し、
-           クレジットカード決済時も当ページで入力する） -->
-      <div class="form-card" id="receiptNameCard">
-        <div class="card-title">請求書・領収書の宛名（任意）</div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label" for="receipt-name">宛名</label>
-          <input type="text" class="form-input" id="receipt-name" maxlength="100" placeholder="例：株式会社〇〇" autocomplete="organization">
-          <p class="postal-hint" style="min-height:0;">会社名等への変更をご希望の場合にご入力ください。空欄の場合は、ご注文者様のお名前で発行いたします。</p>
-        </div>
-      </div>
 
     </div>
 
-    <!-- ══ 右：ご注文内容（sticky） ══ -->
+    <!-- ══ 板块③ ご注文内容（sticky） ══ -->
     <div class="checkout-col checkout-col-right">
       <div class="checkout-summary">
         <!-- ヘッダー -->
         <div class="summary-header">
-          <h3>
-            ご注文内容
-          </h3>
+          <h3><span class="card-title-num">3</span>ご注文内容</h3>
           <button type="button" class="summary-toggle-btn" id="summaryToggleBtn" aria-expanded="true" aria-controls="summaryItemsWrap">
             <span id="summaryToggleIcon">▲</span> 閉じる
           </button>
