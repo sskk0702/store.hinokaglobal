@@ -265,7 +265,7 @@
     .page-header{padding:0;border-bottom:none;background:transparent;text-align:center}
     .page-header-inner{width:100%;max-width:1400px;margin:0 auto;padding:18px 24px 14px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;box-sizing:border-box}
     .page-header-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;color:rgba(16,22,35,.55);opacity:.85;transition:.2s;text-decoration:none}
-    .page-header-icon svg{width:22px;height:22px}
+    .page-header-icon svg{display:block;flex:none;width:22px;height:22px;stroke-width:1.5}
     .page-header-icon:hover,.page-header-icon:focus-visible{opacity:1;color:#101623;outline:none}
     .page-header-icon::after{content:attr(data-tooltip);position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;background:#101623;color:#fff;font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:0;pointer-events:none;transition:.18s;z-index:20}
     .page-header-back{grid-column:1;justify-self:start}
@@ -332,7 +332,7 @@
   <div class="page-header">
     <div class="page-header-inner">
       <a class="page-header-icon page-header-back" href="store.html" title="トップページへ戻る" aria-label="トップページへ戻る" data-tooltip="トップページへ戻る">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 5.2 4h13.6L20 10.5"/><path d="M4 10.5a2.7 2.7 0 0 0 5.3.6 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3-.6"/><path d="M5.5 13.5V20h13v-6.5"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 5.6 4h12.8l1.1 6.5"/><path d="M4.5 10.5a2.5 2.5 0 0 0 5 .55 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5-.55"/><path d="M6 13.5V20h12v-6.5"/></svg>
       </a>
       <div class="page-header-center">
         <h1 class="page-heading" id="pageHeading">商品一覧</h1>
@@ -341,7 +341,7 @@
         <p class="page-heading-note" id="pageHeadingNote" style="display:none;"></p>
       </div>
       <a class="page-header-icon page-header-cart" href="cart.html" title="ショッピングバッグ" aria-label="ショッピングバッグ" data-tooltip="ショッピングバッグ">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8h15l-.7 12H5.2L4.5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
         <span class="page-header-cart-badge" id="headerCartBadge" style="display:none;"></span>
       </a>
     </div>
@@ -486,12 +486,12 @@
     if (cat === 'featured') {
       document.getElementById('pageHeadingSub').textContent = 'Recommended';
       const note = document.getElementById('pageHeadingNote');
-      note.textContent = 'スタッフが厳選したおすすめ商品をご紹介いたします。';
+      note.textContent = 'スタッフ厳選の人気アイテムを、ぜひご覧ください。';
       note.style.display = '';
     } else if (cat === 'new-arrival') {
       document.getElementById('pageHeadingSub').textContent = 'New Arrivals';
       const note = document.getElementById('pageHeadingNote');
-      note.textContent = '新しく入荷したばかりの注目アイテムを、いち早くご紹介いたします。気になる商品がございましたら、ぜひお早めにご覧くださいませ。';
+      note.textContent = '入荷したばかりの注目アイテムを、いち早くお届けします。';
       note.style.display = '';
     }
 
