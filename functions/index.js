@@ -2940,7 +2940,8 @@ exports.lineLoginStart = onRequest(
         client_id: LINE_CHANNEL_ID,
         redirect_uri: LINE_REDIRECT_URI,
         state,
-        scope: 'profile openid email',
+        // email scope はメールアドレス取得権限の承認後に戻す（未承認で付けると認可エラーになる場合がある）
+        scope: 'profile openid',
         nonce,
       });
       res.set('Cache-Control', 'no-store');
@@ -3076,16 +3077,19 @@ exports.lineAuthCallback = onRequest(
         res.status(405).send('Method Not Allowed');
         return;
       }
-      const { code, state, error } = req.query || {};
+      const { code, state, error, error_description } = req.query || {};
       if (error || !code || !state) {
-        // ユーザーが同意画面でキャンセルした場合等
-        lineAccountRedirect(res, '?lineError=1');
+        // LINE側エラー（キャンセル/未承認scope/開発中チャネル等）を必ず記録する
+        console.error('lineAuthCallback stage=authorize error=' + error +
+          ' description=' + (error_description || '') +
+          ' hasCode=' + !!code + ' hasState=' + !!state);
+        lineAccountRedirect(res, '?lineError=authorize');
         return;
       }
       const nonceHash = await consumeLineState(String(state));
       if (!nonceHash) {
-        console.warn('lineAuthCallback: invalid or expired state');
-        lineAccountRedirect(res, '?lineError=1');
+        console.error('lineAuthCallback stage=state invalid or expired');
+        lineAccountRedirect(res, '?lineError=state');
         return;
       }
       const tokenResp = await linePostForm(LINE_TOKEN_URL, {
@@ -3093,7 +3097,7 @@ exports.lineAuthCallback = onRequest(
         code: String(code),
         redirect_uri: LINE_REDIRECT_URI,
         client_id: LINE_CHANNEL_ID,
-        client_secret: LINE_CHANNEL_SECRET.value(),
+        client_secret: String(LINE_CHANNEL_SECRET.value() || '').trim(),
       });
       if (!tokenResp.id_token) {
         throw new Error('LINE token response has no id_token');
@@ -3108,7 +3112,10 @@ exports.lineAuthCallback = onRequest(
           !claims.sub ||
           !claims.exp || claims.exp * 1000 < Date.now() ||
           !claims.nonce || lineHash(claims.nonce) !== nonceHash) {
-        throw new Error('LINE id_token claims validation failed');
+        throw new Error('LINE id_token claims validation failed iss=' + claims.iss +
+            ' aud=' + claims.aud + ' hasSub=' + !!claims.sub +
+            ' expOk=' + !!(claims.exp && claims.exp * 1000 >= Date.now()) +
+            ' nonceOk=' + !!(claims.nonce && lineHash(claims.nonce) === nonceHash));
       }
       const { uid, email } = await ensureLineUser(String(claims.sub), claims);
 
@@ -3122,8 +3129,8 @@ exports.lineAuthCallback = onRequest(
       });
       lineAccountRedirect(res, '?lineCode=' + encodeURIComponent(oneTimeCode));
     } catch (err) {
-      console.error('lineAuthCallback failed:', err.message);
-      lineAccountRedirect(res, '?lineError=1');
+      console.error('lineAuthCallback stage=token_or_verify_or_user failed:', err.message);
+      lineAccountRedirect(res, '?lineError=callback');
     }
   }
 );
@@ -3149,6 +3156,7 @@ exports.lineLoginExchange = onCall(
       return data;
     });
     if (!consumed) {
+      console.error('lineLoginExchange stage=exchange code invalid/expired/consumed');
       throw new HttpsError('failed-precondition',
         'LINEログインの有効期限が切れております。恐れ入りますが、再度ログインしてください。');
     }
