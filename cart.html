@@ -361,17 +361,25 @@
 .cart-item-name{font-size:15px}
 @media(max-width:900px){.cart-header-inner{padding:14px 14px 10px;grid-template-columns:44px 1fr 44px}.cart-header-title{font-size:16px;letter-spacing:.24em;text-indent:.24em}.cart-page{padding:14px 14px 56px;grid-template-columns:1fr}.cart-item{grid-template-columns:76px minmax(0,1fr);gap:14px;padding:16px}}
 </style>
+<style id="cart-fix-final">
+.cart-header-inner{width:100%;max-width:1400px;margin:0 auto;padding:18px 24px 14px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;box-sizing:border-box}
+.cart-header-back{grid-column:1;justify-self:start}
+.cart-header-title{grid-column:2;justify-self:center;text-align:center;white-space:nowrap;min-width:max-content;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:20px;letter-spacing:.34em;text-indent:.34em}
+.cart-header-sub{white-space:nowrap}
+.cart-page{width:100%;max-width:1400px;margin:0 auto;padding:18px 24px 64px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;box-sizing:border-box;align-items:start}
+@media(max-width:900px){.cart-header-inner{padding:14px}.cart-header-title{font-size:15px;letter-spacing:.22em;text-indent:.22em}.cart-page{grid-template-columns:1fr;padding:14px 14px 56px}}
+</style>
 </head>
 <body>
 
   <!-- ── ページヘッダー ── -->
   <div class="cart-header">
     <div class="cart-header-inner">
-      <div class="cart-header-deco"></div>
-      <h1 class="cart-header-title">ショッピングバッグ<span class="cart-header-sub">SHOPPING BAG<span id="cartCount"></span></span></h1>
       <a class="cart-header-back" href="store.html" title="ショッピングを続ける" aria-label="ショッピングを続ける" data-tooltip="ショッピングを続ける">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 5.2 4h13.6L20 10.5"/><path d="M4 10.5a2.7 2.7 0 0 0 5.3.6 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3-.6"/><path d="M5.5 13.5V20h13v-6.5"/></svg>
-      </a><span></span>
+      </a>
+      <h1 class="cart-header-title">ショッピングバッグ<span class="cart-header-sub">SHOPPING BAG<span id="cartCount"></span></span></h1>
+      <span aria-hidden="true"></span>
     </div>
   </div>
 
