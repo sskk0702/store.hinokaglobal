@@ -468,7 +468,7 @@ function b2bTierFor(totalSpent) {
 }
 
 // 個人会員ランク（累計対象金額＝割引後・送料除く実支払商品額。降格なし）
-// 特典はポイント付与率のみ。法人モードの注文は法人割引との二重特典を
+// 特典はポイント付与率のみ。法人会員の注文は法人割引との二重特典を
 // 避けるため一律1%とする（account-dashboard.js の表示と一致させる）。
 const PERSONAL_RANKS = [
   { name: 'MEMBER',   label: 'メンバー',   min: 0,      pointRate: 0.01 },
@@ -717,14 +717,14 @@ exports.createCheckoutSession = onCall(
     const stripe = new Stripe(STRIPE_SECRET_KEY.value());
 
     // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
-    // mode 只是用户当前选择的身份；是否已审批法人以 users 文档为准。
+    // 会員種別は登録定型。旧フロントの mode パラメータは互換のため受け取るが判定には使わない。
     // ポイント残高の確認にも使うため users ドキュメントは常に読む。
     const userSnap = await db.collection('users').doc(uid).get();
     const userData = userSnap.exists ? (userSnap.data() || {}) : {};
     let effectiveMode = 'personal';
     let tier = null;
     let discountAmount = 0; // 法人会員割引額
-    if (mode === 'b2b' && userData.accountType === 'b2b') {
+    if (userData.accountType === 'b2b') { // 登録定型: modeパラメータは無視し会員種別で判定
       effectiveMode = 'b2b';
       tier = b2bTierFor(userData.totalSpent);
       // 与前端 checkout.html 完全一致的取整
@@ -1248,7 +1248,7 @@ async function fulfillOrder(stripe, session) {
     const currentPoints = availablePoints(userData);
     const expiredPoints = rawPoints - currentPoints;
     const pointsBalanceShortage = pointsUsed > currentPoints;
-    // 個人モード：注文前ランクの付与率（1〜3%）。法人モード：一律1%。
+    // 個人会員：注文前ランクの付与率（1〜3%）。法人会員：一律1%。
     const orderMode = (session.metadata && session.metadata.mode) || 'personal';
     const personalRank = personalRankFor(userData.totalSpent);
     const pointRate = orderMode === 'b2b' ? 0.01 : personalRank.pointRate;
@@ -1519,7 +1519,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
           '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
           '審査が完了し、法人会員としてご利用いただけるようになりました。</p>' +
           infoTable(info, '') +
-          '<p>マイアカウントにログイン後、画面上部のモード切替から「法人会員モード」を選択いただきますと、' +
+          '<p>マイアカウントにログイン後、法人会員として自動的に' +
           '法人会員割引および請求書払いをご利用いただけます。</p>' +
           '<p><a href="' + SITE + '/account.html" style="color:#a8884f;">マイアカウントへログイン</a></p>' +
           '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'

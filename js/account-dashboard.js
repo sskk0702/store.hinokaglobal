@@ -522,7 +522,7 @@
     return [];
   }
 
-  // 統一カート: 個人／法人モード共通で 'hinoka_cart' のみを使う
+  // 統一カート: 会員種別によらず 'hinoka_cart' のみを使う
   // （uid 分離・同期は firebase-sync.js が担当する）
   function getCartItems() {
     if (typeof HinokaMode !== 'undefined') return HinokaMode.loadCart();
@@ -702,7 +702,7 @@
     { name: 'GOLD',     label: 'ゴールド', min: 150000, rate: 2,   pointRate: '2%' },
     { name: 'PLATINUM', label: 'プラチナ', min: 500000, rate: 3,   pointRate: '3%' }
   ];
-  // 法人会員区分（法人モード時の割引。functions/index.js B2B_TIERS と一致）
+  // 法人会員区分（法人会員の割引。functions/index.js B2B_TIERS と一致）
   var B2B_TABLE = [
     { name: 'STANDARD', label: 'スタンダード', min: 0,       discount: 5 },
     { name: 'GOLD',     label: 'ゴールド',     min: 500000,  discount: 10 },
@@ -941,18 +941,9 @@
   // ══════════════════════════════════
   //  OVERVIEW（プレミアムUI）
   // ══════════════════════════════════
-  // ── 個人／法人モード切替カード ─────────────────────────────
-  // アカウントは1つ。法人会員として承認済みの場合のみ法人モードへ
-  // 切り替えられる。未承認の場合は法人会員のお申し込みを表示する。
-  // 個人／法人モード切替（セグメント型）。承認済みのみ切替可能。
-  function modeSegmentHtml() {
-    var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-    return '<div class="mode-segment" role="group" aria-label="ご利用モード切替">' +
-      '<button type="button" class="mode-seg-btn' + (!b2bMode ? ' active' : '') + '" data-mode-switch="personal"' + (!b2bMode ? ' aria-current="true"' : '') + '>個人モード</button>' +
-      '<button type="button" class="mode-seg-btn' + (b2bMode ? ' active' : '') + '" data-mode-switch="b2b"' + (b2bMode ? ' aria-current="true"' : '') + '>法人モード</button>' +
-      '</div>';
-  }
-
+  // ── 法人会員カード（登録定型） ─────────────────────────────
+  // 会員種別は登録時に確定。個人→法人は審査制の単向申請のみ、
+  // 法人→個人への変更・切替はできない。
   function bizBenefitsHtml() {
     var rows = [
       [ICONS.percent, '法人会員割引', 'ご購入金額に応じた法人価格を自動適用いたします。'],
@@ -967,26 +958,23 @@
   }
 
   function modeCardHtml() {
-    var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
     var html = '';
     if (state.b2bEligible) {
       html += '<div class="biz-status-card">' +
         '<div class="biz-status-main">' +
           '<span class="biz-status-icon">' + svgIcon(ICONS.building, 26) + '</span>' +
           '<div><div class="biz-status-title">法人会員 <span class="biz-badge biz-badge-ok">承認済み</span></div>' +
-          '<p class="biz-status-desc">現在は<strong>' + (b2bMode ? '法人モード' : '個人モード') + '</strong>でご利用中です。' +
-          (b2bMode ? '法人会員割引および請求書払いをご利用いただけます。' : '法人モードに切り替えると、法人会員割引および請求書払いをご利用いただけます。') + '</p></div>' +
+          '<p class="biz-status-desc">法人会員割引および請求書払いが自動的に適用されます。会員種別の変更はできません。</p></div>' +
         '</div>' +
-        '<div class="biz-status-actions">' + modeSegmentHtml() +
-          '<button type="button" id="' + (b2bMode ? 'modeToPersonalBtn' : 'modeToB2BBtn') + '" class="biz-btn-primary">' + (b2bMode ? '個人モードに切り替える' : '法人モードに切り替える') + '</button>' +
-          (b2bMode ? '<a href="b2b-dashboard.html" class="biz-btn-ghost">法人会員ポータルを開く</a>' : '') +
+        '<div class="biz-status-actions">' +
+          '<a href="b2b-dashboard.html" class="biz-btn-ghost">法人会員ポータルを開く</a>' +
         '</div></div>' + bizBenefitsHtml();
     } else if (state.b2bPending) {
       html += '<div class="biz-status-card">' +
         '<div class="biz-status-main">' +
           '<span class="biz-status-icon">' + svgIcon(ICONS.clock, 26) + '</span>' +
           '<div><div class="biz-status-title">法人会員 <span class="biz-badge biz-badge-pending">審査中</span></div>' +
-          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人モードへの切替、法人会員割引および請求書払いをご利用いただけます。審査結果はメールにてご連絡いたします。</p></div>' +
+          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員として法人会員割引および請求書払いをご利用いただけます（個人会員への変更はできません）。審査結果はメールにてご連絡いたします。</p></div>' +
         '</div></div>' + bizBenefitsHtml();
     } else if (state.b2bStatus === 'rejected') {
       // 却下後の再申請は本人更新では行えない（Firestore ルール）ため、
@@ -1002,7 +990,7 @@
       html += bizBenefitsHtml() +
         '<div class="biz-apply-card">' +
           '<h3 class="biz-apply-title">法人会員のお申し込み</h3>' +
-          '<p class="biz-status-desc">法人会員としてご登録いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。</p>' +
+          '<p class="biz-status-desc">法人会員へ移行いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。なお、承認後は個人会員へ戻ることはできません。</p>' +
           '<div class="biz-apply-form">' +
           '<label class="biz-field"><span>会社名 <em>*</em></span><input id="b2bApplyCompany" type="text" autocomplete="organization" maxlength="200" placeholder="株式会社○○" value="' + esc(d.companyName || '') + '"></label>' +
           '<label class="biz-field"><span>ご担当者名 <em>*</em></span><input id="b2bApplyContact" type="text" autocomplete="name" maxlength="100" placeholder="山田 太郎" value="' + esc(d.contactName || '') + '"></label>' +
@@ -1016,20 +1004,6 @@
   }
 
   function bindModeCard() {
-    document.querySelectorAll('[data-mode-switch]').forEach(function (btn) {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', function () {
-        var target = btn.dataset.modeSwitch;
-        var isB2B = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-        if ((target === 'b2b') === isB2B) return; // 現在のモードは無操作
-        HinokaMode.switchAndReload(target);
-      });
-    });
-    var toB2B = document.getElementById('modeToB2BBtn');
-    if (toB2B && !toB2B.dataset.bound) { toB2B.dataset.bound = '1'; toB2B.addEventListener('click', function () { HinokaMode.switchAndReload('b2b'); }); }
-    var toPersonal = document.getElementById('modeToPersonalBtn');
-    if (toPersonal && !toPersonal.dataset.bound) { toPersonal.dataset.bound = '1'; toPersonal.addEventListener('click', function () { HinokaMode.switchAndReload('personal'); }); }
     var applyBtn = document.getElementById('b2bApplyBtn');
     if (!applyBtn || applyBtn.dataset.bound) return;
     applyBtn.dataset.bound = '1';
@@ -1088,7 +1062,7 @@
   // ══════════════════════════════════
   function renderBusiness() {
     document.getElementById('view-business').innerHTML =
-      head(biHead('BUSINESS', '法人会員'), '法人会員の審査状況、個人／法人モードの切替、お申し込みはこちらです。') +
+      head(biHead('BUSINESS', '法人会員'), '法人会員の審査状況とお申し込みはこちらです。会員種別は登録時に確定し、個人から法人への移行は審査制です。') +
       modeCardHtml();
     bindModeCard();
   }
@@ -1103,15 +1077,12 @@
     var nextRank = nextRankOf(rank);
     var initial = ((state.user.displayName || state.user.email || 'H')[0]).toUpperCase();
     var name    = state.user.displayName || 'HINOKA MEMBER';
-    var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
     var unread  = msgs.filter(function (m) { return m.unread; }).length;
 
-    // ── 挨拶＋モード表示（切替は承認済みのみ。申請は法人会員タブへ） ──
-    var modeChip = state.b2bEligible
-      ? '<span class="mode-chip' + (b2bMode ? ' mode-chip-b2b' : '') + '">' + (b2bMode ? '法人モード' : '個人モード') + '</span>'
-      : '<span class="mode-chip">個人会員</span>';
-    var modeControl = state.b2bEligible
-      ? modeSegmentHtml()
+    // ── 挨拶＋会員種別バッジ（登録定型・控えめ表示） ──
+    var modeChip = '<span class="mode-chip' + (state.b2bEligible ? ' mode-chip-b2b' : '') + '">' +
+      (state.b2bEligible ? '法人会員' : '個人会員') + '</span>';
+    var modeControl = state.b2bEligible ? ''
       : '<button type="button" class="biz-link-btn" data-go="business">' +
         (state.b2bPending ? '法人会員：審査中' : '法人会員について') +
         '<span aria-hidden="true">›</span></button>';
@@ -1339,7 +1310,7 @@
         '</section>' +
         '<section class="rules-block"><h3 class="rules-title">ポイントのルール</h3>' +
           '<table class="rules-table"><tbody>' +
-          '<tr><th>付与</th><td>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜3%）で付与いたします。1ポイント未満は切り捨てます。法人モードのご注文は一律1%です。</td></tr>' +
+          '<tr><th>付与</th><td>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜3%）で付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。</td></tr>' +
           '<tr><th>付与時期</th><td>決済完了時に自動で付与いたします。受け取り確認による追加付与はございません。</td></tr>' +
           '<tr><th>利用</th><td>1ポイント＝1円。1回のご注文で利用できる上限は、保有ポイントと「法人会員割引・クーポン割引適用後の商品小計の50%」のうち小さい方です。送料にはご利用いただけません。</td></tr>' +
           '<tr><th>併用</th><td>クーポンおよび法人会員割引と併用いただけます。</td></tr>' +
@@ -1926,8 +1897,8 @@
         '<table class="rules-table rank-table"><thead><tr><th>区分</th><th>累計対象金額</th><th>法人会員割引</th></tr></thead>' +
         '<tbody>' + b2bRows() + '</tbody></table>' +
         '<ul class="rules-notes">' +
-        '<li>法人会員として承認されたお客様が、法人モードでご注文の際に自動適用されます。請求書払い（月末締め翌月末払い）もご利用いただけます。</li>' +
-        '<li>法人モードのご注文のポイント付与は一律1%です（個人ランクの付与率とは重なりません）。</li>' +
+        '<li>法人会員として承認されたお客様が、法人会員としてご注文の際に自動適用されます。請求書払い（月末締め翌月末払い）もご利用いただけます。</li>' +
+        '<li>法人会員のご注文のポイント付与は一律1%です（個人ランクの付与率とは重なりません）。</li>' +
         (state.b2bEligible ? '' : '<li>法人会員のお申し込みは「法人会員」ページから承っております。</li>') +
         '</ul></section>';
   }
@@ -2308,9 +2279,7 @@
   }
 
   // 統一アカウント: ログイン後は常にマイアカウントを表示する。
-  // 法人会員として承認済み（accountType === 'b2b'）の場合のみ
-  // 法人モードへ切り替えられる。既定は個人モードで、法人ポータルへ
-  // 強制遷移はしない。
+  // 会員種別は登録定型（accountType === 'b2b' が法人会員）。切替なし。
   function _showAccountUI(user) {
     function done() { _renderAccountUI(user); loadRemoteOrders(user.uid); }
     if (typeof firebase !== 'undefined' && firebase.firestore) {
@@ -2322,10 +2291,6 @@
         state.b2bPending = !state.b2bEligible && data.b2bStatus === 'pending';
         if (typeof HinokaMode !== 'undefined') {
           HinokaMode.setB2BEligible(state.b2bEligible);
-          // 希望モードが法人で承認済みの場合のみ法人モードを維持する
-          if (!(state.b2bEligible && HinokaMode.desiredMode() === 'b2b')) {
-            HinokaMode.set('personal');
-          }
         }
         done();
       }).catch(done);
@@ -2345,7 +2310,6 @@
     document.body.classList.add('is-logged-in');
     window.scrollTo(0, 0);
 
-    // モードは _showAccountUI が承認状態に応じて確定する（ここでは変更しない）
 
     recordLogin();
     checkBirthdayCoupon();

@@ -590,7 +590,7 @@
     <a href="account.html#assets">マイページで受け取る →</a>
   </div>
 
-  <!-- 個人／法人モード表示（JSで内容を確定） -->
+  <!-- 会員種別表示（法人会員・審査中のみ、JSで確定） -->
   <div id="checkoutModeBanner" style="display:none;max-width:1200px;margin:16px auto 0;padding:12px 20px;border:1px solid #e0d5c5;background:#f9f4ec;color:#5a4a3a;font-size:12px;line-height:1.8;align-items:center;gap:14px;flex-wrap:wrap;"></div>
 
   <!-- ── メインコンテンツ ── -->
@@ -1040,8 +1040,8 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261220c"></script>
-  <script src="js/nav.js?v=20261220c"></script>
+  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
+  <script src="js/nav.js?v=20261221fixed"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1286,7 +1286,7 @@
     const payBtn = document.getElementById('payBtn');
 
     function updatePayMethod(method) {
-      // 請求書払いは法人会員モードでのみ選択可能
+      // 請求書払いは法人会員のみ選択可能
       if (method === 'invoice' && !(typeof HinokaMode !== 'undefined' && HinokaMode.isB2B())) {
         method = 'stripe';
       }
@@ -1702,7 +1702,7 @@
 
       // B2B法人会員割引
       var b2bAmount = 0;
-      // 法人会員割引は法人会員モード時のみ。計算式はサーバー側
+      // 法人会員割引は法人会員のみ。計算式はサーバー側
       // （functions/index.js）と同一: Math.round(小計 × 割引率 / 100)
       if (isB2BUser && b2bDiscount > 0 &&
           typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) {
@@ -1864,40 +1864,25 @@
     }
     initDiscounts();
 
-    // ── 個人／法人モードの確定と表示 ─────────────────────────
-    // 法人会員として承認済み（accountType === 'b2b'）の場合のみ
-    // 法人モードが有効になる。法人モード時のみ法人会員割引と
-    // 請求書払いを表示し、個人モードではどちらも表示しない。
+    // ── 会員種別の表示（登録定型・切替なし） ─────────────
+    // 法人会員（accountType === 'b2b'）のみ法人会員割引と請求書払いを表示する。
     function renderModeBanner(info) {
       var banner = document.getElementById('checkoutModeBanner');
       if (!banner) return;
-      var b2bMode = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-      // 確認タイムアウト等で info が無い場合も、承認キャッシュがあれば
-      // 切替ボタンを出す（入口が消えて切り替えられない状態を防ぐ）。
       var eligible = (info && info.eligible) ||
         (typeof HinokaMode !== 'undefined' && HinokaMode.canUseB2B());
-      var btnStyle = 'background:#c9a96e;color:#1a1710;border:none;padding:8px 18px;font-size:13px;font-weight:600;letter-spacing:.08em;cursor:pointer;font-family:inherit;border-radius:2px;';
-      banner.style.display = 'flex';
-      if (eligible && b2bMode) {
-        banner.style.background = 'linear-gradient(135deg,#1a1710,#2a241a)';
-        banner.style.color = '#e6d5b3';
-        banner.style.borderColor = '#c9a96e';
-        banner.innerHTML = '<span>法人モードでご利用中です。' +
-          (info && info.tier ? '法人会員割引（' + info.tier + ' ' + info.discount + '%OFF）が適用されます。' : '') + '</span>' +
-          '<button type="button" id="modeSwitchBtn" style="' + btnStyle + '">個人モードに切り替える</button>';
-      } else if (eligible) {
-        banner.innerHTML = '<span>個人モードでご利用中です。法人会員割引および請求書払いをご利用の場合は、法人モードに切り替えてください。</span>' +
-          '<button type="button" id="modeSwitchBtn" style="' + btnStyle + '">法人モードに切り替える</button>';
+      if (eligible) {
+        banner.style.display = 'flex';
+        banner.innerHTML = '<span>法人会員割引' +
+          (info && info.tier ? '（' + info.tier + ' ' + info.discount + '%OFF）' : '') +
+          'および請求書払いをご利用いただけます。</span>';
       } else if (info && info.pending) {
-        banner.innerHTML = '<span>個人モードでご利用中です。法人会員のお申し込みは現在審査中です。審査完了後、法人会員モードをご利用いただけます。</span>';
+        banner.style.display = 'flex';
+        banner.innerHTML = '<span>法人会員のお申し込みは現在審査中です。審査完了後、法人会員割引および請求書払いをご利用いただけます。</span>';
       } else {
-        banner.innerHTML = '<span>個人モードでご利用中です。</span>' +
-          '<a href="account.html#register-b2b" style="color:#8b6f47;text-decoration:underline;">法人会員のお申し込み</a>';
+        banner.style.display = 'none';
+        banner.innerHTML = '';
       }
-      var btn = document.getElementById('modeSwitchBtn');
-      if (btn) btn.addEventListener('click', function () {
-        HinokaMode.switchAndReload(b2bMode ? 'personal' : 'b2b');
-      });
     }
 
     if (window._b2bReady) {
@@ -1910,10 +1895,10 @@
           isB2BUser = true;
           b2bDiscount = info.discount;
           b2bTierName = info.tier;
-          // 法人モードでも保有クーポン・ポイントは法人会員割引と併用できる
+          // 法人会員でも保有クーポン・ポイントは法人会員割引と併用できる
           var discSec = document.getElementById('discountSection');
           if (discSec) discSec.style.display = '';
-          // 請求書払いは法人会員モードでのみ表示
+          // 請求書払いは法人会員のみ表示
           var invoiceTab = document.getElementById('invoiceTab');
           if (invoiceTab) {
             invoiceTab.style.display = '';
@@ -1935,7 +1920,7 @@
           if (!document.getElementById('city').value && ud.city) document.getElementById('city').value = ud.city;
           if (!document.getElementById('address').value && ud.address) document.getElementById('address').value = ud.address;
         } else {
-          // 個人モード：法人会員割引・請求書払いは適用しない
+          // 個人会員：法人会員割引・請求書払いは適用しない
           isB2BUser = false;
           b2bDiscount = 0;
           b2bTierName = '';

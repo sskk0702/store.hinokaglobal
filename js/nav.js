@@ -104,8 +104,6 @@
         マイアカウント
       </a>
       <div id="navModeBlock" style="padding:10px 20px 14px;border-bottom:1px solid rgba(0,0,0,.08);font-size:12px;line-height:1.8;">
-        <div id="navModeLabel" style="color:#5a4a3a;letter-spacing:.06em;">個人モードでご利用中です</div>
-        <button type="button" id="navModeSwitchBtn" style="display:none;margin-top:6px;background:#111827;color:#fff;border:none;padding:7px 14px;font-size:12px;letter-spacing:.08em;cursor:pointer;font-family:inherit;">法人モードへ切り替える</button>
         <a id="navB2BApplyLink" href="account.html#register-b2b" style="display:inline-block;margin-top:6px;color:#8b6f47;text-decoration:underline;">法人会員のお申し込み</a>
       </div>
       <a class="right-drawer-item" href="cart.html">
@@ -252,26 +250,14 @@
     });
   })();
 
-  // マイアカウントは単一入口。個人／法人は同一アカウント内で切り替える。
-  // 法人モードへの切替は、法人会員として承認済みの場合のみ表示する。
+  // マイアカウントは単一入口。会員種別は登録定型（切替なし）。
+  // 個人会員にのみ法人会員のお申し込みリンクを控えめに表示する。
   function applyModeNav() {
     updateBadges();
     var b2b = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
     var canB2B = typeof HinokaMode !== 'undefined' && HinokaMode.canUseB2B();
     var badge = document.getElementById('navB2BBadge');
     if (badge) badge.style.display = b2b ? '' : 'none';
-    var label = document.getElementById('navModeLabel');
-    if (label) label.textContent = b2b
-      ? '法人会員モードでご利用中です'
-      : '個人モードでご利用中です';
-    var btn = document.getElementById('navModeSwitchBtn');
-    if (btn) {
-      btn.style.display = canB2B ? '' : 'none';
-      btn.textContent = b2b ? '個人モードへ切り替える' : '法人モードへ切り替える';
-      btn.onclick = function () {
-        HinokaMode.switchAndReload(b2b ? 'personal' : 'b2b');
-      };
-    }
     var apply = document.getElementById('navB2BApplyLink');
     if (apply) apply.style.display = canB2B ? 'none' : '';
   }

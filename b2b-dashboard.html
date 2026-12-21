@@ -457,12 +457,6 @@
 
   <main class="dash-shell" id="dashSection" style="display:none;">
 
-    <!-- 個人／法人モード切替（常時表示） -->
-    <div id="b2bModeBar" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(90deg,#111827,#1e293b,#0f2040);color:#fff;border-radius:12px;padding:14px 20px;margin-bottom:20px;">
-      <span style="font-size:13px;letter-spacing:.08em;">法人モードでご利用中です<span style="opacity:.75;font-size:12px;">（法人会員割引・請求書払いが適用されます）</span></span>
-      <button type="button" id="toPersonalModeBtn" style="background:#c9a96e;border:none;color:#1a1710;font-size:13px;font-weight:600;letter-spacing:.08em;padding:9px 20px;cursor:pointer;font-family:inherit;border-radius:2px;">個人モードに切り替える</button>
-    </div>
-
     <!-- Hero Card -->
     <section class="b2b-hero">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
@@ -855,15 +849,8 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261220c"></script>
-  <script>
-    // 個人モードへの切替（法人ポータル上部バー）
-    document.getElementById('toPersonalModeBtn').addEventListener('click', function () {
-      if (typeof HinokaMode !== 'undefined') HinokaMode.set('personal');
-      window.location.href = 'account.html';
-    });
-  </script>
-  <script src="js/nav.js?v=20261220c"></script>
+  <script src="js/hinoka-mode.js?v=20261221fixed"></script>
+  <script src="js/nav.js?v=20261221fixed"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1161,7 +1148,7 @@
           }
           return;
         }
-        if (typeof HinokaMode !== 'undefined') { HinokaMode.setB2BEligible(true); HinokaMode.set('b2b'); }
+        if (typeof HinokaMode !== 'undefined') { HinokaMode.setB2BEligible(true); }
 
         // Company info from registration data
         _profileData = data;

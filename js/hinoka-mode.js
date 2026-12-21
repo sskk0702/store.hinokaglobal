@@ -1,21 +1,19 @@
 /**
- * hinoka-mode.js — 個人／法人モード切替と統一カート
+ * hinoka-mode.js — 会員種別（登録定型）と統一カート
  *
- * 設計（大手EC準拠）:
- *  - アカウントは1つ。個人モードが既定で、法人会員として承認済み
- *    （users/{uid}.accountType === 'b2b'）の場合のみ法人モードへ
- *    切り替えられる。未承認・未ログインでは常に個人モード。
- *  - カートは個人／法人で分離せず、全ページ共通の単一キー
- *    'hinoka_cart' を使う。旧キー（cartItems / b2bCartItems）が
- *    残っていれば初回読み込み時に数量を合算して移行し、旧キーを消す。
- *  - モードは sessionStorage 'hinoka_mode'（'personal' | 'b2b'）。
- *    法人承認の確認結果は sessionStorage 'hinoka_b2b_eligible' に
- *    キャッシュし、未確認の間は法人モードを有効にしない。
+ * 設計（登録定型）:
+ *  - 会員種別は登録時に確定する。個人会員は個人のみ、法人会員
+ *    （users/{uid}.accountType === 'b2b'、審査承認済み）は法人のみ。
+ *    個人→法人は審査制の単向申請のみで、法人→個人へは戻れない。
+ *    切替UI・切替バーは存在しない。get()/isB2B() は互換のため
+ *    「現在の会員種別」を返す（旧 mode 概念の置換）。
+ *  - 法人承認の確認結果は sessionStorage 'hinoka_b2b_eligible' に
+ *    キャッシュし、未確認の間は法人特典を有効にしない。
  */
 (function () {
   var CART_KEY = 'hinoka_cart';
   var LEGACY_CART_KEYS = ['cartItems', 'b2bCartItems'];
-  var MODE_KEY = 'hinoka_mode';
+  var MODE_KEY = 'hinoka_mode'; // 旧キー（互換のため読み捨て・削除のみ）
   var ELIGIBLE_KEY = 'hinoka_b2b_eligible';
 
   function readArray(key) {
@@ -69,10 +67,7 @@
     return merged;
   }
 
-  function rawMode() {
-    try { return sessionStorage.getItem(MODE_KEY) === 'b2b' ? 'b2b' : 'personal'; }
-    catch (e) { return 'personal'; }
-  }
+  function rawMode() { return eligible() ? 'b2b' : 'personal'; }
   function eligible() {
     try { return sessionStorage.getItem(ELIGIBLE_KEY) === '1'; }
     catch (e) { return false; }
@@ -84,36 +79,20 @@
     mergeCartItems: mergeCartItems,
     migrateCart: migrateCart,
 
-    /** 実効モード。法人承認が確認できていない場合は常に personal。 */
-    get: function () {
-      return (rawMode() === 'b2b' && eligible()) ? 'b2b' : 'personal';
-    },
-    /** 保存されている希望モード（承認確認前でも保持する）。 */
+    /** 会員種別。法人承認が確認できていない場合は personal。 */
+    get: function () { return eligible() ? 'b2b' : 'personal'; },
     desiredMode: rawMode,
     isB2B: function () { return this.get() === 'b2b'; },
     canUseB2B: eligible,
 
-    /**
-     * モードを設定する。法人モードは承認済みの場合のみ受け付ける。
-     * 受け付けたら true、法人未承認で personal に戻したら false。
-     */
-    set: function (mode) {
-      var next = (mode === 'b2b' && eligible()) ? 'b2b' : 'personal';
-      try { sessionStorage.setItem(MODE_KEY, next); } catch (e) {}
-      window.dispatchEvent(new Event('hinokaModeChanged'));
-      return next === mode;
-    },
-    /** 切り替えて現在ページを再読み込みする（表示・金額を揃えるため）。 */
-    switchAndReload: function (mode) {
-      if (!this.set(mode)) return false;
-      window.location.reload();
-      return true;
-    },
-    /** 承認確認結果を記録する。未承認なら法人モードを解除する。 */
+    /** 互換用no-op: 会員種別は登録定型のため切替できない。 */
+    set: function () { return false; },
+    switchAndReload: function () { return false; },
+    /** 承認確認結果を記録する。未承認なら法人特典を無効にする。 */
     setB2BEligible: function (ok) {
       try {
         sessionStorage.setItem(ELIGIBLE_KEY, ok ? '1' : '0');
-        if (!ok && rawMode() === 'b2b') sessionStorage.setItem(MODE_KEY, 'personal');
+        sessionStorage.removeItem(MODE_KEY);
       } catch (e) {}
       window.dispatchEvent(new Event('hinokaEligibilityChanged'));
       window.dispatchEvent(new Event('hinokaModeChanged'));
@@ -121,7 +100,7 @@
     clearEligibility: function () {
       try {
         sessionStorage.removeItem(ELIGIBLE_KEY);
-        sessionStorage.setItem(MODE_KEY, 'personal');
+        sessionStorage.removeItem(MODE_KEY);
       } catch (e) {}
       window.dispatchEvent(new Event('hinokaEligibilityChanged'));
       window.dispatchEvent(new Event('hinokaModeChanged'));
@@ -173,60 +152,40 @@
 
     injectModeBanner: function () {
       var existing = document.getElementById('hinokaModeBanner');
-      // checkout / cart はページ内に専用モード表示があるため重ねない。
-      // b2b-dashboard / account もページ上部に専用切替バーを置く。
-      var page = (window.location.pathname || '').split('/').pop();
-      if (['checkout.html', 'cart.html', 'b2b-dashboard.html', 'account.html'].indexOf(page) !== -1) {
-        if (existing) existing.remove();
-        return;
-      }
-      // 法人承認済みの場合のみ、個人／法人どちらのモードでも
-      // 画面最上部に現在モードと切替ボタンを常時表示する
-      // （抽屉メニュー内だけでは切替入口に気づけないため）。
-      if (!eligible()) {
-        if (existing) {
-          existing.remove();
-          document.body.style.paddingTop = '';
-          var nav0 = document.getElementById('main-nav');
-          if (nav0) nav0.style.top = '';
-        }
-        return;
-      }
-      if (!document.body) return;
-      var b2b = this.isB2B();
-      var banner = existing || document.createElement('div');
-      banner.id = 'hinokaModeBanner';
-      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10001;background:linear-gradient(90deg,#111827,#1e293b,#0f2040);color:rgba(255,255,255,.92);text-align:center;font-size:12px;letter-spacing:0.1em;padding:7px 12px;font-family:"Noto Sans JP",sans-serif;font-weight:500;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;';
-      banner.innerHTML = '';
-      var label = document.createElement('span');
-      label.textContent = b2b ? '法人モードでご利用中です' : '個人モードでご利用中です';
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = b2b ? '個人モードに切り替える' : '法人モードに切り替える';
-      btn.style.cssText = 'background:#c9a96e;border:none;color:#1a1710;font-size:12px;font-weight:600;letter-spacing:0.08em;padding:4px 14px;cursor:pointer;font-family:inherit;border-radius:2px;';
-      btn.addEventListener('click', function () {
-        window.HinokaMode.switchAndReload(b2b ? 'personal' : 'b2b');
-      });
-      banner.appendChild(label);
-      banner.appendChild(btn);
-      if (!existing) document.body.prepend(banner);
-      document.body.style.paddingTop = 'calc(var(--nav-height, 64px) + 34px)';
+      if (existing) existing.remove();
+      if (document.body) document.body.style.paddingTop = '';
       var nav = document.getElementById('main-nav');
-      if (nav) nav.style.top = '34px';
+      if (nav) nav.style.top = '';
     }
   };
 
   // 読み込み時点で旧カートを統一キーへ移行しておく
   migrateCart();
 
+  // 商品ページ: 法人会員には価格下に控えめに割引適用を明示する
+  // （割引額の確定はカート／決済ページ。個人会員には表示しない）。
+  function annotateB2BPrice() {
+    var el = document.getElementById('productPrice');
+    var note = document.getElementById('hinokaB2BPriceNote');
+    if (!el) return;
+    if (!eligible()) { if (note) note.remove(); return; }
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'hinokaB2BPriceNote';
+      note.style.cssText = 'font-size:12px;color:#8a6420;letter-spacing:.04em;margin:2px 0 6px;';
+      note.textContent = '法人会員割引がカートで自動適用されます';
+      el.parentNode.insertBefore(note, el.nextSibling);
+    }
+  }
   function init() {
     window.HinokaMode.injectModeBanner();
+    annotateB2BPrice();
     // firebase-sync.js 等が後から初期化する場合に備え、少し待って確認する
     setTimeout(function () { window.HinokaMode.verifyEligibility(); }, 0);
     setTimeout(function () { window.HinokaMode.verifyEligibility(); }, 800);
   }
   window.addEventListener('hinokaModeChanged', function () { window.HinokaMode.injectModeBanner(); });
-  window.addEventListener('hinokaEligibilityChanged', function () { window.HinokaMode.injectModeBanner(); });
+  window.addEventListener('hinokaEligibilityChanged', function () { window.HinokaMode.injectModeBanner(); annotateB2BPrice(); });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
