@@ -500,6 +500,7 @@
           supplierId: supplierId,
           supplierName: supplier.name || '',
           supplierContactName: supplier.contactName || '',
+          supplierEmail: supplier.email || '',
           supplierAddress: supplier.address || '',
           paymentTerms: supplier.paymentTerms || '',
           items: collected.items,
@@ -558,7 +559,35 @@
         };
       }),
       metaRows: metaRows,
-      noteHtml: noteParts.map(function (t) { return esc(t); }).join('<br>')
+      noteHtml: noteParts.map(function (t) { return esc(t); }).join('<br>'),
+      mail: (OPS.isAdmin() && po.status !== 'cancelled') ? {
+        defaultEmail: po.supplierEmail || supplierEmailOf(po),
+        recipientName: po.supplierContactName || po.supplierName || '',
+        note: '発注書PDFを自動で添付し、発注明細・納期希望日を含むHTML本文とあわせて仕入先へ送信いたします。',
+        onSend: function (email) { return sendPurchaseOrderMail(po, email); }
+      } : null
+    });
+  }
+  function supplierEmailOf(po) {
+    var found = '';
+    suppliers.forEach(function (s) {
+      if (s._id === po.supplierId) found = s.email || '';
+    });
+    return found;
+  }
+  function sendPurchaseOrderMail(po, email) {
+    if (!OPS.isAdmin()) {
+      return Promise.reject(new Error('発注書メールの送信は管理者のみ可能です。'));
+    }
+    var callable = firebase.app().functions('asia-northeast1')
+      .httpsCallable('sendPurchaseOrderMail');
+    return callable({ poId: po._id, email: email }).then(function (res) {
+      var data = (res && res.data) || {};
+      po.supplierEmail = email;
+      po.lastPurchaseOrderEmailSentTo = email;
+      OPS.log('発注書メールを送信', po.poNumber || po._id,
+        email + '／' + yen(po.total));
+      return data.message || '発注書メールをPDF添付で送信いたしました。';
     });
   }
   function renderPoDetail(id) {

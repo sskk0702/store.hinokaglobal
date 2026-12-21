@@ -19,8 +19,8 @@
 | `settings/inventory` | 補充閾値設定（`threshold` / `boxThreshold`）。admin.html「在庫管理」で変更、后端と共有 |
 | `refundOrder` | onCall、管理者のみ（検証済み管理者メール／custom claim）。入参 `{orderId, force?}`。Stripe注文は全額自動返金（冪等キー）＋キャンセル確定＋在庫回補＋`totalSpent`減算。PayPal／銀行振込／請求書払いはキャンセルのみ確定し `refundStatus='manual-required'`（入金済みの場合）で手動返金を案内。発送済みは `force=true`（admin二次確認）時のみ処理 |
 | `getStripePayouts` | onCall、管理者（admin／accountant）のみ。Stripe の入金（Payout）一覧を取得し、管理画面の入金対照に表示する。詳細は末尾「追加機能のデプロイと運用」を参照 |
-| `sendEstimateMail` | onCall、role=admin のみ。入参 `{estimateId, email}`。Firestore の見積書を読み、明細・合計・有効期限を含む HTML 本文を Brevo API で送信する。PDF は添付しない。送信記録 `lastEstimateEmailSentAt/To/By` を刻む |
-| `sendInvoiceMail` | onCall、role=admin のみ。入参 `{orderId, email}`。Firestore の注文を読み、請求明細・支払期限・振込先を含む HTML 本文を Brevo API で送信する。PDF は添付しない。送信記録 `invoiceEmailSentAt/To/By` を刻む |
+| `sendEstimateMail` | onCall、role=admin のみ。入参 `{estimateId, email}`。Firestore の見積書を読み、明細・合計・有効期限を含む HTML 本文＋見積書PDF添付を Brevo API で送信する。送信記録 `lastEstimateEmailSentAt/To/By/PdfAttached` を刻む |
+| `sendInvoiceMail` | onCall、role=admin のみ。入参 `{orderId, email}`。Firestore の注文を読み、請求明細・支払期限・振込先を含む HTML 本文＋請求書PDF添付を送信する。送信記録 `invoiceEmailSentAt/To/By/PdfAttached` を刻む |
 
 区域：`asia-northeast1`（东京），Node 20，2nd gen。
 
@@ -524,3 +524,26 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
   振込先を確認する。staff / accountant で送信ボタンが表示されない
   ことも確認する。
 
+
+## 見積書・請求書 PDF自動添付（2026-12-21）
+- 依存追加：pdf-lib / @pdf-lib/fontkit（functions/package.json）
+- 字体：functions/assets/ipaexg.ttf（IPAexゴシック、IPAフォントライセンス）
+- 印章：functions/assets/company-seal.png
+- 部署：firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --project hinoka-0304
+  （functions一式アップロードに assets/ が含まれること。字体6MBでデプロイ容量増）
+- 生成失敗時は添付なしで送信し、記録 pdfAttached=false / 戻り値 message で通知
+
+## 納品書・領収書・発注書・注文確認書 PDF自動添付（2026-12-21）
+- 新関数：sendDeliveryMail / sendReceiptMail（領収書は入金確認済みのみ）/
+  sendPurchaseOrderMail（仕入先へ）。いずれも role=admin のみ、正式PDF添付、
+  生成失敗時は添付なしで送信し記録に PdfAttached=false を残す。
+- onOrderCreated の顧客向け注文確認メールにも注文確認書PDFを自動添付
+  （生成失敗時は添付なし。記録 confirmationEmailPdfAttached）。
+- 送信記録：orders の delivery/receiptEmailSentAt/To/By/PdfAttached、
+  purchase_orders の lastPurchaseOrderEmailSentAt/To/By/PdfAttached。
+- 部署：firebase deploy --only functions:sendDeliveryMail,functions:sendReceiptMail,functions:sendPurchaseOrderMail,functions:onOrderCreated --project hinoka-0304 --force
+  （onOrderCreated は retry:true のため --force が必要）
+- フロント：admin.html + js/admin-ops-common.js / admin-ops-sales.js /
+  admin-ops-operations.js（版数 ?v=20261221i）を成套推送。
+- 確認手順：納品書・領収書・発注書プレビューから自分のメールへ送信し
+  PDF添付を確認。テスト注文で注文確認メールに注文確認書PDFが付くこと。

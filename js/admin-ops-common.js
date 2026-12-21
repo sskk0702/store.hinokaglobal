@@ -280,7 +280,7 @@
                 '<button type="button" class="doc-preview-mail-cancel" data-doc-preview="mail-cancel">キャンセル</button>' +
               '</div>' +
               '<p class="doc-preview-mail-note">' + esc(mail.note ||
-                'PDFファイルは添付されません。書類の概要を含むHTML本文を送信いたします。') + '</p>' +
+                '書類PDFを自動で添付し、概要を含むHTML本文とあわせて送信いたします。') + '</p>' +
               '<p class="doc-preview-mail-status" role="status" aria-live="polite"></p>' +
             '</div>'
           : '') +
@@ -327,7 +327,7 @@
         }
         if (!window.confirm(email + ' へ' +
             String(label).replace(/プレビュー$/, '') +
-            'メールを送信いたします。PDFファイルは添付されません。よろしいですか。')) {
+            'メールをPDF添付で送信いたします。よろしいですか。')) {
           return;
         }
         btn.disabled = true;

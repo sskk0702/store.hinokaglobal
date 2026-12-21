@@ -1865,18 +1865,21 @@
             '<div class="sign"><div>受領日：　　年　　月　　日</div><div>ご署名：</div><div style="min-width:90px;">印</div></div></div>'
           : '');
     }
-    async function sendInvoiceMail(order, email) {
+    async function sendOrderDocumentMail(order, email, kind) {
+      var docName = kind === 'receipt' ? '領収書'
+        : (kind === 'delivery' ? '納品書' : '請求書');
       if (currentAdminRole !== 'admin') {
-        throw new Error('請求書メールの送信は管理者のみ可能です。');
+        throw new Error(docName + 'メールの送信は管理者のみ可能です。');
       }
+      var fnName = kind === 'receipt' ? 'sendReceiptMail'
+        : (kind === 'delivery' ? 'sendDeliveryMail' : 'sendInvoiceMail');
       var callable = firebase.app().functions('asia-northeast1')
-        .httpsCallable('sendInvoiceMail');
+        .httpsCallable(fnName);
       var result = await callable({ orderId: order._id, email: email });
       var data = (result && result.data) || {};
-      order.invoiceEmailSentTo = email;
-      writeAdminLog('請求書メールを送信', order.orderNumber || order._id, email);
-      return data.message ||
-        '請求書メールを送信いたしました。PDFファイルは添付されておりません。';
+      order[kind + 'EmailSentTo'] = email;
+      writeAdminLog(docName + 'メールを送信', order.orderNumber || order._id, email);
+      return data.message || (docName + 'メールをPDF添付で送信いたしました。');
     }
     // プレビュー表示。OPS（js/admin-ops-common.js）はこのスクリプトの後に
     // 読み込まれるため、参照はクリック時点で行う。未読込時は直接印刷に
@@ -1889,13 +1892,18 @@
       if (window.HINOKA_OPS && window.HINOKA_OPS.previewHtml) {
         var order = allOrders.find(function(x) { return x._id === docId; });
         var mail = null;
-        if (kind === 'invoice' && order && currentAdminRole === 'admin' &&
-            order.status !== 'キャンセル') {
+        if (order && currentAdminRole === 'admin' &&
+            order.status !== 'キャンセル' &&
+            (kind !== 'receipt' || isPaidOrder(order))) {
+          var docLabel = kind === 'receipt' ? '領収書'
+            : (kind === 'delivery' ? '納品書' : '請求書');
           mail = {
             defaultEmail: order.email || '',
             recipientName: order.receiptName || order.name || '',
-            note: 'PDFファイルは添付されません。請求明細・お支払期限・お振込先を含むHTML本文を送信いたします。PDFが必要な場合は「PDFとして保存」から保存し、別途添付してください。',
-            onSend: function(email) { return sendInvoiceMail(order, email); }
+            note: docLabel + 'PDFを自動で添付し、明細を含むHTML本文とあわせて送信いたします。',
+            onSend: function(email) {
+              return sendOrderDocumentMail(order, email, kind);
+            }
           };
         }
         window.HINOKA_OPS.previewHtml(html, title, { mail: mail });
@@ -2550,9 +2558,9 @@
   })();
   </script>
   <script src="js/admin-extras.js?v=20261221d"></script>
-  <script src="js/admin-ops-common.js?v=20261221h"></script>
-  <script src="js/admin-ops-sales.js?v=20261221h"></script>
-  <script src="js/admin-ops-operations.js?v=20261221g"></script>
+  <script src="js/admin-ops-common.js?v=20261221i"></script>
+  <script src="js/admin-ops-sales.js?v=20261221i"></script>
+  <script src="js/admin-ops-operations.js?v=20261221i"></script>
   <script src="js/admin-ops-security.js?v=20261221f"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 </body>

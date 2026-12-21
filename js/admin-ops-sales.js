@@ -483,7 +483,7 @@
         email + '／' + yen(e.total));
       loadEstimates();
       return data.message ||
-        '見積書メールを送信いたしました。PDFファイルは添付されておりません。';
+        '見積書メールをPDF添付で送信いたしました。';
     });
   }
   function previewEstimate(e) {
@@ -522,7 +522,7 @@
       mail: OPS.isAdmin() ? {
         defaultEmail: e.email || '',
         recipientName: e.contactName || e.customerName || '',
-        note: 'PDFファイルは添付されません。見積明細・有効期限を含むHTML本文を送信いたします。PDFが必要な場合は「PDFとして保存」から保存し、別途添付してください。',
+        note: '見積書PDFを自動で添付し、見積明細・有効期限を含むHTML本文とあわせて送信いたします。',
         onSend: function (email) { return sendEstimateMail(e, email); }
       } : null
     });
