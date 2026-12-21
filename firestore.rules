@@ -241,12 +241,13 @@ service cloud.firestore {
                'email', 'emailVerified', 'updatedAt', 'b2bStatus',
                'b2bDocumentName', 'b2bDocumentPath', 'b2bDocumentUploadedAt'
              ])
-        // 法人申請は本人で ''/未設定 → 'pending' の一方向のみ可。
-        // 承認・却下（'approved' 等への変更）は管理者のみ。
+        // 法人申請は本人で ''/未設定/'rejected' → 'pending' のみ可
+        // （却下後の再申請を含む）。承認・却下（'approved'/'rejected'
+        // への変更）は管理者のみ。承認済みからの再申請は不可。
         && (!('b2bStatus' in changed)
             || (d.b2bStatus == 'pending'
                 && (!('b2bStatus' in resource.data)
-                    || resource.data.b2bStatus in ['', 'pending'])))
+                    || resource.data.b2bStatus in ['', 'pending', 'rejected'])))
         && (!('email' in changed)
             || ('email' in request.auth.token
                 && d.email == request.auth.token.email))

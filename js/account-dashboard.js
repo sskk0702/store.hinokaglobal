@@ -581,7 +581,35 @@
   // 法人会員申請の受付完了モーダル。申請直後に審査期間・結果通知方法を
   // 明確に伝え、申請者が「送信できたか分からない」状態にならないようにする。
   var B2B_APPLICATION_RECEIVED_TEXT =
-    '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。';
+    '法人会員のお申し込みを受け付けました。確認メールを送信いたしましたので、メール内のリンクより確認をお願いいたします。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。審査中も個人会員としてログイン・ご購入いただけますが、法人価格および請求書払いは審査完了までご利用いただけません。';
+
+  // 申請・登録の送信完了後にフォームの残留（入力値・添付ファイル・同意
+  // チェック・パスワード強度表示）を全て消す。共有端末で次の人に
+  // 会社情報やパスワードが見える状態を残さないため。
+  function clearRegisterForm() {
+    ['reg-last', 'reg-first', 'reg-company', 'reg-contact', 'reg-phone',
+     'reg-corporate-number', 'reg-email', 'reg-pass', 'reg-pass2']
+      .forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    var file = document.getElementById('reg-b2b-document');
+    if (file) file.value = ''; // 添付ファイルの選択も解除
+    ['consentPrivacy', 'consentMarketing'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.checked = false;
+    });
+    var cl = document.getElementById('consentPrivacyLabel');
+    if (cl) cl.style.outline = '';
+    [1, 2, 3].forEach(function (i) {
+      var bar = document.getElementById('pwBar' + i);
+      if (bar) bar.className = 'pw-bar';
+    });
+    ['pwLabel', 'pwMatchHint'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = '';
+    });
+  }
   function showB2BApplicationModal(title, paragraphs, isWarning) {
     var old = document.getElementById('b2bApplicationModal');
     if (old) old.remove();
@@ -1046,22 +1074,30 @@
         '<div class="biz-status-main">' +
           '<span class="biz-status-icon">' + svgIcon(ICONS.clock, 26) + '</span>' +
           '<div><div class="biz-status-title">法人会員 <span class="biz-badge biz-badge-pending">審査中</span></div>' +
-          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査完了後、法人会員として法人会員割引および請求書払いをご利用いただけます（個人会員への変更はできません）。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。</p></div>' +
+          '<p class="biz-status-desc">法人会員のお申し込みを受け付けております。現在審査中です。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。</p>' +
+          '<p class="biz-status-desc"><strong>審査中のご利用について：</strong>ログインおよびご購入は個人会員としてそのままご利用いただけます。ただし、法人会員割引（法人価格）と請求書払いは、審査が完了し承認されるまでご利用いただけません。審査中のお買い物は個人会員価格・通常のお支払い方法（オンライン決済／銀行振込）でのご精算となります。承認後は自動的に法人会員へ切り替わり、法人価格と請求書払いが適用されます。</p></div>' +
         '</div>' + b2bDocUploadHtml() + '</div>' + bizBenefitsHtml();
     } else if (state.b2bStatus === 'rejected') {
-      // 却下後の再申請は本人更新では行えない（Firestore ルール）ため、
-      // 押しても失敗するボタンは出さず、窓口をご案内する。
+      // 却下後も再申請可（書類不備等を直して再提出いただく）。
+      // rejected→'pending' の本人更新は Firestore ルールで許可済み。
+      // 前回入力は引き継ぐが、審査書類は毎回あらためて提出いただく。
       html += '<div class="biz-status-card">' +
         '<div class="biz-status-main">' +
           '<span class="biz-status-icon">' + svgIcon(ICONS.mail, 26) + '</span>' +
           '<div><div class="biz-status-title">法人会員：審査結果のご案内</div>' +
-          '<p class="biz-status-desc">恐れ入りますが、今回の法人会員のお申し込みは承認に至りませんでした。再度お申し込みをご希望の場合は、会社名・ご担当者名・電話番号を添えて、カスタマーサービス（<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a>／06-7166-9902）までお問い合わせください。個人会員としてのご利用は引き続き可能です。</p></div>' +
-        '</div></div>';
+          '<p class="biz-status-desc">恐れ入りますが、前回の法人会員のお申し込みは承認に至りませんでした。書類の不備等を整えていただいたうえで、下のフォームから再度お申し込みいただけます（審査書類はあらためてご提出ください）。個人会員としてのご利用は引き続き可能です。ご不明な点はカスタマーサービス（<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a>／06-7166-9902）までお問い合わせください。</p></div>' +
+        '</div></div>' + b2bApplyFormHtml(true);
     } else {
+      html += bizBenefitsHtml() + b2bApplyFormHtml(false);
+    }
+    return html;
+  }
+
+  // 法人会員申請フォーム（新規・却下後の再申請で共用）
+  function b2bApplyFormHtml(isReapply) {
       var d = state.b2bData || {};
-      html += bizBenefitsHtml() +
-        '<div class="biz-apply-card">' +
-          '<h3 class="biz-apply-title">法人会員のお申し込み</h3>' +
+      return '<div class="biz-apply-card">' +
+          '<h3 class="biz-apply-title">法人会員のお申し込み' + (isReapply ? '（再申請）' : '') + '</h3>' +
           '<p class="biz-status-desc">法人会員へ移行いただくと、法人会員割引および請求書払い（月末締め翌月末払い）をご利用いただけます。お申し込み後、審査を行います。なお、承認後は個人会員へ戻ることはできません。</p>' +
           '<div class="biz-apply-form">' +
           '<label class="biz-field"><span>会社名 <em>*</em></span><input id="b2bApplyCompany" type="text" autocomplete="organization" maxlength="200" placeholder="株式会社○○" value="' + esc(d.companyName || '') + '"></label>' +
@@ -1071,11 +1107,9 @@
           '<label class="biz-field"><span>審査書類 <em>*</em></span><input id="b2bApplyDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>' +
           '<p class="biz-apply-note">審査書類は、登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点（発行から3ヶ月以内、PDF/JPG/PNG、10MBまで）をご提出ください。</p>' +
           '<p id="b2bApplyMsg" class="biz-apply-msg" style="display:none;" role="alert"></p>' +
-          '<button type="button" id="b2bApplyBtn" class="biz-btn-primary">法人会員を申し込む</button>' +
-          '<p class="biz-apply-note">ご提出書類と法人番号をもとに審査を行います（通常1〜3営業日）。結果はメールにてご連絡いたします。審査完了までは個人会員としてご利用いただけます。</p>' +
+          '<button type="button" id="b2bApplyBtn" class="biz-btn-primary">' + (isReapply ? '再度申し込む' : '法人会員を申し込む') + '</button>' +
+          '<p class="biz-apply-note">ご提出書類と法人番号をもとに審査を行います（通常1〜3営業日）。結果はメールにてご連絡いたします。審査中も個人会員としてログイン・ご購入いただけますが、法人価格および請求書払いは審査完了までご利用いただけません。</p>' +
           '</div></div>';
-    }
-    return html;
   }
 
   function b2bDocUploadHtml() {
@@ -1111,6 +1145,8 @@
         });
       }).then(function(){
         state.b2bData = Object.assign({}, state.b2bData, {b2bDocumentName: f.name});
+        var fileEl = document.getElementById('b2bDocFile');
+        if (fileEl) fileEl.value = '';
         show('ご提出ありがとうございます。審査担当が確認いたします。', true);
         renderBusiness();
       }).catch(function(){ btn.disabled=false; show('アップロードに失敗しました。時間をおいて再度お試しください。', false); });
@@ -1151,10 +1187,10 @@
       var docErr = b2bDocumentError(docFile);
       if (docErr) { showMsg(docErr, false); return; }
       if (!state.user) return;
-      // 重複申請防止：審査中・承認済み・却下済みでは再申請を受け付けない
+      // 重複申請防止：審査中・承認済みでは受け付けない。
+      // 却下済み（rejected）は書類を整えての再申請を受け付ける。
       if (state.b2bEligible) { showMsg('すでに法人会員として承認済みです。重ねてお申し込みいただく必要はございません。', true); return; }
       if (state.b2bPending || state.b2bStatus === 'pending') { showMsg('法人会員のお申し込みはすでに受け付けており、現在審査中です。審査には通常1〜3営業日をいただいております。結果はメールにてご連絡いたします。', true); return; }
-      if (state.b2bStatus === 'rejected') { showMsg('前回のお申し込みは承認に至りませんでした。再度のお申し込みはカスタマーサービス（info@hinokaglobal.com）までお問い合わせください。', false); return; }
       applyBtn.disabled = true;
       var ref = db.collection('users').doc(state.user.uid);
       var fields = { companyName: company, contactName: contact, phone: phone, corporateNumber: corporateNumber };
@@ -1178,9 +1214,14 @@
           state.b2bPending = true;
           state.b2bStatus = 'pending';
           state.b2bData = Object.assign({}, state.b2bData, fields);
+          ['b2bApplyCompany', 'b2bApplyContact', 'b2bApplyPhone',
+           'b2bApplyCorporateNumber', 'b2bApplyDocument'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.value = ''; // 添付ファイル含め残留を消す
+          });
           renderBusiness();
           showB2BApplicationModal('法人会員のお申し込みを受け付けました', [
-            '法人会員のお申し込みを受け付けました。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。'
+            '法人会員のお申し込みを受け付けました。審査には通常1〜3営業日をいただいております。審査結果はメールにてご連絡いたします。審査完了後、法人価格および請求書払いをご利用いただけます。確認書類のご提出をお願いする場合は、メールでご案内いたします。審査中も個人会員としてログイン・ご購入いただけますが、法人価格および請求書払いは審査完了までご利用いただけません。'
           ], false);
         })
         .catch(function () {
@@ -1227,6 +1268,12 @@
         '<span class="overview-rank">' + esc(rank.label) + '会員</span></div></div>' +
         '<div class="overview-mode">' + modeControl + '</div>' +
       '</div>' +
+      (state.b2bPending
+        ? '<button type="button" class="notice-bar" data-go="business">' +
+          '<span class="notice-bar-icon">' + svgIcon(ICONS.clock, 18) + '</span>' +
+          '法人会員を審査中です。審査完了までは個人会員価格でのご購入となり、法人価格・請求書払いはご利用いただけません（通常1〜3営業日）。' +
+          '<span class="notice-bar-arrow" aria-hidden="true">›</span></button>'
+        : '') +
       (unread ? '<button type="button" class="notice-bar" data-go="messages">' +
         '<span class="notice-bar-icon">' + svgIcon(ICONS.bell, 18) + '</span>' +
         '未読メッセージが ' + unread + ' 件あります<span class="notice-bar-arrow" aria-hidden="true">›</span></button>' : '');
@@ -2808,6 +2855,7 @@
               : '法人会員のお申し込みを受け付けましたが、審査書類のアップロードが完了いたしませんでした。確認メールのリンクより確認後、ログインしてマイアカウントの「法人会員」画面から審査書類（登記簿謄本または印鑑証明書）をご提出ください。書類のご提出が確認できるまで審査は完了いたしません。')
             : 'ご登録ありがとうございます。確認メールを送信いたしました。メール内のリンクをクリックして確認を完了してから、ログインしてください。';
           showSuccess('reg-success', successText);
+          clearRegisterForm(); // 送信済み情報・添付を画面に残さない
           if (isB2B) {
             showB2BApplicationModal(
               docUploaded ? '法人会員のお申し込みを受け付けました' : '審査書類のご提出をお願いいたします',
