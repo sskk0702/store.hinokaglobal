@@ -43,7 +43,9 @@ h1,h2,h3,.serif{font-weight:600;letter-spacing:.06em}
 .hero-meta{text-align:right;position:relative;z-index:1}
 .hero-meta .last-login{font-size:11px;color:rgba(255,255,255,.5);letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 40px;padding-top:28px;border-top:1px solid rgba(255,255,255,.14);position:relative;z-index:1}
-.hero-stat{display:flex;flex-direction:column;gap:5px;min-width:0}
+.b2b-hero .hero-stat{display:flex;flex-direction:column;gap:5px;min-width:0;background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
+.b2b-hero .hero-stat-num{color:#fff}
+.b2b-hero .hero-stat-label{color:rgba(255,255,255,.55)}
 .hero-stat-num{font-size:22px;font-weight:300;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hero-stat-label{font-size:10.5px;letter-spacing:.14em;color:rgba(255,255,255,.55)}
 /* tiers */
@@ -162,6 +164,39 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 @media(prefers-reduced-motion:reduce){.action-card,.pw-card h3 .pw-arrow{transition:none}}
 
+/* ── ランク別スタイル：上位ほど華やかに ── */
+/* STANDARD: 素の生成り */
+.tier-grid .tier-col.tier-standard{background:#fffdf9;border-color:#ece5d8}
+.tier-grid .tier-col.tier-standard .tier-name{color:#8a8175}
+.tier-grid .tier-col.tier-standard .tier-discount{color:#4a4438}
+/* GOLD: 金のグラデーション＋光沢 */
+.tier-grid .tier-col.tier-gold{background:linear-gradient(150deg,#fdf6dd 0%,#f5e3b3 45%,#e9cf8f 72%,#fff8e2 100%);border-color:#d9bc7a;box-shadow:0 16px 36px rgba(180,140,60,.22),inset 0 1px 0 rgba(255,255,255,.85);overflow:hidden}
+.tier-grid .tier-col.tier-gold::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.55) 48%,transparent 64%);pointer-events:none}
+.tier-grid .tier-col.tier-gold .tier-name{color:#8a6420}
+.tier-grid .tier-col.tier-gold .tier-discount{color:#7a5510;font-weight:600;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.tier-grid .tier-col.tier-gold .tier-cond{color:#8a6d35;position:relative;z-index:1}
+.tier-grid .tier-col.tier-gold .tier-badge{position:relative;z-index:1;background:#8a6420;border-color:#8a6420;color:#fff8e2}
+/* PLATINUM: 黒地に虹彩の縁＋発光、最上位 */
+.tier-grid .tier-col.tier-platinum{background:linear-gradient(155deg,#232d42 0%,#101623 52%,#05080f 100%);border:1px solid transparent;box-shadow:0 22px 48px rgba(10,14,24,.42),0 0 0 1px rgba(214,224,238,.35),0 0 26px rgba(190,205,230,.28),inset 0 1px 0 rgba(255,255,255,.28);overflow:hidden}
+.tier-grid .tier-col.tier-platinum::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,#f2f5f9,#9fb2c9 28%,#e9dcc0 52%,#7f93ad 76%,#eef2f7);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.tier-grid .tier-col.tier-platinum::after{content:'';position:absolute;inset:0;background:radial-gradient(420px 180px at 82% -10%,rgba(220,232,248,.30),transparent 62%),linear-gradient(115deg,transparent 36%,rgba(255,255,255,.20) 50%,transparent 66%);pointer-events:none}
+.tier-grid .tier-col.tier-platinum .tier-name{background:linear-gradient(92deg,#dfe7f1,#fff 42%,#c9a96e 78%,#eef2f7);-webkit-background-clip:text;background-clip:text;color:transparent;position:relative;z-index:1}
+.tier-grid .tier-col.tier-platinum .tier-discount{color:#fff;font-weight:600;position:relative;z-index:1;text-shadow:0 0 18px rgba(205,220,242,.55)}
+.tier-grid .tier-col.tier-platinum .tier-cond{color:rgba(226,234,246,.72);position:relative;z-index:1}
+.tier-grid .tier-col.tier-platinum .tier-badge{position:relative;z-index:1;background:linear-gradient(92deg,#dfe7f1,#c9a96e);border-color:transparent;color:#101623}
+/* 現在ランクは一段強く */
+.tier-grid .tier-col.current{transform:translateY(-3px)}
+.tier-grid .tier-col.tier-standard.current{border-color:#c9a96e;box-shadow:inset 0 2px 0 #c9a96e,0 14px 32px rgba(16,22,35,.10)}
+.tier-grid .tier-col.tier-gold.current{box-shadow:0 22px 44px rgba(180,140,60,.34),0 0 0 2px #c9a96e,inset 0 1px 0 rgba(255,255,255,.9)}
+.tier-grid .tier-col.tier-platinum.current{box-shadow:0 26px 56px rgba(10,14,24,.5),0 0 0 2px rgba(233,220,192,.75),0 0 38px rgba(201,169,110,.38)}
+/* Heroも現在ランクで格上げ */
+.b2b-hero.is-tier-gold{border:1px solid rgba(217,188,122,.65);box-shadow:0 26px 56px rgba(16,22,35,.24),0 0 30px rgba(201,169,110,.30)}
+.b2b-hero.is-tier-gold .hero-info-rank{background:linear-gradient(92deg,#e9dcc0,#c9a96e);color:#101623;border-color:transparent}
+.b2b-hero.is-tier-platinum{background:linear-gradient(155deg,#232d42 0%,#0c1019 55%,#04060c 100%);border:1px solid rgba(214,224,238,.5);box-shadow:0 30px 64px rgba(8,12,20,.5),0 0 40px rgba(190,205,230,.30)}
+.b2b-hero.is-tier-platinum .hero-info-rank{background:linear-gradient(92deg,#eef2f7,#b9c9dc 45%,#e9dcc0);color:#101623;border-color:transparent}
+.b2b-hero.is-tier-platinum .hero-avatar-ring{border-color:rgba(238,242,247,.8);box-shadow:0 0 18px rgba(205,220,242,.45)}
+@media(prefers-reduced-motion:reduce){.tier-grid .tier-col.current{transform:none}}
+
   </style>
 </head>
 <body>
@@ -174,7 +209,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <main class="dash-shell" id="dashSection" style="display:none;">
 
     <!-- Hero Card -->
-    <section class="b2b-hero">
+    <section class="b2b-hero is-tier-standard" id="b2bHero">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
         <div class="hero-profile">
           <div class="hero-avatar-ring" id="heroAvatar">B</div>
@@ -212,17 +247,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <section class="tier-info" id="tierInfo">
       <div class="tier-title"><span class="tier-eyebrow">MEMBERSHIP TIERS</span>法人会員区分<span class="tier-title-sub">累計対象金額に応じて割引率が自動で上がります</span></div>
       <div class="tier-grid">
-        <div class="tier-col" id="tierStandard">
+        <div class="tier-col tier-standard" id="tierStandard">
           <div class="tier-name">STANDARD</div>
           <div class="tier-discount">5% OFF</div>
           <div class="tier-cond">新規ご登録〜<br>累計50万円未満</div>
         </div>
-        <div class="tier-col" id="tierGold">
+        <div class="tier-col tier-gold" id="tierGold">
           <div class="tier-name">GOLD</div>
           <div class="tier-discount">10% OFF</div>
           <div class="tier-cond">累計ご注文金額<br>50万円以上</div>
         </div>
-        <div class="tier-col" id="tierPlatinum">
+        <div class="tier-col tier-platinum" id="tierPlatinum">
           <div class="tier-name">PLATINUM</div>
           <div class="tier-discount">15% OFF</div>
           <div class="tier-cond">累計ご注文金額<br>200万円以上</div>
@@ -601,6 +636,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
     }
 
     function highlightTier(tierName) {
+      var hero = document.getElementById('b2bHero');
+      if (hero) { hero.classList.remove('is-tier-standard','is-tier-gold','is-tier-platinum'); hero.classList.add('is-tier-' + tierName.toLowerCase()); }
       var map = { STANDARD: 'tierStandard', GOLD: 'tierGold', PLATINUM: 'tierPlatinum' };
       Object.keys(map).forEach(function(k) {
         var el = document.getElementById(map[k]);

@@ -1379,7 +1379,7 @@
     var tier = getB2BTier(spend);
     var html = '';
     if (state.b2bEligible) {
-    html += '<section class="lx-biz-hero">' +
+    html += '<section class="lx-biz-hero lx-biz-' + tier.name.toLowerCase() + '">' +
     '<div class="lx-biz-hero-main">' +
     '<div class="lx-eyebrow lx-eyebrow-light">BUSINESS MEMBERSHIP</div>' +
     '<div class="lx-biz-hero-title">' + esc(d.companyName || '法人会員') +
@@ -1644,7 +1644,7 @@
     var progressPct = nextRank
       ? Math.min(100, Math.max(0, Math.round((spend - rank.min) / (nextRank.min - rank.min) * 100))) : 100;
     var hero =
-      '<section class="member-card">' +
+      '<section class="member-card member-card-' + rank.name.toLowerCase() + '">' +
         '<div class="member-card-top">' +
           '<div class="member-card-brand">HINOKA<span>MEMBERSHIP</span></div>' +
           '<div class="member-card-rank">' + esc(rank.name) + '</div>' +
@@ -2541,7 +2541,7 @@
     return '<div class="lx-tier-list">' + table.map(function (r) {
     var cur = r.name === currentName;
     var done = achievedFn(r);
-    return '<div class="lx-tier-row' + (cur? ' is-current': '') + (done? ' is-done': '') + '">' +
+    return '<div class="lx-tier-row lx-tier-' + r.name.toLowerCase() + (cur? ' is-current': '') + (done? ' is-done': '') + '">' +
     '<span class="lx-tier-mark">' + (done? svgIcon(ICONS.check, 14): '') + '</span>' +
     '<span class="lx-tier-name">' + r.name + '<small>' + r.label + '</small>' +
     (cur? '<em>現在</em>': '') + '</span>' +
@@ -2553,7 +2553,7 @@
     document.getElementById('view-member').innerHTML =
     head(biHead('MEMBER RANK', '会員ランク'),
     '個人会員ランクと法人会員区分は、それぞれ独立した制度です。') +
-    '<section class="lx-rank-hero">' +
+    '<section class="lx-rank-hero lx-rank-' + rank.name.toLowerCase() + '">' +
     '<div class="lx-rank-hero-main">' +
     '<div class="lx-eyebrow lx-eyebrow-light">PERSONAL MEMBERSHIP</div>' +
     '<div class="lx-rank-name">' + rank.name + '</div>' +
