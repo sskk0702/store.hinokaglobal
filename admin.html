@@ -213,6 +213,20 @@
     .kpi-card .stat-label { font-size:10px; color:#999; letter-spacing:.08em; margin-bottom:4px; }
     .kpi-card .stat-val { font-size:23px; font-weight:700; overflow-wrap:anywhere; }
     .kpi-card .kpi-sub { font-size:10px; color:#999; margin-top:4px; }
+    .kpi-card.ship-pending .stat-val { font-size:38px; line-height:1.1; }
+    .kpi-card.ship-pending.has-pending { border-top-color:#c0392b; background:#fff7f5; }
+    .kpi-card.ship-pending.has-pending .stat-val { color:#c0392b; }
+    .kpi-card.ship-pending.has-overdue .kpi-sub { color:#c0392b; font-weight:700; }
+    .ship-alert-banner { display:none; width:100%; text-align:left; font-family:inherit; cursor:pointer;
+      background:#c0392b; color:#fff; border:none; padding:16px 20px; margin-bottom:16px;
+      font-size:17px; font-weight:700; letter-spacing:.04em; }
+    .ship-alert-banner:hover { background:#a93226; }
+    .ship-alert-banner .ship-alert-sub { display:block; font-size:11px; font-weight:400; margin-top:4px; opacity:.92; }
+    tr.order-overdue > td { background:#fdecea !important; }
+    .overdue-badge { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px;
+      background:#c0392b; color:#fff; font-size:10px; font-weight:700; white-space:nowrap; }
+    .ship-pending-badge { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px;
+      background:#b7791f; color:#fff; font-size:10px; font-weight:700; white-space:nowrap; }
     .todo-card { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:18px; margin-bottom:20px; }
     .todo-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 2px; border-bottom:1px solid #f0f0f0; font-size:12px; flex-wrap:wrap; }
     .todo-row:last-child { border-bottom:none; }
@@ -389,7 +403,7 @@
       .admin-header .admin-brand-divider, .admin-header .admin-brand-sub { display:none; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261221h">
+  <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -445,11 +459,12 @@
         <!-- ダッシュボード -->
         <section class="admin-view active" id="view-dashboard">
           <h2 class="view-heading">ダッシュボード</h2>
+          <button type="button" class="ship-alert-banner" id="shipAlertBanner" data-goto="orders" data-order-filter="__ship_pending__" aria-live="polite"></button>
           <div class="kpi-row">
             <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">本日の売上（税込）</div><div class="stat-val" id="kpiTodaySales">¥0</div><div class="kpi-sub" id="kpiTodayOrders">注文 0件</div></button>
             <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">今月の売上（税込）</div><div class="stat-val" id="statMonthSales">¥0</div><div class="kpi-sub"><span id="statMonthOrders">0</span>件／全注文 <span id="statTotal">0</span>件</div></button>
             <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="お支払い待ち"><div class="stat-label">入金待ち</div><div class="stat-val" id="statPending">0</div><div class="kpi-sub">お支払い待ちの注文</div></button>
-            <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="処理中"><div class="stat-label">発送待ち</div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub">処理中（発送準備）の注文</div></button>
+            <button type="button" class="kpi-card alert ship-pending" id="kpiShipPendingCard" data-goto="orders" data-order-filter="__ship_pending__"><div class="stat-label">発送待ち（支払い完了・未発送）</div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub" id="kpiShipPendingSub">未発送の注文はありません</div></button>
             <button type="button" class="kpi-card alert" data-goto="products"><div class="stat-label">要補充</div><div class="stat-val" id="kpiLowStock">—</div><div class="kpi-sub">補充閾値以下の商品</div></button>
             <button type="button" class="kpi-card alert" data-goto="b2b"><div class="stat-label">法人申請（審査中）</div><div class="stat-val" id="kpiB2BPending">—</div><div class="kpi-sub">承認・却下をお願いいたします</div></button>
           </div>
@@ -466,10 +481,11 @@
 
         <!-- 注文管理 -->
         <section class="admin-view" id="view-orders">
-          <h2 class="view-heading">注文管理</h2>
+          <h2 class="view-heading">注文管理<span class="count-badge" id="shipPendingCount" style="display:none;background:#c0392b;"></span></h2>
           <p class="note-text">注文の流れ：受付（お支払い待ち／請求書払い）→ 入金確認・発送準備（処理中）→ 発送済み → 注文完了。入金確認・発送・キャンセルの際は、お客様へ通知メールが自動送信されます。</p>
           <div class="filter-bar">
             <select id="filterStatus">
+              <option value="__ship_pending__" selected>発送待ち（支払い完了・未発送）</option>
               <option value="">全ステータス</option>
               <option value="お支払い待ち">お支払い待ち</option>
               <option value="処理中">処理中</option>
@@ -1044,10 +1060,25 @@
       el.textContent = count;
       el.style.display = count > 0 ? 'inline-flex' : 'none';
     }
-    function renderTodo(pending, shipPending) {
+    // 発送待ち＝支払い完了（入金確認済み）で未発送の注文。
+    // Stripe注文は決済完了時点で status='注文完了'・追跡番号なしで作成されるため、
+    // 「処理中」だけを数えるとStripeの未発送注文が漏れる（実際に漏れていた）。
+    function isShipPending(o) {
+      if (!o || o.status === 'キャンセル' || o.trackingNumber) return false;
+      return o.status === '処理中' || o.status === '注文完了';
+    }
+    function shipPendingAgeHours(o) {
+      if (!o || !o._dateObj) return null;
+      return (Date.now() - o._dateObj.getTime()) / 3600000;
+    }
+    function isShipOverdue(o) {
+      var h = shipPendingAgeHours(o);
+      return isShipPending(o) && h != null && h > 24;
+    }
+    function renderTodo(pending, shipPending, shipOverdue) {
       var rows = [
         { label: '入金待ちの注文', count: pending, view: 'orders', filter: 'お支払い待ち', action: '注文を確認する' },
-        { label: '発送待ち（処理中）の注文', count: shipPending, view: 'orders', filter: '処理中', action: '発送手続きへ' },
+        { label: '発送待ち（支払い完了・未発送）の注文' + (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + '件）' : ''), count: shipPending, view: 'orders', filter: '__ship_pending__', action: '発送手続きへ' },
         { label: '要補充の商品', count: kpiState.lowStock, view: 'products', filter: null, action: '在庫を確認する' },
         { label: '法人申請（審査中）', count: kpiState.b2bPending, view: 'b2b', filter: null, action: '審査する' }
       ];
@@ -1076,6 +1107,9 @@
         });
       });
       setNavBadge('navOrdersBadge', (pending || 0) + (shipPending || 0));
+      var navBadge = document.getElementById('navOrdersBadge');
+      if (navBadge) navBadge.title = '入金待ち ' + (pending || 0) + '件／発送待ち ' + (shipPending || 0) + '件' +
+        (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + '件）' : '');
       setNavBadge('navStockBadge', kpiState.lowStock || 0);
       setNavBadge('navB2BBadge', kpiState.b2bPending || 0);
     }
@@ -1156,7 +1190,7 @@
     function updateStats() {
       var now = new Date();
       var thisMonth = now.getFullYear() * 100 + (now.getMonth() + 1);
-      var monthOrders = 0, monthSales = 0, pending = 0, shipPending = 0;
+      var monthOrders = 0, monthSales = 0, pending = 0, shipPending = 0, shipOverdue = 0;
       var todayOrders = 0, todaySales = 0;
       allOrders.forEach(function(o) {
         if (o._dateObj) {
@@ -1173,7 +1207,7 @@
           }
         }
         if (o.status === 'お支払い待ち') pending++;
-        if (o.status === '処理中') shipPending++;
+        if (isShipPending(o)) { shipPending++; if (isShipOverdue(o)) shipOverdue++; }
       });
       document.getElementById('statMonthOrders').textContent = monthOrders;
       document.getElementById('statMonthSales').textContent = '¥' + monthSales.toLocaleString('ja-JP');
@@ -1182,8 +1216,32 @@
       document.getElementById('kpiTodaySales').textContent = '¥' + todaySales.toLocaleString('ja-JP');
       document.getElementById('kpiTodayOrders').textContent = '注文 ' + todayOrders + '件';
       document.getElementById('kpiShipPending').textContent = shipPending;
+      var shipCard = document.getElementById('kpiShipPendingCard');
+      if (shipCard) {
+        shipCard.classList.toggle('has-pending', shipPending > 0);
+        shipCard.classList.toggle('has-overdue', shipOverdue > 0);
+      }
+      var shipSub = document.getElementById('kpiShipPendingSub');
+      if (shipSub) shipSub.textContent = shipPending === 0
+        ? '未発送の注文はありません'
+        : (shipOverdue > 0
+          ? 'うち24時間超 ' + shipOverdue + '件 — 至急発送してください'
+          : 'クリックして発送手続きへ');
+      var shipBanner = document.getElementById('shipAlertBanner');
+      if (shipBanner) {
+        shipBanner.style.display = shipPending > 0 ? 'block' : 'none';
+        shipBanner.innerHTML = '未発送の注文が ' + shipPending + ' 件あります' +
+          (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + '件）' : '') +
+          '<span class="ship-alert-sub">支払い完了済みです。クリックして発送手続きを行ってください。</span>';
+      }
+      var shipCount = document.getElementById('shipPendingCount');
+      if (shipCount) {
+        shipCount.textContent = '発送待ち ' + shipPending + '件' +
+          (shipOverdue > 0 ? '（24時間超 ' + shipOverdue + '件）' : '');
+        shipCount.style.display = shipPending > 0 ? 'inline-block' : 'none';
+      }
       renderDashboardTrend();
-      renderTodo(pending, shipPending);
+      renderTodo(pending, shipPending, shipOverdue);
     }
 
     function renderDashboardTrend() {
@@ -1229,7 +1287,8 @@
       var filterStatus = document.getElementById('filterStatus').value;
       var filterSearch = normalizeSearch(document.getElementById('filterSearch').value);
       var list = allOrders.filter(function(o) {
-        if (filterStatus && o.status !== filterStatus) return false;
+        if (filterStatus === '__ship_pending__') { if (!isShipPending(o)) return false; }
+        else if (filterStatus && o.status !== filterStatus) return false;
         if (filterSearch) {
           var haystack = normalizeSearch(
             (o.orderNumber || '') + ' ' + (o._id || '') + ' ' +
@@ -1239,6 +1298,13 @@
         return true;
       });
       return list.slice().sort(function(a, b) {
+        if (filterStatus === '__ship_pending__' && orderSort.key === 'date') {
+          var ao = isShipOverdue(a) ? 0 : 1, bo = isShipOverdue(b) ? 0 : 1;
+          if (ao !== bo) return ao - bo;
+          var at0 = a._dateObj ? a._dateObj.getTime() : 0;
+          var bt0 = b._dateObj ? b._dateObj.getTime() : 0;
+          return at0 - bt0; // 古い注文（待ち時間が長い）順
+        }
         var av = orderSort.key === 'total'
           ? (Number(a.total) || 0)
           : (a._dateObj ? a._dateObj.getTime() : 0);
@@ -1313,7 +1379,7 @@
 
       if (filtered.length === 0) {
         document.getElementById('ordersArea').innerHTML = '<div class="empty">' +
-          (allOrders.length ? '検索条件に該当する注文がありません。条件を変更してお試しください。' : '注文はまだありません。') + '</div>';
+          (allOrders.length ? (document.getElementById('filterStatus').value === '__ship_pending__' && !document.getElementById('filterSearch').value ? '発送待ちの注文はありません。全ステータスに切り替えると全注文を表示できます。' : '検索条件に該当する注文がありません。条件を変更してお試しください。') : '注文はまだありません。') + '</div>';
         if (window.__adminExtrasOnOrdersRendered) window.__adminExtrasOnOrdersRendered();
         return;
       }
@@ -1356,16 +1422,28 @@
         else if (o.status === 'キャンセル') statusClass = 'cancel';
 
         var pay = paymentStatus(o);
+        var shipPendingRow = isShipPending(o);
+        var overdueRow = isShipOverdue(o);
+        var ageH = shipPendingAgeHours(o);
+        var elapsed = '';
+        if (shipPendingRow && ageH != null) {
+          elapsed = ageH >= 24
+            ? '（' + Math.floor(ageH / 24) + '日' + Math.floor(ageH % 24) + '時間経過）'
+            : '（' + Math.max(0, Math.floor(ageH)) + '時間経過）';
+        }
         var tr = document.createElement('tr');
+        if (overdueRow) tr.className = 'order-overdue';
         tr.style.cursor = 'pointer';
         tr.innerHTML =
-          '<td>' + dateStr + '</td>' +
+          '<td>' + dateStr + (elapsed ? '<br><span style="font-size:10px;color:' + (overdueRow ? '#c0392b;font-weight:700' : '#999') + ';">' + elapsed + '</span>' : '') + '</td>' +
           '<td style="font-weight:500;">' + esc(o.orderNumber || '—') + '</td>' +
           '<td>' + esc(o.name || '—') + '<br><span style="font-size:10px;color:#999;">' + esc(o.email || '') + '</span></td>' +
           '<td>¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</td>' +
           '<td style="font-size:11px;">' + esc(o.paymentMethod || '—') + '</td>' +
           '<td><span class="status-badge ' + pay.cls + '">' + pay.label + '</span></td>' +
-          '<td><span class="status-badge ' + statusClass + '">' + esc(o.status || '処理中') + '</span></td>';
+          '<td><span class="status-badge ' + statusClass + '">' + esc(o.status || '処理中') + '</span>' +
+          (overdueRow ? '<span class="overdue-badge">24時間超・未発送</span>'
+            : (shipPendingRow ? '<span class="ship-pending-badge">未発送</span>' : '')) + '</td>';
         tbody.appendChild(tr);
 
         var detailTr = document.createElement('tr');
