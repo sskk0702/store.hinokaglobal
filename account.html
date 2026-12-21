@@ -299,7 +299,13 @@
 
             <button class="pa-login-btn" id="registerBtn" type="button">登録する</button>
 
-
+            <!-- 法人会員は法人番号・審査書類の提出が必須のため、Google/LINE登録は不可。
+                 法人区分選択時は account-dashboard.js がこのブロックを隠し、下の案内を表示する。 -->
+            <p id="reg-b2b-social-note" style="display:none;font-size:12px;color:#6b6256;line-height:1.9;margin:22px 0 0;padding:14px 16px;background:#fff8ec;border:1px solid #e8d5ae;border-radius:10px;">
+              法人会員は審査制のため、Google／LINEでの登録はご利用いただけません。上のフォームより、法人番号と審査書類（登記簿謄本または印鑑証明書）をご提出のうえお申し込みください。<br>
+              すでにGoogle／LINEアカウントをお持ちの場合は、個人会員としてログイン後、マイアカウントの「法人会員」画面から同じ審査書類をご提出のうえお申し込みいただけます。
+            </p>
+            <div id="reg-social-block">
             <div class="pa-divider">または</div>
             <button class="pa-social-btn" id="googleRegisterBtn" type="button">
               <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-4z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.2C29.5 35.6 26.9 36.5 24 36.5c-5.2 0-9.7-3.5-11.3-8.2l-6.5 5C9.9 39.7 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20H24v8h11.3c-.8 2.3-2.2 4.2-4.2 5.5l6.2 5.2C41.4 35.3 44 30 44 24c0-1.3-.1-2.7-.4-4z"/></svg>
@@ -310,6 +316,7 @@
               LINE で登録
             </button>
             <p class="pa-line-note">LINEでログインすると、<a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したものとみなします。LINEにご登録のメールアドレスは、ご注文確認・配送等のご連絡に利用いたします。</p>
+            </div><!-- /#reg-social-block -->
 
             <div class="pa-personal-note">
               すでにアカウントをお持ちのお客様は「<button class="pa-text-link pa-note-login-link" type="button" data-auth-tab="login" onclick="setTimeout(function(){var e=document.getElementById('login-email');if(e)e.focus({preventScroll:true});},0)">ログイン</button>」タブよりお進みください。
@@ -472,7 +479,7 @@
   <script src="js/firebase-sync.js?v=20261220c"></script>
   <script src="js/products.js"></script>
   <script src="js/public-content.js?v=20261221c"></script>
-  <script src="js/account-dashboard.js?v=20261221b2bmodal"></script>
+  <script src="js/account-dashboard.js?v=20261221b2bsocial"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 </body>
 </html>

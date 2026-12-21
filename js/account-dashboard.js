@@ -2237,7 +2237,29 @@
     });
   }
 
+  // 法人会員は法人番号・審査書類の提出が必須（審査制）。新規登録で
+  // 法人区分を選んだ状態では Google/LINE 登録を認めない。UI 側でも
+  // ボタンを隠す（bindAccountTypeToggle）が、キャッシュされた旧HTMLや
+  // DOM操作でボタンが見えた場合に備え、処理側でも必ず止める。
+  // ログインタブからの Google/LINE は既存会員のログイン用であり、
+  // 新規の場合は個人会員として作成される（法人にはならない）。
+  // 法人化はログイン後「法人会員」画面から審査書類提出のうえ申請する。
+  function isB2BRegisterSelected() {
+    var panel = document.getElementById('auth-register');
+    if (!panel || !panel.classList.contains('active')) return false;
+    var sel = document.querySelector('input[name="reg-account-type"]:checked');
+    return !!(sel && sel.value === 'b2b');
+  }
+  function blockB2BSocialRegister() {
+    if (!isB2BRegisterSelected()) return false;
+    showError('reg-error', '法人会員は審査制のため、Google／LINEでの登録はご利用いただけません。法人番号と審査書類（登記簿謄本または印鑑証明書）をご提出のうえ、上のフォームからお申し込みください。');
+    var err = document.getElementById('reg-error');
+    if (err) err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return true;
+  }
+
   function handleGoogleAuth() {
+    if (blockB2BSocialRegister()) return;
     var btns = ['googleLoginBtn', 'googleRegisterBtn']
       .map(function (id) { return document.getElementById(id); }).filter(Boolean);
     if (btns.some(function (b) { return b.disabled; })) return;
@@ -2263,6 +2285,7 @@
     'https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginExchange';
 
   function handleLineAuth() {
+    if (blockB2BSocialRegister()) return;
     var btns = ['lineLoginBtn', 'lineRegisterBtn']
       .map(function (id) { return document.getElementById(id); }).filter(Boolean);
     if (btns.some(function (b) { return b.disabled; })) return;
@@ -2835,6 +2858,13 @@
       var bf = document.getElementById('reg-b2b-fields');
       if (pf) pf.style.display = isB2B ? 'none' : '';
       if (bf) bf.style.display = isB2B ? '' : 'none';
+      // 法人区分では Google/LINE 登録を隠し、審査書類必須の案内を出す。
+      // （表示を戻すだけでは済ませず、handleGoogleAuth/handleLineAuth
+      //   側でも blockB2BSocialRegister で二重に止める）
+      var social = document.getElementById('reg-social-block');
+      var socialNote = document.getElementById('reg-b2b-social-note');
+      if (social) social.style.display = isB2B ? 'none' : '';
+      if (socialNote) socialNote.style.display = isB2B ? '' : 'none';
     }
     radios.forEach(function (r) { r.addEventListener('change', apply); });
     if (window.location.hash === '#register-b2b' || window.location.hash === '#register') {
