@@ -400,43 +400,45 @@
     var sourceLabel = { static: '静的マスター', firestore: 'Firestore登録', both: 'Firestore上書きあり' };
     var rows = list.map(function (p) {
       return '<tr>' +
-        '<td style="font-weight:500;">' + esc(p.id) + '</td>' +
-        '<td style="overflow-wrap:anywhere;">' + esc(p.name) +
-          '<br><span class="seed-label">' + esc(sourceLabel[p.source] || '') +
+        '<td class="product-id-cell">' + esc(p.id) + '</td>' +
+        '<td class="product-name-cell"><span class="product-name">' + esc(p.name) + '</span>' +
+          '<span class="seed-label product-name-meta">' + esc(sourceLabel[p.source] || '') +
           (p.category ? '／' + esc(p.category) : '') + '</span></td>' +
-        '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
+        '<td class="product-check-cell"><label>' +
           '<input type="checkbox" data-product-published="' + esc(p.id) + '"' +
           (p.published ? ' checked' : '') + (isAccountant() ? ' disabled' : '') + '>掲載する</label></td>' +
-        '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
+        '<td class="product-check-cell"><label>' +
           '<input type="checkbox" data-product-featured="' + esc(p.id) + '"' +
           (p.featured ? ' checked' : '') + (isAccountant() ? ' disabled' : '') + '>特集に表示</label></td>' +
-        '<td><input type="number" class="product-price-input" min="0" step="1" value="' + p.price +
+        '<td class="product-price-cell"><input type="number" class="product-price-input" min="0" step="1" value="' + p.price +
           '" data-price-input data-product-price="' + esc(p.id) + '"' +
           (isAdmin() ? '' : ' disabled title="価格の変更は管理者のみ可能です。"') + '> 円</td>' +
         (function () {
           var reorder = needsReorder(p);
           var f = stockoutForecast(p);
-          var stockCell = '<td style="' + (reorder ? 'color:#b3261e;font-weight:700;' : '') + '">' +
-            num(p.stock) +
-            (reorder ? '<br><span style="display:inline-block;background:#b3261e;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;">要発注</span>' : '') +
-            '<br><span class="seed-label">' +
+          var stockCell = '<td class="product-stock-cell" style="' + (reorder ? 'color:#b3261e;' : '') + '">' +
+            '<span class="product-stock-value">' + num(p.stock) + '</span>' +
+            (reorder ? '<span class="product-reorder-badge">要発注</span>' : '') +
+            '<span class="seed-label product-stock-forecast">' +
             (f ? esc(f.dateLabel) : '販売実績なし（欠品予想不可）') + '</span></td>';
           var dis = isAccountant() ? ' disabled' : '';
-          var setCell = '<td style="white-space:nowrap;font-size:12px;">' +
-            '発注点 <input type="number" min="0" step="1" style="width:64px;" placeholder="未設定" value="' +
-            (p.reorderPoint != null ? p.reorderPoint : '') + '" data-product-reorder-point="' + esc(p.id) + '"' + dis + '><br>' +
-            '調達LT <input type="number" min="0" step="1" style="width:64px;" placeholder="未設定" value="' +
-            (p.leadTimeDays != null ? p.leadTimeDays : '') + '" data-product-lead-time="' + esc(p.id) + '"' + dis + '> 日</td>';
-          return stockCell + '<td>' + num(p.moq) + '</td>' + setCell;
+          var setCell = '<td class="product-reorder-cell">' +
+            '<label><span>発注点</span><input type="number" class="product-reorder-input" min="0" step="1" placeholder="未設定" value="' +
+            (p.reorderPoint != null ? p.reorderPoint : '') + '" data-product-reorder-point="' + esc(p.id) + '"' + dis + '><span></span></label>' +
+            '<label><span>調達LT</span><input type="number" class="product-reorder-input" min="0" step="1" placeholder="未設定" value="' +
+            (p.leadTimeDays != null ? p.leadTimeDays : '') + '" data-product-lead-time="' + esc(p.id) + '"' + dis + '><span>日</span></label></td>';
+          return stockCell + '<td class="product-moq-cell">' + num(p.moq) + '</td>' + setCell;
         })() +
-        '<td style="white-space:nowrap;">' +
+        '<td class="product-actions-cell"><div class="product-actions">' +
           '<button type="button" class="stock-save" data-product-edit="' + esc(p.id) + '"' +
-            (isAccountant() ? ' data-accountant-hide' : '') + '>編集</button> ' +
+            (isAccountant() ? ' data-accountant-hide' : '') + '>編集</button>' +
           '<button type="button" class="stock-save" data-product-save="' + esc(p.id) + '"' +
-            (isAccountant() ? ' data-accountant-hide' : '') + '>保存</button></td>' +
+            (isAccountant() ? ' data-accountant-hide' : '') + '>保存</button></div></td>' +
         '</tr>';
     }).join('');
-    area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+    area.innerHTML = '<div class="table-wrap products-table-wrap"><table class="orders-table products-table">' +
+      '<colgroup><col style="width:72px"><col style="width:240px"><col style="width:104px"><col style="width:116px"><col style="width:154px"><col style="width:150px"><col style="width:56px"><col style="width:176px"><col style="width:124px"></colgroup>' +
+      '<thead><tr>' +
       '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>在庫・欠品予想</th><th>MOQ</th><th>発注設定</th><th>操作</th>' +
       '</tr></thead><tbody id="productsTbody">' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">保存先：Firestore「products」コレクション。保存した掲載状態・価格・商品情報は店舗画面に反映されます。' +
