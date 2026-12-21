@@ -1133,8 +1133,34 @@ async function createCheckoutSessionHandler(request, ctx) {
       if (mutate) mutate(params);
       return { label, methods: methods ? methods.join(',') : 'dynamic', params };
     };
+    // 重要: Alipay / WeChat Pay を先に外すと、原因が customer_update 等の
+    // 別パラメータでも最終的にカードのみで成功し、両手段が画面から消える。
+    // まず両手段を保持したまま任意パラメータを外し、それでも失敗した場合
+    // のみ手段を絞る。locale は表示言語のみで、表示可否の強制には使えない。
     const attempts = [
       variant('full', ['card', 'alipay', 'wechat_pay']),
+      variant('full-no-customer-address', ['card', 'alipay', 'wechat_pay'], (p) => {
+        p.customer_update = { shipping: 'auto' };
+      }),
+      variant('full-no-customer-update', ['card', 'alipay', 'wechat_pay'], (p) => {
+        delete p.customer_update;
+      }),
+      variant('full-no-pi-shipping', ['card', 'alipay', 'wechat_pay'], (p) => {
+        delete p.customer_update;
+        delete p.payment_intent_data;
+      }),
+      variant('full-minimal-address', ['card', 'alipay', 'wechat_pay'], (p) => {
+        delete p.customer_update;
+        delete p.payment_intent_data;
+        delete p.shipping_address_collection;
+      }),
+      variant('full-no-customer', ['card', 'alipay', 'wechat_pay'], (p) => {
+        delete p.customer;
+        delete p.customer_update;
+        delete p.payment_intent_data;
+        delete p.shipping_address_collection;
+        if (email) p.customer_email = email;
+      }),
       variant('no-wechat', ['card', 'alipay']),
       variant('no-alipay', ['card', 'wechat_pay']),
       variant('card-only', ['card']),
@@ -1163,15 +1189,18 @@ async function createCheckoutSessionHandler(request, ctx) {
       }),
     ];
     let session = null;
+    let successfulAttempt = null;
     let lastErr = null;
     for (const attempt of attempts) {
       try {
         session = await stripe.checkout.sessions.create(attempt.params);
+        successfulAttempt = attempt;
         console.info('createCheckoutSession session created', {
           secretMode: ctx.secretMode,
           livemode: session.livemode === true,
           variant: attempt.label,
           methods: attempt.methods,
+          sessionPaymentMethodTypes: session.payment_method_types || null,
           fallback: attempt.label !== 'full',
         });
         break;
@@ -1214,6 +1243,8 @@ async function createCheckoutSessionHandler(request, ctx) {
       // secretMode='test' かつ livemode=false なら沙盒で確定。
       livemode: session.livemode === true,
       secretMode: ctx.secretMode || null,
+      checkoutVariant: successfulAttempt ? successfulAttempt.label : null,
+      sessionPaymentMethodTypes: session.payment_method_types || null,
     };
 }
 
