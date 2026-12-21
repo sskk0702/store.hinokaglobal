@@ -68,8 +68,9 @@ firebase deploy --only functions
 1. Stripe 后台 → 开发者 → Webhooks → 添加端点
    （沙盒和正式模式各登记一次，密钥不同）。
 2. 端点 URL 填上面的 `stripeWebhook` URL。
-3. 事件只选 **`checkout.session.completed`**。
-4. 创建后复制 **Signing secret**（`whsec_...`），更新密钥并重新部署：
+3. 事件选 **`checkout.session.completed`**、**`checkout.session.async_payment_succeeded`**、**`checkout.session.async_payment_failed`**（Alipay / WeChat Pay 等异步决済的入金确认用；只选 completed 时异步入金的订单不会生成）。
+4. Stripe 后台 → 设置 → 决済方法，启用 **Alipay** 与 **WeChat Pay**（未启用时后端自动降级为仅卡支付，启用后自动显示；Apple Pay / Google Pay 同在此处确认启用）。
+5. 创建后复制 **Signing secret**（`whsec_...`），更新密钥并重新部署：
 
 ```bash
 firebase functions:secrets:set STRIPE_WEBHOOK_SECRET   # 填 whsec_...

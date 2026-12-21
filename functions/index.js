@@ -27,7 +27,9 @@
  *    精确扣减（不扣运费）。
  *
  * 2. stripeWebhook (onRequest)
- *    Stripe 验签后，checkout.session.completed 时：
+ *    Stripe 验签后，checkout.session.completed（payment_status=paid）
+ *    または非同期決済（Alipay / WeChat Pay 等）の
+ *    checkout.session.async_payment_succeeded 时：
  *    写 Firestore orders（Admin SDK，绕过安全规则）、事务扣库存
  *    （inventory 集合，不足标记 needsReview）、累加 users.totalSpent。
  *    あわせて保有クーポンの使用済み化・マスター利用回数の加算、
@@ -870,8 +872,21 @@ exports.createCheckoutSession = onCall(
         { merge: true });
     }
 
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams = {
       mode: 'payment',
+      // オンライン決済（Stripe）: カード（クレジット／デビット。
+      // Apple Pay・Google Pay はカードのウォレットとして決済ページに
+      // 表示される）＋ Alipay（支付宝）＋ WeChat Pay（微信支付）。
+      // コンビニ払い・PayPay は導入しない。
+      // ※ Alipay / WeChat Pay は Stripe ダッシュボード
+      //   （設定＞決済方法）で有効化が必要。未有効のまま指定すると
+      //   セッション作成が失敗するため、下でカードのみへ
+      //   フォールバックして決済自体は止めない。
+      payment_method_types: ['card', 'alipay', 'wechat_pay'],
+      payment_method_options: {
+        // WeChat Pay（Web）では client の指定が必須
+        wechat_pay: { client: 'web' },
+      },
       // 決済ページの表示言語は日本語固定（ブラウザ言語に引きずられない）
       locale: 'ja',
       line_items: lineItems,
@@ -925,7 +940,20 @@ exports.createCheckoutSession = onCall(
       },
       success_url: `${SITE}/checkout-success.html?payment=stripe&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${SITE}/checkout-cancel.html`,
-    });
+    };
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create(sessionParams);
+    } catch (err) {
+      // Alipay / WeChat Pay がダッシュボードで未有効な場合等は
+      // カードのみで再作成する（有効化後は自動で表示される）。
+      const msg = String((err && err.message) || '');
+      if (!/alipay|wechat/i.test(msg)) throw err;
+      console.warn('alipay/wechat_pay unavailable, falling back to card only:', msg);
+      const fallbackParams = { ...sessionParams, payment_method_types: ['card'] };
+      delete fallbackParams.payment_method_options;
+      session = await stripe.checkout.sessions.create(fallbackParams);
+    }
 
     return {
       url: session.url,
@@ -1084,14 +1112,31 @@ exports.stripeWebhook = onRequest(
       return;
     }
 
-    if (event.type !== 'checkout.session.completed') {
+    // Alipay / WeChat Pay 等の非同期決済は、completed 時点では
+    // payment_status が unpaid のことがあり、入金確定後に
+    // async_payment_succeeded が届く。両方を受け、paid のものだけ
+    // 注文として確定する（fulfillOrder は session id で冪等）。
+    // async_payment_failed は注文未作成のため記録のみ。
+    // ※ Stripe ダッシュボードの Webhook エンドポイントで
+    //   checkout.session.async_payment_succeeded /
+    //   checkout.session.async_payment_failed の購読追加が必要。
+    if (event.type === 'checkout.session.async_payment_failed') {
+      const failed = event.data.object;
+      console.warn('async payment failed:', failed.id,
+        (failed.metadata && failed.metadata.uid) || '');
+      res.status(200).send('async payment failed recorded');
+      return;
+    }
+    if (event.type !== 'checkout.session.completed' &&
+        event.type !== 'checkout.session.async_payment_succeeded') {
       res.status(200).send('ignored');
       return;
     }
 
     const session = event.data.object;
     if (session.payment_status !== 'paid') {
-      res.status(200).send('not paid');
+      // 非同期決済の入金待ち。確定後に async_payment_succeeded で処理する
+      res.status(200).send('awaiting async payment');
       return;
     }
 
@@ -1150,6 +1195,30 @@ async function fulfillOrder(stripe, session) {
   const shippingMismatch = actualShipping < expectedShipping;
   const shippingLabel =
     actualShipping >= SHIPPING_REMOTE ? '北海道・沖縄・離島' : '通常配送';
+
+  // 実際に使われた決済手段を PaymentIntent から判定して注文に記録する
+  // （session.payment_method_types は提示した手段の一覧のため使わない）
+  let paymentMethodLabel = 'オンライン決済（Stripe）';
+  let paymentMethodType = '';
+  try {
+    if (session.payment_intent) {
+      const pi = await stripe.paymentIntents.retrieve(session.payment_intent, {
+        expand: ['payment_method'],
+      });
+      paymentMethodType = (pi.payment_method && pi.payment_method.type) || '';
+    }
+  } catch (err) {
+    console.warn('payment method lookup failed:', err.message);
+  }
+  const PAYMENT_METHOD_LABELS = {
+    card: 'クレジットカード・デビットカード（Stripe）',
+    alipay: 'Alipay（支付宝）',
+    wechat_pay: 'WeChat Pay（微信支付）',
+    link: 'Link（Stripe）',
+  };
+  if (PAYMENT_METHOD_LABELS[paymentMethodType]) {
+    paymentMethodLabel = PAYMENT_METHOD_LABELS[paymentMethodType];
+  }
 
   const orderRef = db.collection('orders').doc(session.id);
   const now = admin.firestore.FieldValue.serverTimestamp();
@@ -1325,7 +1394,8 @@ async function fulfillOrder(stripe, session) {
       personalRank: orderMode === 'b2b' ? null : personalRank.name,
       appliedCoupon: couponCode || null,
       appliedPoints: pointsUsed,
-      paymentMethod: 'クレジットカード（Stripe）',
+      paymentMethod: paymentMethodLabel,
+      paymentMethodType: paymentMethodType || null,
       items,
       status: '注文完了',
       // ── 以下为服务端附加字段 ──

@@ -4,19 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>HINOKA | ご注文手続き</title>
-  <meta name="description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
+  <meta name="description" content="HINOKA公式オンラインストアのご注文手続きページです。オンライン決済（クレジットカード・デビットカード、Apple Pay、Google Pay、Alipay、WeChat Pay、PayPal）、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
   <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://store.hinokaglobal.com/checkout.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="HINOKA">
   <meta property="og:title" content="HINOKA | ご注文手続き">
-  <meta property="og:description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
+  <meta property="og:description" content="HINOKA公式オンラインストアのご注文手続きページです。オンライン決済（クレジットカード・デビットカード、Apple Pay、Google Pay、Alipay、WeChat Pay、PayPal）、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
   <meta property="og:url" content="https://store.hinokaglobal.com/checkout.html">
   <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="HINOKA | ご注文手続き">
-  <meta name="twitter:description" content="HINOKA公式オンラインストアのご注文手続きページです。クレジットカード決済（Stripe）、PayPal、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
+  <meta name="twitter:description" content="HINOKA公式オンラインストアのご注文手続きページです。オンライン決済（クレジットカード・デビットカード、Apple Pay、Google Pay、Alipay、WeChat Pay、PayPal）、銀行振込、請求書払い（法人会員のみ）をご利用いただけます。">
   <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
   <meta name="theme-color" content="#faf8f4">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -1121,7 +1121,22 @@
     @media (max-width:380px){
       .co-title{font-size:14px;letter-spacing:.2em;text-indent:.2em}
     }
-  </style>
+  
+    /* 支払い方法3分類（オンライン決済／銀行振込／請求書払い） */
+    .pay-groups{display:flex;flex-direction:column;gap:14px;margin-bottom:12px}
+    .pay-group-label{font-size:11px;font-weight:600;letter-spacing:.18em;
+      color:#8a6420;margin:0 0 7px 2px}
+    .pay-tabs-online{grid-template-columns:1fr 1fr !important;margin-bottom:0}
+    .pay-tabs-single{grid-template-columns:1fr !important;margin-bottom:0}
+    .pay-tabs-single .pay-tab{min-height:48px}
+    @media (max-width:900px){
+      .pay-tabs-online{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+      .pay-tabs-single{grid-template-columns:minmax(0,1fr) !important}
+    }
+    @media (max-width:380px){
+      .pay-tabs-online{grid-template-columns:minmax(0,1fr) !important}
+    }
+</style>
 </head>
 <body>
 
@@ -1303,34 +1318,55 @@
           <span class="card-title-num">3</span>お支払い方法
         </div>
 
-        <div class="pay-tabs">
-          <button type="button" aria-pressed="true" class="pay-tab active" data-tab="stripe">
-            <span>クレジットカード</span>
-            <span class="pay-brands" aria-hidden="true">
-              <span class="brand-chip visa">VISA</span>
-              <span class="brand-chip"><span class="mc-circles"></span></span>
-              <span class="brand-chip jcb">JCB</span>
-              <span class="brand-chip amex">AMEX</span>
-            </span>
-          </button>
-          <button type="button" aria-pressed="false" class="pay-tab" data-tab="credit">
-            <span>PayPal</span>
-            <span class="pay-brands" aria-hidden="true">
-              <span class="brand-chip paypal"><span class="pp-dark">Pay</span><span class="pp-light">Pal</span></span>
-            </span>
-          </button>
-          <button type="button" aria-pressed="false" class="pay-tab" data-tab="bank">
-            <span>銀行振込</span>
-            <span class="pay-tab-sub">前払い・3営業日以内</span>
-          </button>
-          <button type="button" aria-pressed="false" class="pay-tab" data-tab="invoice" id="invoiceTab" style="display:none;">
-            <span>請求書払い</span>
-            <span class="pay-tab-sub">法人会員限定・月末締め</span>
-          </button>
+        <!-- お支払い方法は3分類：①オンライン決済（カード／ウォレット／
+             Alipay・WeChat Pay は Stripe、PayPal もここに含む）
+             ②銀行振込 ③請求書払い（法人会員のみ）。
+             コンビニ払い・PayPay は取り扱わない。 -->
+        <div class="pay-groups">
+          <div class="pay-group">
+            <div class="pay-group-label">オンライン決済</div>
+            <div class="pay-tabs pay-tabs-online">
+              <button type="button" aria-pressed="true" class="pay-tab active" data-tab="stripe">
+                <span>クレジットカード・<br>デビットカード</span>
+                <span class="pay-brands" aria-hidden="true">
+                  <span class="brand-chip visa">VISA</span>
+                  <span class="brand-chip"><span class="mc-circles"></span></span>
+                  <span class="brand-chip jcb">JCB</span>
+                  <span class="brand-chip amex">AMEX</span>
+                </span>
+                <span class="pay-tab-sub">Apple Pay / Google Pay /<br>Alipay（支付宝）/ WeChat Pay（微信支付）</span>
+              </button>
+              <button type="button" aria-pressed="false" class="pay-tab" data-tab="credit">
+                <span>PayPal</span>
+                <span class="pay-brands" aria-hidden="true">
+                  <span class="brand-chip paypal"><span class="pp-dark">Pay</span><span class="pp-light">Pal</span></span>
+                </span>
+                <span class="pay-tab-sub">PayPalアカウント決済</span>
+              </button>
+            </div>
+          </div>
+          <div class="pay-group">
+            <div class="pay-group-label">銀行振込</div>
+            <div class="pay-tabs pay-tabs-single">
+              <button type="button" aria-pressed="false" class="pay-tab" data-tab="bank">
+                <span>銀行振込</span>
+                <span class="pay-tab-sub">前払い・3営業日以内／入金確認後に発送</span>
+              </button>
+            </div>
+          </div>
+          <div class="pay-group" id="invoiceGroup" style="display:none;">
+            <div class="pay-group-label">請求書払い</div>
+            <div class="pay-tabs pay-tabs-single">
+              <button type="button" aria-pressed="false" class="pay-tab" data-tab="invoice" id="invoiceTab">
+                <span>請求書払い</span>
+                <span class="pay-tab-sub">法人会員限定・月末締め翌月末払い</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- PayPal（PayPalアカウント決済のみ。カード決済は
-             クレジットカード（Stripe）へ一本化し、識別表示も分ける） -->
+             オンライン決済（Stripe）へ一本化し、識別表示も分ける） -->
         <div class="pay-panel" id="panel-credit">
           <div class="paypal-panel-box">
             <p class="paypal-panel-desc">
@@ -1352,13 +1388,13 @@
         <div class="pay-panel active" id="panel-stripe">
           <div class="paypal-panel-box">
             <p class="paypal-panel-desc">
-              Visa · Mastercard · JCB · American Express に対応しております。<br>
-              Stripeの安全な決済ページへ移動し、カード情報をご入力いただきます。Apple Pay等のご利用可能なお支払い方法は、決済ページに表示されます。
+              クレジットカード・デビットカード（Visa · Mastercard · JCB · American Express）に対応しております。<br>
+              Stripeの安全な決済ページへ移動し、カード情報をご入力いただきます。Apple Pay・Google Pay・Alipay（支付宝）・WeChat Pay（微信支付）も、決済ページでお選びいただけます。
             </p>
             <!-- カート一括決済（Cloud Functions createCheckoutSession）。
                  金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
-                 複数商品も可。ログイン必須。クレジットカード決済の唯一の入口。 -->
-            <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">クレジットカードでお支払いへ進む</button>
+                 複数商品も可。ログイン必須。オンライン決済（Stripe）の唯一の入口。 -->
+            <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">オンライン決済へ進む</button>
             <p class="stripe-pay-note" id="stripeCartNote">上記のお届け先と送料を含む合計金額で決済ページへ進みます。決済ページでは、事前入力されたお届け先のご確認とカード情報のご入力のみで完了いたします。決済にはログインが必要です。</p>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1392,10 +1428,13 @@
     </ul>
     <strong>お振込期限：ご注文日より3営業日以内</strong><br>
     振込手数料はお客様ご負担となります。<br><br>
+    <strong>発送について</strong><br>
+    商品の発送は、<strong>ご入金の確認後</strong>に開始いたします（入金確認前に発送はいたしません）。<br>
+    ご入金の確認が遅れた場合、その分<strong>発送日も順延</strong>いたします。お急ぎの場合は、オンライン決済のご利用をおすすめいたします。<br><br>
     <strong>お支払い確認後の流れ</strong><br>
     <ul style="padding-left:16px;margin:8px 0;font-size:12px;line-height:2;">
       <li>ご入金確認後、<strong>1営業日以内</strong>にメールにてご連絡します</li>
-      <li>確認後、発送手続きを開始いたします</li>
+      <li>入金確認後、発送手続きを開始いたします（確認が遅れた場合は発送日も順延いたします）</li>
       <li>発送後、追跡番号をメールにてお知らせします</li>
     </ul>
     <div class="info-highlight">
@@ -1835,7 +1874,7 @@
     let currentMethod = 'stripe';
     const METHOD_LABELS = {
       credit: 'PayPal',
-      stripe: 'クレジットカード（Stripe）',
+      stripe: 'オンライン決済（Stripe）',
       bank:   '銀行振込',
       invoice: '請求書払い（月末締め翌月末払い）'
     };
@@ -1960,7 +1999,7 @@
       if (!el) return;
       el.textContent = (method === 'stripe')
         ? '保有クーポンから1つお選びいただけます。割引額はご注文内容の合計に反映されます。'
-        : 'クレジットカード決済以外のお支払いでは、クーポン・ポイントの適用可否を当社にて確認いたします。ポイントの減算およびクーポンの使用処理は、確認後に当社側で行います。';
+        : 'オンライン決済（Stripe）以外のお支払いでは、クーポン・ポイントの適用可否を当社にて確認いたします。ポイントの減算およびクーポンの使用処理は、確認後に当社側で行います。';
     }
 
     function couponDateValue(v) {
@@ -2365,8 +2404,8 @@
       // 支払いボタンにも合計を出し、クーポン・ポイント適用で即時更新する
       var stripeBtn = document.getElementById('stripeCartBtn');
       if (stripeBtn && !stripeBtn.disabled) {
-        stripeBtn.textContent = isEmpty ? 'クレジットカードでお支払いへ進む'
-          : 'クレジットカードでお支払いへ進む（¥' + displayTotal.toLocaleString() + '）';
+        stripeBtn.textContent = isEmpty ? 'オンライン決済へ進む'
+          : 'オンライン決済へ進む（¥' + displayTotal.toLocaleString() + '）';
       }
       var payBtnEl = document.getElementById('payBtn');
       if (payBtnEl && payBtnEl.style.display !== 'none' && !payBtnEl.disabled &&
@@ -2497,11 +2536,8 @@
           var discSec = document.getElementById('discountSection');
           if (discSec) discSec.style.display = '';
           // 請求書払いは法人会員のみ表示
-          var invoiceTab = document.getElementById('invoiceTab');
-          if (invoiceTab) {
-            invoiceTab.style.display = '';
-            if (window.innerWidth > 820) document.querySelector('.pay-tabs').style.gridTemplateColumns = 'repeat(4,1fr)';
-          }
+          var invoiceGroup = document.getElementById('invoiceGroup');
+          if (invoiceGroup) invoiceGroup.style.display = '';
           updateCompanyRequirement();
           // ご登録情報で自動入力（未入力の項目のみ）
           var ud = info.userData || {};
@@ -2530,8 +2566,8 @@
           updateCompanyRequirement();
           b2bDiscount = 0;
           b2bTierName = '';
-          var inv = document.getElementById('invoiceTab');
-          if (inv) inv.style.display = 'none';
+          var invGroup = document.getElementById('invoiceGroup');
+          if (invGroup) invGroup.style.display = 'none';
           if (currentMethod === 'invoice') updatePayMethod('stripe');
         }
         renderCouponCards();
@@ -2623,7 +2659,7 @@
       if (ppErr) { ppErr.textContent = 'PayPal決済を読み込めませんでした。ページを再読み込みいただくか、他のお支払い方法をお選びください。'; ppErr.style.display = 'block'; }
     } else paypal.Buttons({
       // PayPalアカウント決済のみを表示する（ゲストカードボタンは出さない。
-      // カード決済はクレジットカード（Stripe）に一本化）
+      // カード決済はオンライン決済（Stripe）に一本化）
       fundingSource: paypal.FUNDING.PAYPAL,
       style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'paypal', height: 44 },
 
@@ -2802,7 +2838,7 @@
     //  成功モーダル
     // ════════════════════════════════
     const SUCCESS_MESSAGES = {
-      bank: `ご注文ありがとうございます。\n\n振込先情報を記載した確認メールをお送りしました。\n3営業日以内にお振込みください。\n\n【振込先】\n${CONFIG.bank.name}\n${CONFIG.bank.branch}\n普通　${CONFIG.bank.number}\n${CONFIG.bank.holder}`,
+      bank: `ご注文ありがとうございます。\n\n振込先情報を記載した確認メールをお送りしました。\n3営業日以内にお振込みください。\n商品の発送はご入金の確認後に開始いたします。確認が遅れた場合は発送日も順延いたします。\n\n【振込先】\n${CONFIG.bank.name}\n${CONFIG.bank.branch}\n普通　${CONFIG.bank.number}\n${CONFIG.bank.holder}`,
       invoice: `ご注文ありがとうございます。\n\n請求書払いでのご注文を承りました。\n商品は先に発送いたします。\n月末締めの請求書を翌月初にメールでお送りします。`
     };
 
@@ -3061,7 +3097,7 @@
       }
       var user = firebase.auth().currentUser;
       if (!user) {
-        setNote('クレジットカード決済にはログインが必要です。アカウントページからログインしてください。');
+        setNote('オンライン決済にはログインが必要です。アカウントページからログインしてください。');
         return;
       }
       var cart = readCart();
@@ -3118,7 +3154,7 @@
         })
         .catch(function (err) {
           btn.disabled = false;
-          btn.textContent = 'クレジットカードでお支払いへ進む';
+          btn.textContent = 'オンライン決済へ進む';
           if (typeof renderSummary === 'function') renderSummary();
           // サーバーからの日本語エラーメッセージ（MOQ/在庫不足等）をそのまま表示
           setNote((err && err.message) || '決済ページを作成できませんでした。時間をおいて再度お試しください。');
