@@ -88,13 +88,43 @@
  * 11. sendEstimateMail (onCall, role=admin のみ)
  *    入参 { estimateId, email }。Firestore の見積書をサーバー側で読み、
  *    明細・合計・有効期限を含む HTML 本文を Brevo API で送信する。
- *    PDF 添付は行わない（現行 Functions 構成に無頭ブラウザ／日本語
- *    フォント埋め込み PDF 生成基盤が無いため）。送信記録を刻む。
+ *    正式PDFを添付する（生成失敗時は添付なし）。送信記録を刻む。
  *
  * 12. sendInvoiceMail (onCall, role=admin のみ)
  *    入参 { orderId, email }。Firestore の注文をサーバー側で読み、
- *    請求明細・支払期限・振込先を含む HTML 本文を Brevo API で送信する。
- *    PDF 添付は行わない。送信記録を刻む。
+ *    請求明細・支払期限・振込先を含む HTML 本文と正式PDF添付を送信する。
+ *    送信記録を刻む。
+ *
+ * 13. sendDeliveryMail / sendReceiptMail (onCall, role=admin のみ)
+ *    納品書／領収書（入金確認済みのみ）PDF添付メール。送信記録を刻む。
+ *
+ * 14. sendPurchaseOrderMail (onCall, role=admin のみ)
+ *    仕入先へ発注書PDF添付メール。送信記録を刻む。
+ *    onOrderCreated の顧客向け注文確認メールにも注文確認書PDFを添付する。
+ *
+ * 15. logoImage (onRequest, 公開)
+ *    メール落款用ロゴ PNG（SVG 非対応クライアント対策）を
+ *    長期キャッシュ付きで配信する。
+ *
+ * 16. LINEログイン (lineLoginStart / lineLoginCallback / lineLoginExchange)
+ *    LINE Login (OAuth 2.0 + OpenID Connect) で認証し、Firebase
+ *    custom token (uid = line:{sub}) を発行する。
+ *    - lineLoginStart (onRequest, 公開): state / nonce を Firestore
+ *      (line_auth_states、ハッシュ保存・10分有効・使い捨て) に記録し、
+ *      LINE 認可画面へリダイレクト (scope: profile openid email)。
+ *    - lineLoginCallback (onRequest, 公開): state 検証 → code を
+ *      token 交換 → id_token を LINE verify API で検証 (aud/iss/exp/
+ *      nonce) → users/{uid} 作成・更新 (provider:'line') →
+ *      一次性コード (line_login_codes、ハッシュ保存・2分有効・
+ *      使い捨て) を発行し account.html?lineCode=... へ戻す。
+ *      custom token 自体は URL に載せない (履歴・ログ漏洩対策)。
+ *    - lineLoginExchange (onCall, CORS=店舗ドメイン): 一次性コードを
+ *      消費して custom token を返す。フロントが
+ *      signInWithCustomToken でログインを完了する。
+ *    Channel secret は LINE_CHANNEL_SECRET (defineSecret)。
+ *    メールアドレス取得には LINE Developers Console での
+ *    「メールアドレス取得権限」申請・承認が必要 (未承認時は
+ *    email なしでログインが成立する)。
  *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
@@ -107,6 +137,7 @@ const { defineSecret } = require('firebase-functions/params');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const admin = require('firebase-admin');
 const Stripe = require('stripe');
+const crypto = require('crypto');
 
 const PRODUCTS = require('./products.json').products;
 const BY_ID = new Map(PRODUCTS.map((p) => [p.id, p]));
@@ -114,12 +145,137 @@ const BY_ID = new Map(PRODUCTS.map((p) => [p.id, p]));
 const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY');
 const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
 const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
+const LINE_CHANNEL_SECRET = defineSecret('LINE_CHANNEL_SECRET');
 
 setGlobalOptions({ region: 'asia-northeast1', maxInstances: 10 });
 admin.initializeApp();
 const db = admin.firestore();
 
 const SITE = 'https://store.hinokaglobal.com';
+const MAIL_LOGO_URL =
+  'https://asia-northeast1-hinoka-0304.cloudfunctions.net/logoImage';
+// メールクライアントは SVG を表示できないものが多いため、
+// 112x112 PNG を関数から直接配信する（外部画像ホスティング不要）。
+const MAIL_LOGO_PNG_BASE64 =
+  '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';
+const MAIL_LOGO_PNG = Buffer.from(MAIL_LOGO_PNG_BASE64, 'base64');
+const MAIL_LOGO_ETAG = '"hinoka-logo-066fa0cc65e1dfad"';
+
+// 公開ロゴ画像（メール落款用）。認証不要・長期キャッシュ。
+exports.logoImage = onRequest(
+  { invoker: 'public', memory: '128MiB', timeoutSeconds: 10 },
+  (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.set('Allow', 'GET, HEAD');
+      res.status(405).send('Method Not Allowed');
+      return;
+    }
+    res.set({
+      'Content-Type': 'image/png',
+      'Content-Length': String(MAIL_LOGO_PNG.length),
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      ETag: MAIL_LOGO_ETAG,
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (req.headers['if-none-match'] === MAIL_LOGO_ETAG) {
+      res.status(304).end();
+      return;
+    }
+    if (req.method === 'HEAD') {
+      res.status(200).end();
+      return;
+    }
+    res.status(200).send(MAIL_LOGO_PNG);
+  }
+);
+
 const SHIPPING_NORMAL = 550; // 通常送料（税込）
 const SHIPPING_REMOTE = 1500; // 北海道・沖縄・離島（税込）
 // webhook で実際の送料と配送先の整合確認に使う（checkout.html calcShipping() / legal.html と一致）
@@ -800,24 +956,30 @@ function escHtml(s) {
 
 function mailLayout(bodyHtml, options) {
   const autoNotice = !options || options.autoNotice !== false;
-  return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;">' +
-    '<div style="background:#1a1a1a;padding:28px;text-align:center;">' +
-    '<span style="color:#fff;font-size:24px;letter-spacing:8px;font-weight:300;">HINOKA</span></div>' +
-    '<div style="padding:36px 32px;background:#fff;font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
+  return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;background:#fff;">' +
+    // 页眉无品牌（低调高端）：仅留白，品牌移至落款上方
+    '<div style="padding:36px 32px 36px;background:#fff;font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
     '<div style="background:#f8f8f6;padding:20px 32px;font-size:11px;color:#999;line-height:1.9;">' +
     '――――――――――――――――――――<br>' +
+    // 落款品牌（左对齐）：logo图片 + HINOKA衬线字横排（table布局保邮件兼容）
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:6px 0 10px;"><tr>' +
+    '<td style="vertical-align:middle;padding-right:10px;">' +
+    '<img src="' + MAIL_LOGO_URL + '" width="28" height="28" alt="HINOKA" style="display:block;width:28px;height:28px;border:0;">' +
+    '</td>' +
+    '<td style="vertical-align:middle;font-family:Georgia,\'Times New Roman\',\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;color:#101623;font-size:16px;letter-spacing:6px;font-weight:400;">HINOKA</td>' +
+    '</tr></table>' +
     '株式会社HINOKA カスタマーサービス<br>' +
     '〒556-0014 大阪市浪速区大国2丁目12番3号<br>' +
-    'TEL：06-7166-9902（平日9:00～17:00）<br>' +
-    'E-mail：info@hinokaglobal.com<br>' +
-    SITE + '<br>' +
+    'TEL：<a href="tel:+81671669902" style="color:#101623;text-decoration:none;">06-7166-9902</a>（平日9:00～17:00）<br>' +
+    'E-mail：<a href="mailto:info@hinokaglobal.com" style="color:#101623;text-decoration:none;">info@hinokaglobal.com</a><br>' +
+    '<a href="' + SITE + '" style="color:#101623;text-decoration:none;">' + SITE + '</a><br>' +
     (autoNotice
       ? '※本メールは自動送信されております。ご返信いただいても対応いたしかねます。<br>'
       : '※ご不明な点がございましたら、本メールへご返信ください。<br>') +
     '――――――――――――――――――――</div></div>';
 }
 
-async function sendBrevoMail(to, toName, subject, html) {
+async function sendBrevoMail(to, toName, subject, html, attachments) {
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -831,6 +993,7 @@ async function sendBrevoMail(to, toName, subject, html) {
       replyTo: { email: ADMIN_NOTIFY_EMAIL },
       subject,
       htmlContent: html,
+      ...(attachments && attachments.length ? { attachment: attachments } : {}),
     }),
   });
   if (!res.ok) {
@@ -1120,9 +1283,43 @@ exports.onOrderCreated = onDocumentCreated(
     const order = normalizeOrder(event.params.orderId, data);
 
     const errors = [];
-    // a) 顧客への注文確認
+    let confirmationPdfAttached = false;
+    // a) 顧客への注文確認（注文確認書PDFを添付。生成失敗時は添付なしで送信）
     if (order.email && order.email.includes('@')) {
       try {
+        const docItems = normalizeDocumentItems(data.items);
+        let attachments;
+        if (docItems.length) {
+          const pdfResult = await tryPdfAttachment(
+            '注文確認書_' + order.orderNumber + '.pdf',
+            {
+              kind: 'confirmation', title: '注 文 確 認 書',
+              number: order.orderNumber,
+              addressee: order.name || 'お客様',
+              honorific: documentHonorific(order.name || 'お客様'),
+              metaRows: [
+                ['注文番号', order.orderNumber],
+                ['発行日', formatDocumentDate(new Date())],
+                ['お支払い方法', order.paymentMethod],
+              ],
+              items: docItems,
+              amounts: {
+                subtotal: order.subtotal, shipping: order.shipping,
+                discount: order.discount, total: order.total,
+              },
+              totalLabel: '合計金額',
+              discountLabel: order.tier
+                ? '割引（法人会員割引 ' + order.tier + '）' : '割引',
+              note: order.addr ? 'お届け先：' + order.addr : '',
+              footerNotes: [
+                '※ご注文内容に誤りがございましたら、お早めに info@hinokaglobal.com までご連絡ください。',
+                '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
+              ],
+            },
+            'onOrderCreated');
+          confirmationPdfAttached = pdfResult.pdfAttached;
+          attachments = pdfResult.attachments;
+        }
         await sendBrevoMail(
           order.email,
           order.name || order.email,
@@ -1134,8 +1331,11 @@ exports.onOrderCreated = onDocumentCreated(
             orderMetaTable(order) +
             orderItemsTable(order) +
             paymentGuidance(order) +
+            (confirmationPdfAttached
+              ? '<p>※注文確認書PDFを添付しております。あわせてご確認ください。</p>' : '') +
             '<p>ご注文内容に誤りがございましたら、お早めに info@hinokaglobal.com までご連絡ください。</p>'
-          )
+          ),
+          attachments
         );
       } catch (err) {
         errors.push('customer: ' + err.message);
@@ -1176,6 +1376,7 @@ exports.onOrderCreated = onDocumentCreated(
     // 送信済みマーク（Admin SDK）。作成トリガーのため再送信は起きない。
     await snap.ref.update({
       confirmationEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+      confirmationEmailPdfAttached: confirmationPdfAttached,
     });
   }
 );
@@ -2050,11 +2251,9 @@ err.message + '）');
 
 // ════════════════════════════════════════════════════════════
 // 見積書・請求書メール送信（管理者操作）
-// PDF添付について：現行 Functions 構成には無頭ブラウザも、日本語
-// フォントを埋め込める PDF 生成ライブラリも含まれていない。そのため
-// 本機能では PDF ファイルを添付せず、明細・合計・期限を含む HTML
-// 本文を送信する。正式な PDF が必要な場合は、管理画面プレビューから
-// 「PDFとして保存」で保存し、別途添付する運用とする。
+// PDF添付：document-pdf.js（pdf-lib + IPAexゴシック 子集嵌入）で正式
+// A4 PDFを生成し Brevo attachment で自動添付する。生成失敗時は添付なし
+// で送信し、記録に pdfAttached=false を残す。
 // ════════════════════════════════════════════════════════════
 function validateDocumentEmail(value) {
   const email = String(value || '').trim();
@@ -2223,17 +2422,47 @@ exports.sendEstimateMail = onCall(
           escHtml(estimate.note).replace(/\n/g, '<br>') + '</p>' : '') +
       '<p>※本見積書の有効期限は' + escHtml(validUntil) + 'までです。<br>' +
       '納期・お支払い条件につきましては、ご注文確定時に別途ご案内いたします。<br>' +
-      '※本メールにはPDFファイルは添付されておりません。見積内容は本メール本文をご確認ください。<br>' +
+      '※見積書PDFを添付しております。あわせてご確認ください。<br>' +
       '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</p>' +
       '<p>ご不明な点やご希望がございましたら、本メールへご返信ください。<br>' +
       '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
 
+    let pdfAttached = false;
+    let attachments;
+    try {
+      const { generateDocumentPdf } = require('./document-pdf');
+      const pdf = await generateDocumentPdf({
+        kind: 'estimate', title: '見 積 書', number: estimateNumber,
+        addressee: customerName, honorific: documentHonorific(customerName),
+        contactName,
+        metaRows: [
+          ['見積番号', estimateNumber],
+          ['発行日', formatDocumentDate(estimate.createdAt || new Date())],
+          ['有効期限', validUntil + 'まで'],
+        ],
+        items, amounts, totalLabel: 'お見積金額',
+        note: estimate.note || '',
+        footerNotes: [
+          '※本見積書の有効期限は' + validUntil + 'までです。',
+          '※納期・お支払い条件につきましては、ご注文確定時に別途ご案内いたします。',
+          '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
+        ],
+      });
+      attachments = [{
+        name: '見積書_' + estimateNumber + '.pdf',
+        content: pdf.toString('base64'),
+      }];
+      pdfAttached = true;
+    } catch (err) {
+      console.error('sendEstimateMail PDF generation failed:', err.message);
+    }
     try {
       await sendBrevoMail(
         email,
         contactName || customerName,
         '【HINOKA】お見積書のご送付（見積番号：' + estimateNumber + '）',
-        mailLayout(body, { autoNotice: false })
+        mailLayout(body, { autoNotice: false }),
+        attachments
       );
     } catch (err) {
       console.error('sendEstimateMail failed:', err.message);
@@ -2247,6 +2476,7 @@ exports.sendEstimateMail = onCall(
         lastEstimateEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
         lastEstimateEmailSentTo: email,
         lastEstimateEmailSentBy: documentActorEmail(request),
+        lastEstimateEmailPdfAttached: pdfAttached,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
     } catch (err) {
@@ -2256,8 +2486,10 @@ exports.sendEstimateMail = onCall(
       sent: true,
       email,
       estimateNumber,
-      pdfAttached: false,
-      message: '見積書メールを送信いたしました。PDFファイルは添付されておりません。',
+      pdfAttached,
+      message: pdfAttached
+        ? '見積書メールをPDF添付で送信いたしました。'
+        : '見積書メールを送信いたしました（PDF生成に失敗したため添付なし）。',
     };
   }
 );
@@ -2321,17 +2553,52 @@ exports.sendInvoiceMail = onCall(
       'お振込金額：<strong>' + yen(amounts.total) + '</strong></div>' +
       '<p>※振込手数料はお客様のご負担となります。お振込みの際は、注文番号（' +
       escHtml(order.orderNumber) + '）を明記ください。<br>' +
-      '※本メールにはPDFファイルは添付されておりません。請求内容は本メール本文をご確認ください。<br>' +
+      '※請求書PDFを添付しております。あわせてご確認ください。<br>' +
       '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</p>' +
       '<p>ご不明な点がございましたら、本メールへご返信ください。<br>' +
       '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
 
+    let pdfAttached = false;
+    let attachments;
+    try {
+      const { generateDocumentPdf } = require('./document-pdf');
+      const pdf = await generateDocumentPdf({
+        kind: 'invoice', title: '請 求 書', number: invoiceNumber,
+        addressee, honorific: documentHonorific(addressee),
+        metaRows: [
+          ['請求書番号', invoiceNumber],
+          ['注文番号', order.orderNumber],
+          ['発行日', formatDocumentDate(new Date())],
+          ['お支払期限', dueDate],
+        ],
+        items, amounts, totalLabel: 'ご請求金額',
+        bankLines: [
+          '銀行名：' + BANK_ACCOUNT.name,
+          '支店名：' + BANK_ACCOUNT.branch + '　口座種別：' + BANK_ACCOUNT.type,
+          '口座番号：' + BANK_ACCOUNT.number + '　口座名義：' + BANK_ACCOUNT.holder,
+          'お振込金額：' + yen(amounts.total),
+        ],
+        footerNotes: [
+          '※振込手数料はお客様のご負担となります。お振込みの際は、注文番号（' +
+            order.orderNumber + '）を明記ください。',
+          '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
+        ],
+      });
+      attachments = [{
+        name: '請求書_' + invoiceNumber + '.pdf',
+        content: pdf.toString('base64'),
+      }];
+      pdfAttached = true;
+    } catch (err) {
+      console.error('sendInvoiceMail PDF generation failed:', err.message);
+    }
     try {
       await sendBrevoMail(
         email,
         addressee,
         '【HINOKA】請求書のご送付（請求書番号：' + invoiceNumber + '）',
-        mailLayout(body, { autoNotice: false })
+        mailLayout(body, { autoNotice: false }),
+        attachments
       );
     } catch (err) {
       console.error('sendInvoiceMail failed:', err.message);
@@ -2344,6 +2611,7 @@ exports.sendInvoiceMail = onCall(
         invoiceEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
         invoiceEmailSentTo: email,
         invoiceEmailSentBy: documentActorEmail(request),
+        invoiceEmailPdfAttached: pdfAttached,
       });
     } catch (err) {
       console.warn('sendInvoiceMail: send record stamp failed:', err.message);
@@ -2353,8 +2621,543 @@ exports.sendInvoiceMail = onCall(
       email,
       invoiceNumber,
       orderNumber: order.orderNumber,
-      pdfAttached: false,
-      message: '請求書メールを送信いたしました。PDFファイルは添付されておりません。',
+      pdfAttached,
+      message: pdfAttached
+        ? '請求書メールをPDF添付で送信いたしました。'
+        : '請求書メールを送信いたしました（PDF生成に失敗したため添付なし）。',
     };
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// 納品書・領収書・発注書メール送信（管理者操作、PDF添付）
+// 見積書・請求書と同じく document-pdf.js で正式A4 PDFを生成し
+// Brevo attachment で添付。生成失敗時は添付なしで送信し記録に残す。
+// ════════════════════════════════════════════════════════════
+async function tryPdfAttachment(fileName, pdfParams, logLabel) {
+  try {
+    const { generateDocumentPdf } = require('./document-pdf');
+    const pdf = await generateDocumentPdf(pdfParams);
+    return {
+      pdfAttached: true,
+      attachments: [{ name: fileName, content: pdf.toString('base64') }],
+    };
+  } catch (err) {
+    console.error(logLabel + ' PDF generation failed:', err.message);
+    return { pdfAttached: false, attachments: undefined };
+  }
+}
+
+function isPaidOrderData(data) {
+  const status = String((data && data.status) || '');
+  if (!data || status === 'キャンセル' || data.refundId) return false;
+  const m = String(data.paymentMethod || data.paymentType || '');
+  if (m.includes('請求書')) return false;
+  if (m.includes('銀行振込')) return status !== 'お支払い待ち';
+  if (m.includes('Stripe') || m.includes('クレジットカード') ||
+      m.includes('PayPal')) {
+    return status !== 'お支払い待ち';
+  }
+  return ['処理中', '発送済み', '注文完了', '完了'].includes(status);
+}
+
+async function sendOrderDocumentMail(request, kind) {
+  await requireAdminRole(request, ['admin']);
+  const orderId = String((request.data && request.data.orderId) || '').trim();
+  const email = validateDocumentEmail(request.data && request.data.email);
+  if (!orderId || orderId.includes('/')) {
+    throw new HttpsError('invalid-argument', '注文IDが指定されていません。');
+  }
+  const isReceipt = kind === 'receipt';
+  const docName = isReceipt ? '領収書' : '納品書';
+  const orderRef = db.collection('orders').doc(orderId);
+  const snap = await orderRef.get();
+  if (!snap.exists) {
+    throw new HttpsError('not-found', '該当する注文が見つかりませんでした。');
+  }
+  const data = snap.data() || {};
+  if (String(data.status || '') === 'キャンセル') {
+    throw new HttpsError('failed-precondition',
+      'キャンセル済みの注文には' + docName + 'メールを送信できません。');
+  }
+  if (isReceipt && !isPaidOrderData(data)) {
+    throw new HttpsError('failed-precondition',
+      '領収書は、入金確認済みの注文にのみ発行できます。');
+  }
+  const order = normalizeOrder(orderId, data);
+  const items = normalizeDocumentItems(data.items);
+  if (!items.length) {
+    throw new HttpsError('failed-precondition',
+      '注文明細が登録されていないため、' + docName + 'メールを送信できません。');
+  }
+  const docNumber = (isReceipt ? 'RCP-' : 'DLV-') + order.orderNumber;
+  const addressee = String(data.receiptName || '').trim() || order.name || 'お客様';
+  const amounts = {
+    subtotal: order.subtotal, shipping: order.shipping,
+    discount: order.discount, total: order.total,
+  };
+  const totalLabel = isReceipt ? '領収金額' : '合計金額';
+  const body =
+    '<p>' + escHtml(addressee) + escHtml(documentHonorific(addressee)) + '</p>' +
+    '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
+    (isReceipt
+      ? '下記の金額を領収いたしました。ご利用ありがとうございました。</p>'
+      : '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。</p>') +
+    documentMetaTable([
+      [docName + '番号', docNumber],
+      ['注文番号', order.orderNumber],
+      ['発行日', formatDocumentDate(new Date())],
+      ...(isReceipt ? [] : [['納品日', formatDocumentDate(new Date())]]),
+      [totalLabel + '（税込）', yen(amounts.total)],
+      ['お支払い方法', order.paymentMethod],
+      ...(isReceipt ? [] : [['お届け先', order.addr]]),
+    ]) +
+    (isReceipt
+      ? '<p>但し書き：<strong>商品代金として</strong>（注文番号：' +
+        escHtml(order.orderNumber) + '）</p>' : '') +
+    documentItemsTable(items, amounts, totalLabel) +
+    '<p>' + (isReceipt
+      ? '※金額が5万円以上の紙の領収書には、収入印紙の貼付が必要です。<br>'
+      : '※商品に不備等ございましたら、商品到着後7日以内にご連絡ください。<br>') +
+    '※' + docName + 'PDFを添付しております。あわせてご確認ください。<br>' +
+    '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</p>' +
+    '<p>ご不明な点がございましたら、本メールへご返信ください。<br>' +
+    '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
+  const { pdfAttached, attachments } = await tryPdfAttachment(
+    docName + '_' + docNumber + '.pdf',
+    {
+      kind, title: isReceipt ? '領 収 書' : '納 品 書', number: docNumber,
+      addressee, honorific: documentHonorific(addressee),
+      metaRows: [
+        [docName + '番号', docNumber],
+        ['注文番号', order.orderNumber],
+        ['発行日', formatDocumentDate(new Date())],
+        ...(isReceipt ? [] : [['納品日', formatDocumentDate(new Date())]]),
+      ],
+      items, amounts, totalLabel,
+      extraLines: isReceipt
+        ? ['但し書き：商品代金として（注文番号：' + order.orderNumber + '）'] : [],
+      footerNotes: [
+        ...(isReceipt
+          ? ['※金額が5万円以上の紙の領収書には、収入印紙の貼付が必要です。']
+          : ['※商品に不備等ございましたら、商品到着後7日以内にご連絡ください。']),
+        '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
+      ],
+    },
+    isReceipt ? 'sendReceiptMail' : 'sendDeliveryMail');
+  try {
+    await sendBrevoMail(
+      email, addressee,
+      '【HINOKA】' + docName + 'のご送付（' + docName + '番号：' + docNumber + '）',
+      mailLayout(body, { autoNotice: false }), attachments);
+  } catch (err) {
+    console.error((isReceipt ? 'sendReceiptMail' : 'sendDeliveryMail') +
+      ' failed:', err.message);
+    throw new HttpsError('unavailable',
+      docName + 'メールを送信できませんでした。時間をおいて再度お試しください。');
+  }
+  const prefix = isReceipt ? 'receipt' : 'delivery';
+  try {
+    await orderRef.update({
+      [prefix + 'EmailSentAt']: admin.firestore.FieldValue.serverTimestamp(),
+      [prefix + 'EmailSentTo']: email,
+      [prefix + 'EmailSentBy']: documentActorEmail(request),
+      [prefix + 'EmailPdfAttached']: pdfAttached,
+    });
+  } catch (err) {
+    console.warn(prefix + ' mail: send record stamp failed:', err.message);
+  }
+  return {
+    sent: true, email, docNumber, orderNumber: order.orderNumber, pdfAttached,
+    message: pdfAttached
+      ? docName + 'メールをPDF添付で送信いたしました。'
+      : docName + 'メールを送信いたしました（PDF生成に失敗したため添付なし）。',
+  };
+}
+
+exports.sendDeliveryMail = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE] },
+  async (request) => sendOrderDocumentMail(request, 'delivery'));
+
+exports.sendReceiptMail = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE] },
+  async (request) => sendOrderDocumentMail(request, 'receipt'));
+
+exports.sendPurchaseOrderMail = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE] },
+  async (request) => {
+    await requireAdminRole(request, ['admin']);
+    const poId = String((request.data && request.data.poId) || '').trim();
+    const email = validateDocumentEmail(request.data && request.data.email);
+    if (!poId || poId.includes('/')) {
+      throw new HttpsError('invalid-argument', '発注IDが指定されていません。');
+    }
+    const poRef = db.collection('purchase_orders').doc(poId);
+    const snap = await poRef.get();
+    if (!snap.exists) {
+      throw new HttpsError('not-found', '該当する発注が見つかりませんでした。');
+    }
+    const po = snap.data() || {};
+    if (String(po.status || '') === 'cancelled') {
+      throw new HttpsError('failed-precondition',
+        '取消済みの発注には発注書メールを送信できません。');
+    }
+    const items = (Array.isArray(po.items) ? po.items : []).map((it) => {
+      const qty = Number(it && it.qty) || 0;
+      const price = Number(it && it.unitPrice) || 0;
+      return {
+        name: (it && it.productId ? it.productId + '　' : '') +
+          String((it && it.name) || '商品'),
+        qty, price, amount: qty * price,
+      };
+    }).filter((it) => it.qty > 0);
+    if (!items.length) {
+      throw new HttpsError('failed-precondition',
+        '発注明細が登録されていないため、発注書メールを送信できません。');
+    }
+    const poNumber = String(po.poNumber || poId);
+    const supplierName = String(po.supplierName || '仕入先');
+    const contactName = String(po.supplierContactName || '');
+    const total = Number(po.total) ||
+      items.reduce((sum, it) => sum + it.amount, 0);
+    const amounts = { subtotal: total, shipping: 0, discount: 0, total };
+    const dueText = po.desiredDeliveryDate
+      ? formatDocumentDate(po.desiredDeliveryDate) : '別途ご相談';
+    const body =
+      '<p>' + escHtml(supplierName) + escHtml(documentHonorific(supplierName)) + '</p>' +
+      (contactName ? '<p>ご担当者：' + escHtml(contactName) + ' 様</p>' : '') +
+      '<p>平素は格別のお引き立てを賜り、厚く御礼申し上げます。<br>' +
+      '下記のとおり発注いたしますので、納期希望日までに納品先へお届けくださいますようお願い申し上げます。</p>' +
+      documentMetaTable([
+        ['発注番号', poNumber],
+        ['発行日', formatDocumentDate(po.createdAt || new Date())],
+        ['納期希望日', dueText],
+        ['納品先', String(po.deliveryAddress || '')],
+        ['支払条件', String(po.paymentTerms || '')],
+        ['発注金額合計（税込）', yen(total)],
+      ]) +
+      documentItemsTable(items, amounts, '発注金額合計') +
+      (po.note ? '<p><strong>備考</strong><br>' +
+        escHtml(po.note).replace(/\n/g, '<br>') + '</p>' : '') +
+      '<p>※発注書PDFを添付しております。あわせてご確認ください。<br>' +
+      '※価格はすべて消費税込みです。</p>' +
+      '<p>納期・在庫状況につきまして、ご確認のうえご返信いただけますと幸いです。<br>' +
+      '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
+    const { pdfAttached, attachments } = await tryPdfAttachment(
+      '発注書_' + poNumber + '.pdf',
+      {
+        kind: 'purchase', title: '発 注 書', number: poNumber,
+        addressee: supplierName, honorific: documentHonorific(supplierName),
+        contactName,
+        metaRows: [
+          ['発注番号', poNumber],
+          ['発行日', formatDocumentDate(po.createdAt || new Date())],
+          ['納期希望日', dueText],
+        ],
+        items, amounts, totalLabel: '発注金額合計',
+        note: [po.deliveryAddress ? '納品先：' + po.deliveryAddress : '',
+          po.paymentTerms ? '支払条件：' + po.paymentTerms : '',
+          po.note ? '備考：' + po.note : ''].filter(Boolean).join('\n'),
+        footerNotes: ['※価格はすべて消費税込みです。'],
+      },
+      'sendPurchaseOrderMail');
+    try {
+      await sendBrevoMail(
+        email, contactName || supplierName,
+        '【HINOKA】発注書のご送付（発注番号：' + poNumber + '）',
+        mailLayout(body, { autoNotice: false }), attachments);
+    } catch (err) {
+      console.error('sendPurchaseOrderMail failed:', err.message);
+      throw new HttpsError('unavailable',
+        '発注書メールを送信できませんでした。時間をおいて再度お試しください。');
+    }
+    try {
+      await poRef.update({
+        supplierEmail: email,
+        lastPurchaseOrderEmailSentAt:
+          admin.firestore.FieldValue.serverTimestamp(),
+        lastPurchaseOrderEmailSentTo: email,
+        lastPurchaseOrderEmailSentBy: documentActorEmail(request),
+        lastPurchaseOrderEmailPdfAttached: pdfAttached,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } catch (err) {
+      console.warn('sendPurchaseOrderMail: send record stamp failed:', err.message);
+    }
+    return {
+      sent: true, email, poNumber, pdfAttached,
+      message: pdfAttached
+        ? '発注書メールをPDF添付で送信いたしました。'
+        : '発注書メールを送信いたしました（PDF生成に失敗したため添付なし）。',
+    };
+  }
+);
+
+// ─────────────────────────────────────────────────────────────
+// LINEログイン
+// ─────────────────────────────────────────────────────────────
+const LINE_CHANNEL_ID = '2013302947';
+const LINE_REDIRECT_URI =
+  'https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginCallback';
+const LINE_AUTHORIZE_URL = 'https://access.line.me/oauth2/v2.1/authorize';
+const LINE_TOKEN_URL = 'https://api.line.me/oauth2/v2.1/token';
+const LINE_VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify';
+const LINE_STATE_TTL_MS = 10 * 60 * 1000; // state / nonce 有効期限
+const LINE_CODE_TTL_MS = 2 * 60 * 1000; // 一次性コード有効期限
+
+function lineRandomToken() {
+  return crypto.randomBytes(32).toString('hex');
+}
+// Firestore には平文を置かず SHA-256 ハッシュをドキュメント ID にする。
+function lineHash(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex');
+}
+function lineAccountRedirect(res, query) {
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, SITE + '/account.html' + query);
+}
+
+// LINE 認可画面へリダイレクトする入口（account.html のボタン遷移先）。
+exports.lineLoginStart = onRequest(
+  { invoker: 'public', memory: '128MiB', timeoutSeconds: 15 },
+  async (req, res) => {
+    if (req.method !== 'GET') {
+      res.set('Allow', 'GET');
+      res.status(405).send('Method Not Allowed');
+      return;
+    }
+    try {
+      const state = lineRandomToken();
+      const nonce = lineRandomToken();
+      const now = Date.now();
+      await db.collection('line_auth_states').doc(lineHash(state)).set({
+        nonceHash: lineHash(nonce),
+        createdAt: admin.firestore.Timestamp.fromMillis(now),
+        expiresAt: admin.firestore.Timestamp.fromMillis(now + LINE_STATE_TTL_MS),
+      });
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: LINE_CHANNEL_ID,
+        redirect_uri: LINE_REDIRECT_URI,
+        state,
+        scope: 'profile openid email',
+        nonce,
+      });
+      res.set('Cache-Control', 'no-store');
+      res.redirect(302, LINE_AUTHORIZE_URL + '?' + params.toString());
+    } catch (err) {
+      console.error('lineLoginStart failed:', err.message);
+      lineAccountRedirect(res, '?lineError=1');
+    }
+  }
+);
+
+// state を検証して消費する（使い捨て）。有効なら nonceHash を返す。
+async function consumeLineState(state) {
+  if (!state || typeof state !== 'string' || state.length > 256) return null;
+  const ref = db.collection('line_auth_states').doc(lineHash(state));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const data = snap.data() || {};
+    tx.delete(ref);
+    const expiresAt = data.expiresAt && data.expiresAt.toMillis
+      ? data.expiresAt.toMillis() : 0;
+    if (!expiresAt || expiresAt < Date.now()) return null;
+    return data.nonceHash || null;
+  });
+}
+
+async function linePostForm(url, fields) {
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  });
+  const text = await resp.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) { /* 非JSON応答 */ }
+  if (!resp.ok || !json) {
+    throw new Error('LINE API ' + url + ' status=' + resp.status +
+      ' error=' + ((json && (json.error_description || json.error)) || 'invalid response'));
+  }
+  return json;
+}
+
+// Firebase Auth ユーザーと users/{uid} を用意する。
+// 既存の法人区分・累計・ポイント等には一切触れない。
+async function ensureLineUser(sub, claims) {
+  const uid = 'line:' + sub;
+  const email = typeof claims.email === 'string' && claims.email
+    ? claims.email : '';
+  const displayName = typeof claims.name === 'string' ? claims.name : '';
+  const photoURL = typeof claims.picture === 'string' ? claims.picture : '';
+
+  let authUser = null;
+  try {
+    authUser = await admin.auth().getUser(uid);
+  } catch (err) {
+    if (err.code !== 'auth/user-not-found') throw err;
+  }
+  if (!authUser) {
+    const create = { uid, displayName: displayName || undefined,
+      photoURL: photoURL || undefined };
+    // 同じメールで既に別アカウントがある場合は統合せず、メールなしで作る
+    // （勝手なアカウント統合は乗っ取り経路になるため）。
+    let emailTaken = false;
+    if (email) {
+      try {
+        const byEmail = await admin.auth().getUserByEmail(email);
+        emailTaken = byEmail.uid !== uid;
+      } catch (err) {
+        if (err.code !== 'auth/user-not-found') throw err;
+      }
+    }
+    if (email && !emailTaken) {
+      create.email = email;
+      create.emailVerified = true; // LINE 側で確認済みのアドレス
+    }
+    try {
+      authUser = await admin.auth().createUser(create);
+    } catch (err) {
+      if (err.code === 'auth/email-already-exists' && create.email) {
+        delete create.email;
+        delete create.emailVerified;
+        authUser = await admin.auth().createUser(create);
+      } else if (err.code === 'auth/uid-already-exists') {
+        authUser = await admin.auth().getUser(uid);
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  const ref = db.collection('users').doc(uid);
+  const snap = await ref.get();
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  if (!snap.exists) {
+    await ref.set({
+      uid,
+      email: email || '',
+      displayName,
+      lastName: '',
+      firstName: '',
+      accountType: 'personal',
+      createdAt: now,
+      emailVerified: !!email,
+      marketingConsent: false,
+      provider: 'line',
+      companyName: '',
+      contactName: '',
+      phone: '',
+      b2bStatus: '',
+      lineUserId: sub,
+      photoURL,
+      lastLoginAt: now,
+    });
+  } else {
+    const update = { provider: 'line', lineUserId: sub, lastLoginAt: now };
+    if (displayName) update.displayName = displayName;
+    if (photoURL) update.photoURL = photoURL;
+    if (email) { update.email = email; update.emailVerified = true; }
+    await ref.update(update);
+  }
+  return { uid, email };
+}
+
+// LINE からのコールバック。検証後、一次性コード付きで店舗へ戻す。
+exports.lineLoginCallback = onRequest(
+  { invoker: 'public', secrets: [LINE_CHANNEL_SECRET],
+    memory: '256MiB', timeoutSeconds: 30 },
+  async (req, res) => {
+    try {
+      if (req.method !== 'GET') {
+        res.set('Allow', 'GET');
+        res.status(405).send('Method Not Allowed');
+        return;
+      }
+      const { code, state, error } = req.query || {};
+      if (error || !code || !state) {
+        // ユーザーが同意画面でキャンセルした場合等
+        lineAccountRedirect(res, '?lineError=1');
+        return;
+      }
+      const nonceHash = await consumeLineState(String(state));
+      if (!nonceHash) {
+        console.warn('lineLoginCallback: invalid or expired state');
+        lineAccountRedirect(res, '?lineError=1');
+        return;
+      }
+      const tokenResp = await linePostForm(LINE_TOKEN_URL, {
+        grant_type: 'authorization_code',
+        code: String(code),
+        redirect_uri: LINE_REDIRECT_URI,
+        client_id: LINE_CHANNEL_ID,
+        client_secret: LINE_CHANNEL_SECRET.value(),
+      });
+      if (!tokenResp.id_token) {
+        throw new Error('LINE token response has no id_token');
+      }
+      // id_token は LINE の verify API で署名・期限を検証する
+      const claims = await linePostForm(LINE_VERIFY_URL, {
+        id_token: tokenResp.id_token,
+        client_id: LINE_CHANNEL_ID,
+      });
+      if (claims.iss !== 'https://access.line.me' ||
+          String(claims.aud) !== LINE_CHANNEL_ID ||
+          !claims.sub ||
+          !claims.exp || claims.exp * 1000 < Date.now() ||
+          !claims.nonce || lineHash(claims.nonce) !== nonceHash) {
+        throw new Error('LINE id_token claims validation failed');
+      }
+      const { uid, email } = await ensureLineUser(String(claims.sub), claims);
+
+      const oneTimeCode = lineRandomToken();
+      const now = Date.now();
+      await db.collection('line_login_codes').doc(lineHash(oneTimeCode)).set({
+        uid,
+        email: email || '',
+        createdAt: admin.firestore.Timestamp.fromMillis(now),
+        expiresAt: admin.firestore.Timestamp.fromMillis(now + LINE_CODE_TTL_MS),
+      });
+      lineAccountRedirect(res, '?lineCode=' + encodeURIComponent(oneTimeCode));
+    } catch (err) {
+      console.error('lineLoginCallback failed:', err.message);
+      lineAccountRedirect(res, '?lineError=1');
+    }
+  }
+);
+
+// 一次性コード → Firebase custom token 交換（フロント専用）。
+exports.lineLoginExchange = onCall(
+  { cors: [SITE], memory: '128MiB', timeoutSeconds: 15 },
+  async (request) => {
+    const code = request.data && request.data.code;
+    if (!code || typeof code !== 'string' || code.length > 256) {
+      throw new HttpsError('invalid-argument',
+        'LINEログインの認証コードが正しくありません。再度お試しください。');
+    }
+    const ref = db.collection('line_login_codes').doc(lineHash(code));
+    const consumed = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return null;
+      const data = snap.data() || {};
+      tx.delete(ref); // 成否にかかわらず使い捨て
+      const expiresAt = data.expiresAt && data.expiresAt.toMillis
+        ? data.expiresAt.toMillis() : 0;
+      if (!data.uid || !expiresAt || expiresAt < Date.now()) return null;
+      return data;
+    });
+    if (!consumed) {
+      throw new HttpsError('failed-precondition',
+        'LINEログインの有効期限が切れております。恐れ入りますが、再度ログインしてください。');
+    }
+    const claims = { provider: 'line' };
+    if (consumed.email) {
+      claims.email = consumed.email;
+      claims.email_verified = true;
+    }
+    const token = await admin.auth().createCustomToken(consumed.uid, claims);
+    return { token };
   }
 );
