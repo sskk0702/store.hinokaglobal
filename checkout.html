@@ -1151,6 +1151,37 @@
       .pay-tabs-online{grid-template-columns:minmax(0,1fr) !important}
     }
 </style>
+<style id="bank-order-received-premium">
+.success-modal{background:rgba(16,22,35,.58);backdrop-filter:blur(8px);padding:20px}
+.success-box{width:min(560px,100%);max-width:560px;max-height:calc(100dvh - 40px);overflow-y:auto;background:#faf8f4;border:1px solid #e7ddca;border-radius:24px;padding:38px 40px 34px;box-shadow:0 36px 90px rgba(16,22,35,.28);text-align:center}
+.success-eyebrow{font-size:10px;letter-spacing:.34em;text-indent:.34em;color:#a9823f;font-weight:600}
+.success-icon{width:58px;height:58px;margin:18px auto 14px;border:1px solid #c9a96e;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#101623;background:#fffdf9;font-size:25px;line-height:1}
+.success-status{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;background:#fff3d6;border:1px solid #e5cf9d;color:#7a5510;font-size:11px;font-weight:700;letter-spacing:.08em}
+.success-status::before{content:'';width:7px;height:7px;border-radius:50%;background:#c9972f}
+.success-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:25px;font-weight:600;letter-spacing:.12em;color:#101623;margin:16px 0 8px}
+.success-goldline{width:54px;height:1px;margin:0 auto 16px;background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
+.success-msg{font-size:13px;line-height:1.95;color:#5c6068;margin:0 auto 20px;max-width:440px;white-space:normal}
+.success-msg strong{color:#101623}
+.success-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 20px}
+.success-steps div{position:relative;padding:11px 4px 9px;border-top:2px solid #e7ddca;color:#8a8175;font-size:11px;letter-spacing:.06em}
+.success-steps div.current{border-top-color:#c9a96e;color:#101623;font-weight:700}
+.success-steps span{display:block;font-size:9px;letter-spacing:.18em;color:#a9823f;margin-bottom:3px}
+.success-bank-card{text-align:left;background:#fffdf9;border:1px solid #e7ddca;border-radius:16px;padding:6px 20px 16px;margin-bottom:16px}
+.success-bank-card h3{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;font-size:14px;letter-spacing:.14em;color:#101623;margin:16px 0 8px}
+.success-bank-row{display:flex;justify-content:space-between;gap:18px;padding:9px 0;border-bottom:1px solid #f0e8d8;font-size:12.5px;line-height:1.6}
+.success-bank-row dt{color:#8a8175;flex:0 0 92px}.success-bank-row dd{margin:0;text-align:right;color:#101623;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.success-bank-row.amount dd{font-size:19px}
+#successBankCopy{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px!important}
+#successBankCopy .bank-copy-btn{margin:0;padding:8px 13px;font-size:11px;background:#faf8f4}
+.success-notes{text-align:left;margin:0 0 18px;padding:14px 16px 14px 32px;background:#fffdf9;border:1px solid #f0e8d8;border-radius:14px;color:#6b6257;font-size:11.5px;line-height:1.85}
+#successOrderRef{font-size:12px!important;letter-spacing:.12em!important;color:#8a8175!important;margin:0 0 18px!important;font-variant-numeric:tabular-nums}
+.success-btn{width:100%;min-height:52px;border-radius:999px;background:#101623;color:#fff;font-size:12px;letter-spacing:.18em;text-indent:.18em}
+.success-close{position:absolute;top:14px;right:14px;width:40px;height:40px;padding:0;border:1px solid #e7ddca;border-radius:50%;background:#fffdf9;color:#8a8175;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:color .2s,border-color .2s,background .2s;z-index:2}
+.success-close:hover{color:#101623;border-color:#c9a96e;background:#faf8f4}
+.success-close:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
+.success-close svg{width:16px;height:16px}
+@media(max-width:560px){.success-modal{padding:12px}.success-box{padding:30px 18px 24px;border-radius:20px}.success-title{font-size:21px}.success-bank-card{padding-left:15px;padding-right:15px}.success-bank-row{flex-direction:column;gap:2px}.success-bank-row dd{text-align:left}}
+</style>
 </head>
 <body>
 
@@ -1603,16 +1634,39 @@
   <!-- 成功モーダル（銀行・コンビニ用） -->
   <div class="success-modal" id="successModal" role="dialog" aria-modal="true" aria-labelledby="successTitle">
     <div class="success-box">
-      <div class="success-icon" aria-hidden="true">✓</div>
-      <div class="success-title" id="successTitle">ご注文ありがとうございます</div>
+      <button type="button" class="success-close" id="successClose" aria-label="閉じる" title="閉じる">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+      <div class="success-eyebrow" id="successEyebrow">ORDER RECEIVED</div>
+      <div class="success-icon" id="successIcon" aria-hidden="true">◷</div>
+      <div class="success-status" id="successStatus">未入金・入金待ち</div>
+      <div class="success-title" id="successTitle">ご注文を承りました</div>
+      <div class="success-goldline" aria-hidden="true"></div>
       <p class="success-msg" id="successMsg"></p>
-      <p id="successOrderRef" style="font-size:15px;font-weight:600;letter-spacing:0.08em;margin:12px 0 0;color:#333;"></p>
-      <div id="successBankCopy" style="display:none;margin:14px 0 4px;">
-        <button type="button" class="bank-copy-btn" data-bank-copy="all">口座情報を一括コピー</button>
-        <button type="button" class="bank-copy-btn" data-bank-copy="amount">金額をコピー</button>
-        <button type="button" class="bank-copy-btn" data-bank-copy="payer">依頼人名をコピー</button>
+      <div class="success-steps" id="successSteps" aria-label="今後の流れ">
+        <div class="current"><span>STEP 1</span><b id="successStep1">お振込み</b></div>
+        <div><span>STEP 2</span><b id="successStep2">入金確認</b></div>
+        <div><span>STEP 3</span><b id="successStep3">発送</b></div>
       </div>
-      <button type="button" class="success-btn" id="successBtn">ショッピングを続ける</button>
+      <section class="success-bank-card" id="successBankCard" style="display:none;" aria-label="振込先口座">
+        <h3>お振込先</h3>
+        <dl style="margin:0;">
+          <div class="success-bank-row"><dt>銀行名</dt><dd id="successBankName"></dd></div>
+          <div class="success-bank-row"><dt>支店名</dt><dd id="successBankBranch"></dd></div>
+          <div class="success-bank-row"><dt>口座</dt><dd id="successBankNumber"></dd></div>
+          <div class="success-bank-row"><dt>口座名義</dt><dd id="successBankHolder"></dd></div>
+          <div class="success-bank-row amount"><dt>お振込金額</dt><dd id="successBankAmount"></dd></div>
+          <div class="success-bank-row"><dt>振込依頼人名</dt><dd id="successBankPayer"></dd></div>
+        </dl>
+        <div id="successBankCopy" style="display:none;">
+          <button type="button" class="bank-copy-btn" data-bank-copy="all">口座情報を一括コピー</button>
+          <button type="button" class="bank-copy-btn" data-bank-copy="amount">金額をコピー</button>
+          <button type="button" class="bank-copy-btn" data-bank-copy="payer">依頼人名をコピー</button>
+        </div>
+      </section>
+      <ul class="success-notes" id="successNotes"></ul>
+      <p id="successOrderRef"></p>
+      <button type="button" class="success-btn" id="successBtn">内容を確認しました</button>
     </div>
   </div>
 
@@ -2999,13 +3053,24 @@
     //  成功モーダル
     // ════════════════════════════════
     const SUCCESS_MESSAGES = {
-      bank: `ご注文ありがとうございます。\n\n振込先情報を記載した確認メールをお送りしました。\n3営業日以内にお振込みください（期限内に確認できない場合はキャンセルとなる場合がございます）。\n振込依頼人名は注文者名（法人会員は会社名）と一致させ、注文番号をあわせてご入力ください。\nお振込金額はご注文合計と正確に一致させてください（手数料の差引不可・手数料はお客様ご負担）。\n土日祝のお振込みは翌営業日以降の確認となります。\n商品の発送はご入金の確認後に開始いたします。確認が遅れた場合は発送日も順延いたします。\n\n【振込先】\n${CONFIG.bank.name}\n${CONFIG.bank.branch}\n普通　${CONFIG.bank.number}\n${CONFIG.bank.holder}`,
-      invoice: `ご注文ありがとうございます。\n\n請求書払いでのご注文を承りました。\n商品は先に発送いたします。\n月末締めの請求書を翌月初にメールでお送りします。`
+      bank: 'ありがとうございます。ご注文の受付が完了いたしました。<br><strong>まだお支払いは完了しておりません。</strong><br>下記口座へ<strong>3営業日以内</strong>にお振込みください。ご入金の確認後、発送手続きを開始いたします。',
+      invoice: 'ありがとうございます。請求書払いでのご注文を承りました。<br>商品は先に発送いたします。月末締めの請求書を翌月初にメールでお送りします。'
+    };
+    const SUCCESS_NOTES = {
+      bank: ['振込依頼人名は注文者名（法人会員は会社名）と一致させ、注文番号をあわせてご入力ください。','お振込金額はご注文合計と正確に一致させてください。振込手数料はお客様のご負担となり、手数料の差し引きはできません。','土曜・日曜・祝日のお振込みは、翌営業日以降の入金確認となります。','期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。','振込先情報は確認メールにも記載しております。'],
+      invoice: ['請求書は月末締めで発行し、翌月初にメールでお送りいたします。','お支払い期限は請求書に記載いたします。']
     };
 
-    document.getElementById('successBtn').addEventListener('click', () => {
+    // 閉じる（×ボタン／確認ボタン／Esc 共通）：注文は確定済みのため
+    // カートを空にしてストアへ戻る（決済画面に戻すと二重注文の恐れ）
+    function closeSuccessModal() {
       if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart(); else localStorage.removeItem('hinoka_cart');
       location.href = 'store.html';
+    }
+    document.getElementById('successBtn').addEventListener('click', closeSuccessModal);
+    document.getElementById('successClose').addEventListener('click', closeSuccessModal);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('successModal').classList.contains('open')) closeSuccessModal();
     });
 
     // ════════════════════════════════
@@ -3221,8 +3286,26 @@
           document.getElementById('bank-payer-display').textContent = bankCopyState.payer;
           document.getElementById('successBankCopy').style.display = '';
         }
-        document.getElementById('successMsg').textContent = SUCCESS_MESSAGES[currentMethod] || '';
-        document.getElementById('successOrderRef').textContent = '注文番号：' + bankOrderRef;
+        var isBank = currentMethod === 'bank';
+        document.getElementById('successEyebrow').textContent = isBank ? 'ORDER RECEIVED — AWAITING PAYMENT' : 'ORDER RECEIVED';
+        document.getElementById('successIcon').textContent = isBank ? '◷' : '✓';
+        document.getElementById('successStatus').textContent = isBank ? '未入金・入金待ち' : '請求書払い・発送準備へ';
+        document.getElementById('successTitle').textContent = 'ご注文を承りました';
+        document.getElementById('successStep1').textContent = isBank ? 'お振込み' : 'ご注文受付';
+        document.getElementById('successStep2').textContent = isBank ? '入金確認' : '発送準備';
+        document.getElementById('successStep3').textContent = isBank ? '発送' : '請求書発行';
+        document.getElementById('successBankCard').style.display = isBank ? '' : 'none';
+        if (isBank) {
+          document.getElementById('successBankName').textContent = CONFIG.bank.name;
+          document.getElementById('successBankBranch').textContent = CONFIG.bank.branch;
+          document.getElementById('successBankNumber').textContent = '普通　' + CONFIG.bank.number;
+          document.getElementById('successBankHolder').textContent = CONFIG.bank.holder;
+          document.getElementById('successBankAmount').textContent = '¥' + total.toLocaleString();
+          document.getElementById('successBankPayer').textContent = bankCopyState.payer;
+        }
+        document.getElementById('successNotes').innerHTML = (SUCCESS_NOTES[currentMethod] || []).map(function(n){ var li=document.createElement('li'); li.textContent=n; return li.outerHTML; }).join('');
+        document.getElementById('successMsg').innerHTML = SUCCESS_MESSAGES[currentMethod] || '';
+        document.getElementById('successOrderRef').textContent = '注文番号　' + bankOrderRef;
         document.getElementById('successModal').classList.add('open');
 
       } catch(err) {

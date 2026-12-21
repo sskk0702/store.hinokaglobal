@@ -460,10 +460,11 @@
         <section class="admin-view active" id="view-dashboard">
           <h2 class="view-heading">ダッシュボード</h2>
           <button type="button" class="ship-alert-banner" id="shipAlertBanner" data-goto="orders" data-order-filter="__ship_pending__" aria-live="polite"></button>
+          <button type="button" class="ship-alert-banner" id="bankPendingBanner" data-goto="orders" data-order-filter="お支払い待ち" aria-live="polite" style="display:none;background:#fff8e6;border-color:#e5cf9d;color:#7a5510;"></button>
           <div class="kpi-row">
             <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">本日の売上（税込）</div><div class="stat-val" id="kpiTodaySales">¥0</div><div class="kpi-sub" id="kpiTodayOrders">注文 0件</div></button>
             <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">今月の売上（税込）</div><div class="stat-val" id="statMonthSales">¥0</div><div class="kpi-sub"><span id="statMonthOrders">0</span>件／全注文 <span id="statTotal">0</span>件</div></button>
-            <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="お支払い待ち"><div class="stat-label">入金待ち</div><div class="stat-val" id="statPending">0</div><div class="kpi-sub">お支払い待ちの注文</div></button>
+            <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="お支払い待ち"><div class="stat-label">入金待ち</div><div class="stat-val" id="statPending">0</div><div class="kpi-sub">銀行振込・未入金（発送前）</div></button>
             <button type="button" class="kpi-card alert ship-pending" id="kpiShipPendingCard" data-goto="orders" data-order-filter="__ship_pending__"><div class="stat-label">発送待ち（支払い完了・未発送）</div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub" id="kpiShipPendingSub">未発送の注文はありません</div></button>
             <button type="button" class="kpi-card alert" data-goto="products"><div class="stat-label">要補充</div><div class="stat-val" id="kpiLowStock">—</div><div class="kpi-sub">補充閾値以下の商品</div></button>
             <button type="button" class="kpi-card alert" data-goto="b2b"><div class="stat-label">法人申請（審査中）</div><div class="stat-val" id="kpiB2BPending">—</div><div class="kpi-sub">承認・却下をお願いいたします</div></button>
@@ -483,6 +484,11 @@
         <section class="admin-view" id="view-orders">
           <h2 class="view-heading">注文管理<span class="count-badge" id="shipPendingCount" style="display:none;background:#c0392b;"></span></h2>
           <p class="note-text">注文の流れ：受付（お支払い待ち／請求書払い）→ 入金確認・発送準備（処理中）→ 発送済み → 注文完了。入金確認・発送・キャンセルの際は、お客様へ通知メールが自動送信されます。</p>
+          <div style="background:#fff8e6;border:1px solid #e5cf9d;border-radius:12px;padding:14px 18px;margin:0 0 16px;font-size:12.5px;line-height:1.9;color:#5c4a12;">
+            <strong>銀行振込（未入金・入金待ち）の確認手順</strong><br>
+            ① GMOあおぞらネット銀行の会社口座で入金を確認　② 金額・振込依頼人名（注文番号＋注文者名／会社名）を注文と照合　③ 一致したら注文詳細の「入金を確認する」を押す（入金確認メール自動送信→発送待ちへ移動）<br>
+            ※未入金の注文は発送しないでください。お振込期限は注文日より3営業日以内です。金額不一致・名義不明の場合は入金確認を押さず、お客様へご連絡ください。
+          </div>
           <div class="filter-bar">
             <select id="filterStatus">
               <option value="__ship_pending__" selected>発送待ち（支払い完了・未発送）</option>
@@ -1234,6 +1240,12 @@
           (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + '件）' : '') +
           '<span class="ship-alert-sub">支払い完了済みです。クリックして発送手続きを行ってください。</span>';
       }
+      var bankBanner = document.getElementById('bankPendingBanner');
+      if (bankBanner) {
+        bankBanner.style.display = pending > 0 ? 'block' : 'none';
+        bankBanner.innerHTML = '銀行振込・入金待ちの注文が ' + pending + ' 件あります（未入金・未発送）' +
+          '<span class="ship-alert-sub">会社口座で金額・振込依頼人名を照合し、一致したら「入金を確認する」を押してください。未入金のまま発送しないでください。</span>';
+      }
       var shipCount = document.getElementById('shipPendingCount');
       if (shipCount) {
         shipCount.textContent = '発送待ち ' + shipPending + '件' +
@@ -1349,6 +1361,9 @@
       }).join('') + '</div>' +
       (o.status === '注文完了' && !o.trackingNumber
         ? '<div style="font-size:11px;color:#856404;">※決済完了済み・未発送の注文です。発送手続きをお願いいたします。</div>'
+        : '') +
+      (o.status === 'お支払い待ち'
+        ? '<div style="font-size:11.5px;color:#7a5510;background:#fff8e6;border:1px solid #e5cf9d;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;">未入金・入金待ちです。会社口座（GMOあおぞらネット銀行）で金額 ¥' + (Number(o.total)||0).toLocaleString('ja-JP') + ' と振込依頼人名（' + esc(o.orderNumber || '') + '＋注文者名／会社名）を照合し、一致した場合のみ下の「入金を確認する」を押してください。未入金のまま発送しないでください。</div>'
         : '');
     }
     function orderActionButtonsHtml(o) {
@@ -1523,8 +1538,9 @@
         }
         var statusMap = { confirm: '処理中', prepare: '処理中', complete: '注文完了' };
         if (statusMap[action]) {
+          var _ord = allOrders.find(function(x){ return x._id === id; }) || {};
           var confirmMsg = {
-            confirm: '入金確認済みとして「処理中（発送準備）」に更新しますか？\nお客様へ入金確認メールが自動送信されます。',
+            confirm: '会社口座への入金を確認済みですか？\n\n注文番号：' + (_ord.orderNumber || id) + '\n金額：¥' + (Number(_ord.total)||0).toLocaleString('ja-JP') + '\n照合：金額・振込依頼人名（注文番号＋注文者名／会社名）\n\n「OK」を押すと入金確認済み（処理中・発送準備）となり、お客様へ入金確認メールが自動送信されます。未入金・金額不一致の場合はキャンセルしてください。',
             prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
             complete: 'この注文を「注文完了」に更新しますか？'
           }[action];

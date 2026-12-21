@@ -74,15 +74,16 @@
 
   <div class="success-page" id="successPage">
     <div class="success-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></svg></div>
-    <div class="success-kicker">ORDER COMPLETE</div>
-    <h1 class="success-title">ご注文ありがとうございます</h1>
+    <div class="success-kicker" id="successKicker">ORDER COMPLETE</div>
+    <h1 class="success-title" id="successTitle">ご注文ありがとうございます</h1>
+    <div id="bankStatusPill" style="display:none;justify-content:center;margin:14px auto 0;"><span style="display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;background:#fff3d6;border:1px solid #e5cf9d;color:#7a5510;font-size:11px;font-weight:700;letter-spacing:.08em;">● 未入金・入金待ち</span></div>
     <div class="success-gold"></div>
     <p class="success-sub">
       ご注文を承りました。<br>
       ご登録のメールアドレスへ確認メールをお送りいたします。
     </p>
 
-    <div class="success-steps" aria-hidden="true"><div class="done">ご注文完了</div><div>発送準備</div><div>お届け</div></div>
+    <div class="success-steps" id="successSteps" aria-hidden="true"><div class="done">ご注文完了</div><div>発送準備</div><div>お届け</div></div>
 
     <div class="order-card" id="orderCard" style="display:none;">
       <h3>ご注文内容</h3>
@@ -91,7 +92,7 @@
     </div>
 
     <div class="order-card" id="bankCard" style="display:none;">
-      <h3>銀行振込のご案内</h3>
+      <h3>銀行振込のご案内（お支払い未完了）</h3>
       <div id="bankCardBody"></div>
       <ul class="bank-notes">
         <li>振込依頼人名は、ご注文者名と一致させてください（法人会員の場合は会社名）。注文番号をあわせてご入力ください</li>
@@ -240,7 +241,11 @@
           copyBtn('all', '口座情報を一括コピー');
         document.getElementById('bankCard').style.display = '';
         var subB = document.querySelector('.success-sub');
-        if (subB) subB.innerHTML = 'ご注文を承りました。下記の口座へ3営業日以内にお振込みください。<br>発送はご入金の確認後に開始いたします。確認メールもあわせてご確認ください。';
+        if (subB) subB.innerHTML = 'ご注文を承りました。<strong>まだお支払いは完了しておりません。</strong><br>下記の口座へ3営業日以内にお振込みください。ご入金の確認後、発送手続きを開始いたします。';
+        var kicker=document.getElementById('successKicker'); if(kicker) kicker.textContent='ORDER RECEIVED — AWAITING PAYMENT';
+        var ttl=document.getElementById('successTitle'); if(ttl) ttl.textContent='ご注文を承りました';
+        var pill=document.getElementById('bankStatusPill'); if(pill) pill.style.display='flex';
+        var steps=document.getElementById('successSteps'); if(steps) steps.innerHTML='<div class="done">お振込み</div><div>入金確認</div><div>発送</div>';
         document.querySelectorAll('[data-bank-copy]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var kind = btn.getAttribute('data-bank-copy');
