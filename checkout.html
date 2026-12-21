@@ -645,7 +645,7 @@
            （createCheckoutSession の couponCode / usePoints）で行う。
            ポイント残高は users/{uid}.points を表示する。 -->
       <div class="discount-section" id="discountSection">
-        <div class="card-title">クーポン・ポイント・残高</div>
+        <div class="card-title">クーポン・ポイント</div>
         <p id="discountMethodNote" style="padding:12px 24px 0;font-size:11px;line-height:1.8;color:var(--co-text-sub);letter-spacing:0.03em;">クーポン・ポイントの割引額は、決済ページで確定いたします。表示金額は目安です。</p>
 
         <!-- クーポン -->
@@ -1781,7 +1781,7 @@
           isB2BUser = true;
           b2bDiscount = info.discount;
           b2bTierName = info.tier;
-          // 法人モード：個人向けクーポン・ポイント・残高は表示しない
+          // 法人モード：個人向けクーポン・ポイントは表示しない
           var discSec = document.getElementById('discountSection');
           if (discSec) {
             discSec.style.display = 'none';
@@ -1867,6 +1867,10 @@
           .then(function (doc) {
             var data = doc.exists ? (doc.data() || {}) : {};
             pointsBalance = Math.max(0, Math.floor(Number(data.points) || 0));
+            var _ptsExp = data.pointsExpiresAt;
+            var _ptsExpMs = _ptsExp && _ptsExp.toMillis ? _ptsExp.toMillis()
+              : _ptsExp && _ptsExp.seconds ? _ptsExp.seconds * 1000 : null;
+            if (_ptsExpMs && _ptsExpMs <= Date.now()) pointsBalance = 0; // 失効済み
             renderSummary();
           })
           .catch(function () {

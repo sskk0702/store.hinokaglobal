@@ -300,6 +300,43 @@ function b2bTierFor(totalSpent) {
   return tier;
 }
 
+// 個人会員ランク（累計対象金額＝割引後・送料除く実支払商品額。降格なし）
+// 特典はポイント付与率のみ。法人モードの注文は法人割引との二重特典を
+// 避けるため一律1%とする（account-dashboard.js の表示と一致させる）。
+const PERSONAL_RANKS = [
+  { name: 'MEMBER',   label: 'メンバー',   min: 0,      pointRate: 0.01 },
+  { name: 'SILVER',   label: 'シルバー',   min: 50000,  pointRate: 0.015 },
+  { name: 'GOLD',     label: 'ゴールド',   min: 150000, pointRate: 0.02 },
+  { name: 'PLATINUM', label: 'プラチナ',   min: 500000, pointRate: 0.03 },
+];
+function personalRankFor(totalSpent) {
+  const spent = Math.max(0, Number(totalSpent) || 0);
+  let rank = PERSONAL_RANKS[0];
+  for (const r of PERSONAL_RANKS) if (spent >= r.min) rank = r;
+  return rank;
+}
+// ポイント有効期限：最終の付与または利用から12か月。
+// pointsExpiresAt 未設定の旧残高は失効扱いにせず、次回付与・利用時に期限を設定する。
+const POINTS_VALID_MONTHS = 12;
+function pointsExpiryMs(userData) {
+  const v = userData && userData.pointsExpiresAt;
+  if (!v) return null;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v === 'number') return v;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+function availablePoints(userData, nowMs) {
+  const balance = Math.max(0, Math.floor(Number(userData && userData.points) || 0));
+  const exp = pointsExpiryMs(userData || {});
+  return exp != null && exp <= (nowMs || Date.now()) ? 0 : balance;
+}
+function nextPointsExpiry(fromMs) {
+  const d = new Date(fromMs || Date.now());
+  d.setMonth(d.getMonth() + POINTS_VALID_MONTHS);
+  return admin.firestore.Timestamp.fromMillis(d.getTime());
+}
+
 function unitPrice(product, size) {
   if (product.priceBySize) {
     if (size && product.priceBySize[size] !== undefined) return product.priceBySize[size];
@@ -582,7 +619,7 @@ exports.createCheckoutSession = onCall(
     // 上限を超える指定は上限まで切り下げる（実際の利用数は戻り値で返す）。
     let pointsUsed = 0;
     if (requestedPoints > 0) {
-      const balance = Math.max(0, Math.floor(Number(userData.points) || 0));
+      const balance = availablePoints(userData); // 失効済み残高は利用不可
       const cap = Math.min(
         balance,
         Math.floor(Math.max(0, targetAmount - couponDiscount) * 0.5)
@@ -772,9 +809,11 @@ async function fulfillOrder(stripe, session) {
   // b2bDiscount が無い旧セッションでは discountAmount が法人割引のみを指す
   const b2bDiscount = Math.max(0, Math.round(
     Number(meta.b2bDiscount != null ? meta.b2bDiscount : meta.discountAmount) || 0));
-  // ポイント付与は送料を除く実支払商品額の1%（1円未満切り捨て）
-  const pointsEarned = Math.floor(Math.max(0,
-    (session.amount_subtotal || 0) - b2bDiscount - couponDiscount - pointsUsed) / 100);
+  // ポイント付与対象額（送料・全割引を除く実支払商品額）。
+  // 付与率は注文前の累計対象金額による個人ランクで決まるため、
+  // 実際の付与数はトランザクション内でユーザー情報を読んで算出する。
+  const pointsBase = Math.max(0,
+    (session.amount_subtotal || 0) - b2bDiscount - couponDiscount - pointsUsed);
 
   await db.runTransaction(async (tx) => {
     const existing = await tx.get(orderRef);
@@ -850,9 +889,16 @@ async function fulfillOrder(stripe, session) {
     }
 
     // ── ポイント残高（利用分を減算し、付与分を加算。残高は負にしない）──
-    const currentPoints = userSnap && userSnap.exists
-      ? Math.max(0, Math.floor(Number(userSnap.data().points) || 0)) : 0;
+    const userData = userSnap && userSnap.exists ? (userSnap.data() || {}) : {};
+    const rawPoints = Math.max(0, Math.floor(Number(userData.points) || 0));
+    const currentPoints = availablePoints(userData);
+    const expiredPoints = rawPoints - currentPoints;
     const pointsBalanceShortage = pointsUsed > currentPoints;
+    // 個人モード：注文前ランクの付与率（1〜3%）。法人モード：一律1%。
+    const orderMode = (session.metadata && session.metadata.mode) || 'personal';
+    const personalRank = personalRankFor(userData.totalSpent);
+    const pointRate = orderMode === 'b2b' ? 0.01 : personalRank.pointRate;
+    const pointsEarned = Math.floor(pointsBase * pointRate);
     const newPoints = Math.max(0, currentPoints - pointsUsed) + pointsEarned;
 
     // ── 写订单 ──
@@ -885,6 +931,8 @@ async function fulfillOrder(stripe, session) {
       couponDiscount,
       pointsUsed,
       pointsEarned,
+      pointRate,
+      personalRank: orderMode === 'b2b' ? null : personalRank.name,
       appliedCoupon: couponCode || null,
       appliedPoints: pointsUsed,
       paymentMethod: 'クレジットカード（Stripe）',
@@ -915,11 +963,20 @@ async function fulfillOrder(stripe, session) {
         {
           totalSpent: admin.firestore.FieldValue.increment(goodsPaid),
           points: newPoints,
+          // 付与または利用があった注文で有効期限を12か月先へ更新する
+          ...((pointsEarned > 0 || pointsUsed > 0)
+            ? { pointsExpiresAt: nextPointsExpiry() } : {}),
           updatedAt: now,
         },
         { merge: true }
       );
       // ポイント履歴（points は符号付き：利用は負数、付与は正数）
+      if (expiredPoints > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid, type: 'expire', points: -expiredPoints,
+          orderId: session.id, createdAt: now,
+        });
+      }
       if (pointsUsed > 0) {
         tx.set(db.collection('points_log').doc(), {
           uid,
@@ -1841,7 +1898,7 @@ exports.refundOrder = onCall(
         (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
       let userRef = null;
       let userSnap = null;
-      if (uid && goodsPaid > 0) {
+      if (uid) {
         userRef = db.collection('users').doc(uid);
         userSnap = await tx.get(userRef);
       }
@@ -1853,11 +1910,34 @@ exports.refundOrder = onCall(
         restocked.push({ id, qty });
       }
       if (userRef && userSnap && userSnap.exists) {
-        const spent = Number(userSnap.data().totalSpent) || 0;
+        const ud = userSnap.data() || {};
+        const spent = Number(ud.totalSpent) || 0;
+        // ポイント巻き戻し：付与分を取り消し（残高不足時は0まで）、
+        // 利用分を戻す。有効期限は返金処理日から12か月先へ更新する。
+        const earnedBack = Math.max(0, Math.floor(Number(d.pointsEarned) || 0));
+        const usedBack = Math.max(0, Math.floor(Number(d.pointsUsed) || 0));
+        const curPts = availablePoints(ud);
+        const deducted = Math.min(curPts, earnedBack);
+        const newPts = curPts - deducted + usedBack;
         tx.set(userRef, {
           totalSpent: Math.max(0, spent - goodsPaid),
+          points: newPts,
+          ...((deducted > 0 || usedBack > 0)
+            ? { pointsExpiresAt: nextPointsExpiry() } : {}),
           updatedAt: now,
         }, { merge: true });
+        if (deducted > 0) {
+          tx.set(db.collection('points_log').doc(), {
+            uid, type: 'refund-cancel-earn', points: -deducted,
+            orderId, createdAt: now,
+          });
+        }
+        if (usedBack > 0) {
+          tx.set(db.collection('points_log').doc(), {
+            uid, type: 'refund-restore-use', points: usedBack,
+            orderId, createdAt: now,
+          });
+        }
       }
       tx.update(orderRef, {
         status: 'キャンセル',
@@ -3145,17 +3225,12 @@ exports.lineLoginExchange = onCall(
         'LINEログインの認証コードが正しくありません。再度お試しください。');
     }
     const ref = db.collection('line_login_codes').doc(lineHash(code));
-    const consumed = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists) return null;
-      const data = snap.data() || {};
-      tx.delete(ref); // 成否にかかわらず使い捨て
-      const expiresAt = data.expiresAt && data.expiresAt.toMillis
-        ? data.expiresAt.toMillis() : 0;
-      if (!data.uid || !expiresAt || expiresAt < Date.now()) return null;
-      return data;
-    });
-    if (!consumed) {
+    const snap = await ref.get();
+    const data = snap.exists ? (snap.data() || {}) : {};
+    const expiresAt = data.expiresAt && data.expiresAt.toMillis
+      ? data.expiresAt.toMillis() : 0;
+    if (!snap.exists || !data.uid || !expiresAt || expiresAt < Date.now()) {
+      if (snap.exists) await ref.delete().catch(() => {});
       console.error('lineLoginExchange stage=exchange code invalid/expired/consumed');
       throw new HttpsError('failed-precondition',
         'LINEログインの有効期限が切れております。恐れ入りますが、再度ログインしてください。');
@@ -3165,7 +3240,38 @@ exports.lineLoginExchange = onCall(
     // createCustomToken / signInWithCustomToken が失敗し得るため。
     // メールアドレスは users/{uid} に保存済みで、ログインには不要。
     const claims = { provider: 'line' };
-    const token = await admin.auth().createCustomToken(consumed.uid, claims);
+    let token;
+    try {
+      // Cloud Functions 上では秘密鍵が無いため、Admin SDK は IAM
+      // signBlob API で署名する。実行時サービスアカウント自身に
+      // roles/iam.serviceAccountTokenCreator（iam.serviceAccounts.signBlob）
+      // が無いと、ここで permission-denied 系エラーになる。
+      token = await admin.auth().createCustomToken(data.uid, claims);
+    } catch (err) {
+      console.error(
+        'lineLoginExchange stage=createCustomToken failed:',
+        'code=' + (err && err.code),
+        'message=' + (err && err.message),
+        err && err.stack);
+      throw new HttpsError('internal',
+        'LINEログインの認証に失敗しました。恐れ入りますが、再度お試しください。',
+        { stage: 'createCustomToken', code: (err && err.code) || 'unknown' });
+    }
+    // 署名成功後にだけコードを消費する（署名失敗時に再試行できるように）。
+    // 同時実行時は削除に成功した1件だけが token を返す。
+    const consumed = await db.runTransaction(async (tx) => {
+      const current = await tx.get(ref);
+      if (!current.exists) return false;
+      const currentData = current.data() || {};
+      if (currentData.uid !== data.uid) return false;
+      tx.delete(ref);
+      return true;
+    });
+    if (!consumed) {
+      console.error('lineLoginExchange stage=exchange code already consumed');
+      throw new HttpsError('failed-precondition',
+        'LINEログインの有効期限が切れております。恐れ入りますが、再度ログインしてください。');
+    }
     return { token };
   }
 );

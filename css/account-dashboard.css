@@ -1069,3 +1069,85 @@ body { background: #faf8f4; background-image: none; color: #101623; }
 @media (prefers-reduced-motion: reduce) {
   #accountShell * { transition: none !important; }
 }
+
+/* ══ 2026-12-21 会員カード・ランク・資産（低調で上質）══ */
+#accountShell .member-card{
+  background:linear-gradient(180deg,#fffdf9,#faf6ee);color:#101623;
+  border:1px solid #e7ddcb;border-radius:20px;padding:34px 38px 28px;
+  box-shadow:0 18px 44px rgba(16,22,35,.06)}
+#accountShell .member-card::before{left:38px;right:38px;background:linear-gradient(90deg,transparent,rgba(201,169,110,.8),transparent)}
+#accountShell .member-card::after{display:none}
+#accountShell .member-card-brand{font-size:22px;letter-spacing:.5em;color:#101623}
+#accountShell .member-card-brand span{color:#a39a8b;letter-spacing:.4em}
+#accountShell .member-card-rank{color:#8a6420;font-size:14px;letter-spacing:.34em}
+#accountShell .member-card-person{margin-top:30px}
+#accountShell .member-card-avatar{width:48px;height:48px;background:#101623;color:#e9dcc0;box-shadow:0 0 0 1px #e7ddcb;font-size:21px}
+#accountShell .member-card-id{flex:1;min-width:0}
+#accountShell .member-card-name{font-size:17px;font-weight:600}
+#accountShell .member-card-mail{color:#a39a8b}
+#accountShell .member-card-ranklink{border:1px solid #ddd3c2;background:transparent;color:#6f675c;border-radius:999px;padding:9px 18px;font-size:11.5px;letter-spacing:.1em;cursor:pointer;transition:border-color .2s,color .2s}
+#accountShell .member-card-ranklink:hover{border-color:#c9a96e;color:#8a6420}
+#accountShell .member-card-progress{margin-top:28px}
+#accountShell .member-card-progress-meta{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:#8a8175;letter-spacing:.06em;margin-bottom:9px}
+#accountShell .member-card-progress-track{height:2px;background:#ece2d0;border-radius:2px;overflow:hidden}
+#accountShell .member-card-progress-track span{display:block;height:100%;background:linear-gradient(90deg,#c9a96e,#8a6420);border-radius:2px}
+#accountShell .member-card-stats{border-top:1px solid #ece5d8;margin-top:26px}
+#accountShell .member-card-stat{color:#101623;padding:20px 8px 2px}
+#accountShell .member-card-stat + .member-card-stat{border-left:1px solid #f0eadd}
+#accountShell .member-card-num{font-size:29px;color:#101623}
+#accountShell .member-card-num small{font-size:13px;color:#a39a8b;margin-left:3px;letter-spacing:.08em}
+#accountShell .member-card-code{font-size:19px;letter-spacing:.3em;padding-top:6px;color:#8a6420}
+#accountShell .member-card-spend{font-size:23px;padding-top:3px}
+#accountShell .member-card-label{color:#a39a8b}
+
+/* 資産パネル・ルール表 */
+#accountShell .asset-panel{background:#fff;border:1px solid #ece5d8;border-radius:20px;padding:34px 38px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05);display:flex;gap:36px;flex-wrap:wrap;align-items:flex-end}
+#accountShell .asset-panel-quiet{display:block}
+#accountShell .asset-eyebrow{font-size:10.5px;letter-spacing:.34em;color:#a39a8b;margin-bottom:12px}
+#accountShell .asset-big-num{font-family:'Cormorant Garamond',serif;font-size:58px;line-height:1;color:#101623;font-variant-numeric:tabular-nums}
+#accountShell .asset-big-num span{font-size:19px;color:#a39a8b;margin-left:6px;letter-spacing:.1em}
+#accountShell .asset-sub{margin-top:12px;font-size:12.5px;color:#8a8175;line-height:1.9}
+#accountShell .asset-lead{font-size:13.5px;line-height:2.05;color:#4a4438;max-width:640px;margin:0}
+#accountShell .asset-cta{display:inline-flex;align-items:center;height:46px;padding:0 26px;margin-top:22px;border-radius:999px;background:#101623;color:#fff;font-size:12.5px;letter-spacing:.08em;text-decoration:none}
+#accountShell .asset-facts{margin:0 0 4px auto;display:grid;gap:0;min-width:240px}
+#accountShell .asset-facts>div{display:flex;justify-content:space-between;gap:28px;padding:11px 0;border-bottom:1px solid #f0eadd}
+#accountShell .asset-facts>div:last-child{border-bottom:0}
+#accountShell .asset-facts dt{font-size:11.5px;color:#a39a8b;letter-spacing:.08em}
+#accountShell .asset-facts dd{margin:0;font-size:13px;font-weight:600;color:#101623;font-variant-numeric:tabular-nums;text-align:right}
+#accountShell .asset-note{font-size:12px;line-height:1.95;color:#8a8175;margin:14px 2px 0}
+#accountShell .rules-block{background:#fff;border:1px solid #ece5d8;border-radius:20px;padding:30px 38px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05)}
+#accountShell .rules-title{margin:0 0 8px;font-size:15px;font-weight:600;letter-spacing:.08em;color:#101623}
+#accountShell .rules-title::after{content:"";display:block;width:34px;height:1px;background:#c9a96e;margin-top:12px}
+#accountShell .rules-table{width:100%;border-collapse:collapse;font-size:13px}
+#accountShell .rules-table th,#accountShell .rules-table td{padding:15px 10px;border-bottom:1px solid #f0eadd;text-align:left;vertical-align:top;line-height:1.95}
+#accountShell .rules-table tbody th{width:128px;font-weight:600;color:#8a6420;letter-spacing:.06em;white-space:nowrap}
+#accountShell .rules-table td{color:#4a4438}
+#accountShell .rules-table thead th{font-size:11px;letter-spacing:.16em;color:#a39a8b;font-weight:600;padding-top:10px}
+#accountShell .rank-table td{font-variant-numeric:tabular-nums}
+#accountShell .rank-table .rank-name{font-family:'Cormorant Garamond',serif;font-size:17px;letter-spacing:.14em;color:#101623}
+#accountShell .rank-table .rank-name span{font-family:'Noto Sans JP',sans-serif;font-size:11.5px;color:#a39a8b;margin-left:10px;letter-spacing:.06em}
+#accountShell .rank-table .rank-name em{font-style:normal;font-family:'Noto Sans JP',sans-serif;font-size:10px;font-weight:700;color:#8a6420;border:1px solid #e3d3ae;border-radius:999px;padding:2px 9px;margin-left:10px;letter-spacing:.1em;vertical-align:2px}
+#accountShell .rank-table tr.is-current td{background:#fdfaf3}
+#accountShell .rules-notes{margin:16px 0 0;padding-left:18px;font-size:12px;line-height:2;color:#8a8175}
+
+/* ランクヒーロー（暖白・低調） */
+#accountShell .rank-hero{background:linear-gradient(180deg,#fffdf9,#faf6ee);border:1px solid #e7ddcb;border-radius:20px;padding:38px;margin-bottom:18px;box-shadow:0 18px 44px rgba(16,22,35,.05);text-align:left}
+#accountShell .rank-hero-eyebrow{font-size:10.5px;letter-spacing:.4em;color:#a39a8b}
+#accountShell .rank-hero-name{font-family:'Cormorant Garamond',serif;font-size:46px;letter-spacing:.22em;color:#101623;margin-top:14px;line-height:1.1}
+#accountShell .rank-hero-sub{margin-top:10px;font-size:13px;color:#8a6420;letter-spacing:.08em}
+#accountShell .rank-progress{height:2px;background:#ece2d0;border-radius:2px;margin-top:30px;overflow:hidden}
+#accountShell .rank-progress span{display:block;height:100%;background:linear-gradient(90deg,#c9a96e,#8a6420)}
+#accountShell .rank-progress-meta{display:flex;justify-content:space-between;gap:12px;margin-top:11px;font-size:12px;color:#8a8175;font-variant-numeric:tabular-nums}
+
+@media (max-width:640px){
+  #accountShell .member-card{padding:26px 22px 22px}
+  #accountShell .member-card-brand{font-size:18px}
+  #accountShell .member-card-ranklink{display:none}
+  #accountShell .member-card-num{font-size:23px}
+  #accountShell .member-card-spend{font-size:18px}
+  #accountShell .asset-panel,#accountShell .rules-block,#accountShell .rank-hero{padding:26px 22px}
+  #accountShell .asset-facts{margin-left:0;width:100%}
+  #accountShell .asset-big-num{font-size:46px}
+  #accountShell .rules-table tbody th{width:92px;white-space:normal}
+  #accountShell .rank-hero-name{font-size:34px}
+}
