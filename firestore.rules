@@ -27,9 +27,13 @@
 //   - b2b_orders（users 配下とトップレベル両対応）: 本人作成・読み取り、
 //     管理者は全件読み取り可、更新は staff 以上、削除は admin のみ。
 //   - products/{id}: 公開読み取り、書き込みは admin のみ。
-//   - coupons/{CODE}: 読み取りはログイン済み可（決済前の事前確認用）、
-//     書き込みは admin のみ。使用可否の最終判定・使用回数の加算は
-//     サーバー側（Admin SDK）で行うこと。
+//   - coupons/{CODE}: マスター。読み取りはログイン済み可（受け取り前の
+//     事前確認用）、書き込みは admin のみ。
+//   - users/{uid}/coupons/{heldId}: 保有クーポン（受け取り・配布時の
+//     スナップショット、status: unused/used）。本人と管理者のみ読み取り
+//     可。作成・使用済み化はサーバー側（claimCoupon /
+//     issueCouponToUser / stripeWebhook、Admin SDK）のみで、本人が
+//     自分へ発行したり使用済みを戻したりはできない。
 //   - points_log: 本人（uid 一致）と管理者のみ読み取り可。クライアント
 //     からの書き込みは全面禁止。付与・利用・失効はサーバー側のみ記録する。
 //   - reviews: 公開済み（status='published'）のみ誰でも読み取り可。
@@ -315,6 +319,16 @@ service cloud.firestore {
       allow write: if isOwner(uid) || isStaffOrAbove();
     }
 
+    // ── 保有クーポン ─────────────────────────────────────────
+    // users/{uid}/coupons/{heldId}：本人は自分の保有分のみ読み取り可
+    // （結帳画面のカード選択・マイページ表示用）。書き込みは全面禁止し、
+    // 受け取り・配布・使用済み化は Cloud Functions（Admin SDK）のみ。
+    // 管理者の手動修正は admin のみ許可する。
+    match /users/{uid}/coupons/{heldId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if isFullAdmin();
+    }
+
     // ── B2B 注文（users 配下：現行 checkout / b2b-dashboard）──
     function validB2bOrder() {
       let d = request.resource.data;
@@ -369,7 +383,8 @@ service cloud.firestore {
              'addr', 'subtotal', 'shipping', 'total', 'discount',
              'appliedCoupon', 'appliedPoints', 'paymentMethod',
              'items', 'status', 'mode', 'receiptName', 'estimateId',
-             'couponCode', 'couponDiscount', 'pointsUsed', 'pointsDiscount'
+             'couponCode', 'couponDiscount', 'pointsUsed', 'pointsDiscount',
+             'userCouponId', 'phone'
            ])
         && d.orderNumber is string
         && d.orderNumber.size() > 0 && d.orderNumber.size() <= 64
@@ -391,6 +406,8 @@ service cloud.firestore {
         && optStr(d, 'receiptName', 100)
         && optStr(d, 'estimateId', 128)
         && optStr(d, 'couponCode', 64)
+        && optStr(d, 'userCouponId', 128)
+        && optStr(d, 'phone', 30)
         && optNonNegNum(d, 'couponDiscount')
         && optNonNegNum(d, 'pointsUsed')
         && optNonNegNum(d, 'pointsDiscount');
@@ -468,12 +485,12 @@ service cloud.firestore {
       allow update, delete: if isFullAdmin();
     }
 
-    // ── クーポン ─────────────────────────────────────────────
-    // coupons/{CODE}：ログイン済みユーザーは読み取り可（決済前の
+    // ── クーポン（マスター）──────────────────────────────────
+    // coupons/{CODE}：ログイン済みユーザーは読み取り可（受け取り前の
     // 事前確認用）。作成・変更・削除は admin のみ。
     // 注意：読み取り許可には一覧取得も含まれるため、未公開コードを
-    // 先行登録しないこと。使用可否の最終判定（有効期限・使用回数・
-    // 対象条件）と使用回数の加算はサーバー側（Admin SDK）で行う。
+    // 先行登録しないこと。受け取り・保有判定・使用済み化・使用回数の
+    // 加算はサーバー側（Admin SDK）で行う。
     match /coupons/{code} {
       allow read:  if isSignedIn();
       allow write: if isFullAdmin();
@@ -736,6 +753,18 @@ service cloud.firestore {
       allow read:   if isAdmin();
       allow create, update: if isStaffOrAbove();
       allow delete: if isFullAdmin();
+    }
+
+    // ── LINEログイン一時データ ─────────────────────────────
+    // line_auth_states（state/nonce ハッシュ）/ line_login_codes
+    // （一次性コードハッシュ）は Cloud Functions（Admin SDK）専用。
+    // クライアントからは一切アクセス不可。有効期限切れドキュメントは
+    // Firestore TTL ポリシー（expiresAt）での自動削除を推奨。
+    match /line_auth_states/{docId} {
+      allow read, write: if false;
+    }
+    match /line_login_codes/{docId} {
+      allow read, write: if false;
     }
 
     // ── その他は全て拒否 ─────────────────────────────────────

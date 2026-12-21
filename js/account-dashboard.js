@@ -622,7 +622,7 @@
 
   function counts() {
     var orders = getOrders();
-    var unclaimedCoupons = []; // クーポンはコード方式（保有バッジなし）
+    var unclaimedCoupons = heldCouponsCache || []; // 保有クーポン（未使用）
     return {
       ordersTodo: orders.filter(function (o) { return ['pay','ship','receive','review','refund'].indexOf(o.status) !== -1; }).length,
       wishlist:   getWishlistProducts().length,
@@ -1094,6 +1094,7 @@
   }
 
   function renderOverview() {
+    if (heldCouponsCache === null) loadHeldCoupons();
     var orders  = getOrders();
     var msgs    = getMessages();
     var spend   = calcTotalSpend();
@@ -1151,7 +1152,7 @@
             '<span class="member-card-num">' + pts.available.toLocaleString('ja-JP') + '<small>pt</small></span>' +
             '<span class="member-card-label">ポイント</span></button>' +
           '<button type="button" class="member-card-stat" data-hero-go="assets" data-asset-filter="coupons">' +
-            '<span class="member-card-num member-card-code">CODE</span>' +
+            '<span class="member-card-num">' + (heldCouponsCache ? heldCouponsCache.length : '—') + '<small>枚</small></span>' +
             '<span class="member-card-label">クーポン</span></button>' +
           '<div class="member-card-stat member-card-stat-static">' +
             '<span class="member-card-num member-card-spend">¥' + spend.toLocaleString('ja-JP') + '</span>' +
@@ -1262,6 +1263,54 @@
   }
 
   // ══════════════════════════════════
+  //  保有クーポン（users/{uid}/coupons）
+  // ══════════════════════════════════
+  var heldCouponsCache = null; // null=未取得, []=保有なし
+  function loadHeldCoupons() {
+    if (!state.user) return;
+    db.collection('users').doc(state.user.uid).collection('coupons')
+      .where('status', '==', 'unused').get()
+      .then(function (snap) {
+        var now = Date.now();
+        heldCouponsCache = [];
+        snap.forEach(function (doc) {
+          var d = doc.data() || {};
+          var exp = d.expiresAt && d.expiresAt.toMillis ? d.expiresAt.toMillis()
+            : d.expiresAt && d.expiresAt.seconds ? d.expiresAt.seconds * 1000 : 0;
+          if (exp && exp <= now) return;
+          heldCouponsCache.push({ id: doc.id, data: d, expiresMs: exp });
+        });
+        heldCouponsCache.sort(function (a, b) {
+          return (a.expiresMs || Infinity) - (b.expiresMs || Infinity);
+        });
+        if (state.activeView === 'assets' && state.assetFilter === 'coupons') {
+          renderAssets();
+        } else if (state.activeView === 'overview') {
+          renderOverview();
+          buildNavigation();
+        }
+      })
+      .catch(function () { heldCouponsCache = []; });
+  }
+  function heldCouponCardHtml(held) {
+    var d = held.data || {};
+    var valueText = String(d.type || '').toLowerCase() === 'percent'
+      ? (Number(d.value) || 0) + '% OFF'
+      : '¥' + (Number(d.value) || 0).toLocaleString('ja-JP') + ' OFF';
+    var expiryText = held.expiresMs
+      ? formatDateJa(new Date(held.expiresMs)) + 'まで'
+      : '有効期限なし';
+    return '<div class="asset-panel asset-panel-quiet" style="margin-bottom:12px;">' +
+      '<div class="asset-eyebrow">COUPON</div>' +
+      '<p class="asset-lead" style="font-size:22px;margin:4px 0;">' + esc(valueText) + '</p>' +
+      '<p class="asset-note" style="margin:0;">' +
+        esc(d.title || ('クーポン ' + (d.code || ''))) + '<br>' +
+        (Number(d.minAmount) > 0
+          ? '法人会員割引適用後の商品小計 ¥' + Number(d.minAmount).toLocaleString('ja-JP') + '以上で利用可<br>' : '') +
+        '有効期限：' + esc(expiryText) + '</p></div>';
+  }
+
+  // ══════════════════════════════════
   //  MY ASSETS（プレミアムUI）
   // ══════════════════════════════════
   function renderAssets() {
@@ -1301,18 +1350,25 @@
     }
 
     if (state.assetFilter === 'coupons') {
+      if (heldCouponsCache === null) loadHeldCoupons();
       html +=
         '<section class="asset-panel asset-panel-quiet">' +
-          '<div class="asset-eyebrow">COUPON CODE</div>' +
-          '<p class="asset-lead">当店のクーポンはコード方式です。キャンペーン等でお受け取りになったコードを、ご注文手続き画面の「クーポンコード」欄へご入力ください。保有クーポンの一覧表示はございません。</p>' +
+          '<div class="asset-eyebrow">MY COUPONS</div>' +
+          '<p class="asset-lead">保有クーポンは、ご注文手続き画面でカードからお選びいただけます。コードをお持ちの場合は、同画面の「受け取る」から保有クーポンへ追加してください。</p>' +
           '<a class="asset-cta" href="cart.html">お買い物を続ける</a>' +
         '</section>' +
+        (heldCouponsCache === null
+          ? '<p class="asset-note">保有クーポンを読み込んでおります…</p>'
+          : heldCouponsCache.length
+            ? heldCouponsCache.map(heldCouponCardHtml).join('')
+            : '<p class="asset-note">現在、保有クーポンはございません。</p>') +
         '<section class="rules-block"><h3 class="rules-title">クーポンのルール</h3>' +
           '<table class="rules-table"><tbody>' +
-          '<tr><th>利用方法</th><td>ご注文手続き画面でコードを入力し、適用してください。割引額は決済ページで確定いたします。</td></tr>' +
+          '<tr><th>受け取り</th><td>キャンペーン等のクーポンコードは、ご注文手続き画面の「受け取る」から保有クーポンへ追加してください。同一コードの受け取りはお一人様1枚までです。当店から直接配布する場合もございます。</td></tr>' +
+          '<tr><th>利用方法</th><td>ご注文手続き画面で、保有クーポンのカードから1つお選びください。割引額は合計金額に反映されます。決済完了時に使用済みとなります。</td></tr>' +
           '<tr><th>併用</th><td>1回のご注文につきクーポンは1つのみご利用いただけます（複数のクーポンの併用はできません）。ポイントおよび法人会員割引とは併用いただけます。</td></tr>' +
           '<tr><th>対象金額</th><td>割引は商品小計（法人会員割引適用後）に対して適用され、送料は対象外です。クーポンごとに最低利用金額が設定されている場合は、その金額以上でご利用いただけます。</td></tr>' +
-          '<tr><th>有効期限・上限</th><td>クーポンごとに有効期限と利用上限が設定されています。期限切れ、または上限に達したコードはご利用いただけません。</td></tr>' +
+          '<tr><th>有効期限・上限</th><td>クーポンごとに有効期限が設定されています。期限切れの保有クーポンはご利用いただけません。コードの受け取りには全体の上限が設定されている場合がございます。</td></tr>' +
           '<tr><th>返品・返金時</th><td>クーポンをご利用のご注文がキャンセル・返金となった場合、クーポンの再発行は原則として行いません。</td></tr>' +
           '<tr><th>その他</th><td>クーポンの現金への交換、第三者への譲渡・転売はできません。不正利用が確認された場合は、割引を取り消すことがございます。</td></tr>' +
           '</tbody></table></section>' +

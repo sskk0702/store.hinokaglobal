@@ -3,16 +3,23 @@
  * functions/index.js — HINOKA 网店后端（Firebase Cloud Functions 2nd gen）
  *
  * 1. createCheckoutSession (onCall, 需登录)
- *    入参 { cart: [{id, qty, size?}], mode?, couponCode?, usePoints? }
+ *    入参 { cart: [{id, qty, size?}], mode?, userCouponId?, couponCode?,
+ *           usePoints?, receiptName?, shippingAddress }
+ *    shippingAddress は当サイトで入力済みのお届け先（必須）。Stripe
+ *    Customer に保存して Checkout へ事前入力し、決済ページでは確認
+ *    （変更も可）のみ。送料は都道府県からサーバーで確定し単一の
+ *    shipping_option として提示する。locale は 'ja' 固定。
+ *    クーポンは保有制：users/{uid}/coupons/{heldId}（status=unused）
+ *    を userCouponId で指定する。couponCode のみ指定された場合は
+ *    その場で受け取り（claim）してから適用する互換経路。
  *    服务端按 functions/products.json 主数据校验价格/MOQ/库存；
  *    静的マスタに無い商品は Firestore products/{id} から読み、
  *    静的商品も products/{id} の price/active/moq 上書きを優先する。
- *    クーポン（coupons/{CODE}）とポイント（users/{uid}.points）も
- *    サーバー側で検証し、法人割引と合算して amount_off で適用する。
- *    创建 Stripe Checkout Session，返回 { url, 割引内訳 }。お届け先住所は決済ページで
- *    入力し、送料は shipping_options（通常550円／北海道・沖縄・離島1,500円）
- *    から顧客が配送先に応じて選択する（webhook で実際の送料と配送先の
- *    整合を確認し、不整合は needsReview で管理者確認に回す）。
+ *    保有クーポンとポイント（users/{uid}.points）もサーバー側で
+ *    検証し、法人割引と合算して amount_off で適用する。
+ *    创建 Stripe Checkout Session，返回 { url, 割引内訳, 送料, 合計 }。
+ *    決済ページで住所が変更され送料が不足した場合は webhook で
+ *    needsReview として管理者確認に回す。
  *    前端传来的价格一律不采信。
  *    法人会员折扣：仅当 mode==='b2b' 且 users/{uid}.accountType==='b2b'
  *    （已审批）时，按 totalSpent 等级在服务器端扣减，金额与前端一致
@@ -23,7 +30,8 @@
  *    Stripe 验签后，checkout.session.completed 时：
  *    写 Firestore orders（Admin SDK，绕过安全规则）、事务扣库存
  *    （inventory 集合，不足标记 needsReview）、累加 users.totalSpent。
- *    あわせてクーポン利用回数の加算、ポイントの減算・付与（1%）と
+ *    あわせて保有クーポンの使用済み化・マスター利用回数の加算、
+ *    ポイントの減算・付与と
  *    points_log への記録を同一トランザクションで行う。
  *    以 Stripe session id 为订单文档 id，天然幂等（重复投递不重复扣库存）。
  *
@@ -125,6 +133,14 @@
  *    メールアドレス取得には LINE Developers Console での
  *    「メールアドレス取得権限」申請・承認が必要 (未承認時は
  *    email なしでログインが成立する)。
+ *
+ * 17. claimCoupon (onCall, 需登录) / issueCouponToUser (onCall, admin)
+ *    クーポン保有制の受け取り・配布。マスター coupons/{CODE} の
+ *    内容を users/{uid}/coupons/{heldId} へスナップショット保存する
+ *    （status: unused → 決済完了で used）。コード受け取りは同一
+ *    コード1ユーザー1枚まで（heldId = code_{CODE} で冪等）。
+ *    issueCouponToUser は管理者が指定ユーザー（uid またはメール）へ
+ *    既存コードのクーポンを配布する。
  *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
@@ -287,6 +303,157 @@ function shippingFor(prefecture, city) {
   return remote ? SHIPPING_REMOTE : SHIPPING_NORMAL;
 }
 
+const PREFECTURES = [
+  '北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県',
+  '栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県',
+  '石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県',
+  '滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県',
+  '岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県',
+  '佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県',
+];
+
+/**
+ * 当サイトで入力されたお届け先を検証・正規化する。
+ * 入力形式は checkout.html のフォームに合わせる:
+ * { lastName, firstName } または { name }, phone, postalCode（または zip/postal）,
+ * prefecture, city, line1（または address）, line2（または address2）。
+ * 不備は日本語の HttpsError で返す（フロントがそのまま表示する）。
+ */
+function validateShippingAddress(input) {
+  const a = (input && typeof input === 'object') ? input : {};
+  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  const name = str(a.name, 100) ||
+    [str(a.lastName, 50), str(a.firstName, 50)].filter(Boolean).join(' ');
+  const phone = str(a.phone, 30);
+  const postalDigits = str(a.postalCode || a.zip || a.postal, 20).replace(/\D/g, '');
+  const prefecture = str(a.prefecture, 10);
+  const city = str(a.city, 100);
+  const line1 = str(a.line1 || a.address, 200);
+  const line2 = str(a.line2 || a.address2, 200);
+  const bad = (msg) => { throw new HttpsError('invalid-argument', msg); };
+  if (!name) bad('お届け先のお名前をご入力ください。');
+  if (!/^0\d{9,10}$/.test(phone.replace(/[\s\-()]/g, ''))) {
+    bad('お届け先の電話番号は、0から始まる10桁または11桁の数字でご入力ください。');
+  }
+  if (!/^\d{7}$/.test(postalDigits)) bad('郵便番号は7桁の数字でご入力ください。');
+  if (!PREFECTURES.includes(prefecture)) bad('都道府県をお選びください。');
+  if (!city) bad('市区町村をご入力ください。');
+  if (!line1) bad('番地をご入力ください。');
+  return {
+    name, phone,
+    postalCode: postalDigits.slice(0, 3) + '-' + postalDigits.slice(3),
+    prefecture, city, line1, line2,
+  };
+}
+
+/** Stripe Address 形式へ変換する */
+function stripeAddressOf(addr) {
+  return {
+    country: 'JP',
+    postal_code: addr.postalCode,
+    state: addr.prefecture,
+    city: addr.city,
+    line1: addr.line1,
+    line2: addr.line2 || undefined,
+  };
+}
+
+// ── クーポン（マスター coupons/{CODE} ＋ 保有 users/{uid}/coupons）──
+// マスターの type は管理画面が 'percent' | 'fixed' で保存する。
+// 旧表記 'amount' も定額として受け付ける。
+function normalizeCouponType(type) {
+  const t = String(type || '').toLowerCase();
+  if (t === 'percent') return 'percent';
+  if (t === 'fixed' || t === 'amount') return 'amount';
+  return '';
+}
+
+/**
+ * マスタークーポンの利用可否を検証し、保有スナップショット用の
+ * 正規化フィールドを返す。不備・期限切れ・無効は HttpsError。
+ * targetAmount を渡した場合は最低利用金額も検証する。
+ */
+function validateMasterCoupon(code, coupon, targetAmount) {
+  const bad = (msg) => { throw new HttpsError('failed-precondition', msg); };
+  if (!coupon) {
+    bad(`クーポンコード「${code}」は存在しないか、無効です。コードをご確認ください。`);
+  }
+  if (coupon.active === false || coupon.enabled === false) {
+    bad(`クーポンコード「${code}」は現在ご利用いただけません。`);
+  }
+  const expiresMs = parseDateValue(
+    coupon.expiresAt != null ? coupon.expiresAt : coupon.validUntil);
+  if (Number.isNaN(expiresMs)) {
+    bad(`クーポンコード「${code}」の有効期限情報に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+  }
+  if (expiresMs != null && expiresMs <= Date.now()) {
+    bad(`クーポンコード「${code}」は有効期限が切れています。`);
+  }
+  const usageLimit = coupon.usageLimit == null ? null : Number(coupon.usageLimit);
+  const usedCount = Math.max(0, Math.floor(Number(coupon.usedCount) || 0));
+  if (usageLimit != null && (!Number.isFinite(usageLimit) || usageLimit < 0)) {
+    bad(`クーポンコード「${code}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+  }
+  if (usageLimit != null && usedCount >= usageLimit) {
+    bad(`クーポンコード「${code}」は利用上限に達しているためご利用いただけません。`);
+  }
+  const minAmount = coupon.minAmount == null ? 0 : Number(coupon.minAmount);
+  if (!Number.isFinite(minAmount) || minAmount < 0) {
+    bad(`クーポンコード「${code}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+  }
+  if (targetAmount != null && targetAmount < minAmount) {
+    bad(`このクーポンは、法人会員割引適用後の商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
+  }
+  const type = normalizeCouponType(coupon.type || coupon.discountType);
+  const value = Number(coupon.value != null ? coupon.value : coupon.discountValue);
+  if (!type || !Number.isFinite(value) || value <= 0 ||
+      (type === 'percent' && value > 100)) {
+    bad(`クーポンコード「${code}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+  }
+  return {
+    code,
+    title: String(coupon.title || coupon.name || '').trim().slice(0, 100),
+    type, value: Math.round(value), minAmount: Math.round(minAmount),
+    expiresAt: expiresMs != null
+      ? admin.firestore.Timestamp.fromMillis(expiresMs) : null,
+  };
+}
+
+/** 保有クーポンのスナップショットから割引額を算出する（対象は送料除く） */
+function heldCouponDiscount(held, targetAmount) {
+  const minAmount = Math.max(0, Number(held.minAmount) || 0);
+  if (targetAmount < minAmount) {
+    throw new HttpsError('failed-precondition',
+      `このクーポンは、法人会員割引適用後の商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
+  }
+  const type = normalizeCouponType(held.type);
+  const value = Number(held.value);
+  if (!type || !Number.isFinite(value) || value <= 0) {
+    throw new HttpsError('failed-precondition',
+      'このクーポンの設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。');
+  }
+  const discount = type === 'percent'
+    ? Math.round((targetAmount * Math.min(value, 100)) / 100)
+    : Math.min(value, targetAmount);
+  return Math.max(0, Math.min(targetAmount, Math.round(discount)));
+}
+
+/** 保有クーポンの表示用サマリー（callable の戻り値） */
+function heldCouponSummary(heldId, held) {
+  const expMs = parseDateValue(held.expiresAt);
+  return {
+    userCouponId: heldId,
+    code: held.code || '',
+    title: held.title || '',
+    type: normalizeCouponType(held.type),
+    value: Number(held.value) || 0,
+    minAmount: Number(held.minAmount) || 0,
+    expiresAt: expMs != null && !Number.isNaN(expMs)
+      ? new Date(expMs).toISOString() : null,
+    status: held.status || 'unused',
+  };
+}
+
 // 法人会员等级（与 checkout.html / cart.html 保持一致）
 const B2B_TIERS = [
   { name: 'STANDARD', discount: 5, min: 0 },
@@ -439,10 +606,22 @@ exports.createCheckoutSession = onCall(
     }
     const uid = request.auth.uid;
     const email = request.auth.token.email || undefined;
-    const { cart, mode } = request.data || {}; // prefecture/city は旧前端互換のため受け付けても無視する
-    // クーポンコード（大文字に正規化して coupons/{CODE} を引く）
+    const { cart, mode } = request.data || {};
+    // お届け先は当サイトで入力済みのものを必須とする（決済ページでは
+    // 事前入力された住所の確認のみ。送料もここで確定する）。
+    const shippingAddress = validateShippingAddress(
+      request.data && request.data.shippingAddress);
+    const shipping = shippingFor(shippingAddress.prefecture, shippingAddress.city);
+    // 保有クーポン（users/{uid}/coupons/{heldId}）。結帳画面のカード選択で指定する。
+    const rawUserCouponId = request.data && request.data.userCouponId;
+    let userCouponId = rawUserCouponId == null
+      ? '' : String(rawUserCouponId).trim();
+    if (userCouponId && (userCouponId.length > 128 || userCouponId.includes('/'))) {
+      throw new HttpsError('invalid-argument', 'クーポンの指定が正しくありません。');
+    }
+    // 互換経路：コードのみ指定された場合はその場で受け取ってから適用する。
     const rawCouponCode = request.data && request.data.couponCode;
-    const couponCode = rawCouponCode == null
+    let couponCode = rawCouponCode == null
       ? '' : String(rawCouponCode).trim().toUpperCase();
     if (couponCode && (couponCode.length > 64 || couponCode.includes('/'))) {
       throw new HttpsError('invalid-argument',
@@ -557,61 +736,47 @@ exports.createCheckoutSession = onCall(
     // 「商品小計 − 法人会員割引」（送料は対象外）。
     const targetAmount = Math.max(0, subtotal - discountAmount);
 
-    // ── クーポン割引（coupons/{CODE}。無効な場合は黙って無視せずエラー）──
+    // ── 保有クーポン割引（無効な場合は黙って無視せずエラー）──
+    // userCouponId 指定時は保有ドキュメントを検証する（保有・未使用・
+    // 期限・マスター有効）。couponCode のみの場合は受け取り（claim）
+    // してから同じ検証を通す。割引額は保有スナップショットで算出する
+    // ため、受け取り後にマスターが編集されても保有分は変わらない。
     let couponDiscount = 0;
-    if (couponCode) {
-      const couponSnap = await db.collection('coupons').doc(couponCode).get();
-      if (!couponSnap.exists) {
+    if (!userCouponId && couponCode) {
+      userCouponId = await claimCouponForUser(uid, couponCode);
+    }
+    if (userCouponId) {
+      const heldRef = db.collection('users').doc(uid)
+        .collection('coupons').doc(userCouponId);
+      const heldSnap = await heldRef.get();
+      if (!heldSnap.exists) {
         throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」は存在しないか、無効です。コードをご確認ください。`);
+          '選択されたクーポンが見つかりませんでした。画面を再読み込みして、改めてお選びください。');
       }
-      const coupon = couponSnap.data() || {};
-      if (coupon.active === false) {
+      const held = heldSnap.data() || {};
+      couponCode = String(held.code || couponCode || '').trim().toUpperCase();
+      if (held.status === 'used') {
         throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」は現在ご利用いただけません。`);
+          'このクーポンはすでにご利用済みです。別のクーポンをお選びください。');
       }
-      const expiresMs = parseDateValue(coupon.expiresAt);
-      if (Number.isNaN(expiresMs)) {
+      if (held.status && held.status !== 'unused') {
         throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」の有効期限情報に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+          'このクーポンは現在ご利用いただけません。');
       }
-      if (expiresMs != null && expiresMs <= Date.now()) {
+      const heldExpiresMs = parseDateValue(held.expiresAt);
+      if (heldExpiresMs != null && !Number.isNaN(heldExpiresMs) &&
+          heldExpiresMs <= Date.now()) {
         throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」は有効期限が切れています。`);
+          'このクーポンは有効期限が切れています。');
       }
-      const usageLimit = coupon.usageLimit == null ? null : Number(coupon.usageLimit);
-      const usedCount = Math.max(0, Math.floor(Number(coupon.usedCount) || 0));
-      if (usageLimit != null && (!Number.isFinite(usageLimit) || usageLimit < 0)) {
-        throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
+      // マスターが無効化・上限到達の場合は保有分も利用不可とする
+      if (couponCode) {
+        const masterSnap = await db.collection('coupons').doc(couponCode).get();
+        if (masterSnap.exists) {
+          validateMasterCoupon(couponCode, masterSnap.data() || {}, null);
+        }
       }
-      if (usageLimit != null && usedCount >= usageLimit) {
-        throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」は利用上限に達しているためご利用いただけません。`);
-      }
-      const minAmount = coupon.minAmount == null ? 0 : Number(coupon.minAmount);
-      if (!Number.isFinite(minAmount) || minAmount < 0) {
-        throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
-      }
-      if (targetAmount < minAmount) {
-        throw new HttpsError('failed-precondition',
-          `このクーポンは、法人会員割引適用後の商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
-      }
-      const value = Number(coupon.value);
-      if (!Number.isFinite(value) || value <= 0) {
-        throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
-      }
-      if (coupon.type === 'percent') {
-        couponDiscount = Math.round((targetAmount * value) / 100);
-      } else if (coupon.type === 'amount') {
-        couponDiscount = Math.min(value, targetAmount);
-      } else {
-        throw new HttpsError('failed-precondition',
-          `クーポンコード「${couponCode}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
-      }
-      couponDiscount = Math.max(0, Math.min(targetAmount, Math.round(couponDiscount)));
+      couponDiscount = heldCouponDiscount(held, targetAmount);
     }
 
     // ── ポイント利用（1ポイント＝1円）──
@@ -654,30 +819,70 @@ exports.createCheckoutSession = onCall(
       discounts = [{ coupon: stripeCoupon.id }];
     }
 
+    // Stripe Customer に当サイト入力のお届け先を保存し、Checkout へ
+    // 事前入力する（決済ページでは確認のみで済む。変更も可能で、
+    // customer_update により変更内容が Customer へ反映される）。
+    // Customer ID は users/{uid}.stripeCustomerId に保持して再利用する。
+    const stripeCustomerData = {
+      name: shippingAddress.name,
+      phone: shippingAddress.phone,
+      address: stripeAddressOf(shippingAddress),
+      shipping: {
+        name: shippingAddress.name,
+        phone: shippingAddress.phone,
+        address: stripeAddressOf(shippingAddress),
+      },
+      metadata: { uid },
+    };
+    if (email) stripeCustomerData.email = email;
+    let stripeCustomerId = String(userData.stripeCustomerId || '').trim();
+    if (stripeCustomerId) {
+      try {
+        await stripe.customers.update(stripeCustomerId, stripeCustomerData);
+      } catch (err) {
+        // 削除済み・別アカウントのID等は作り直す（sandbox→live 切替時含む）
+        console.warn('stripe customer update failed, recreating:', err.message);
+        stripeCustomerId = '';
+      }
+    }
+    if (!stripeCustomerId) {
+      const customer = await stripe.customers.create(stripeCustomerData);
+      stripeCustomerId = customer.id;
+      await db.collection('users').doc(uid).set(
+        { stripeCustomerId, updatedAt: admin.firestore.FieldValue.serverTimestamp() },
+        { merge: true });
+    }
+
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
+      // 決済ページの表示言語は日本語固定（ブラウザ言語に引きずられない）
+      locale: 'ja',
       line_items: lineItems,
       discounts,
-      customer_email: email,
+      customer: stripeCustomerId,
+      customer_update: { address: 'auto', shipping: 'auto' },
       client_reference_id: uid,
       shipping_address_collection: { allowed_countries: ['JP'] },
-      // 送料は決済ページで配送先に応じて顧客が選択する。
+      // 送料は当サイト入力の都道府県から確定済みのため単一選択肢。
+      // 決済ページで住所が変更され送料が不足した場合は webhook の
+      // shippingMismatch で管理者確認に回す。
       shipping_options: [
         {
           shipping_rate_data: {
             type: 'fixed_amount',
-            fixed_amount: { amount: SHIPPING_NORMAL, currency: 'jpy' },
-            display_name: '通常配送（北海道・沖縄・離島を除く）',
-          },
-        },
-        {
-          shipping_rate_data: {
-            type: 'fixed_amount',
-            fixed_amount: { amount: SHIPPING_REMOTE, currency: 'jpy' },
-            display_name: '北海道・沖縄・離島',
+            fixed_amount: { amount: shipping, currency: 'jpy' },
+            display_name: shipping >= SHIPPING_REMOTE
+              ? '北海道・沖縄・離島' : '通常配送（北海道・沖縄・離島を除く）',
           },
         },
       ],
+      payment_intent_data: {
+        shipping: {
+          name: shippingAddress.name,
+          phone: shippingAddress.phone,
+          address: stripeAddressOf(shippingAddress),
+        },
+      },
       // metadata 单值上限 500 字符；购物车摘要足够放下（超长时截断，
       // 完整明细以 Stripe line_items 为准，webhook 会重新拉取）
       metadata: {
@@ -689,9 +894,12 @@ exports.createCheckoutSession = onCall(
         discountAmount: String(totalDiscount),
         b2bDiscount: String(discountAmount),
         couponCode,
+        userCouponId,
         couponDiscount: String(couponDiscount),
         pointsUsed: String(pointsUsed),
         receiptName,
+        shipPrefecture: shippingAddress.prefecture,
+        shipPostalCode: shippingAddress.postalCode,
         cart: JSON.stringify(cartSummary).slice(0, 500),
       },
       success_url: `${SITE}/checkout-success.html?payment=stripe&session_id={CHECKOUT_SESSION_ID}`,
@@ -706,13 +914,131 @@ exports.createCheckoutSession = onCall(
       totalDiscount,
       b2bDiscount: discountAmount,
       couponCode: couponCode || null,
+      userCouponId: userCouponId || null,
       couponDiscount,
       pointsUsed,
-      // 送料は決済ページで確定するため、ここでは選択肢と送料を除く金額を返す
-      shippingOptions: [SHIPPING_NORMAL, SHIPPING_REMOTE],
+      // 送料は都道府県から確定済み。合計は送料込み（当サイト表示と一致）
+      shipping,
+      total: subtotal - totalDiscount + shipping,
       totalWithoutShipping: subtotal - totalDiscount,
       mode: effectiveMode,
       tier: tier ? tier.name : null,
+    };
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// クーポン保有制：受け取り（claim）・管理者配布
+// ════════════════════════════════════════════════════════════
+/**
+ * コードでクーポンを受け取り、users/{uid}/coupons/code_{CODE} に
+ * スナップショットを保存して heldId を返す。同一コードは1ユーザー
+ * 1枚まで（使用済みの再受け取りも不可）。すでに保有（未使用）の
+ * 場合はその heldId をそのまま返す（冪等）。
+ */
+async function claimCouponForUser(uid, rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code || code.length > 64 || code.includes('/')) {
+    throw new HttpsError('invalid-argument',
+      'クーポンコードの形式が正しくありません。コードをご確認ください。');
+  }
+  const masterSnap = await db.collection('coupons').doc(code).get();
+  const snapshot = validateMasterCoupon(
+    code, masterSnap.exists ? (masterSnap.data() || {}) : null, null);
+  const heldId = 'code_' + code;
+  const heldRef = db.collection('users').doc(uid)
+    .collection('coupons').doc(heldId);
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.get(heldRef);
+    if (existing.exists) {
+      const held = existing.data() || {};
+      if (held.status === 'used') {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません。`);
+      }
+      return; // 保有中（未使用）— 冪等に成功扱い
+    }
+    tx.set(heldRef, {
+      ...snapshot,
+      status: 'unused',
+      source: 'claim',
+      claimedAt: admin.firestore.FieldValue.serverTimestamp(),
+      usedAt: null,
+      usedOrderId: null,
+    });
+  });
+  return heldId;
+}
+
+// コード入力でクーポンを受け取る（結帳画面・マイページ用）
+exports.claimCoupon = onCall(
+  { cors: [SITE] },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const heldId = await claimCouponForUser(
+      uid, request.data && request.data.code);
+    const heldSnap = await db.collection('users').doc(uid)
+      .collection('coupons').doc(heldId).get();
+    return { coupon: heldCouponSummary(heldId, heldSnap.data() || {}) };
+  }
+);
+
+// 管理者が指定ユーザーへ既存コードのクーポンを配布する。
+// 入参 { code, uid? , email? }（uid / email のどちらか必須）。
+// 配布分は自動IDで毎回新規発行される（同一コードの複数枚配布可）。
+exports.issueCouponToUser = onCall(
+  { cors: [SITE] },
+  async (request) => {
+    await requireAdminRole(request, ['admin']);
+    const code = String((request.data && request.data.code) || '')
+      .trim().toUpperCase();
+    if (!code || code.length > 64 || code.includes('/')) {
+      throw new HttpsError('invalid-argument',
+        'クーポンコードの形式が正しくありません。');
+    }
+    let targetUid = String((request.data && request.data.uid) || '').trim();
+    const targetEmail = String((request.data && request.data.email) || '')
+      .trim();
+    if (!targetUid && targetEmail) {
+      // メールからユーザーを引く（保存時の大小文字の揺れに備え2通り試す）
+      for (const candidate of [targetEmail, targetEmail.toLowerCase()]) {
+        const q = await db.collection('users')
+          .where('email', '==', candidate).limit(1).get();
+        if (!q.empty) { targetUid = q.docs[0].id; break; }
+      }
+    }
+    if (!targetUid || targetUid.includes('/')) {
+      throw new HttpsError('not-found',
+        '配布先のユーザーが見つかりませんでした。メールアドレスまたはユーザーIDをご確認ください。');
+    }
+    const userSnap = await db.collection('users').doc(targetUid).get();
+    if (!userSnap.exists) {
+      throw new HttpsError('not-found',
+        '配布先のユーザーが見つかりませんでした。メールアドレスまたはユーザーIDをご確認ください。');
+    }
+    const masterSnap = await db.collection('coupons').doc(code).get();
+    const snapshot = validateMasterCoupon(
+      code, masterSnap.exists ? (masterSnap.data() || {}) : null, null);
+    const heldRef = db.collection('users').doc(targetUid)
+      .collection('coupons').doc();
+    const held = {
+      ...snapshot,
+      status: 'unused',
+      source: 'admin',
+      issuedBy: String(
+        (request.auth.token && request.auth.token.email) || ''),
+      claimedAt: admin.firestore.FieldValue.serverTimestamp(),
+      usedAt: null,
+      usedOrderId: null,
+    };
+    await heldRef.set(held);
+    return {
+      uid: targetUid,
+      email: (userSnap.data() || {}).email || targetEmail || '',
+      coupon: heldCouponSummary(heldRef.id, held),
     };
   }
 );
@@ -804,6 +1130,7 @@ async function fulfillOrder(stripe, session) {
   // session metadata から引き継ぐ（旧セッションには無いため既定値0）。
   const meta = session.metadata || {};
   const couponCode = String(meta.couponCode || '').trim().toUpperCase();
+  const userCouponId = String(meta.userCouponId || '').trim();
   const couponDiscount = Math.max(0, Math.round(Number(meta.couponDiscount) || 0));
   const pointsUsed = Math.max(0, Math.round(Number(meta.pointsUsed) || 0));
   // b2bDiscount が無い旧セッションでは discountAmount が法人割引のみを指す
@@ -848,6 +1175,11 @@ async function fulfillOrder(stripe, session) {
     // クーポン（利用回数の上限を再確認する）
     const couponRef = couponCode ? db.collection('coupons').doc(couponCode) : null;
     const couponSnap = couponRef ? await tx.get(couponRef) : null;
+    // 保有クーポン（使用済み化の対象）
+    const heldCouponRef = (uid && userCouponId)
+      ? db.collection('users').doc(uid).collection('coupons').doc(userCouponId)
+      : null;
+    const heldCouponSnap = heldCouponRef ? await tx.get(heldCouponRef) : null;
     // ユーザー（ポイント残高・累計消費）
     const userRef = uid ? db.collection('users').doc(uid) : null;
     const userSnap = userRef ? await tx.get(userRef) : null;
@@ -865,6 +1197,28 @@ async function fulfillOrder(stripe, session) {
         tx.set(ref, { stock: current, updatedAt: now }, { merge: true });
       } else {
         tx.set(ref, { stock: current - qty, updatedAt: now }, { merge: true });
+      }
+    }
+
+    // ── 保有クーポンの使用済み化 ──
+    // 決済済み注文のため、すでに他注文で使用済み等の競合でも注文は
+    // 成立させ、couponHeldConflict で管理者確認に回す。
+    let couponHeldConflict = false;
+    if (heldCouponRef) {
+      if (!heldCouponSnap.exists) {
+        couponHeldConflict = true;
+      } else {
+        const held = heldCouponSnap.data() || {};
+        if (held.status === 'used' && held.usedOrderId !== session.id) {
+          couponHeldConflict = true;
+        } else if (held.status !== 'used') {
+          tx.set(heldCouponRef, {
+            status: 'used',
+            usedAt: now,
+            usedOrderId: session.id,
+            updatedAt: now,
+          }, { merge: true });
+        }
       }
     }
 
@@ -913,6 +1267,8 @@ async function fulfillOrder(stripe, session) {
       date: now,
       name: shippingDetails.name || (session.customer_details && session.customer_details.name) || '',
       email: (session.customer_details && session.customer_details.email) || '',
+      phone: shippingDetails.phone ||
+        (session.customer_details && session.customer_details.phone) || '',
       addr: addrText,
       subtotal: session.amount_subtotal || 0,
       shipping: actualShipping,
@@ -928,6 +1284,7 @@ async function fulfillOrder(stripe, session) {
       tier: (session.metadata && session.metadata.tier) || null,
       b2bDiscount,
       couponCode: couponCode || null,
+      userCouponId: userCouponId || null,
       couponDiscount,
       pointsUsed,
       pointsEarned,
@@ -943,10 +1300,12 @@ async function fulfillOrder(stripe, session) {
       stripeSessionId: session.id,
       stripePaymentIntent: session.payment_intent || null,
       needsReview: shortages.length > 0 || shippingMismatch ||
-        couponOverLimit || couponMissing || pointsBalanceShortage,
+        couponOverLimit || couponMissing || couponHeldConflict ||
+        pointsBalanceShortage,
       shippingMismatch,
       couponOverLimit,
       couponMissing,
+      couponHeldConflict,
       pointsBalanceShortage,
       shortages,
       createdAt: now,

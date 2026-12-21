@@ -485,6 +485,7 @@
         '<td>' + status + '</td>' +
         '<td style="white-space:nowrap;">' +
           '<button type="button" class="stock-save" data-coupon-issue data-coupon-edit="' + esc(c._code) + '">編集</button> ' +
+          '<button type="button" class="stock-save" data-coupon-issue data-coupon-issue-to="' + esc(c._code) + '">配布</button> ' +
           (active
             ? '<button type="button" class="stock-save" data-coupon-issue data-coupon-disable="' + esc(c._code) + '">無効化</button>'
             : '<button type="button" class="stock-save" data-coupon-issue data-coupon-enable="' + esc(c._code) + '">有効化</button>') +
@@ -496,6 +497,13 @@
     $('couponsTbody').addEventListener('click', function (e) {
       var edit = e.target.closest('button[data-coupon-edit]');
       if (edit) { fillCouponForm(edit.dataset.couponEdit); return; }
+      var issueTo = e.target.closest('button[data-coupon-issue-to]');
+      if (issueTo) {
+        $('cpIssueCode').value = issueTo.dataset.couponIssueTo;
+        $('couponIssueForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('cpIssueEmail').focus();
+        return;
+      }
       var dis = e.target.closest('button[data-coupon-disable]');
       if (dis) { setCouponActive(dis.dataset.couponDisable, false, dis); return; }
       var en = e.target.closest('button[data-coupon-enable]');
@@ -594,6 +602,36 @@
       await loadCoupons();
     } catch (err) {
       alert('クーポンを保存できませんでした。' + permissionHint(err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  // 指定ユーザーへ保有クーポンを配布する（issueCouponToUser callable。
+  // 権限判定・スナップショット保存はサーバー側で行う）。
+  async function submitCouponIssueForm(e) {
+    e.preventDefault();
+    if (!isAdmin()) { alert('クーポンの配布は管理者のみ可能です。'); return; }
+    var code = $('cpIssueCode').value.trim().toUpperCase();
+    var email = $('cpIssueEmail').value.trim();
+    var uid = $('cpIssueUid').value.trim();
+    if (!code) { alert('クーポンコードをご入力ください。'); return; }
+    if (!email && !uid) {
+      alert('配布先のメールアドレスまたはユーザーIDをご入力ください。');
+      return;
+    }
+    if (!confirm('クーポン「' + code + '」を ' + (email || uid) + ' へ配布しますか？')) return;
+    var btn = $('cpIssueSubmit');
+    btn.disabled = true;
+    try {
+      var issueCouponToUser = firebase.app().functions('asia-northeast1')
+        .httpsCallable('issueCouponToUser');
+      var result = await issueCouponToUser({ code: code, email: email, uid: uid });
+      var data = result.data || {};
+      A.writeAdminLog('クーポン配布', code, data.email || data.uid || '');
+      alert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。');
+      $('couponIssueForm').reset();
+    } catch (err) {
+      alert('クーポンを配布できませんでした。' + ((err && err.message) || permissionHint(err)));
     } finally {
       btn.disabled = false;
     }
@@ -1810,6 +1848,7 @@
     });
     $('productSearch').addEventListener('input', renderProductList);
     $('couponForm').addEventListener('submit', submitCouponForm);
+    $('couponIssueForm').addEventListener('submit', submitCouponIssueForm);
     $('couponRefreshBtn').addEventListener('click', loadCoupons);
     $('analyticsRefreshBtn').addEventListener('click', function () {
       renderAnalytics();

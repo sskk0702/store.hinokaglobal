@@ -328,7 +328,7 @@
       '<div class="order-row"><span>送料</span><span>¥'+shipping.toLocaleString()+'</span></div>'+
       (discount > 0 ? '<div class="order-row"><span>割引</span><span>-¥'+discount.toLocaleString()+'</span></div>' : '')+
       '<div class="order-row"><span>うち消費税（10%・内税）</span><span>¥'+taxIncluded.toLocaleString()+'</span></div>'+
-      '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'決済ページでご入力いただいた住所')+'</span></div>'+
+      '<div class="order-row"><span>お届け先</span><span style="font-size:11px;text-align:right;max-width:340px;">'+escHtml(order.addr||'ご注文時に入力された住所')+'</span></div>'+
       (order.name ? '<div class="order-row"><span>お名前</span><span>'+escHtml(order.name)+' 様</span></div>' : '')+
       (order.receiptName ? '<div class="order-row"><span>請求書・領収書の宛名</span><span>'+escHtml(order.receiptName)+'</span></div>' : '')+
       (order.email ? '<div class="order-row"><span>メールアドレス</span><span>'+escHtml(order.email)+'</span></div>' : '')+

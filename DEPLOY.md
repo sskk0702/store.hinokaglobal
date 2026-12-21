@@ -8,8 +8,10 @@
 
 | 组件 | 说明 |
 |---|---|
-| `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], mode?}`，服务端按 `functions/products.json` 校验价格/MOQ/库存，创建 Stripe Checkout Session 返回 `{url}`。お届け先住所は決済ページで入力し、送料は `shipping_options`（通常配送 ¥550／北海道・沖縄・離島 ¥1,500）から顧客が選択。ログイン済みメールは `customer_email` でプリフィル |
-| `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、記録実際の送料 `shipping`/`shippingLabel`（配送先が北海道・沖縄・離島なのに通常配送が選択された場合は `shippingMismatch: true` + `needsReview: true` で管理者確認）、累加 `users.totalSpent`（商品小计口径） |
+| `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], mode?, userCouponId?, usePoints?, receiptName?, shippingAddress}`（shippingAddress 必須）。服务端按 `functions/products.json` 校验价格/MOQ/库存/住所/保有クーポン/ポイント，创建 Stripe Checkout Session（`locale:'ja'` 固定）返回 `{url, shipping, total, ...}`。お届け先は当サイトで入力済みのものを Stripe Customer（`users/{uid}.stripeCustomerId` に保持）へ保存して決済ページへ事前入力（確認のみ、変更可）。送料は都道府県から確定（通常 ¥550／北海道・沖縄・離島 ¥1,500）し単一 `shipping_options` で提示、合計は送料込み |
+| `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、保有クーポンを使用済み化（競合は `couponHeldConflict` + `needsReview`）、マスター `coupons.usedCount` 加算、記録実際の送料 `shipping`/`shippingLabel`（決済ページで住所変更され送料不足の場合は `shippingMismatch: true` + `needsReview: true` で管理者確認）、累加 `users.totalSpent`（商品小计口径） |
+| `claimCoupon` | onCall，需登录。入参 `{code}`。マスター `coupons/{CODE}` を検証し `users/{uid}/coupons/code_{CODE}` へスナップショット保存（同一コード1ユーザー1枚、使用済みの再受け取り不可）。結帳画面のコード入力はこの受け取り専用で、利用は保有カード選択 |
+| `issueCouponToUser` | onCall、role=admin のみ。入参 `{code, uid? , email?}`。既存コードの内容を指定ユーザーの保有クーポンとして配布（自動ID、複数枚可）。管理画面「クーポン・ポイント → 指定ユーザーへ配布」から呼ぶ |
 | `onUserB2BStatusChange` | Firestore トリガー（`users/{uid}`）。`b2bStatus` 遷移時に Brevo API で自動メール：→`pending` で管理者（info@hinokaglobal.com）へ新規申請通知＋申請者へ受付確認、→`approved`/`rejected` で申請者へ審査結果通知。申請日時 `b2bAppliedAt` も刻む |
 | `onOrderCreated` | Firestore トリガー（`orders/{orderId}` 新規作成）。Brevo API で顧客へ「ご注文確認」メール（明細・送料・割引・合計・支払方法別案内：銀行振込は振込先と3営業日期限、請求書払いは請求書送付案内、Stripe は決済完了案内）＋管理者（info@）へ新規注文通知。送信後 `confirmationEmailSentAt` を刻む。旧フロント `js/brevo-mail.js` は no-op 化済み |
 | `onOrderStatusChange` | Firestore トリガー（`orders/{orderId}` 更新）。`status` 遷移時に顧客へ自動メール：→`発送済み` で発送通知（配送業者・追跡番号・追跡URL）、`お支払い待ち`→`処理中`（admin の入金確認）で入金確認通知、→`キャンセル` でキャンセル通知。送信後 `lastStatusEmailAt`/`statusEmailLog` を刻み重複送信を防ぐ |
@@ -575,6 +577,30 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
   expiresAt に設定し、期限切れ一時ドキュメントを自動削除する。
 - 注意: 同じメールで既存アカウントがある場合、LINEアカウントは別uid
   （line:{sub}）として作られ自動統合されない（乗っ取り防止）。
+- ⚠️ exchange/INTERNAL が出る場合（createCustomToken 署名権限）:
+  Cloud Functions 上の Admin SDK は秘密鍵を持たないため IAM signBlob API
+  で custom token に署名する。関数の「実行時」サービスアカウント自身に
+  Service Account Token Creator ロール
+  （roles/iam.serviceAccountTokenCreator、
+  iam.serviceAccounts.signBlob を含む）が必要。
+  CI 用 github-actions-deploy はデプロイ専用で実行時アカウントではないため、
+  そちらに付けても直らない。手順:
+  1. GCP コンソール → Cloud Run → サービス linelogin-exchange
+     （asia-northeast1）→「セキュリティ」タブで実行時サービスアカウントの
+     メールアドレスを確認（未変更なら通常
+     <プロジェクト番号>-compute@developer.gserviceaccount.com）。
+  2. IAM と管理 → サービスアカウント → そのアカウントを開く →
+     「権限」→「アクセスを許可」→ 新しいプリンシパルに
+     そのアカウント自身のメールアドレス、ロールに
+     「サービス アカウント トークン作成者」
+     （Service Account Token Creator）を選んで保存。
+     （プロジェクト全体への付与より、自分自身への付与が最小権限。）
+  3. API とサービス → ライブラリで
+     「IAM Service Account Credentials API」
+     （iamcredentials.googleapis.com）が有効か確認し、無効なら有効化。
+  4. 数分待って LINE ログインを再試行（再デプロイ不要）。
+  失敗時は Cloud Functions ログに
+  「lineLoginExchange stage=createCustomToken failed: code=...」が出る。
 - 確認手順: account.html「LINE でログイン」→LINE同意→マイアカウント表示、
   users に line: で始まる uid・provider='line' が作られること、
   ログアウト→再ログインで同じ uid になること。
@@ -583,7 +609,12 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
 
 `.github/workflows/deploy-functions.yml`：main へ push して `functions/**`
 が変わると自動デプロイ。Actions タブから手動実行も可能（関数名を
-カンマ区切りで指定すればその関数だけ、空欄ならソース内全18関数）。
+カンマ区切りで指定すればその関数だけ、空欄ならソース内全関数）。
+2026-12-21 結帳フロー改修で `claimCoupon` / `issueCouponToUser` を追加したため、
+workflow の FUNCTIONS リストへ `functions:claimCoupon,functions:issueCouponToUser`
+の追加が必要（未追加だと受け取り・配布が未デプロイのままになる）。
+あわせて `firestore.rules`（保有クーポン `users/{uid}/coupons` の読み取り許可、
+orders 白名单へ `userCouponId`/`phone` 追加）のデプロイも必要。
 
 - `--only` にはソース内の関数だけを明示列挙している。プロジェクト内の
   ソース外関数（Extension の ext-firestore-send-email-processQueue、
