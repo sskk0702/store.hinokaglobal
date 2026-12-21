@@ -1,0 +1,45 @@
+name: Deploy Firebase Functions
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**','firebase.json','.firebaserc','.github/workflows/deploy-functions.yml']
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'functions comma list, empty=all'
+        required: false
+        default: ''
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  FUNCTIONS: >-
+    functions:logoImage,functions:createCheckoutSession,functions:stripeWebhook,functions:onUserB2BStatusChange,functions:onOrderCreated,functions:onOrderStatusChange,functions:onInventoryChange,functions:refundOrder,functions:getStripePayouts,functions:sendWeeklyReportNow,functions:sendEstimateMail,functions:sendInvoiceMail,functions:sendDeliveryMail,functions:sendReceiptMail,functions:sendPurchaseOrderMail,functions:lineLoginStart,functions:lineLoginCallback,functions:lineLoginExchange
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Restore assets
+        run: |
+          mkdir -p functions/assets
+          if [ -f functions/assets/ipaexg.ttf.b64 ]; then base64 -d functions/assets/ipaexg.ttf.b64 > functions/assets/ipaexg.ttf; fi
+          node -e "const fs=require('fs');const src=fs.readFileSync('js/company-seal.js','utf8');const m=src.match(/base64,([A-Za-z0-9+/=]+)/);if(m)fs.writeFileSync('functions/assets/company-seal.png',Buffer.from(m[1],'base64'));"
+      - run: npm ci --prefix functions
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Deploy
+        env:
+          ONLY_INPUT: ${{ inputs.only }}
+        run: |
+          if [ -n "$ONLY_INPUT" ]; then ONLY=$(echo "$ONLY_INPUT" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | sed 's/^/functions:/' | paste -sd, -); else ONLY="$FUNCTIONS"; fi
+          npx -y firebase-tools@latest deploy --only "$ONLY" --project hinoka-0304 --non-interactive
