@@ -112,6 +112,18 @@
     .sales-toggle { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
     .sales-toggle button { padding:7px 16px; font-size:11px; cursor:pointer; font-family:inherit; border:1px solid #ddd; background:#fff; }
     .sales-toggle button.active { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+    .product-filter-nav { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:12px 14px; margin:-4px 0 16px; display:grid; gap:10px; }
+    .product-filter-nav:empty { display:none; }
+    .product-filter-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .product-filter-label { flex:0 0 58px; font-size:10px; font-weight:700; letter-spacing:.12em; color:#8a6420; }
+    .product-filter-btn { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:6px 11px; border:1px solid #ddd6c7; border-radius:999px; background:#fffdf9; color:#555b63; font-family:inherit; font-size:11px; line-height:1.2; cursor:pointer; }
+    .product-filter-btn:hover { border-color:#c9a96e; background:#faf5eb; color:#1a1a1a; }
+    .product-filter-btn.active { background:#101623; border-color:#101623; color:#fff; font-weight:700; }
+    .product-filter-btn:focus-visible, .product-filter-clear:focus-visible { outline:2px solid #c9a96e; outline-offset:2px; }
+    .product-filter-count { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:19px; padding:0 6px; border-radius:999px; background:#f0ead9; color:#6f5a2e; font-size:10px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .product-filter-btn.active .product-filter-count { background:#c9a96e; color:#101623; }
+    .product-filter-clear { margin-left:auto; padding:6px 4px; border:none; background:none; color:#8a6420; font-family:inherit; font-size:11px; font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+    .product-filter-result { font-size:12px; color:#666; font-variant-numeric:tabular-nums; }
     .note-text { font-size:11px; color:#999; line-height:1.8; margin-bottom:12px; }
     .admin-layout { display:grid; grid-template-columns:196px minmax(0,1fr); gap:24px; align-items:start; }
     .admin-nav { position:sticky; top:16px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:10px; display:flex; flex-direction:column; gap:2px; }
@@ -254,6 +266,10 @@
       .ship-form { flex-wrap:wrap; }
       .filter-bar select, .filter-bar input { flex:1 1 140px; min-width:0; }
       .filter-bar button { flex:1 1 120px; }
+      .product-filter-nav { padding:10px; }
+      .product-filter-label { flex-basis:100%; }
+      .product-filter-btn { min-height:38px; }
+      .product-filter-clear { margin-left:0; }
       .stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .stat-card .stat-val { overflow-wrap:anywhere; }
       .inventory-controls input { width:64px; }
@@ -484,7 +500,9 @@
             <div class="filter-bar">
               <input type="text" id="productSearch" placeholder="商品ID（例：P031）・商品名で検索" aria-label="商品を商品ID・商品名で検索">
               <button type="button" id="productRefreshBtn" class="toolbar-btn">商品一覧を再読み込み</button>
+              <span id="productFilterResult" class="product-filter-result" role="status" aria-live="polite"></span>
             </div>
+            <div id="productFilterNav" class="product-filter-nav" aria-label="商品一覧の絞り込み"></div>
             <div id="productsArea"><div class="loading">読み込み中...</div></div>
           </div>
         </section>
@@ -2587,7 +2605,7 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261221featured"></script>
+  <script src="js/admin-extras.js?v=20261221productfilter"></script>
   <script src="js/admin-ops-common.js?v=20261221i"></script>
   <script src="js/admin-ops-sales.js?v=20261221i"></script>
   <script src="js/admin-ops-operations.js?v=20261221i"></script>

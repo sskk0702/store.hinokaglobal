@@ -23,6 +23,8 @@
   var shown = false;
   var editingProductId = null; // フォームで編集中の既存商品ID
   var autoProductId = '';      // 直近に自動採番したID（手動編集判定用）
+  var productStatusFilter = 'all';   // 商品一覧：状態フィルター
+  var productCategoryFilter = 'all'; // 商品一覧：カテゴリフィルター
 
   // 商品ID採番ルール：大文字1文字＋数字3桁以上
   // B＝法人向け（工具・業務用品）／L＝生活用品／P＝ペット用品
@@ -170,17 +172,130 @@
     }
     renderProductList();
   }
+  var PRODUCT_STATUS_FILTERS = [
+    { key: 'all', label: 'すべて' },
+    { key: 'published', label: '掲載中' },
+    { key: 'unpublished', label: '非公開' },
+    { key: 'featured', label: '特集' },
+    { key: 'new', label: '新商品', title: '静的マスターにない、Firestoreで新規登録した商品' },
+    { key: 'out-of-stock', label: '在庫なし' }
+  ];
+  var PRODUCT_CATEGORY_ORDER = [
+    'office-supplies', 'packaging', 'industrial', 'safety-workwear',
+    'home-living', 'kitchen', 'travel-outdoor',
+    'pet-care', 'pet-toys', 'dog', 'cat', ''
+  ];
+  function productCategoryKey(p) { return String((p && p.category) || ''); }
+  function productCategoryLabel(key) {
+    if (!key) return '未分類';
+    var names = window.HINOKA_CAT_NAMES || {};
+    return names[key] || key;
+  }
+  function matchesProductStatus(p, key) {
+    if (key === 'published') return !!p.published;
+    if (key === 'unpublished') return !p.published;
+    if (key === 'featured') return !!p.featured;
+    // 「新商品」は静的マスターに存在せず、Firestoreへ新規登録された商品。
+    // 静的商品をFirestoreで上書きしただけの商品（source='both'）は含めない。
+    if (key === 'new') return p.source === 'firestore';
+    if (key === 'out-of-stock') return (Number(p.stock) || 0) <= 0;
+    return true;
+  }
+  function productFilterButton(kind, key, label, count, active, title) {
+    return '<button type="button" class="product-filter-btn' + (active ? ' active' : '') +
+      '" data-product-filter-kind="' + esc(kind) + '" data-product-filter-key="' + esc(key) +
+      '" aria-pressed="' + (active ? 'true' : 'false') + '"' +
+      (title ? ' title="' + esc(title) + '"' : '') + '>' +
+      '<span>' + esc(label) + '</span>' +
+      '<span class="product-filter-count">' + num(count) + '</span></button>';
+  }
+  function renderProductFilterNav(searchList, resultCount, totalCount) {
+    var nav = $('productFilterNav');
+    if (!nav) return;
+    // 徽章件数は「検索＋もう一方のフィルター」を適用した件数。
+    // これにより、表示中の件数と選択中ボタンの件数が一致する。
+    var statusBase = searchList.filter(function (p) {
+      return productCategoryFilter === 'all' ||
+        productCategoryKey(p) === productCategoryFilter;
+    });
+    var categoryBase = searchList.filter(function (p) {
+      return matchesProductStatus(p, productStatusFilter);
+    });
+    var statusButtons = PRODUCT_STATUS_FILTERS.map(function (f) {
+      var count = statusBase.filter(function (p) {
+        return matchesProductStatus(p, f.key);
+      }).length;
+      return productFilterButton('status', f.key, f.label, count,
+        productStatusFilter === f.key, f.title || '');
+    }).join('');
+
+    var categoryCounts = {};
+    categoryBase.forEach(function (p) {
+      var key = productCategoryKey(p);
+      categoryCounts[key] = (categoryCounts[key] || 0) + 1;
+    });
+    // 選択中カテゴリが検索結果から消えても、解除できるようボタンは残す。
+    if (productCategoryFilter !== 'all' &&
+        !Object.prototype.hasOwnProperty.call(categoryCounts, productCategoryFilter)) {
+      categoryCounts[productCategoryFilter] = 0;
+    }
+    var categoryKeys = Object.keys(categoryCounts).sort(function (a, b) {
+      var ai = PRODUCT_CATEGORY_ORDER.indexOf(a);
+      var bi = PRODUCT_CATEGORY_ORDER.indexOf(b);
+      if (ai === -1) ai = PRODUCT_CATEGORY_ORDER.length;
+      if (bi === -1) bi = PRODUCT_CATEGORY_ORDER.length;
+      if (ai !== bi) return ai - bi;
+      return productCategoryLabel(a).localeCompare(productCategoryLabel(b), 'ja');
+    });
+    var categoryButtons = productFilterButton('category', 'all', 'すべてのカテゴリ',
+      categoryBase.length, productCategoryFilter === 'all', '') +
+      categoryKeys.map(function (key) {
+        return productFilterButton('category', key, productCategoryLabel(key),
+          categoryCounts[key], productCategoryFilter === key, key || 'カテゴリ未設定');
+      }).join('');
+    var hasActiveFilter = productStatusFilter !== 'all' ||
+      productCategoryFilter !== 'all' ||
+      !!String(($('productSearch') && $('productSearch').value) || '').trim();
+
+    nav.innerHTML =
+      '<div class="product-filter-row" role="group" aria-label="掲載状態・特集・新商品・在庫で絞り込み">' +
+        '<span class="product-filter-label">状態</span>' + statusButtons +
+        (hasActiveFilter
+          ? '<button type="button" class="product-filter-clear" data-product-filter-clear>絞り込みをクリア</button>'
+          : '') +
+      '</div>' +
+      '<div class="product-filter-row" role="group" aria-label="カテゴリで絞り込み">' +
+        '<span class="product-filter-label">カテゴリ</span>' + categoryButtons +
+      '</div>';
+    var result = $('productFilterResult');
+    if (result) {
+      result.textContent = '表示中 ' + num(resultCount) + '件／全' + num(totalCount) + '件';
+    }
+  }
   function renderProductList() {
     var area = $('productsArea');
     if (!area) return;
     var qEl = $('productSearch');
     var q = String((qEl && qEl.value) || '').toLowerCase().replace(/[\s\-ー]/g, '');
-    var list = mergedProducts().filter(function (p) {
+    var allProducts = mergedProducts();
+    var searchList = allProducts.filter(function (p) {
       if (!q) return true;
-      return (p.id + ' ' + p.name).toLowerCase().replace(/[\s\-ー]/g, '').indexOf(q) !== -1;
+      var categoryKey = productCategoryKey(p);
+      var haystack = p.id + ' ' + p.name + ' ' + categoryKey + ' ' +
+        productCategoryLabel(categoryKey);
+      return haystack.toLowerCase().replace(/[\s\-ー]/g, '').indexOf(q) !== -1;
     });
+    var list = searchList.filter(function (p) {
+      return matchesProductStatus(p, productStatusFilter) &&
+        (productCategoryFilter === 'all' ||
+          productCategoryKey(p) === productCategoryFilter);
+    });
+    renderProductFilterNav(searchList, list.length, allProducts.length);
     if (!list.length) {
-      area.innerHTML = '<div class="empty" style="padding:32px;">該当する商品がありません。</div>';
+      area.innerHTML = '<div class="empty" style="padding:32px;">' +
+        '検索・絞り込み条件に該当する商品がありません。<br>' +
+        '<button type="button" class="toolbar-btn" data-product-filter-clear ' +
+        'style="margin-top:14px;">絞り込みをクリア</button></div>';
       return;
     }
     var sourceLabel = { static: '静的マスター', firestore: 'Firestore登録', both: 'Firestore上書きあり' };
@@ -1863,6 +1978,39 @@
       $('pfImagePreviewWrap').style.display = 'none';
     });
     $('productSearch').addEventListener('input', renderProductList);
+    function clearProductFilters() {
+      productStatusFilter = 'all';
+      productCategoryFilter = 'all';
+      if ($('productSearch')) $('productSearch').value = '';
+      renderProductList();
+    }
+    var productFilterNav = $('productFilterNav');
+    if (productFilterNav) {
+      productFilterNav.addEventListener('click', function (e) {
+        if (e.target.closest('[data-product-filter-clear]')) {
+          clearProductFilters();
+          return;
+        }
+        var btn = e.target.closest('[data-product-filter-kind]');
+        if (!btn) return;
+        if (btn.dataset.productFilterKind === 'status') {
+          productStatusFilter = btn.dataset.productFilterKey || 'all';
+        } else if (btn.dataset.productFilterKind === 'category') {
+          // 未分類のキーは空文字のため、|| 'all' で潰さない
+          productCategoryFilter = btn.dataset.productFilterKey == null
+            ? 'all' : btn.dataset.productFilterKey;
+        } else {
+          return;
+        }
+        renderProductList();
+      });
+    }
+    var productsArea = $('productsArea');
+    if (productsArea) {
+      productsArea.addEventListener('click', function (e) {
+        if (e.target.closest('[data-product-filter-clear]')) clearProductFilters();
+      });
+    }
     $('couponForm').addEventListener('submit', submitCouponForm);
     $('couponIssueForm').addEventListener('submit', submitCouponIssueForm);
     $('couponRefreshBtn').addEventListener('click', loadCoupons);
