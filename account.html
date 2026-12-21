@@ -32,13 +32,11 @@
   #authSection.pa-login-page{background:radial-gradient(720px 420px at 50% -80px,#fff 0%,#faf8f4 62%);padding:56px 20px 72px;min-height:auto}
   #authSection .pa-login-content{max-width:460px;margin:0 auto;padding:0}
   #authSection .pa-login-wrapper{display:block;background:transparent;border:0;box-shadow:none;border-radius:0;overflow:visible}
-  #authSection .pa-brand-panel{background:transparent!important;text-align:center;padding:8px 16px 30px;color:#101623}
+  #authSection .pa-brand-panel{background:transparent!important;text-align:center;padding:8px 16px 28px;color:#101623}
   #authSection .pa-brand-panel::before,#authSection .pa-brand-panel::after{display:none!important}
-  #authSection .pa-brand-mark{display:block;margin:0 auto 14px;opacity:.92}
-  #authSection .pa-brand-logo{font-family:"Cormorant Garamond",serif;font-size:30px;font-weight:500;letter-spacing:.42em;text-indent:.42em;color:#101623;line-height:1}
-  #authSection .pa-brand-rule{width:44px;height:1px;background:#c9a96e;margin:18px auto 16px}
-  #authSection .pa-brand-title{font-size:15px;font-weight:600;letter-spacing:.22em;text-indent:.22em;color:#101623}
-  #authSection .pa-brand-desc{margin-top:10px;font-size:12px;letter-spacing:.06em;color:#8a8175;line-height:1.9}
+  #authSection .pa-brand-mark{display:block;margin:0 auto;opacity:.92}
+  #authSection .pa-brand-rule{width:44px;height:1px;background:#c9a96e;margin:16px auto 14px}
+  #authSection .pa-brand-title{font-size:16px;font-weight:600;letter-spacing:.28em;text-indent:.28em;color:#101623}
   #authSection .pa-form-panel{background:#fff;border:1px solid #ece5d8;border-radius:20px;padding:38px 40px 34px;box-shadow:0 24px 60px rgba(16,22,35,.07),0 2px 8px rgba(16,22,35,.04);overflow:visible}
   #authSection .pa-form-panel::before{display:none!important}
   #authSection .pa-form-tabs{display:flex;gap:36px;justify-content:center;border-bottom:1px solid #eee7da;margin-bottom:30px}
@@ -90,8 +88,7 @@
   @media(max-width:560px){
     #authSection.pa-login-page{padding:36px 16px 56px}
     #authSection .pa-form-panel{padding:30px 24px 28px;border-radius:18px}
-    #authSection .pa-brand-logo{font-size:26px}
-    #authSection .pa-form-row-2{gap:18px}
+      #authSection .pa-form-row-2{gap:18px}
   }
   @media(prefers-reduced-motion:reduce){#authSection *{transition:none!important}}
   </style>
@@ -108,13 +105,11 @@
     <div class="pa-login-content">
       <div class="pa-login-wrapper">
 
-        <!-- Brand -->
+        <!-- Brand: トップナビの HINOKA と重複しないよう、ロゴマーク＋見出しのみ -->
         <div class="pa-brand-panel">
           <img class="pa-brand-mark" src="images/hinoka-logo.svg" alt="" width="44" height="44">
-          <div class="pa-brand-logo">HINOKA</div>
           <div class="pa-brand-rule" aria-hidden="true"></div>
           <div class="pa-brand-title">マイアカウント</div>
-          <div class="pa-brand-desc">個人会員・法人会員共通のログイン入口です。</div>
         </div>
 
         <!-- Right — Form -->
@@ -182,9 +177,6 @@
                 <a href="#" id="forgotPwLink" class="pa-forgot-link">パスワードをお忘れの方はこちら</a>
               </div>
 
-              <div class="pa-personal-note">
-                個人会員・法人会員共通のログイン入口です。法人会員のお客様もこちらからログインしてください。
-              </div>
             </div>
 
             <div id="resetPanel" style="display:none;" class="pa-reset-card">
