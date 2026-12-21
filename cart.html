@@ -346,6 +346,21 @@
       .cart-item{grid-template-columns:72px minmax(0,1fr);padding:14px 16px}
     }
   </style>
+<style id="cart-wide">
+.cart-header-inner{max-width:1440px;margin:0 auto;padding:20px 20px 14px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+.cart-header-back{position:relative;justify-self:start;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;color:rgba(16,22,35,.55);opacity:.8;transition:.2s}
+.cart-header-back svg{width:22px;height:22px}
+.cart-header-back:hover,.cart-header-back:focus-visible{opacity:1;color:#101623;outline:none}
+.cart-header-back::after{content:attr(data-tooltip);position:absolute;left:46px;top:50%;transform:translateY(-50%) translateX(-4px);white-space:nowrap;background:#101623;color:#fff;font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:0;pointer-events:none;transition:.18s;z-index:20}
+.cart-header-back:hover::after,.cart-header-back:focus-visible::after{opacity:1;transform:translateY(-50%)}
+.cart-header-title{justify-self:center;text-align:center;font-size:20px;letter-spacing:.34em;text-indent:.34em;font-weight:500;color:rgba(16,22,35,.82);flex-direction:column;align-items:center;gap:5px}
+.cart-header-title::after{width:52px;background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
+.cart-header-sub{letter-spacing:.34em;text-indent:.34em}
+.cart-page{max-width:1440px;margin:0 auto;padding:18px 20px 64px;grid-template-columns:minmax(0,1fr) 380px;gap:22px}
+.cart-item{grid-template-columns:112px minmax(0,1fr);gap:24px;padding:22px 28px}
+.cart-item-name{font-size:15px}
+@media(max-width:900px){.cart-header-inner{padding:14px 14px 10px;grid-template-columns:44px 1fr 44px}.cart-header-title{font-size:16px;letter-spacing:.24em;text-indent:.24em}.cart-page{padding:14px 14px 56px;grid-template-columns:1fr}.cart-item{grid-template-columns:76px minmax(0,1fr);gap:14px;padding:16px}}
+</style>
 </head>
 <body>
 
@@ -354,10 +369,9 @@
     <div class="cart-header-inner">
       <div class="cart-header-deco"></div>
       <h1 class="cart-header-title">ショッピングバッグ<span class="cart-header-sub">SHOPPING BAG<span id="cartCount"></span></span></h1>
-      <a class="cart-header-back" href="store.html">
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 2 4 7 9 12"/></svg>
-        ショッピングを続ける
-      </a>
+      <a class="cart-header-back" href="store.html" title="ショッピングを続ける" aria-label="ショッピングを続ける" data-tooltip="ショッピングを続ける">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 5.2 4h13.6L20 10.5"/><path d="M4 10.5a2.7 2.7 0 0 0 5.3.6 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3-.6"/><path d="M5.5 13.5V20h13v-6.5"/></svg>
+      </a><span></span>
     </div>
   </div>
 
