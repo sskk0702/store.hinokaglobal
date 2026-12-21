@@ -551,9 +551,9 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
 ## LINEログイン（2026-12-21）
 - Channel ID: 2013302947（LINE Login channel、Provider: 株式会社HINOKA）
 - Callback URL（LINE Developers Console の「LINEログイン設定」に登録必須）:
-  https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginCallback
+  https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineAuthCallback
 - 新関数: lineLoginStart（公開、state/nonce発行→LINE認可へリダイレクト、
-  scope=profile openid email）/ lineLoginCallback（公開、state検証→
+  scope=profile openid email）/ lineAuthCallback（公開、state検証→
   code交換→id_tokenをLINE verify APIで検証→users/{line:sub}作成・更新
   provider='line'→一次性コード付きで account.html?lineCode= へ戻す）/
   lineLoginExchange（onCall、CORS=店舗ドメイン、一次性コード→custom token）。
@@ -564,7 +564,7 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
   firebase functions:secrets:set LINE_CHANNEL_SECRET --project hinoka-0304
   （または Secret Manager で同名シークレットを作成し値を貼る）
 - デプロイ:
-  firebase deploy --only functions:lineLoginStart,functions:lineLoginCallback,functions:lineLoginExchange --project hinoka-0304
+  firebase deploy --only functions:lineLoginStart,functions:lineAuthCallback,functions:lineLoginExchange --project hinoka-0304
   フロント: account.html + js/account-dashboard.js（?v=20261221line）を推送。
   firestore.rules は変更不要（新コレクションは既定全拒否＋明示拒否追加済み。
   ルールも更新する場合は firebase deploy --only firestore:rules）。

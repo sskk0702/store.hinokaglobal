@@ -106,13 +106,13 @@
  *    メール落款用ロゴ PNG（SVG 非対応クライアント対策）を
  *    長期キャッシュ付きで配信する。
  *
- * 16. LINEログイン (lineLoginStart / lineLoginCallback / lineLoginExchange)
+ * 16. LINEログイン (lineLoginStart / lineAuthCallback / lineLoginExchange)
  *    LINE Login (OAuth 2.0 + OpenID Connect) で認証し、Firebase
  *    custom token (uid = line:{sub}) を発行する。
  *    - lineLoginStart (onRequest, 公開): state / nonce を Firestore
  *      (line_auth_states、ハッシュ保存・10分有効・使い捨て) に記録し、
  *      LINE 認可画面へリダイレクト (scope: profile openid email)。
- *    - lineLoginCallback (onRequest, 公開): state 検証 → code を
+ *    - lineAuthCallback (onRequest, 公開): state 検証 → code を
  *      token 交換 → id_token を LINE verify API で検証 (aud/iss/exp/
  *      nonce) → users/{uid} 作成・更新 (provider:'line') →
  *      一次性コード (line_login_codes、ハッシュ保存・2分有効・
@@ -2898,7 +2898,7 @@ exports.sendPurchaseOrderMail = onCall(
 // ─────────────────────────────────────────────────────────────
 const LINE_CHANNEL_ID = '2013302947';
 const LINE_REDIRECT_URI =
-  'https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginCallback';
+  'https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineAuthCallback';
 const LINE_AUTHORIZE_URL = 'https://access.line.me/oauth2/v2.1/authorize';
 const LINE_TOKEN_URL = 'https://api.line.me/oauth2/v2.1/token';
 const LINE_VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify';
@@ -3066,7 +3066,7 @@ async function ensureLineUser(sub, claims) {
 }
 
 // LINE からのコールバック。検証後、一次性コード付きで店舗へ戻す。
-exports.lineLoginCallback = onRequest(
+exports.lineAuthCallback = onRequest(
   { invoker: 'public', secrets: [LINE_CHANNEL_SECRET],
     memory: '256MiB', timeoutSeconds: 30 },
   async (req, res) => {
@@ -3084,7 +3084,7 @@ exports.lineLoginCallback = onRequest(
       }
       const nonceHash = await consumeLineState(String(state));
       if (!nonceHash) {
-        console.warn('lineLoginCallback: invalid or expired state');
+        console.warn('lineAuthCallback: invalid or expired state');
         lineAccountRedirect(res, '?lineError=1');
         return;
       }
@@ -3122,7 +3122,7 @@ exports.lineLoginCallback = onRequest(
       });
       lineAccountRedirect(res, '?lineCode=' + encodeURIComponent(oneTimeCode));
     } catch (err) {
-      console.error('lineLoginCallback failed:', err.message);
+      console.error('lineAuthCallback failed:', err.message);
       lineAccountRedirect(res, '?lineError=1');
     }
   }
