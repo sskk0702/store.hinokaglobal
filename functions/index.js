@@ -1778,11 +1778,16 @@ function paymentGuidance(order) {
         '口座種別：' + escHtml(BANK_ACCOUNT.type) + '<br>' +
         '口座番号：<strong>' + escHtml(BANK_ACCOUNT.number) + '</strong><br>' +
         '口座名義：<strong>' + escHtml(BANK_ACCOUNT.holder) + '</strong><br>' +
-        'お振込金額：<strong>' + yen(order.total) + '</strong></div>' +
-        '<p>お振込みの際、依頼人名欄に注文番号「' + escHtml(order.orderNumber) +
-        '」とお名前をご入力ください。<br>' +
-        '※振込手数料はお客様のご負担となります。<br>' +
-        '※期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。</p>';
+        'お振込金額：<strong>' + yen(order.total) + '</strong><br>' +
+        '振込依頼人名：<strong>' + escHtml(order.orderNumber + ' ' +
+          (order.companyName || order.name)) + '</strong></div>' +
+        '<p>お振込みの際の注意事項：<br>' +
+        '・振込依頼人名は、ご注文者名と一致させてください（法人会員の場合は会社名）。上記の依頼人名をそのままご入力ください。<br>' +
+        '・お振込金額は、ご注文合計と正確に一致させてください。振込手数料を差し引いてのお振込みはお受けできません。<br>' +
+        '・振込手数料はお客様のご負担となります（ご利用の金融機関・振込方法により金額が異なります）。<br>' +
+        '・お振込期限はご注文日より3営業日以内です。期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。<br>' +
+        '・土曜・日曜・祝日に振込手続きをされた場合、ご入金の確認は翌営業日以降となります。<br>' +
+        '・商品の発送はご入金の確認後に開始いたします。確認が遅れた場合は発送日も順延いたします。</p>';
     case 'invoice':
       return '<p>請求書払いでのご注文を承りました。商品は先に発送いたします。<br>' +
         '月末締めの請求書を翌月初にメールにてお送りいたしますので、' +
@@ -3102,8 +3107,9 @@ exports.sendInvoiceMail = onCall(
       '口座番号：<strong>' + escHtml(BANK_ACCOUNT.number) + '</strong><br>' +
       '口座名義：<strong>' + escHtml(BANK_ACCOUNT.holder) + '</strong><br>' +
       'お振込金額：<strong>' + yen(amounts.total) + '</strong></div>' +
-      '<p>※振込手数料はお客様のご負担となります。お振込みの際は、注文番号（' +
-      escHtml(order.orderNumber) + '）を明記ください。<br>' +
+      '<p>※振込手数料はお客様のご負担となります。お振込みの際は、振込依頼人名を会社名（個人の場合はご注文者名）と一致させ、注文番号（' +
+      escHtml(order.orderNumber) + '）をあわせてご入力ください。<br>' +
+      '※お振込金額はご請求金額と正確に一致させてください（手数料の差引不可）。土日祝のお振込みは翌営業日以降の確認となります。<br>' +
       '※請求書PDFを添付しております。あわせてご確認ください。<br>' +
       '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。</p>' +
       '<p>ご不明な点がございましたら、本メールへご返信ください。<br>' +

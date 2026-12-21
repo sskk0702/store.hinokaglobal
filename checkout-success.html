@@ -128,6 +128,9 @@
     }
     .btn-secondary:hover { color: var(--black); }
 
+    .bank-copy-btn{font-size:11px;padding:3px 10px;margin-left:8px;border:1px solid #c9a96e;border-radius:999px;background:#fffdf9;color:#8a6420;cursor:pointer;font-family:inherit;vertical-align:middle;}
+    .bank-copy-btn:hover{background:#faf3e3;}
+    .bank-notes{font-size:12px;line-height:2;padding-left:18px;margin:12px 0 0;color:var(--gray-dark);}
     .no-order {
       padding: 80px 0; color: var(--gray-dark); font-size: 14px;
     }
@@ -148,6 +151,19 @@
       <h3>ご注文内容</h3>
       <div class="order-items" id="orderItems"></div>
       <div id="orderTotals"></div>
+    </div>
+
+    <div class="order-card" id="bankCard" style="display:none;">
+      <h3>銀行振込のご案内</h3>
+      <div id="bankCardBody" style="font-size:13px;line-height:2.1;"></div>
+      <ul class="bank-notes">
+        <li>振込依頼人名は、ご注文者名と一致させてください（法人会員の場合は会社名）。注文番号をあわせてご入力ください</li>
+        <li>お振込金額は、ご注文合計と正確に一致させてください。振込手数料を差し引いてのお振込みはお受けできません</li>
+        <li>振込手数料はお客様のご負担となります（ご利用の金融機関・振込方法により金額が異なります）</li>
+        <li>お振込期限：ご注文日より3営業日以内。期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます</li>
+        <li>土曜・日曜・祝日に振込手続きをされた場合、ご入金の確認は翌営業日以降となります</li>
+        <li>商品の発送はご入金の確認後に開始いたします。確認が遅れた場合は発送日も順延いたします</li>
+      </ul>
     </div>
 
     <div class="success-note">
@@ -340,6 +356,46 @@
       (order.paymentMethod ? '<div class="order-row"><span>お支払い方法</span><span>'+escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, ''))+'</span></div>' : '')+
       '<div class="order-row"><span>お届け予定</span><span>ご注文から最短翌々日</span></div>'+
       '<div class="total-row"><span>合計（税込）</span><span>¥'+(Number(order.total)||0).toLocaleString()+'</span></div>';
+
+    // 銀行振込案内（口座情報・金額・依頼人名のコピー付き）
+    if (isBankTransfer) {
+      // checkout.html CONFIG.bank / functions BANK_ACCOUNT と一致させること
+      var BANK = { name: 'GMOあおぞらネット銀行（金融機関コード0310）', branch: '法人営業部（支店コード101）', number: '2569980', holder: 'カ）ヒノカ' };
+      var payer = order.id + ' ' + (order.companyName || order.name || '');
+      var amount = String(Number(order.total) || 0);
+      var copyBtn = function (kind, label) { return '<button type="button" class="bank-copy-btn" data-bank-copy="' + kind + '">' + label + '</button>'; };
+      document.getElementById('bankCardBody').innerHTML =
+        '銀行名：<strong>' + escHtml(BANK.name) + '</strong>' + copyBtn('name', 'コピー') + '<br>' +
+        '支店名：<strong>' + escHtml(BANK.branch) + '</strong>' + copyBtn('branch', 'コピー') + '<br>' +
+        '口座種別：普通　口座番号：<strong>' + escHtml(BANK.number) + '</strong>' + copyBtn('number', 'コピー') + '<br>' +
+        '口座名義：<strong>' + escHtml(BANK.holder) + '</strong>' + copyBtn('holder', 'コピー') + '<br>' +
+        'お振込金額：<strong>¥' + (Number(order.total) || 0).toLocaleString() + '</strong>' + copyBtn('amount', '金額をコピー') + '<br>' +
+        '振込依頼人名：<strong>' + escHtml(payer) + '</strong>' + copyBtn('payer', '依頼人名をコピー') + '<br>' +
+        copyBtn('all', '口座情報を一括コピー');
+      document.getElementById('bankCard').style.display = '';
+      var subB = document.querySelector('.success-sub');
+      if (subB) subB.innerHTML = 'ご注文を承りました。下記の口座へ3営業日以内にお振込みください。<br>発送はご入金の確認後に開始いたします。確認メールもあわせてご確認ください。';
+      document.querySelectorAll('[data-bank-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var kind = btn.getAttribute('data-bank-copy');
+          var text = kind === 'name' ? BANK.name : kind === 'branch' ? BANK.branch :
+            kind === 'number' ? BANK.number : kind === 'holder' ? BANK.holder :
+            kind === 'amount' ? amount : kind === 'payer' ? payer :
+            '銀行名：' + BANK.name + '\n支店名：' + BANK.branch + '\n口座種別：普通\n口座番号：' + BANK.number +
+            '\n口座名義：' + BANK.holder + '\nお振込金額：' + amount + '円\n振込依頼人名：' + payer;
+          var done = function () { var o = btn.textContent; btn.textContent = 'コピーしました'; setTimeout(function () { btn.textContent = o; }, 1600); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () {});
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            ta.remove();
+          }
+        });
+      });
+    }
 
     // Clear pending order and cart（再表示時は実行しない）
     if (fromPending) {
