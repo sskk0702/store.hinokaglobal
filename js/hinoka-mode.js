@@ -23,16 +23,32 @@
   // Firebase Auth の永続化データから現在の uid を同期的に読む
   // （onAuthStateChanged を待たずにバッジ表示前に判定するため）。
   function authUidSync() {
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (k && k.indexOf('firebase:authUser:') === 0) {
-          var v = JSON.parse(localStorage.getItem(k) || 'null');
-          if (v && v.uid) return v.uid;
+    // 「ログイン状態を保持しない」場合は SESSION 永続化で
+    // sessionStorage 側に入るため、両方を見る。localStorage だけ
+    // 見るとログイン中でも未ログイン扱いになり、本人のカートを
+    // 残留として破棄したり所有者を guest と誤記録してしまう。
+    var stores = [];
+    try { stores.push(localStorage); } catch (e) {}
+    try { stores.push(sessionStorage); } catch (e) {}
+    for (var s = 0; s < stores.length; s++) {
+      try {
+        for (var i = 0; i < stores[s].length; i++) {
+          var k = stores[s].key(i);
+          if (k && k.indexOf('firebase:authUser:') === 0) {
+            var v = JSON.parse(stores[s].getItem(k) || 'null');
+            if (v && v.uid) return v.uid;
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
     return null;
+  }
+  var CART_UPDATED_KEY = 'hinoka_cart_updated_at';
+  function stampCartUpdated(ts) {
+    try { localStorage.setItem(CART_UPDATED_KEY, String(ts || Date.now())); } catch (e) {}
+  }
+  function cartUpdatedAt() {
+    try { return Number(localStorage.getItem(CART_UPDATED_KEY)) || 0; } catch (e) { return 0; }
   }
   function cartOwner() {
     try { return localStorage.getItem(CART_OWNER_KEY); } catch (e) { return null; }
@@ -45,6 +61,7 @@
   }
   function dropCart() {
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
+    stampCartUpdated();
     setCartOwner(null);
     window.dispatchEvent(new Event('cartUpdated'));
   }
@@ -189,6 +206,8 @@
 
     cartKey: function () { return CART_KEY; },
     cartOwner: cartOwner,
+    cartUpdatedAt: cartUpdatedAt,
+    stampCartUpdated: stampCartUpdated,
     setCartOwner: setCartOwner,
     authUidSync: authUidSync,
     guardCartOwnership: guardCartOwnership,
@@ -196,11 +215,16 @@
     loadCart: function () { guardCartOwnership(); return migrateCart(); },
     saveCart: function (items) {
       try { localStorage.setItem(CART_KEY, JSON.stringify(items || [])); } catch (e) {}
+      // ローカル書き込み時刻を残す。直後にページ遷移して Firestore
+      // 同期（600msデバウンス）が間に合わなくても、遷移先で古い
+      // リモート（購入後の空カート等）に上書きされないようにする。
+      stampCartUpdated();
       setCartOwner((items && items.length) ? (authUidSync() || 'guest') : null);
       window.dispatchEvent(new Event('cartUpdated'));
     },
     clearCart: function () {
       try { localStorage.removeItem(CART_KEY); } catch (e) {}
+      stampCartUpdated();
       setCartOwner(null);
       window.dispatchEvent(new Event('cartUpdated'));
     },

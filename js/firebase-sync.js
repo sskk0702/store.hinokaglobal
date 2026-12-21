@@ -116,6 +116,21 @@
       return Array.isArray(v) ? v : [];
     } catch (e) { return []; }
   }
+  // ローカルカートの最終書き込み時刻。同期用 ts と hinoka-mode の
+  // 書き込みスタンプの新しい方を使う（遷移でデバウンス保存が
+  // 間に合わなかった直近の書き込みを古いリモートで潰さないため）。
+  // 別ユーザー所有のカートのスタンプは使わない。
+  function localCartTs(uid) {
+    var ts = getLocalTs('cart', uid);
+    try {
+      var owner = localStorage.getItem('hinoka_cart_owner');
+      if (!owner || owner === 'guest' || owner === uid) {
+        var stamp = Number(localStorage.getItem('hinoka_cart_updated_at')) || 0;
+        if (stamp > ts) ts = stamp;
+      }
+    } catch (e) {}
+    return ts;
+  }
   function writeCart(items) {
     _applyingCart = true;
     try {
@@ -180,7 +195,7 @@
     if (!_uid) return;
     var uid = _uid;
     var local = migrateLegacyCarts(uid);
-    var localTs = getLocalTs('cart', uid);
+    var localTs = localCartTs(uid);
     var syncCol = db.collection('users').doc(uid).collection('sync');
     Promise.all([
       syncCol.doc('cart').get({ source: 'server' }).catch(function () { return null; }),
@@ -228,9 +243,17 @@
         if (_uid !== uid || !snap.exists) return;
         var d = snap.data();
         var ts = typeof d.ts === 'number' ? d.ts : 0;
-        if (ts <= getLocalTs('cart', uid)) return;
+        if (ts <= localCartTs(uid)) {
+          // ローカルの方が新しい（再購入直後など）: 古いリモートで
+          // 上書きせず、ローカルをアップロードして収束させる。
+          if (JSON.stringify(d.items || []) !== JSON.stringify(readCart())) saveCartRemote();
+          return;
+        }
         var items = Array.isArray(d.items) ? d.items : [];
         setLocalTs('cart', ts, uid);
+        if (typeof HinokaMode !== 'undefined' && HinokaMode.stampCartUpdated) {
+          HinokaMode.stampCartUpdated(ts);
+        }
         if (JSON.stringify(items) !== JSON.stringify(readCart())) writeCart(items);
       }, function (e) { console.warn('[hinoka-sync] cart snapshot error:', e && e.code); });
     _unsubs.push(unsub);

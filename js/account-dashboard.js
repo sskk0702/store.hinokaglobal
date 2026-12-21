@@ -453,9 +453,13 @@
       carrier: o.carrier || '',
       items: (o.items || []).map(function (item) {
         return {
-          id: item.id,
+          id: item.id || item.productId || '',
           name: item.name || '商品',
-          spec: item.spec || [item.color, item.size].filter(Boolean).join(' / '),
+          spec: item.spec || [item.colorName || item.color, item.size].filter(Boolean).join(' / '),
+          size: item.size || '',
+          color: item.color || '',
+          colorName: item.colorName || '',
+          moq: Number(item.moq || 0) || 0,
           price: Number(item.price || 0) || 0,
           qty: Number(item.qty || 1) || 1,
           img: item.img || item.image || 'assets/images/placeholder.jpg'
@@ -979,22 +983,67 @@
     }).join('');
   }
 
+  // 注文履歴からカートへ入れる（もう一度購入／今すぐ支払う共用）。
+  // 商品マスターで id・価格・画像・最低注文数量を補完する。
+  // id が無い旧注文は商品名でマスターを引く。入れられた件数を返す。
+  function addOrderItemsToCart(order, qtyMode) {
+    var products = window.HINOKA_PRODUCTS || [];
+    var cart = getCartItems();
+    var added = 0;
+    (order.items || []).forEach(function (item) {
+      var master = products.find(function (pr) { return pr.id === item.id; }) ||
+        products.find(function (pr) { return item.name && pr.name === item.name; }) || null;
+      var id = (master && master.id) || item.id || '';
+      if (!id) return;
+      var moq = Math.max(1, Number(item.moq || (master && master.moq)) || 1);
+      var qty = Math.max(moq, Number(item.qty || 1) || 1);
+      var size = item.size || '';
+      var color = item.color || '';
+      var found = cart.find(function (c) {
+        return c.id === id && (c.size || '') === size && (c.color || '') === color;
+      });
+      if (found) {
+        found.qty = qtyMode === 'max'
+          ? Math.max(Number(found.qty) || 0, qty)
+          : (Number(found.qty) || 0) + qty;
+      } else {
+        cart.push({
+          id: id,
+          name: (master && master.name) || item.name,
+          price: Number((master && master.price) || item.price || 0) || 0,
+          img: item.img && item.img !== 'assets/images/placeholder.jpg'
+            ? item.img
+            : ((master && master.images && master.images[0]) || master && master.mainImg || 'assets/images/placeholder.jpg'),
+          qty: qty, color: color, colorName: item.colorName || '',
+          size: size, moq: moq
+        });
+      }
+      added++;
+    });
+    if (added) setCartItems(cart);
+    return added;
+  }
+  // 遷移前にカート同期を済ませる（最大1.5秒）。同期が間に合わない
+  // まま遷移すると、遷移先で古いリモート空カートに上書きされ得る。
+  function gotoAfterCartSync(url) {
+    var flush = (typeof window.hinokaSyncFlush === 'function')
+      ? window.hinokaSyncFlush() : Promise.resolve();
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, 1500); });
+    Promise.race([flush, timeout]).then(function () { location.href = url; });
+  }
+
   function handleOrderAction(action, orderId) {
     var orders = getOrders();
     var order  = orders.find(function (o) { return o.id === orderId; });
     if (!order && action !== 'delete-order') return;
 
     if (action === 'pay-now') {
-      var cart = getCartItems();
-      (order.items || []).forEach(function (item) {
-        var found = cart.find(function (c) { return c.id === item.id; });
-        if (found) found.qty = Math.max(found.qty, Number(item.qty || 1));
-        else cart.push({ id: item.id, name: item.name, price: item.price, img: item.img || 'assets/images/placeholder.jpg', qty: Number(item.qty || 1), color: '', size: item.spec || '' });
-      });
-      setCartItems(cart);
+      if (!addOrderItemsToCart(order, 'max')) {
+        showToast('この注文の商品は現在ご購入いただけません。');
+        return;
+      }
       setLS('hinoka_repay_ref', orderId);
-      window.dispatchEvent(new Event('cartUpdated'));
-      location.href = 'checkout.html';
+      gotoAfterCartSync('checkout.html');
 
     } else if (action === 'cancel-order') {
       if (!confirm('注文をキャンセルしますか？\nキャンセル後は元に戻せません。')) return;
@@ -1027,15 +1076,11 @@
       state.reviewFilter = 'pending'; switchView('reviews');
 
     } else if (action === 'rebuy') {
-      var cart2 = getCartItems();
-      (order.items || []).forEach(function (item) {
-        var found = cart2.find(function (c) { return c.id === item.id; });
-        if (found) found.qty += Number(item.qty || 1);
-        else cart2.push({ id: item.id, name: item.name, price: item.price, img: item.img || 'assets/images/placeholder.jpg', qty: Number(item.qty || 1), color: '', size: item.spec || '' });
-      });
-      setCartItems(cart2);
-      window.dispatchEvent(new Event('cartUpdated'));
-      location.href = 'cart.html';
+      if (!addOrderItemsToCart(order, 'add')) {
+        showToast('この注文の商品は現在ご購入いただけません。');
+        return;
+      }
+      gotoAfterCartSync('cart.html');
 
     } else if (action === 'after-service' || action === 'contact-support' || action === 'request-refund') {
       switchView('service');
