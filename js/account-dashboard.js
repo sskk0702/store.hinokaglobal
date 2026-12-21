@@ -1066,6 +1066,10 @@
         return;
       }
       if (!state.user) return;
+      // 重複申請防止：審査中・承認済み・却下済みでは再申請を受け付けない
+      if (state.b2bEligible) { showMsg('すでに法人会員として承認済みです。重ねてお申し込みいただく必要はございません。', true); return; }
+      if (state.b2bPending || state.b2bStatus === 'pending') { showMsg('法人会員のお申し込みはすでに受け付けており、現在審査中です。審査には通常1〜3営業日をいただいております。結果はメールにてご連絡いたします。', true); return; }
+      if (state.b2bStatus === 'rejected') { showMsg('前回のお申し込みは承認に至りませんでした。再度のお申し込みはカスタマーサービス（info@hinokaglobal.com）までお問い合わせください。', false); return; }
       applyBtn.disabled = true;
       var ref = db.collection('users').doc(state.user.uid);
       var fields = { companyName: company, contactName: contact, phone: phone };
@@ -2562,6 +2566,49 @@
       .finally(function () { setLoading('loginBtn', false); });
   }
 
+  // 同じメールアドレスで再登録しようとした場合の案内。
+  // 新規登録はせず、ログイン／パスワード再設定へ誘導する。
+  // 法人で申請済みかどうかはログイン前には開示できないため、
+  // ログイン後に「法人会員」で審査状況を確認するよう案内する
+  // （審査中・承認済みなら重ねて申請する必要はない）。
+  function showDuplicateAccountGuide(email, isB2B) {
+    var el = document.getElementById('reg-error');
+    if (!el) return;
+    el.innerHTML =
+      'このメールアドレスはすでにご登録いただいております。新規登録は不要です。' +
+      (isB2B
+        ? '法人会員をお申し込み済みの場合は、ログイン後「法人会員」画面で審査状況（審査中／承認済み）をご確認いただけます。重ねてお申し込みいただく必要はございません。'
+        : '') +
+      '<span style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">' +
+      '<button type="button" id="dupGoLogin" class="pa-login-btn" style="width:auto;padding:8px 22px;">ログインする</button>' +
+      '<button type="button" id="dupGoReset" class="pa-text-link">パスワードをお忘れの方はこちら</button></span>';
+    el.style.display = 'block';
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('dupGoLogin').addEventListener('click', function () {
+      document.querySelectorAll('[data-auth-tab]').forEach(function (t) {
+        t.classList.toggle('active', t.dataset.authTab === 'login');
+      });
+      document.querySelectorAll('.auth-panel').forEach(function (panel) {
+        panel.classList.toggle('active', panel.id === 'auth-login');
+      });
+      var loginEmail = document.getElementById('login-email');
+      if (loginEmail) loginEmail.value = email;
+      var loginPass = document.getElementById('login-pass');
+      if (loginPass) loginPass.focus();
+    });
+    document.getElementById('dupGoReset').addEventListener('click', function () {
+      document.querySelectorAll('[data-auth-tab]').forEach(function (t) {
+        t.classList.toggle('active', t.dataset.authTab === 'login');
+      });
+      document.querySelectorAll('.auth-panel').forEach(function (panel) {
+        panel.classList.toggle('active', panel.id === 'auth-login');
+      });
+      document.getElementById('loginCard').style.display = 'none';
+      document.getElementById('resetPanel').style.display = 'block';
+      document.getElementById('reset-email').value = email;
+    });
+  }
+
   function register() {
     hideMsg('reg-error');
     hideMsg('reg-success');
@@ -2620,7 +2667,13 @@
           return auth.signOut();
         });
     }).catch(function (err) {
-      showError('reg-error', authError(err.code));
+      if (err && (err.code === 'auth/email-already-in-use' ||
+                  err.code === 'auth/account-exists-with-different-credential' ||
+                  err.code === 'auth/credential-already-in-use')) {
+        showDuplicateAccountGuide(email, isB2B);
+      } else {
+        showError('reg-error', authError(err.code));
+      }
     }).finally(function () { _registering = false; setLoading('registerBtn', false); });
   }
 

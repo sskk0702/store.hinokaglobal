@@ -887,6 +887,29 @@
       .summary-items-wrap.open{max-height:none;overflow:visible}
     }
   </style>
+  <style id="checkout-adaptive-items">
+    /* ご注文内容：点数が多い場合はリスト内スクロール＋行をコンパクト化し、
+       小計・割引・合計は常に見える位置に固定する */
+    .summary-count{font-size:11px;color:rgba(16,22,35,.5);letter-spacing:.06em;margin-left:2px}
+    .summary-items-wrap.open{overflow-y:auto;overscroll-behavior:contain;
+      scrollbar-width:thin;scrollbar-color:#d8cbb2 transparent}
+    .summary-items-wrap.open::-webkit-scrollbar{width:5px}
+    .summary-items-wrap.open::-webkit-scrollbar-thumb{background:#d8cbb2;border-radius:3px}
+    .checkout-summary .summary-totals,.checkout-summary .summary-total-row{
+      position:relative;background:#fffdf9}
+    .summary-many .summary-item{padding:6px 0;gap:8px}
+    .summary-many .summary-item img{width:30px;height:30px;object-fit:cover}
+    .summary-many .summary-item-name{font-size:11px;line-height:1.35}
+    .summary-compact .summary-item{padding:4px 0;gap:7px}
+    .summary-compact .summary-item img{width:24px;height:24px}
+    .summary-compact .summary-item-meta{font-size:9px;line-height:1.35}
+    .summary-compact .summary-item-price{font-size:11px}
+    @media (max-width:900px){
+      /* スマホでも合計が遠くならないよう、点数が多い時は内スクロール */
+      .summary-items-wrap.open{max-height:300px;overflow-y:auto}
+      .summary-many .summary-items-wrap.open{max-height:260px}
+    }
+  </style>
 </head>
 <body>
 
@@ -1211,7 +1234,7 @@
       <div class="checkout-summary">
         <!-- ヘッダー -->
         <div class="summary-header">
-          <h3><span class="card-title-num">2</span>ご注文内容</h3>
+          <h3><span class="card-title-num">2</span>ご注文内容<span class="summary-count" id="summaryCount"></span></h3>
           <button type="button" class="summary-toggle-btn" id="summaryToggleBtn" aria-expanded="true" aria-controls="summaryItemsWrap">
             <span id="summaryToggleIcon">▲</span> 閉じる
           </button>
@@ -1800,14 +1823,34 @@
       return { amount: amount, error: '' };
     }
 
-    // ポイント利用上限：残高と商品小計50%のうち小さい方（1ポイント=1円）
-    function pointsCapFor(subtotal) {
-      var cap = Math.floor((Number(subtotal) || 0) * 0.5);
+    // ポイント利用上限：サーバー（functions/index.js）と同一計算。
+    // 上限は残高と「（商品小計−法人会員割引−クーポン割引）の50%」の
+    // 小さい方（1ポイント=1円、送料対象外）。表示合計と決済金額を
+    // 一致させるため、クーポン選択・法人割引の変化にも追随する。
+    function cartSubtotalNow() {
+      return getCart().reduce(function (sum, item) {
+        return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
+      }, 0);
+    }
+    function b2bAmountFor(subtotal) {
+      return (isB2BUser && b2bDiscount > 0 &&
+          typeof HinokaMode !== 'undefined' && HinokaMode.isB2B())
+        ? Math.round(subtotal * b2bDiscount / 100) : 0;
+    }
+    function pointsBaseNow() {
+      var subtotal = cartSubtotalNow();
+      var afterB2B = subtotal - b2bAmountFor(subtotal);
+      var couponAmount = (appliedCoupon && afterB2B > 0)
+        ? couponDiscountFor(appliedCoupon.data, afterB2B, subtotal).amount : 0;
+      return Math.max(0, afterB2B - couponAmount);
+    }
+    function pointsCapFor() {
+      var cap = Math.floor(pointsBaseNow() * 0.5);
       if (typeof pointsBalance === 'number') cap = Math.min(cap, pointsBalance);
       return Math.max(0, cap);
     }
-    function clampAppliedPoints(subtotal) {
-      appliedPoints = Math.max(0, Math.min(Number(appliedPoints) || 0, pointsCapFor(subtotal)));
+    function clampAppliedPoints() {
+      appliedPoints = Math.max(0, Math.min(Number(appliedPoints) || 0, pointsCapFor()));
       return appliedPoints;
     }
 
@@ -1817,13 +1860,10 @@
     function discountSubmitState() {
       var empty = { userCouponId: '', couponCode: '', usePoints: 0, invalidCouponCode: '' };
       if (!discountLoggedIn) return empty;
-      var subtotal = getCart().reduce(function (sum, item) {
-        return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
-      }, 0);
-      var ptsInput = document.getElementById('pointsInput');
-      var typedPoints = ptsInput ? (parseInt(ptsInput.value, 10) || 0) : 0;
-      var usePoints = (Number(appliedPoints) || 0) > 0 ? Number(appliedPoints) : typedPoints;
-      usePoints = Math.max(0, Math.min(usePoints, pointsCapFor(subtotal)));
+      // 画面に表示中の適用ポイント（appliedPoints）のみを送る。
+      // 入力欄の未適用の値や上限超過分を送ると、表示合計と
+      // 決済金額が食い違うため、ここでは再解釈しない。
+      var usePoints = clampAppliedPoints();
       return {
         userCouponId: appliedCoupon ? appliedCoupon.id : '',
         couponCode: appliedCoupon ? appliedCoupon.code : '',
@@ -1864,9 +1904,9 @@
     function renderCouponCards() {
       var wrap = document.getElementById('couponCards');
       if (!wrap) return;
-      var subtotal = getCart().reduce(function (sum, item) {
-        return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
-      }, 0);
+      var subtotal = cartSubtotalNow();
+      // 最低利用金額の判定対象はサーバーと同じく法人割引後の小計
+      var afterB2B = subtotal - b2bAmountFor(subtotal);
       var html = '<button type="button" class="coupon-card coupon-none-card' +
         (!appliedCoupon ? ' selected' : '') + '" data-coupon-none="1" role="radio" aria-checked="' +
         (!appliedCoupon) + '">利用しない</button>';
@@ -1878,7 +1918,7 @@
       }
       heldCoupons.forEach(function (held) {
         var data = held.data || {};
-        var err = couponValidityError(data, subtotal);
+        var err = couponValidityError(data, afterB2B);
         var selected = appliedCoupon && appliedCoupon.id === held.id;
         html += '<button type="button" class="coupon-card' +
           (selected ? ' selected' : '') + (err ? ' unusable' : '') +
@@ -2007,6 +2047,16 @@
         container.appendChild(el);
       });
 
+      var summaryCard = container.closest('.checkout-summary');
+      if (summaryCard) {
+        summaryCard.classList.toggle('summary-many', cart.length > 3);
+        summaryCard.classList.toggle('summary-compact', cart.length > 6);
+      }
+      var countEl = document.getElementById('summaryCount');
+      if (countEl) {
+        var totalQty = cart.reduce(function (n, i) { return n + (Number(i.qty) || 0); }, 0);
+        countEl.textContent = cart.length ? '（' + cart.length + '種・' + totalQty + '点）' : '';
+      }
       const isEmpty = cart.length === 0 || subtotal === 0;
       const violation = isEmpty ? '' : cartViolation(cart);
       applyEmptyCartState(isEmpty, violation);
@@ -2032,10 +2082,7 @@
       var b2bAmount = 0;
       // 法人会員割引は法人会員のみ。計算式はサーバー側
       // （functions/index.js）と同一: Math.round(小計 × 割引率 / 100)
-      if (isB2BUser && b2bDiscount > 0 &&
-          typeof HinokaMode !== 'undefined' && HinokaMode.isB2B()) {
-        b2bAmount = Math.round(subtotal * b2bDiscount / 100);
-      }
+      b2bAmount = b2bAmountFor(subtotal);
       var b2bRow = document.getElementById('sumB2BRow');
       var b2bEl = document.getElementById('sumB2BDiscount');
       var b2bLabel = document.getElementById('sumB2BLabel');
@@ -2060,18 +2107,22 @@
         }
       }
       // ポイント割引（上限：残高と商品小計50%のうち小さい方、1ポイント=1円）
-      var pointsAmount = Math.min(
-        clampAppliedPoints(subtotal),
-        Math.max(0, afterB2B - couponAmount)
-      );
+      var pointsAmount = clampAppliedPoints();
       var ptsLabel = document.getElementById('pointsAvailLabel');
       if (ptsLabel) {
         ptsLabel.textContent = (typeof pointsBalance === 'number')
-          ? '残高：' + pointsBalance.toLocaleString() + ' pt（上限 ' + pointsCapFor(subtotal).toLocaleString() + ' ptまで利用可能）'
+          ? '残高：' + pointsBalance.toLocaleString() + ' pt（上限 ' + pointsCapFor().toLocaleString() + ' ptまで利用可能）'
           : (discountLoggedIn ? 'ポイント残高を取得しております…' : '');
       }
       var ptsInputEl = document.getElementById('pointsInput');
-      if (ptsInputEl) ptsInputEl.max = pointsCapFor(subtotal);
+      if (ptsInputEl) {
+        ptsInputEl.max = pointsCapFor();
+        // クーポン選択等で上限が下がった場合は入力欄も表示合計に合わせる
+        // （入力中はカーソル位置を乱さないため上書きしない）
+        if (document.activeElement !== ptsInputEl) {
+          ptsInputEl.value = appliedPoints > 0 ? appliedPoints : '';
+        }
+      }
 
       var otherDiscount = couponAmount + pointsAmount;
       var totalDiscount = b2bAmount + otherDiscount;
@@ -2102,6 +2153,18 @@
       // 内税：表示合計（割引後・送料込み）の 10/110。
       document.getElementById('sumTax').textContent =
         isEmpty ? '—' : '¥' + Math.round(displayTotal / 11).toLocaleString();
+      // 支払いボタンにも合計を出し、クーポン・ポイント適用で即時更新する
+      var stripeBtn = document.getElementById('stripeCartBtn');
+      if (stripeBtn && !stripeBtn.disabled) {
+        stripeBtn.textContent = isEmpty ? 'クレジットカードでお支払いへ進む'
+          : 'クレジットカードでお支払いへ進む（¥' + displayTotal.toLocaleString() + '）';
+      }
+      var payBtnEl = document.getElementById('payBtn');
+      if (payBtnEl && payBtnEl.style.display !== 'none' && !payBtnEl.disabled &&
+          typeof PAY_BTN_LABELS !== 'undefined' && PAY_BTN_LABELS[currentMethod]) {
+        payBtnEl.textContent = PAY_BTN_LABELS[currentMethod] +
+          (isEmpty ? '' : '（¥' + displayTotal.toLocaleString() + '）');
+      }
       var submitDiscount = discountSubmitState();
       return { cart, subtotal, shipping, violation, total: (isEmpty || violation) ? 0 : finalTotal,
                discount: totalDiscount, b2bDiscountAmount: b2bAmount,
@@ -2164,12 +2227,25 @@
         }
       });
 
-      // ポイント適用：上限は残高と商品小計50%のうち小さい方
+      // ポイント入力は即時反映（合計・支払いボタン金額が自動で変わる）。
+      // 上限は残高と（法人割引・クーポン割引後の50%）の小さい方。
+      if (pointsInput) {
+        pointsInput.addEventListener('input', function () {
+          appliedPoints = Math.max(0, parseInt(pointsInput.value, 10) || 0);
+          renderSummary();
+          if (appliedPoints > 0) {
+            setPointsMsg(appliedPoints.toLocaleString() + ' pt（¥' +
+              appliedPoints.toLocaleString() + '）を適用中です。', false);
+          } else setPointsMsg('', false);
+        });
+        pointsInput.addEventListener('change', function () {
+          appliedPoints = clampAppliedPoints();
+          pointsInput.value = appliedPoints > 0 ? appliedPoints : '';
+          renderSummary();
+        });
+      }
       if (pointsApplyBtn) pointsApplyBtn.addEventListener('click', function () {
-        var subtotal = getCart().reduce(function (sum, item) {
-          return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
-        }, 0);
-        var cap = pointsCapFor(subtotal);
+        var cap = pointsCapFor();
         var v = pointsInput ? (parseInt(pointsInput.value, 10) || 0) : 0;
         appliedPoints = Math.max(0, Math.min(v, cap));
         if (pointsInput) pointsInput.value = appliedPoints;
@@ -2269,6 +2345,7 @@
           if (inv) inv.style.display = 'none';
           if (currentMethod === 'invoice') updatePayMethod('stripe');
         }
+        renderCouponCards();
         renderSummary();
       });
     }
@@ -2853,6 +2930,7 @@
         .catch(function (err) {
           btn.disabled = false;
           btn.textContent = 'クレジットカードでお支払いへ進む';
+          if (typeof renderSummary === 'function') renderSummary();
           // サーバーからの日本語エラーメッセージ（MOQ/在庫不足等）をそのまま表示
           setNote((err && err.message) || '決済ページを作成できませんでした。時間をおいて再度お試しください。');
         });
