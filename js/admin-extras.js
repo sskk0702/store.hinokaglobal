@@ -108,6 +108,7 @@
         imageUrl: (p.images && p.images[0]) || '',
         images: p.images || [],
         published: (Number(p.stock) || 0) > 0,
+        featured: p.featured === true,
         source: 'static'
       };
       order.push(p.id);
@@ -130,6 +131,7 @@
         images: images,
         published: d.published != null ? !!d.published
           : (d.active != null ? !!d.active : !!base.published),
+        featured: d.featured != null ? d.featured === true : !!base.featured,
         source: base.source === 'static' ? 'both' : 'firestore'
       };
       if (order.indexOf(id) === -1) order.push(id);
@@ -148,7 +150,7 @@
       category: p.category || '', parentCat: p.parentCat || '',
       desc: p.desc || '', description: p.desc || '',
       imageUrl: p.imageUrl || '', image: p.imageUrl || '', images: images,
-      published: !!p.published, active: !!p.published,
+      published: !!p.published, active: !!p.published, featured: !!p.featured,
       updatedBy: actorEmail(), updatedAt: serverTs()
     };
   }
@@ -191,6 +193,9 @@
         '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
           '<input type="checkbox" data-product-published="' + esc(p.id) + '"' +
           (p.published ? ' checked' : '') + (isAccountant() ? ' disabled' : '') + '>掲載する</label></td>' +
+        '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
+          '<input type="checkbox" data-product-featured="' + esc(p.id) + '"' +
+          (p.featured ? ' checked' : '') + (isAccountant() ? ' disabled' : '') + '>特集に表示</label></td>' +
         '<td><input type="number" class="product-price-input" min="0" step="1" value="' + p.price +
           '" data-price-input data-product-price="' + esc(p.id) + '"' +
           (isAdmin() ? '' : ' disabled title="価格の変更は管理者のみ可能です。"') + '> 円</td>' +
@@ -203,10 +208,11 @@
         '</tr>';
     }).join('');
     area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-      '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>価格（税込）</th><th>在庫</th><th>MOQ</th><th>操作</th>' +
+      '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>在庫</th><th>MOQ</th><th>操作</th>' +
       '</tr></thead><tbody id="productsTbody">' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">保存先：Firestore「products」コレクション。保存した掲載状態・価格・商品情報は店舗画面に反映されます。' +
       '掲載状態は「掲載する」にチェックを入れて保存すると公開サイト（店舗ページ）に掲載されお客様がご購入いただけます。' +
+      '「特集に表示」にチェックを入れて保存した商品は「特集コレクション」（おすすめ商品）ページに表示されます。' +
       'チェックを外して保存すると非公開となり、店舗ページには表示されません（この一覧には残ります）。' +
       (isStaff() ? 'スタッフ権限では価格の変更はできません。' : '') +
       (isAccountant() ? '経理権限では閲覧のみ可能です。' : '') + '</p>';
@@ -234,7 +240,8 @@
         alert('商品情報は保存いたしましたが、在庫（inventory）への反映に失敗しました。在庫管理画面で在庫数をご確認ください。');
       }
       A.writeAdminLog('商品登録・編集', p.id,
-        p.name + '／価格=' + yen(p.price) + '／掲載=' + (p.published ? '掲載する' : '掲載しない'));
+        p.name + '／価格=' + yen(p.price) + '／掲載=' + (p.published ? '掲載する' : '掲載しない') +
+        '／特集=' + (p.featured ? '表示する' : '表示しない'));
       renderProductList();
       return true;
     } catch (e) {
@@ -249,6 +256,7 @@
     var p = mergedProducts().find(function (x) { return x.id === id; });
     if (!p) return;
     var pubEl = document.querySelector('input[data-product-published="' + id + '"]');
+    var featEl = document.querySelector('input[data-product-featured="' + id + '"]');
     var priceEl = document.querySelector('input[data-product-price="' + id + '"]');
     var price = Number(priceEl && priceEl.value);
     if (!Number.isInteger(price) || price < 0) {
@@ -261,6 +269,7 @@
       return;
     }
     p.published = !!(pubEl && pubEl.checked);
+    p.featured = !!(featEl && featEl.checked);
     p.price = price;
     if (!confirm(id + '「' + p.name + '」の掲載状態・価格を保存しますか？\n保存内容は店舗画面に反映されます。')) return;
     if (await saveProductToFirestore(p, btn)) {
@@ -293,6 +302,7 @@
     $('pfDesc').value = p.desc || '';
     $('pfImageUrl').value = p.imageUrl || '';
     $('pfPublished').checked = !!p.published;
+    if ($('pfFeatured')) $('pfFeatured').checked = !!p.featured;
     $('pfModeLabel').textContent = '編集中：' + p.id + '「' + p.name + '」（既存の商品IDはそのままご利用ください）';
     $('pfSubmit').textContent = '商品情報を更新する';
     updateProductIdStatus();
@@ -307,6 +317,7 @@
     $('pfMoq').value = 1;
     $('pfStock').value = 0;
     $('pfPublished').checked = true;
+    if ($('pfFeatured')) $('pfFeatured').checked = false;
     $('pfModeLabel').textContent = '新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。';
     $('pfSubmit').textContent = '新規商品を登録する';
     updateProductIdStatus();
@@ -422,7 +433,8 @@
       desc: $('pfDesc').value.trim(),
       imageUrl: $('pfImageUrl').value.trim(),
       images: existing ? (existing.images || []) : [],
-      published: $('pfPublished').checked
+      published: $('pfPublished').checked,
+      featured: !!($('pfFeatured') && $('pfFeatured').checked)
     };
     if (!confirm((existing ? '商品情報を更新' : '新規商品を登録') + 'しますか？\n' +
       '商品ID：' + id + '\n商品名：' + name + '\n価格：' + yen(price) +

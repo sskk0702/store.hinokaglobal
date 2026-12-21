@@ -275,6 +275,38 @@
     }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <style id="featured-warm">
+    body{background:#faf8f4}
+    .page-header{padding:30px 48px 6px;border-bottom:none;background:transparent;text-align:center}
+    .breadcrumb{justify-content:center;color:#b3a88f}
+    .breadcrumb a{color:#8a8175}.breadcrumb .bc-current{color:#101623}
+    .page-heading{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:21px;font-weight:500;letter-spacing:.3em;text-indent:.3em;color:#101623;margin:14px 0 0}
+    .page-heading-sub{font-size:10px;letter-spacing:.34em;text-indent:.34em;color:#b8943f;margin:8px 0 0;text-transform:uppercase}
+    .page-heading-rule{width:48px;height:1px;margin:16px auto 0;background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
+    .page-heading-note{font-size:12px;line-height:2;letter-spacing:.06em;color:#8a8175;margin:12px auto 0;max-width:520px}
+    .subcat-tabs{justify-content:center}
+    .products-section{padding:22px 48px 72px;background:#faf8f4;background-image:none}
+    .sort-bar{max-width:1280px;margin:0 auto 26px}
+    .products-grid{max-width:1280px;margin:0 auto}
+    .product-image-wrapper{background:#f7f1e5;border-radius:14px}
+    .featured-badge{display:inline-block;font-size:10px;letter-spacing:.1em;padding:2px 9px;border-radius:999px;background:#101623;color:#e8d5a8;margin-top:4px}
+    .list-empty{grid-column:1/-1;text-align:center;padding:56px 24px 64px}
+    .list-empty-illustration{width:132px;height:132px;margin:0 auto 22px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fffdf9 0%,#faf3e6 68%,#f5ead8 100%);border:1px solid #f0e4cf}
+    .list-empty-illustration svg{width:84px;height:84px}
+    .list-empty-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:18px;font-weight:500;letter-spacing:.18em;text-indent:.18em;color:#101623;margin:0 0 10px}
+    .list-empty-copy{font-size:12.5px;line-height:2;letter-spacing:.06em;color:#8a8175;margin:0 auto;max-width:440px}
+    .list-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:26px}
+    .list-empty a.list-empty-primary,.list-empty a.list-empty-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 26px;border-radius:999px;font-size:12px;font-weight:500;letter-spacing:.14em;text-indent:.14em;text-decoration:none;transition:.2s;box-sizing:border-box}
+    .list-empty a.list-empty-primary{background:#fffdf9;color:#101623;border:1px solid #d9c9a3;box-shadow:0 4px 14px rgba(139,111,71,.08)}
+    .list-empty a.list-empty-primary:hover{background:#101623;border-color:#101623;color:#fff}
+    .list-empty a.list-empty-secondary{background:transparent;color:#8a8175;border:1px solid #e8dfd0}
+    .list-empty a.list-empty-secondary:hover{color:#101623;border-color:#d9c9a3}
+    .list-empty-categories{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:22px}
+    .list-empty-categories span{font-size:9px;letter-spacing:.3em;color:#b8943f;margin-right:2px}
+    .list-empty-chip{padding:7px 16px;border:1px solid #ece5d8;border-radius:999px;background:#fffdf9;font-size:11px;letter-spacing:.08em;color:#6b6252;text-decoration:none;transition:.2s}
+    .list-empty-chip:hover{border-color:#d9c9a3;color:#101623}
+    @media(max-width:768px){.page-header{padding:20px 16px 2px}.page-heading{font-size:17px}.products-section{padding:16px 12px 56px}}
+  </style>
 </head>
 <body>
 
@@ -286,6 +318,10 @@
       <span class="bc-sep" id="breadcrumbSep" style="display:none;">/</span>
       <span class="bc-current" id="breadcrumbCat">商品一覧</span>
     </nav>
+    <h1 class="page-heading" id="pageHeading">商品一覧</h1>
+    <p class="page-heading-sub" id="pageHeadingSub">Collection</p>
+    <div class="page-heading-rule" aria-hidden="true"></div>
+    <p class="page-heading-note" id="pageHeadingNote" style="display:none;"></p>
     <div class="subcat-tabs" id="subcatTabs"></div>
   </div>
 
@@ -370,7 +406,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261220c"></script>
-  <script src="js/firestore-products.js"></script>
+  <script src="js/firestore-products.js?v=20261221featured"></script>
   <script src="js/public-content.js?v=20261221c"></script>
   <script>
   (function () {
@@ -424,6 +460,13 @@
 
     const pageTitleText = query ? `"${query}" の検索結果` : (CAT_NAMES[cat] || 'すべての商品');
     document.title = `HINOKA | ${pageTitleText}`;
+    document.getElementById('pageHeading').textContent = pageTitleText;
+    if (cat === 'featured') {
+      document.getElementById('pageHeadingSub').textContent = 'Recommended';
+      const note = document.getElementById('pageHeadingNote');
+      note.textContent = 'スタッフが厳選したおすすめ商品をご紹介いたします。';
+      note.style.display = '';
+    }
 
     // Subcategory tabs
     const subcatContainer = document.getElementById('subcatTabs');
@@ -454,6 +497,9 @@
       } else if (currentSubcat) {
         const children = PARENT_MAP[currentSubcat] || [];
         list = list.filter(p => p.category === currentSubcat || p.parentCat === currentSubcat || children.includes(p.category));
+      } else if (cat === 'featured') {
+        // 特集＝管理画面で「おすすめ／特集に表示」を付けた商品のみ
+        list = list.filter(p => p.featured === true || p.category === 'featured');
       } else if (cat) {
         const children = PARENT_MAP[cat] || [];
         list = list.filter(p =>
@@ -468,7 +514,7 @@
 
       // Apply sort
       if (currentSort === 'recommend') {
-        list = list.slice().sort((a, b) => (a.stock === 0 ? 1 : 0) - (b.stock === 0 ? 1 : 0));
+        list = list.slice().sort((a, b) => ((b.featured ? 1 : 0) - (a.featured ? 1 : 0)) || ((a.stock === 0 ? 1 : 0) - (b.stock === 0 ? 1 : 0)));
       } else if (currentSort === 'price-asc') {
         list = list.slice().sort((a, b) => a.price - b.price);
       } else if (currentSort === 'price-desc') {
@@ -495,11 +541,38 @@
       if (countEl) countEl.textContent = hiddenSoldOutCount ? `(${hiddenSoldOutCount}件)` : '';
 
       if (products.length === 0) {
-        grid.innerHTML = `<div class="featured-coming">
-          <h2>${cat === 'featured' ? '特集コレクション' : '商品が見つかりません'}</h2>
-          <p>${cat === 'featured' ? '特集コレクションは現在準備中です。' : (hiddenSoldOutCount ? '在庫のある商品はございません。「在庫なしも表示」を選択いただくと、在庫なしの商品も表示されます。' : '条件に一致する商品はありません。')}</p>
-          ${cat === 'featured' ? '<p style="margin-top:8px;font-size:12px;color:#888;">公開まで今しばらくお待ちください。</p>' : ''}
-          <p style="margin-top:24px;"><a href="store.html" style="display:inline-block;padding:12px 32px;border:1px solid var(--brand-dark);color:var(--brand-ink);font-size:11px;letter-spacing:0.15em;">トップページへ戻る</a></p>
+        const isFeatured = cat === 'featured';
+        grid.innerHTML = `<div class="list-empty">
+          <div class="list-empty-illustration" aria-hidden="true">
+            <svg viewBox="0 0 96 96" fill="none" stroke="#b8943f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 14l1.8 4.2L24 20l-4.2 1.8L18 26l-1.8-4.2L12 20l4.2-1.8L18 14Z" fill="#e8d5a8" stroke="none"/>
+              <path d="M79 10l1.3 3 3 1.3-3 1.3L79 18.6l-1.3-3-3-1.3 3-1.3L79 10Z" fill="#e8d5a8" stroke="none"/>
+              <circle cx="82" cy="34" r="2" fill="#c9a96e" stroke="none"/>
+              <path d="M27 34h42l3.2 42.2a5 5 0 0 1-5 5.3H28.8a5 5 0 0 1-5-5.3L27 34Z" fill="#fffdf9"/>
+              <path d="M36 34v-4a12 12 0 0 1 24 0v4"/>
+              <circle cx="36" cy="38" r="2.2" fill="#c9a96e" stroke="none"/>
+              <circle cx="60" cy="38" r="2.2" fill="#c9a96e" stroke="none"/>
+              <circle cx="41" cy="56" r="2" fill="#101623" stroke="none"/>
+              <circle cx="55" cy="56" r="2" fill="#101623" stroke="none"/>
+              <path d="M43 63c1.6 2 8.4 2 10 0"/>
+              <ellipse cx="35" cy="62" rx="3.4" ry="2" fill="#f3d9c8" stroke="none" opacity=".8"/>
+              <ellipse cx="61" cy="62" rx="3.4" ry="2" fill="#f3d9c8" stroke="none" opacity=".8"/>
+            </svg>
+          </div>
+          <h2 class="list-empty-title">${isFeatured ? '特集はただいま準備中です' : '商品が見つかりませんでした'}</h2>
+          <p class="list-empty-copy">${isFeatured
+            ? 'おすすめ商品を厳選しております。公開まで今しばらくお待ちくださいませ。<br>よろしければ、ほかのカテゴリーもぜひご覧ください。'
+            : (hiddenSoldOutCount ? '在庫のある商品はございません。「在庫なしも表示」を選択いただくと、在庫なしの商品も表示されます。' : '条件に一致する商品はございませんでした。ほかのカテゴリーもぜひご覧ください。')}</p>
+          <div class="list-empty-actions">
+            <a class="list-empty-primary" href="product-list.html">すべての商品を見る</a>
+            <a class="list-empty-secondary" href="store.html">トップページへ戻る</a>
+          </div>
+          <div class="list-empty-categories" aria-label="おすすめカテゴリー">
+            <span>RECOMMENDED</span>
+            <a class="list-empty-chip" href="product-list.html?category=for-business">ビジネス向け</a>
+            <a class="list-empty-chip" href="product-list.html?category=for-life">日用品</a>
+            <a class="list-empty-chip" href="product-list.html?category=pet">ペット用品</a>
+          </div>
         </div>`;
         loadMoreBtn.classList.add('hidden');
         return;
@@ -528,6 +601,7 @@
           <p class="product-price">${p.price > 0 ? '¥' + Number(p.price).toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
           ${p.madeToOrder ? '<span class="stock-badge stock-low">受注生産</span>' : (p.stock !== undefined ? stockBadge(p.stock) : '')}
           ${p.moq && p.moq > 1 ? `<span class="moq-badge">最低注文数量：${Number(p.moq)}点</span>` : ''}
+          ${p.featured ? '<span class="featured-badge">おすすめ</span>' : ''}
         `;
 
         card.querySelector('.product-wish').addEventListener('click', e => {

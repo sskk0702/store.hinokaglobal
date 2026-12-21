@@ -5,7 +5,8 @@
 //  Firestore の products コレクションをマージする。
 //
 //  Firestore products/{id} のフィールド:
-//    name, price, moq, stock, category, description, image, active
+//    name, price, moq, stock, category, description, image, active,
+//    featured（true の商品は「特集コレクション」に表示）
 //
 //  マージ規則:
 //    - 同一IDは Firestore を優先し、name / price / moq / stock /
@@ -80,6 +81,7 @@
       desc: description,
       description: description,
       active: true,
+      featured: data.featured === true,
       _fromFirestore: true
     };
   }
@@ -117,6 +119,8 @@
       var parentMap = window.HINOKA_PARENT_CAT || {};
       if (parentMap[category]) product.parentCat = parentMap[category];
     }
+
+    if (typeof data.featured === 'boolean') product.featured = data.featured;
 
     product.active = true;
     product._fromFirestore = true;

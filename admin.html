@@ -464,6 +464,10 @@
                     <span style="display:flex;align-items:center;gap:10px;"><input type="checkbox" id="pfPublished" checked>
                     <label for="pfPublished" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">店舗に掲載する（公開）</label></span>
                     <p class="note-text" style="margin:4px 0 0;">チェックを入れると、保存後に公開サイト（店舗ページ）へ掲載され、お客様が閲覧・ご購入いただけます。チェックを外すと非公開となり、店舗ページには表示されません（管理画面の商品一覧には残りますので、後から再度掲載できます）。</p></div>
+                  <div class="form-check" style="display:block;">
+                    <span style="display:flex;align-items:center;gap:10px;"><input type="checkbox" id="pfFeatured">
+                    <label for="pfFeatured" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">おすすめ／特集に表示する</label></span>
+                    <p class="note-text" style="margin:4px 0 0;">チェックを入れて保存すると、「特集コレクション」（おすすめ商品）ページに表示されます。商品一覧の「特集」チェックからも切り替えできます。</p></div>
                 </div>
                 <div class="form-actions">
                   <button type="submit" class="primary" id="pfSubmit">新規商品を登録する</button>
@@ -2143,6 +2147,7 @@
       var rows = products.map(function(pr) {
         var ov = productOverlays[pr.id] || {};
         var published = ov.published != null ? !!ov.published : (pr.stock > 0);
+        var featured = ov.featured === true;
         var price = ov.price != null ? Number(ov.price) : pr.price;
         var stockInfo = invStock[pr.id];
         var stock = stockInfo ? stockInfo.stock : pr.stock;
@@ -2153,6 +2158,8 @@
               ? '<br><span style="font-size:10px;color:#856404;">Firestore保存済み</span>' : '') + '</td>' +
           '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
             '<input type="checkbox" data-product-published="' + esc(pr.id) + '"' + (published ? ' checked' : '') + '>掲載する</label></td>' +
+          '<td><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
+            '<input type="checkbox" data-product-featured="' + esc(pr.id) + '"' + (featured ? ' checked' : '') + '>特集に表示</label></td>' +
           '<td><input type="number" class="product-price-input" min="0" step="1" value="' + price +
             '" data-product-price="' + esc(pr.id) + '"> 円<br>' +
             '<span class="seed-label">現在の価格 ¥' + (Number(pr.price) || 0).toLocaleString('ja-JP') + '</span></td>' +
@@ -2161,7 +2168,7 @@
           '</tr>';
       }).join('');
       area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>価格（税込）</th><th>現在庫</th><th></th>' +
+        '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>現在庫</th><th></th>' +
         '</tr></thead><tbody id="productsTbody">' + rows + '</tbody></table></div>' +
         '<p class="note-text" style="margin-top:8px;">保存先：' +
         (productOverlaySource === 'products'
@@ -2178,6 +2185,7 @@
     }
     async function saveProductOverlay(id, btn) {
       var publishedEl = document.querySelector('input[data-product-published="' + id + '"]');
+      var featuredEl = document.querySelector('input[data-product-featured="' + id + '"]');
       var priceEl = document.querySelector('input[data-product-price="' + id + '"]');
       var price = Number(priceEl && priceEl.value);
       if (!Number.isInteger(price) || price < 0) {
@@ -2186,6 +2194,7 @@
       }
       var data = {
         published: !!(publishedEl && publishedEl.checked),
+        featured: !!(featuredEl && featuredEl.checked),
         price: price,
         updatedBy: currentUser ? (currentUser.email || '') : '',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2198,7 +2207,7 @@
       } catch (e) {
         try {
           var ref = db.collection('settings').doc('productOverrides');
-          var plain = { published: data.published, price: data.price,
+          var plain = { published: data.published, featured: data.featured, price: data.price,
                         updatedBy: data.updatedBy, updatedAt: new Date().toISOString() };
           var update = {};
           update['items.' + id] = plain;
@@ -2210,7 +2219,7 @@
           return;
         }
       }
-      productOverlays[id] = { published: data.published, price: data.price };
+      productOverlays[id] = { published: data.published, featured: data.featured, price: data.price };
       productOverlaySource = savedTo;
       writeAdminLog('商品掲載・価格変更', id,
         '掲載=' + (data.published ? '掲載する' : '掲載しない') + '／価格=¥' + price.toLocaleString('ja-JP') +
@@ -2578,7 +2587,7 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261221coupon"></script>
+  <script src="js/admin-extras.js?v=20261221featured"></script>
   <script src="js/admin-ops-common.js?v=20261221i"></script>
   <script src="js/admin-ops-sales.js?v=20261221i"></script>
   <script src="js/admin-ops-operations.js?v=20261221i"></script>
