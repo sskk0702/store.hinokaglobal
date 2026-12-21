@@ -547,3 +547,34 @@ firebase deploy --only functions:sendEstimateMail,functions:sendInvoiceMail --pr
   admin-ops-operations.js（版数 ?v=20261221i）を成套推送。
 - 確認手順：納品書・領収書・発注書プレビューから自分のメールへ送信し
   PDF添付を確認。テスト注文で注文確認メールに注文確認書PDFが付くこと。
+
+## LINEログイン（2026-12-21）
+- Channel ID: 2013302947（LINE Login channel、Provider: 株式会社HINOKA）
+- Callback URL（LINE Developers Console の「LINEログイン設定」に登録必須）:
+  https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginCallback
+- 新関数: lineLoginStart（公開、state/nonce発行→LINE認可へリダイレクト、
+  scope=profile openid email）/ lineLoginCallback（公開、state検証→
+  code交換→id_tokenをLINE verify APIで検証→users/{line:sub}作成・更新
+  provider='line'→一次性コード付きで account.html?lineCode= へ戻す）/
+  lineLoginExchange（onCall、CORS=店舗ドメイン、一次性コード→custom token）。
+  custom token は URL に載せない。state/コードはハッシュ保存・使い捨て
+  （line_auth_states 10分 / line_login_codes 2分、クライアントアクセス不可）。
+- secret 設定（デプロイ前に必須。値は LINE Developers Console の
+  Channel secret。チャットに貼らないこと）:
+  firebase functions:secrets:set LINE_CHANNEL_SECRET --project hinoka-0304
+  （または Secret Manager で同名シークレットを作成し値を貼る）
+- デプロイ:
+  firebase deploy --only functions:lineLoginStart,functions:lineLoginCallback,functions:lineLoginExchange --project hinoka-0304
+  フロント: account.html + js/account-dashboard.js（?v=20261221line）を推送。
+  firestore.rules は変更不要（新コレクションは既定全拒否＋明示拒否追加済み。
+  ルールも更新する場合は firebase deploy --only firestore:rules）。
+- メールアドレス取得: LINE Developers Console で「メールアドレス取得権限」の
+  申請・承認が必要（OpenID Connect 設定）。未承認の間は email なしで
+  ログイン成立（users.email は空）。承認後は自動で取得できる。
+- 推奨: Firestore TTL ポリシーを line_auth_states / line_login_codes の
+  expiresAt に設定し、期限切れ一時ドキュメントを自動削除する。
+- 注意: 同じメールで既存アカウントがある場合、LINEアカウントは別uid
+  （line:{sub}）として作られ自動統合されない（乗っ取り防止）。
+- 確認手順: account.html「LINE でログイン」→LINE同意→マイアカウント表示、
+  users に line: で始まる uid・provider='line' が作られること、
+  ログアウト→再ログインで同じ uid になること。

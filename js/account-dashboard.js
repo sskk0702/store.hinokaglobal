@@ -2241,6 +2241,68 @@
     });
   }
 
+  var LINE_LOGIN_START_URL =
+    'https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginStart';
+  var LINE_LOGIN_EXCHANGE_URL =
+    'https://asia-northeast1-hinoka-0304.cloudfunctions.net/lineLoginExchange';
+
+  function handleLineAuth() {
+    var btns = ['lineLoginBtn', 'lineRegisterBtn']
+      .map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (btns.some(function (b) { return b.disabled; })) return;
+    btns.forEach(function (b) { b.disabled = true; });
+    // 既存ログインのローカルデータを flush してから LINE へ遷移する
+    var preSignOut = auth.currentUser ? logout() : Promise.resolve();
+    preSignOut.then(function () {
+      window.location.href = LINE_LOGIN_START_URL;
+    }).catch(function () {
+      btns.forEach(function (b) { b.disabled = false; });
+      showError('login-error', 'LINEログインを開始できませんでした。時間をおいて再度お試しください。');
+    });
+  }
+
+  // LINEコールバック（?lineCode= 一次性コード / ?lineError=1）の処理。
+  // コードは即座にURLから消し、custom token と交換してログインする。
+  function processLineCallback() {
+    var params;
+    try { params = new URLSearchParams(window.location.search); }
+    catch (e) { return; }
+    var code = params.get('lineCode');
+    var failed = params.get('lineError');
+    if (!code && !failed) return;
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+    if (failed || !code) {
+      showError('login-error', 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。');
+      return;
+    }
+    fetch(LINE_LOGIN_EXCHANGE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: { code: code } })
+    }).then(function (resp) {
+      return resp.json().then(function (json) {
+        if (!resp.ok || !json || !json.result || !json.result.token) {
+          throw new Error((json && json.error && json.error.message) || 'exchange failed');
+        }
+        return json.result.token;
+      });
+    }).then(function (token) {
+      var preSignOut = auth.currentUser ? logout() : Promise.resolve();
+      return preSignOut.then(function () {
+        return auth.signInWithCustomToken(token);
+      });
+    }).then(function (result) {
+      if (result && result.user) createUserDoc(result.user, { provider: 'line' });
+    }).catch(function (err) {
+      showError('login-error',
+        (err && err.message && /LINE/.test(err.message))
+          ? err.message
+          : 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。');
+    });
+  }
+
   function showLogin() {
     if (typeof HinokaMode !== 'undefined') HinokaMode.clearEligibility();
     var load = document.getElementById('loadingSection');
@@ -2259,6 +2321,15 @@
     return !!(u.providerData && u.providerData.some(function (p) {
       return p && p.providerId === 'google.com';
     }));
+  }
+
+  // LINEログイン（custom token、uid = line:{sub}）。メールアドレスは
+  // LINE側で確認済みのため、メール確認ゲートの対象外とする。
+  function isLineUser(u) {
+    return !!(u && typeof u.uid === 'string' && u.uid.indexOf('line:') === 0);
+  }
+  function isExternallyVerifiedUser(u) {
+    return isGoogleUser(u) || isLineUser(u);
   }
 
   // メール未確認ユーザーはアカウント画面へ入れない。ログイン画面に
@@ -2288,7 +2359,7 @@
     user.reload().then(function () {
       var u = auth.currentUser || user;
       // メール未確認ユーザーはブロック（Google ログインは確認済み扱い）
-      if (!isGoogleUser(u) && !u.emailVerified) {
+      if (!isExternallyVerifiedUser(u) && !u.emailVerified) {
         showEmailUnverified(u); return;
       }
       state.user = u;
@@ -2298,7 +2369,7 @@
       _showAccountUI(u);
     }).catch(function () {
       // reload 失敗時も未確認ユーザーを通さない（キャッシュ値で判定）
-      if (!isGoogleUser(user) && !user.emailVerified) {
+      if (!isExternallyVerifiedUser(user) && !user.emailVerified) {
         showEmailUnverified(user); return;
       }
       state.user = user;
@@ -2422,6 +2493,10 @@
     });
     document.getElementById('googleLoginBtn').addEventListener('click', handleGoogleAuth);
     document.getElementById('googleRegisterBtn').addEventListener('click', handleGoogleAuth);
+    var lineLoginBtn = document.getElementById('lineLoginBtn');
+    if (lineLoginBtn) lineLoginBtn.addEventListener('click', handleLineAuth);
+    var lineRegisterBtn = document.getElementById('lineRegisterBtn');
+    if (lineRegisterBtn) lineRegisterBtn.addEventListener('click', handleLineAuth);
     document.getElementById('loginBtn').addEventListener('click', login);
     document.getElementById('registerBtn').addEventListener('click', register);
     document.getElementById('forgotPwLink').addEventListener('click', function (e) {
@@ -2671,6 +2746,7 @@
 
   bindAuthUi();
   bindAccountTypeToggle();
+  processLineCallback();
   auth.onAuthStateChanged(function (user) {
     if (user) {
       _currentUid = user.uid;
