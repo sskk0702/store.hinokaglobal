@@ -42,4 +42,4 @@ jobs:
           ONLY_INPUT: ${{ inputs.only }}
         run: |
           if [ -n "$ONLY_INPUT" ]; then ONLY=$(echo "$ONLY_INPUT" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | sed 's/^/functions:/' | paste -sd, -); else ONLY="$FUNCTIONS"; fi
-          npx -y firebase-tools@latest deploy --only "$ONLY" --project hinoka-0304 --non-interactive
+          npx -y firebase-tools@latest deploy --only "$ONLY" --project hinoka-0304 --non-interactive --force
