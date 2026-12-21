@@ -25,6 +25,8 @@
   var autoProductId = '';      // 直近に自動採番したID（手動編集判定用）
   var productStatusFilter = 'all';   // 商品一覧：状態フィルター
   var productCategoryFilter = 'all'; // 商品一覧：カテゴリフィルター
+  var productStockFilter = 'all';    // 商品一覧：在庫数フィルター
+  var productSortStockAsc = false;   // 商品一覧：在庫少ない順
 
   // 商品ID採番ルール：大文字1文字＋数字3桁以上
   // B＝法人向け（工具・業務用品）／L＝生活用品／P＝ペット用品
@@ -111,6 +113,8 @@
         images: p.images || [],
         published: (Number(p.stock) || 0) > 0,
         featured: p.featured === true,
+        reorderPoint: p.reorderPoint != null ? Number(p.reorderPoint) : null,
+        leadTimeDays: p.leadTimeDays != null ? Number(p.leadTimeDays) : null,
         source: 'static'
       };
       order.push(p.id);
@@ -134,6 +138,8 @@
         published: d.published != null ? !!d.published
           : (d.active != null ? !!d.active : !!base.published),
         featured: d.featured != null ? d.featured === true : !!base.featured,
+        reorderPoint: d.reorderPoint != null ? Number(d.reorderPoint) : (base.reorderPoint != null ? base.reorderPoint : null),
+        leadTimeDays: d.leadTimeDays != null ? Number(d.leadTimeDays) : (base.leadTimeDays != null ? base.leadTimeDays : null),
         source: base.source === 'static' ? 'both' : 'firestore'
       };
       if (order.indexOf(id) === -1) order.push(id);
@@ -153,6 +159,8 @@
       desc: p.desc || '', description: p.desc || '',
       imageUrl: p.imageUrl || '', image: p.imageUrl || '', images: images,
       published: !!p.published, active: !!p.published, featured: !!p.featured,
+      reorderPoint: p.reorderPoint != null ? Number(p.reorderPoint) : null,
+      leadTimeDays: p.leadTimeDays != null ? Number(p.leadTimeDays) : null,
       updatedBy: actorEmail(), updatedAt: serverTs()
     };
   }
@@ -201,6 +209,66 @@
     if (key === 'out-of-stock') return (Number(p.stock) || 0) <= 0;
     return true;
   }
+  var PRODUCT_STOCK_FILTERS = [
+    { key: 'all', label: 'すべての在庫' },
+    { key: 'zero', label: '在庫 0' },
+    { key: '1-10', label: '在庫 1〜10' },
+    { key: '11-50', label: '在庫 11〜50' },
+    { key: '51+', label: '在庫 51以上' },
+    { key: 'reorder', label: '要発注のみ', title: '発注点以下、または調達リードタイム内に欠品が予想される商品' }
+  ];
+  // 直近30日の販売数量から1日あたり販売ペースを推定（欠品予想用）
+  var dailySalesCache = null;
+  function dailySalesById() {
+    if (dailySalesCache) return dailySalesCache;
+    var map = {};
+    var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    try {
+      (A.getOrders ? A.getOrders() : []).forEach(function (o) {
+        if (o.status === 'キャンセル') return;
+        var d = o._dateObj || (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null);
+        if (!d || d.getTime() < cutoff) return;
+        (o.items || []).forEach(function (it) {
+          var id = it.id || it.productId;
+          if (id) map[id] = (map[id] || 0) + (Number(it.qty) || 1);
+        });
+      });
+    } catch (e) { /* 注文未読込時は実績なし扱い */ }
+    Object.keys(map).forEach(function (id) { map[id] = map[id] / 30; });
+    dailySalesCache = map;
+    return map;
+  }
+  // 欠品予想：{daysLeft, dateLabel} / 販売実績がなければ null
+  function stockoutForecast(p) {
+    var daily = dailySalesById()[p.id] || 0;
+    var stock = Number(p.stock) || 0;
+    if (stock <= 0) return { daysLeft: 0, dateLabel: '欠品中' };
+    if (!daily) return null;
+    var days = Math.floor(stock / daily);
+    var dt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    return { daysLeft: days,
+      dateLabel: '欠品予想 ' + (dt.getMonth() + 1) + '/' + dt.getDate() +
+        '（約' + days + '日後）' };
+  }
+  function needsReorder(p) {
+    var stock = Number(p.stock) || 0;
+    if (p.reorderPoint != null && stock <= Number(p.reorderPoint)) return true;
+    var lead = Number(p.leadTimeDays) || 0;
+    if (lead > 0) {
+      var f = stockoutForecast(p);
+      if (f && f.daysLeft <= lead) return true;
+    }
+    return false;
+  }
+  function matchesProductStock(p, key) {
+    var stock = Number(p.stock) || 0;
+    if (key === 'zero') return stock <= 0;
+    if (key === '1-10') return stock >= 1 && stock <= 10;
+    if (key === '11-50') return stock >= 11 && stock <= 50;
+    if (key === '51+') return stock >= 51;
+    if (key === 'reorder') return needsReorder(p);
+    return true;
+  }
   function productFilterButton(kind, key, label, count, active, title) {
     return '<button type="button" class="product-filter-btn' + (active ? ' active' : '') +
       '" data-product-filter-kind="' + esc(kind) + '" data-product-filter-key="' + esc(key) +
@@ -215,12 +283,31 @@
     // 徽章件数は「検索＋もう一方のフィルター」を適用した件数。
     // これにより、表示中の件数と選択中ボタンの件数が一致する。
     var statusBase = searchList.filter(function (p) {
-      return productCategoryFilter === 'all' ||
-        productCategoryKey(p) === productCategoryFilter;
+      return (productCategoryFilter === 'all' ||
+        productCategoryKey(p) === productCategoryFilter) &&
+        matchesProductStock(p, productStockFilter);
     });
     var categoryBase = searchList.filter(function (p) {
-      return matchesProductStatus(p, productStatusFilter);
+      return matchesProductStatus(p, productStatusFilter) &&
+        matchesProductStock(p, productStockFilter);
     });
+    var stockBase = searchList.filter(function (p) {
+      return matchesProductStatus(p, productStatusFilter) &&
+        (productCategoryFilter === 'all' ||
+          productCategoryKey(p) === productCategoryFilter);
+    });
+    var stockButtons = PRODUCT_STOCK_FILTERS.map(function (f) {
+      var count = stockBase.filter(function (p) {
+        return matchesProductStock(p, f.key);
+      }).length;
+      return productFilterButton('stock', f.key, f.label, count,
+        productStockFilter === f.key, f.title || '');
+    }).join('') +
+      '<button type="button" class="product-filter-btn' +
+      (productSortStockAsc ? ' active' : '') +
+      '" data-product-sort-stock aria-pressed="' +
+      (productSortStockAsc ? 'true' : 'false') +
+      '" title="在庫が少ない順に並べ替えます"><span>在庫少ない順</span></button>';
     var statusButtons = PRODUCT_STATUS_FILTERS.map(function (f) {
       var count = statusBase.filter(function (p) {
         return matchesProductStatus(p, f.key);
@@ -254,7 +341,8 @@
           categoryCounts[key], productCategoryFilter === key, key || 'カテゴリ未設定');
       }).join('');
     var hasActiveFilter = productStatusFilter !== 'all' ||
-      productCategoryFilter !== 'all' ||
+      productCategoryFilter !== 'all' || productStockFilter !== 'all' ||
+      productSortStockAsc ||
       !!String(($('productSearch') && $('productSearch').value) || '').trim();
 
     nav.innerHTML =
@@ -266,6 +354,9 @@
       '</div>' +
       '<div class="product-filter-row" role="group" aria-label="カテゴリで絞り込み">' +
         '<span class="product-filter-label">カテゴリ</span>' + categoryButtons +
+      '</div>' +
+      '<div class="product-filter-row" role="group" aria-label="在庫数・発注で絞り込み">' +
+        '<span class="product-filter-label">在庫</span>' + stockButtons +
       '</div>';
     var result = $('productFilterResult');
     if (result) {
@@ -285,11 +376,19 @@
         productCategoryLabel(categoryKey);
       return haystack.toLowerCase().replace(/[\s\-ー]/g, '').indexOf(q) !== -1;
     });
+    dailySalesCache = null; // 注文データの更新に追随
     var list = searchList.filter(function (p) {
       return matchesProductStatus(p, productStatusFilter) &&
+        matchesProductStock(p, productStockFilter) &&
         (productCategoryFilter === 'all' ||
           productCategoryKey(p) === productCategoryFilter);
     });
+    if (productSortStockAsc) {
+      list = list.slice().sort(function (a, b) {
+        return (Number(a.stock) || 0) - (Number(b.stock) || 0) ||
+          String(a.id).localeCompare(String(b.id));
+      });
+    }
     renderProductFilterNav(searchList, list.length, allProducts.length);
     if (!list.length) {
       area.innerHTML = '<div class="empty" style="padding:32px;">' +
@@ -314,7 +413,22 @@
         '<td><input type="number" class="product-price-input" min="0" step="1" value="' + p.price +
           '" data-price-input data-product-price="' + esc(p.id) + '"' +
           (isAdmin() ? '' : ' disabled title="価格の変更は管理者のみ可能です。"') + '> 円</td>' +
-        '<td>' + num(p.stock) + '</td><td>' + num(p.moq) + '</td>' +
+        (function () {
+          var reorder = needsReorder(p);
+          var f = stockoutForecast(p);
+          var stockCell = '<td style="' + (reorder ? 'color:#b3261e;font-weight:700;' : '') + '">' +
+            num(p.stock) +
+            (reorder ? '<br><span style="display:inline-block;background:#b3261e;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;">要発注</span>' : '') +
+            '<br><span class="seed-label">' +
+            (f ? esc(f.dateLabel) : '販売実績なし（欠品予想不可）') + '</span></td>';
+          var dis = isAccountant() ? ' disabled' : '';
+          var setCell = '<td style="white-space:nowrap;font-size:12px;">' +
+            '発注点 <input type="number" min="0" step="1" style="width:64px;" placeholder="未設定" value="' +
+            (p.reorderPoint != null ? p.reorderPoint : '') + '" data-product-reorder-point="' + esc(p.id) + '"' + dis + '><br>' +
+            '調達LT <input type="number" min="0" step="1" style="width:64px;" placeholder="未設定" value="' +
+            (p.leadTimeDays != null ? p.leadTimeDays : '') + '" data-product-lead-time="' + esc(p.id) + '"' + dis + '> 日</td>';
+          return stockCell + '<td>' + num(p.moq) + '</td>' + setCell;
+        })() +
         '<td style="white-space:nowrap;">' +
           '<button type="button" class="stock-save" data-product-edit="' + esc(p.id) + '"' +
             (isAccountant() ? ' data-accountant-hide' : '') + '>編集</button> ' +
@@ -323,11 +437,12 @@
         '</tr>';
     }).join('');
     area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-      '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>在庫</th><th>MOQ</th><th>操作</th>' +
+      '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>在庫・欠品予想</th><th>MOQ</th><th>発注設定</th><th>操作</th>' +
       '</tr></thead><tbody id="productsTbody">' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">保存先：Firestore「products」コレクション。保存した掲載状態・価格・商品情報は店舗画面に反映されます。' +
       '掲載状態は「掲載する」にチェックを入れて保存すると公開サイト（店舗ページ）に掲載されお客様がご購入いただけます。' +
       '「特集に表示」にチェックを入れて保存した商品は「特集コレクション」（おすすめ商品）ページに表示されます。' +
+      '発注点（この在庫数以下で「要発注」表示）と調達リードタイム（発注から入荷までの日数）を設定して保存すると、交期の長い商品も欠品前に気づけます。欠品予想は直近30日の販売ペースからの推定です。' +
       'チェックを外して保存すると非公開となり、店舗ページには表示されません（この一覧には残ります）。' +
       (isStaff() ? 'スタッフ権限では価格の変更はできません。' : '') +
       (isAccountant() ? '経理権限では閲覧のみ可能です。' : '') + '</p>';
@@ -383,6 +498,22 @@
       renderProductList();
       return;
     }
+    var rpEl = document.querySelector('input[data-product-reorder-point="' + id + '"]');
+    var ltEl = document.querySelector('input[data-product-lead-time="' + id + '"]');
+    function parseOptionalInt(el, label) {
+      var v = el ? String(el.value).trim() : '';
+      if (v === '') return null;
+      var n = Number(v);
+      if (!Number.isInteger(n) || n < 0) throw new Error(label);
+      return n;
+    }
+    try {
+      p.reorderPoint = parseOptionalInt(rpEl, '発注点');
+      p.leadTimeDays = parseOptionalInt(ltEl, '調達リードタイム');
+    } catch (e) {
+      alert(e.message + 'は0以上の整数、または未設定（空欄）でご入力ください。');
+      return;
+    }
     p.published = !!(pubEl && pubEl.checked);
     p.featured = !!(featEl && featEl.checked);
     p.price = price;
@@ -418,6 +549,8 @@
     $('pfImageUrl').value = p.imageUrl || '';
     $('pfPublished').checked = !!p.published;
     if ($('pfFeatured')) $('pfFeatured').checked = !!p.featured;
+    if ($('pfReorderPoint')) $('pfReorderPoint').value = p.reorderPoint != null ? p.reorderPoint : '';
+    if ($('pfLeadTimeDays')) $('pfLeadTimeDays').value = p.leadTimeDays != null ? p.leadTimeDays : '';
     $('pfModeLabel').textContent = '編集中：' + p.id + '「' + p.name + '」（既存の商品IDはそのままご利用ください）';
     $('pfSubmit').textContent = '商品情報を更新する';
     updateProductIdStatus();
@@ -433,6 +566,8 @@
     $('pfStock').value = 0;
     $('pfPublished').checked = true;
     if ($('pfFeatured')) $('pfFeatured').checked = false;
+    if ($('pfReorderPoint')) $('pfReorderPoint').value = '';
+    if ($('pfLeadTimeDays')) $('pfLeadTimeDays').value = '';
     $('pfModeLabel').textContent = '新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。';
     $('pfSubmit').textContent = '新規商品を登録する';
     updateProductIdStatus();
@@ -549,8 +684,21 @@
       imageUrl: $('pfImageUrl').value.trim(),
       images: existing ? (existing.images || []) : [],
       published: $('pfPublished').checked,
-      featured: !!($('pfFeatured') && $('pfFeatured').checked)
+      featured: !!($('pfFeatured') && $('pfFeatured').checked),
+      reorderPoint: (function () {
+        var v = $('pfReorderPoint') ? String($('pfReorderPoint').value).trim() : '';
+        return v === '' ? null : Number(v);
+      })(),
+      leadTimeDays: (function () {
+        var v = $('pfLeadTimeDays') ? String($('pfLeadTimeDays').value).trim() : '';
+        return v === '' ? null : Number(v);
+      })()
     };
+    if ((p.reorderPoint != null && (!Number.isInteger(p.reorderPoint) || p.reorderPoint < 0)) ||
+        (p.leadTimeDays != null && (!Number.isInteger(p.leadTimeDays) || p.leadTimeDays < 0))) {
+      alert('発注点・調達リードタイムは0以上の整数、または未設定（空欄）でご入力ください。');
+      return;
+    }
     if (!confirm((existing ? '商品情報を更新' : '新規商品を登録') + 'しますか？\n' +
       '商品ID：' + id + '\n商品名：' + name + '\n価格：' + yen(price) +
       '\n保存内容は店舗画面に反映されます。')) return;
@@ -1981,6 +2129,8 @@
     function clearProductFilters() {
       productStatusFilter = 'all';
       productCategoryFilter = 'all';
+      productStockFilter = 'all';
+      productSortStockAsc = false;
       if ($('productSearch')) $('productSearch').value = '';
       renderProductList();
     }
@@ -1991,9 +2141,16 @@
           clearProductFilters();
           return;
         }
+        if (e.target.closest('[data-product-sort-stock]')) {
+          productSortStockAsc = !productSortStockAsc;
+          renderProductList();
+          return;
+        }
         var btn = e.target.closest('[data-product-filter-kind]');
         if (!btn) return;
-        if (btn.dataset.productFilterKind === 'status') {
+        if (btn.dataset.productFilterKind === 'stock') {
+          productStockFilter = btn.dataset.productFilterKey || 'all';
+        } else if (btn.dataset.productFilterKind === 'status') {
           productStatusFilter = btn.dataset.productFilterKey || 'all';
         } else if (btn.dataset.productFilterKind === 'category') {
           // 未分類のキーは空文字のため、|| 'all' で潰さない

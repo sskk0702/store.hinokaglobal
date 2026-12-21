@@ -459,6 +459,12 @@
                     <input type="number" id="pfMoq" min="1" step="1" value="1" required></div>
                   <div class="form-field"><label for="pfStock">在庫数 *</label>
                     <input type="number" id="pfStock" min="0" step="1" value="0" required></div>
+                  <div class="form-field"><label for="pfReorderPoint">発注点（任意）</label>
+                    <input type="number" id="pfReorderPoint" min="0" step="1" placeholder="例：20">
+                    <p class="note-text" style="margin:6px 0 0;">在庫がこの数以下になると商品一覧で「要発注」と表示されます。空欄＝未設定。</p></div>
+                  <div class="form-field"><label for="pfLeadTimeDays">調達リードタイム（日・任意）</label>
+                    <input type="number" id="pfLeadTimeDays" min="0" step="1" placeholder="例：30">
+                    <p class="note-text" style="margin:6px 0 0;">発注から入荷までの日数。欠品予想がこの日数以内になると「要発注」表示されます。</p></div>
                   <div class="form-field"><label for="pfCategory">カテゴリ（商品IDの接頭辞が決まります）</label>
                     <input type="text" id="pfCategory" list="pfCategoryList" placeholder="カテゴリをご選択ください">
                     <datalist id="pfCategoryList">
@@ -2605,7 +2611,7 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261221productfilter"></script>
+  <script src="js/admin-extras.js?v=20261221reorder"></script>
   <script src="js/admin-ops-common.js?v=20261221i"></script>
   <script src="js/admin-ops-sales.js?v=20261221i"></script>
   <script src="js/admin-ops-operations.js?v=20261221i"></script>
