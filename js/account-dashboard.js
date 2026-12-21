@@ -1619,6 +1619,10 @@
     // ── 挨拶＋会員種別バッジ（登録定型・控えめ表示） ──
     var modeChip = '<span class="mode-chip' + (state.b2bEligible ? ' mode-chip-b2b' : '') + '">' +
       (state.b2bEligible ? '法人会員' : '個人会員') + '</span>';
+    var bizTier = getB2BTier(spend);
+    var tierChip = state.b2bEligible
+      ? '<span class="overview-tier">現在の法人区分：' + esc(bizTier.name) + '（' + bizTier.discount + '% OFF）</span>'
+      : '<span class="overview-tier">現在のランク：' + esc(rank.name) + '（付与率 ' + rank.pointRate + '）</span>';
     var modeControl = state.b2bEligible ? ''
       : '<button type="button" class="biz-link-btn" data-go="business">' +
         (state.b2bPending ? '法人会員：審査中' : '法人会員について') +
@@ -1627,7 +1631,7 @@
       '<div class="overview-greeting">' +
         '<div><h2 class="overview-hello">ようこそ、' + esc(name) + ' 様</h2>' +
         '<div class="overview-sub">' + modeChip +
-        '<span class="overview-rank">' + esc(rank.label) + '会員</span></div></div>' +
+        '<span class="overview-rank">' + esc(rank.label) + '会員</span>' + tierChip + '</div></div>' +
         '<div class="overview-mode">' + modeControl + '</div>' +
       '</div>' +
       (state.b2bPending
@@ -1644,10 +1648,10 @@
     var progressPct = nextRank
       ? Math.min(100, Math.max(0, Math.round((spend - rank.min) / (nextRank.min - rank.min) * 100))) : 100;
     var hero =
-      '<section class="member-card member-card-' + rank.name.toLowerCase() + '">' +
+      '<section class="member-card member-card-' + (state.b2bEligible ? bizTier.name : rank.name).toLowerCase() + '">' +
         '<div class="member-card-top">' +
           '<div class="member-card-brand">HINOKA<span>MEMBERSHIP</span></div>' +
-          '<div class="member-card-rank">' + esc(rank.name) + '</div>' +
+          '<div class="member-card-rank">' + esc(state.b2bEligible ? bizTier.name : rank.name) + '</div>' +
         '</div>' +
         '<div class="member-card-person">' +
           '<div class="member-card-avatar">' + esc(initial) + '</div>' +
