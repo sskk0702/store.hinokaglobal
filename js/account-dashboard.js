@@ -1615,8 +1615,28 @@
   // ══════════════════════════════════
   //  商品カード・ウィッシュリスト・履歴・カート
   // ══════════════════════════════════
+
+  // カラー／サイズの選択肢が複数ある商品は、履歴・お気に入りから
+  // デフォルト仕様で勝手に入れず、詳細ページで選んでもらう。
+  // サイズ別価格がある商品も同様（基本価格で入れると金額がずれる）。
+  function masterProduct(id) {
+    return (window.HINOKA_PRODUCTS || []).find(function (x) { return x.id === id; }) || null;
+  }
+  function productNeedsVariant(p) {
+    if (!p) return true;
+    var colors = (p.colorOptions && p.colorOptions.length) ? p.colorOptions : (p.colors || []);
+    var sizes = p.sizes || [];
+    if (colors.length > 1 || sizes.length > 1) return true;
+    if (p.priceBySize && Object.keys(p.priceBySize).length) return true;
+    return false;
+  }
+  function cartActionLabel(p, fallback) {
+    var master = masterProduct(p && p.id);
+    return productNeedsVariant(master) ? 'カラー・サイズを選ぶ' : fallback;
+  }
+
   function productCard(p, meta) {
-    return '<article class="product-card"><div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div><div class="product-body"><p class="product-name">' + esc(p.name) + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">バッグに追加</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div></div></article>';
+    return '<article class="product-card"><div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div><div class="product-body"><p class="product-name">' + esc(p.name) + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div></div></article>';
   }
 
   function wishlistCard(p) {
@@ -1626,7 +1646,7 @@
       '<div class="product-body"><p class="product-name">' + esc(p.name) + '</p>' +
       '<div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div>' +
       '<div class="stock">' + esc(p.stock || '在庫あり') + '</div>' +
-      '<div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">バッグに追加</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div>' +
+      '<div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div>' +
       '</div></article>';
   }
 
@@ -1681,7 +1701,7 @@
                     '</div>' +
                   '</a>' +
                   '<div style="display:flex;gap:6px;padding:0 13px 13px;">' +
-                    '<button class="mini-btn primary" style="flex:1;" data-product-action="cart" data-product-id="' + esc(p.id) + '">カートに追加</button>' +
+                    '<button class="mini-btn primary" style="flex:1;" data-product-action="cart" data-product-id="' + esc(p.id) + '">' + cartActionLabel(p, 'カートに追加') + '</button>' +
                     '<a class="mini-btn" href="product-detail.html?id=' + esc(p.id) + '" style="flex:1;text-align:center;text-decoration:none;">詳細を見る</a>' +
                   '</div>' +
                 '</article>';
@@ -1701,22 +1721,61 @@
 
   function bindProductActions() {
     document.querySelectorAll('[data-product-action]').forEach(function (btn) {
+      if (btn.dataset.boundProductAction) return; // 再描画時の二重登録防止
+      btn.dataset.boundProductAction = '1';
       btn.addEventListener('click', function () {
-        if (btn.dataset.productAction === 'cart') {
-          var id = btn.dataset.productId;
-          var products = window.HINOKA_PRODUCTS || [];
-          var p = products.find(function (x) { return x.id === id; });
-          if (p) {
-            var items = getCartItems();
-            var found = items.find(function (i) { return i.id === id; });
-            if (found) found.qty++; else items.push({ id: id, name: p.name, price: p.price, img: (p.images && p.images[0]) || p.mainImg || '', qty: 1, color: '', size: '' });
-            setCartItems(items);
-            window.dispatchEvent(new Event('cartUpdated'));
-          }
-          showToast('ショッピングバッグに追加しました');
-        } else {
-          if (btn.dataset.productId) location.href = 'product-detail.html?id=' + btn.dataset.productId;
+        var id = btn.dataset.productId;
+        if (btn.dataset.productAction !== 'cart') {
+          if (id) location.href = 'product-detail.html?id=' + encodeURIComponent(id);
+          return;
         }
+        var p = masterProduct(id);
+        // 仕様選択が必要／マスターに無い／受注品／在庫なし／価格未定は
+        // デフォルトで入れず詳細ページへ（そこでカラー・サイズを選ぶ）。
+        if (!p || productNeedsVariant(p) || p.madeToOrder ||
+            !(Number(p.price) > 0) ||
+            (typeof p.stock === 'number' && !(p.stock > 0))) {
+          if (id) location.href = 'product-detail.html?id=' + encodeURIComponent(id);
+          return;
+        }
+        var moq = Math.max(1, Number(p.moq) || 1);
+        var color = (p.colorOptions && p.colorOptions[0] && p.colorOptions[0].hex) ||
+                    (p.colors && p.colors[0]) || '';
+        var colorName = (p.colorOptions && p.colorOptions[0] && p.colorOptions[0].name) || color;
+        var size = (p.sizes && p.sizes[0]) || '';
+        var items = getCartItems();
+        var inCart = items.filter(function (i) { return i.id === id; })
+          .reduce(function (sum, i) { return sum + (Number(i.qty) || 0); }, 0);
+        if (typeof p.stock === 'number' && inCart + moq > p.stock) {
+          showToast('在庫が不足しております。当該商品の在庫は' + p.stock + '点です。');
+          return;
+        }
+        var found = items.find(function (i) {
+          return i.id === id && (i.color || '') === color && (i.size || '') === size;
+        });
+        if (found) {
+          found.qty = (Number(found.qty) || 0) + moq;
+          found.moq = moq; found.price = p.price; found.name = p.name;
+        } else {
+          items.push({ id: id, name: p.name, price: p.price,
+            img: (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg',
+            qty: moq, color: color, colorName: colorName, size: size, moq: moq });
+        }
+        setCartItems(items);
+        window.dispatchEvent(new Event('cartUpdated'));
+        // 保存できていないのに成功表示しない（バッジだけ増えて
+        // カートページが空、という食い違いを防ぐ）。
+        var saved = getCartItems().some(function (i) { return i.id === id; });
+        if (!saved) {
+          showToast('ショッピングバッグへ保存できませんでした。再度お試しください。');
+          return;
+        }
+        // 同期を即時送信する。600msデバウンスのままカートページへ
+        // 移動すると、古いリモート空カートに上書きされ得る。
+        if (typeof window.hinokaSyncFlush === 'function') {
+          window.hinokaSyncFlush().catch(function () {});
+        }
+        showToast('ショッピングバッグに追加しました');
       });
     });
   }
@@ -2315,6 +2374,10 @@
   function infoRow(label, value, action) {
     return '<div class="info-row"><span class="info-label">' + label + '</span><span>' + value + '</span><span>' + action + '</span></div>';
   }
+
+  window.addEventListener('hinokaProductsUpdated', function () {
+    if (state.activeView === 'history' || state.activeView === 'wishlist') renderCurrentView();
+  });
 
   function renderCurrentView() {
     if      (state.activeView === 'overview')  renderOverview();
