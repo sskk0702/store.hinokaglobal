@@ -946,18 +946,47 @@ exports.createCheckoutSession = onCall(
       success_url: `${SITE}/checkout-success.html?payment=stripe&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${SITE}/checkout-cancel.html`,
     };
-    let session;
-    try {
-      session = await stripe.checkout.sessions.create(sessionParams);
-    } catch (err) {
-      // Alipay / WeChat Pay がダッシュボードで未有効な場合等は
-      // カードのみで再作成する（有効化後は自動で表示される）。
-      const msg = String((err && err.message) || '');
-      if (!/alipay|wechat/i.test(msg)) throw err;
-      console.warn('alipay/wechat_pay unavailable, falling back to card only:', msg);
-      const fallbackParams = { ...sessionParams, payment_method_types: ['card'] };
-      delete fallbackParams.payment_method_options;
-      session = await stripe.checkout.sessions.create(fallbackParams);
+    // Alipay / WeChat Pay の有効化状態は Stripe のモード（sandbox/live）
+    // ごとに別々で、未有効だとセッション作成自体が失敗する。エラー文に
+    // 手段名が含まれない場合もあるため、param/code も含めて判定し、
+    // 片方だけでも使える組み合わせから順に試す。最後はカードのみで
+    // 必ず決済へ進める（有効化後は自動で表示される）。
+    const isPaymentMethodError = (err) => {
+      const detail = [err && err.message, err && err.param, err && err.code,
+        err && err.type].filter(Boolean).join(' ');
+      return /alipay|wechat|payment[_ ]?method|not (?:yet )?(?:activated|enabled|available)|invalid.*payment/i
+        .test(detail);
+    };
+    const attempts = [
+      ['card', 'alipay', 'wechat_pay'],
+      ['card', 'alipay'],
+      ['card', 'wechat_pay'],
+      ['card'],
+    ];
+    let session = null;
+    let lastErr = null;
+    for (const methods of attempts) {
+      const params = { ...sessionParams, payment_method_types: methods };
+      if (!methods.includes('wechat_pay')) delete params.payment_method_options;
+      try {
+        session = await stripe.checkout.sessions.create(params);
+        if (methods.length < attempts[0].length) {
+          console.warn('checkout session created with fallback methods:', methods.join(','));
+        }
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (!isPaymentMethodError(err)) break;
+        console.warn('payment methods unavailable, retrying narrower:',
+          methods.join(','), String((err && err.message) || err));
+      }
+    }
+    if (!session) {
+      // 生の Stripe エラーや INTERNAL を画面に出さず、対処可能な日本語で返す。
+      console.error('createCheckoutSession: Stripe session creation failed:', lastErr);
+      throw new HttpsError('internal',
+        '決済ページを作成できませんでした。少し時間をおいて再度お試しください。' +
+        '解決しない場合は、銀行振込等ほかのお支払い方法をご利用ください。');
     }
 
     return {

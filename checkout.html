@@ -233,6 +233,10 @@
       font-size: 11px; color: var(--co-text-sub); line-height: 1.9;
       margin-top: 10px; letter-spacing: 0.03em;
     }
+    .stripe-pay-note.error {
+      background:#fff0f0; border:1px solid #e5a3a3; color:#a61b1b;
+      border-radius:10px; padding:10px 12px; font-weight:600;
+    }
 
     /* セキュリティノート */
     .security-note {
@@ -1410,7 +1414,7 @@
                  金額・MOQ・在庫・送料はサーバー側で確定するため改ざん不可。
                  複数商品も可。ログイン必須。オンライン決済（Stripe）の唯一の入口。 -->
             <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">オンライン決済へ進む</button>
-            <p class="stripe-pay-note" id="stripeCartNote">上記のお届け先と送料を含む合計金額で決済ページへ進みます。決済ページでは、事前入力されたお届け先のご確認とカード情報のご入力のみで完了いたします。決済にはログインが必要です。</p>
+            <p class="stripe-pay-note" id="stripeCartNote" role="alert" aria-live="assertive">上記のお届け先と送料を含む合計金額で決済ページへ進みます。決済ページでは、事前入力されたお届け先のご確認とカード情報のご入力のみで完了いたします。決済にはログインが必要です。</p>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -3148,11 +3152,20 @@
     var btn = document.getElementById('stripeCartBtn');
     var note = document.getElementById('stripeCartNote');
     if (!btn) return;
-    function setNote(msg) { if (note) note.textContent = msg; }
+    var defaultNote = note ? note.textContent : '';
+    function setNote(msg, isError, scroll) {
+      if (!note) return;
+      note.textContent = msg;
+      note.classList.toggle('error', !!isError);
+      if (isError && scroll !== false) {
+        note.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
     function readCart() {
       var cart = (typeof HinokaMode !== 'undefined')
         ? HinokaMode.loadCart()
         : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
+      if (!Array.isArray(cart)) return [];
       // 価格は送らない（サーバーが主データで確定）。id/qty/size のみ。
       return cart.map(function (item) {
         var out = { id: item.id, qty: item.qty };
@@ -3160,75 +3173,109 @@
         return out;
       });
     }
-    btn.addEventListener('click', function () {
-      if (typeof firebase === 'undefined' || !firebase.auth || !firebase.functions) {
-        setNote('決済システムを読み込めませんでした。ページを再読み込みいただくか、他のお支払い方法をお選びください。');
-        return;
+    function waitForUser() {
+      if (firebase.auth().currentUser) {
+        return Promise.resolve(firebase.auth().currentUser);
       }
-      var user = firebase.auth().currentUser;
-      if (!user) {
-        setNote('オンライン決済にはログインが必要です。アカウントページからログインしてください。');
-        return;
-      }
-      var cart = readCart();
-      if (!cart.length) { setNote('ショッピングバッグに商品が入っておりません。'); return; }
-      var master = window.HINOKA_PRODUCTS || [];
-      for (var ci = 0; ci < cart.length; ci++) {
-        var pd = master.find(function (p) { return p.id === cart[ci].id; });
-        if (!pd) continue;
-        var qty = Number(cart[ci].qty) || 0;
-        var moq = Math.max(1, Number(pd.moq) || 1);
-        if (pd.madeToOrder) { setNote('「' + pd.name + '」は受注生産のため、カートではご注文いただけません。お問い合わせください。'); return; }
-        if (!(pd.stock > 0)) { setNote('「' + pd.name + '」は在庫がございません。ショッピングバッグから削除してください。'); return; }
-        if (qty > pd.stock) { setNote('「' + pd.name + '」の在庫は' + pd.stock + '点です。ショッピングバッグで数量をご調整ください。'); return; }
-        if (qty < moq) { setNote('「' + pd.name + '」の最低注文数量は' + moq + '点です。ショッピングバッグで数量をご調整ください。'); return; }
-      }
-      // お届け先は当ページで入力済みのものを送る（決済ページでは
-      // 事前入力された住所の確認のみ。送料も都道府県から確定済み）。
-      if (typeof window.HINOKA_CHECKOUT_VALIDATE === 'function' &&
-          !window.HINOKA_CHECKOUT_VALIDATE()) {
-        setNote('お届け先情報をご確認ください。');
-        return;
-      }
-      // 保有クーポン・ポイント（最終検証・割引確定・使用済み化はサーバー側）
-      var discountState = (typeof window.HINOKA_CHECKOUT_DISCOUNT === 'function')
-        ? window.HINOKA_CHECKOUT_DISCOUNT()
-        : { userCouponId: '', couponCode: '', usePoints: 0 };
-      btn.disabled = true;
-      btn.textContent = '決済ページへ移動中…';
-      var createCheckoutSession = firebase.app()
-        .functions('asia-northeast1')
-        .httpsCallable('createCheckoutSession');
-      var receiptNameEl = document.getElementById('receipt-name');
-      createCheckoutSession({
-        cart: cart,
-        // 請求書・領収書の宛名（任意・空欄可）。サーバー経由で注文に保存される
-        receiptName: receiptNameEl ? receiptNameEl.value.trim().slice(0, 100) : '',
-        // お届け先（サーバーで検証し、Stripe Customer 経由で決済ページへ
-        // 事前入力。送料は都道府県からサーバーで確定する）
-        shippingAddress: (typeof window.HINOKA_CHECKOUT_ADDRESS === 'function')
-          ? window.HINOKA_CHECKOUT_ADDRESS() : null,
-        // 選択中の保有クーポン・利用ポイント（サーバー側で保有・未使用・
-        // 期限を検証し、割引と使用済み化を確定する）
-        userCouponId: discountState.userCouponId || '',
-        usePoints: discountState.usePoints || 0,
-        // 法人会員割引の適用可否はサーバー側で承認状態を確認して判定する
-        mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
-      })
-        .then(function (result) {
-          if (result.data && result.data.url) {
-            window.location.href = result.data.url;
-          } else {
-            throw new Error('no url');
-          }
-        })
-        .catch(function (err) {
-          btn.disabled = false;
-          btn.textContent = 'オンライン決済へ進む';
-          if (typeof renderSummary === 'function') renderSummary();
-          // サーバーからの日本語エラーメッセージ（MOQ/在庫不足等）をそのまま表示
-          setNote((err && err.message) || '決済ページを作成できませんでした。時間をおいて再度お試しください。');
+      // ページ再読み込み直後は認証状態の復元が終わっていない場合がある。
+      // currentUser=null を即「未ログイン」と判定せず、復元を少し待つ。
+      return new Promise(function (resolve) {
+        var done = false;
+        var timer = setTimeout(function () {
+          if (!done) { done = true; resolve(firebase.auth().currentUser); }
+        }, 5000);
+        firebase.auth().onAuthStateChanged(function (user) {
+          if (!done) { done = true; clearTimeout(timer); resolve(user); }
         });
+      });
+    }
+    btn.addEventListener('click', async function () {
+      try {
+        setNote(defaultNote, false, false);
+        if (typeof firebase === 'undefined' || !firebase.auth || !firebase.functions) {
+          setNote('決済システムを読み込めませんでした。ページを再読み込みいただくか、他のお支払い方法をお選びください。', true);
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = '確認中…';
+        var user = await waitForUser();
+        if (!user) {
+          btn.disabled = false;
+          if (typeof renderSummary === 'function') renderSummary();
+          setNote('オンライン決済にはログインが必要です。アカウントページからログインしてください。', true);
+          return;
+        }
+        var cart = readCart();
+        if (!cart.length) {
+          btn.disabled = false;
+          if (typeof renderSummary === 'function') renderSummary();
+          setNote('ショッピングバッグに商品が入っておりません。', true);
+          return;
+        }
+        var master = window.HINOKA_PRODUCTS || [];
+        for (var ci = 0; ci < cart.length; ci++) {
+          var pd = master.find(function (p) { return p.id === cart[ci].id; });
+          if (!pd) continue;
+          var qty = Number(cart[ci].qty) || 0;
+          var moq = Math.max(1, Number(pd.moq) || 1);
+          var violation = '';
+          if (pd.madeToOrder) violation = '「' + pd.name + '」は受注生産のため、カートではご注文いただけません。お問い合わせください。';
+          else if (!(pd.stock > 0)) violation = '「' + pd.name + '」は在庫がございません。ショッピングバッグから削除してください。';
+          else if (qty > pd.stock) violation = '「' + pd.name + '」の在庫は' + pd.stock + '点です。ショッピングバッグで数量をご調整ください。';
+          else if (qty < moq) violation = '「' + pd.name + '」の最低注文数量は' + moq + '点です。ショッピングバッグで数量をご調整ください。';
+          if (violation) {
+            btn.disabled = false;
+            if (typeof renderSummary === 'function') renderSummary();
+            setNote(violation, true);
+            return;
+          }
+        }
+        // お届け先は当ページで入力済みのものを送る（決済ページでは
+        // 事前入力された住所の確認のみ。送料も都道府県から確定済み）。
+        if (typeof window.HINOKA_CHECKOUT_VALIDATE === 'function' &&
+            !window.HINOKA_CHECKOUT_VALIDATE()) {
+          btn.disabled = false;
+          if (typeof renderSummary === 'function') renderSummary();
+          // validate() が不足項目へスクロール済み。ここでは理由だけ明示する。
+          setNote('お届け先情報に不足または誤りがあります。赤く表示された項目をご確認ください。', true, false);
+          return;
+        }
+        // 保有クーポン・ポイント（最終検証・割引確定・使用済み化はサーバー側）
+        var discountState = (typeof window.HINOKA_CHECKOUT_DISCOUNT === 'function')
+          ? window.HINOKA_CHECKOUT_DISCOUNT()
+          : { userCouponId: '', couponCode: '', usePoints: 0 };
+        btn.textContent = '決済ページへ移動中…';
+        var createCheckoutSession = firebase.app()
+          .functions('asia-northeast1')
+          .httpsCallable('createCheckoutSession', { timeout: 60000 });
+        var receiptNameEl = document.getElementById('receipt-name');
+        var result = await createCheckoutSession({
+          cart: cart,
+          receiptName: receiptNameEl ? receiptNameEl.value.trim().slice(0, 100) : '',
+          shippingAddress: (typeof window.HINOKA_CHECKOUT_ADDRESS === 'function')
+            ? window.HINOKA_CHECKOUT_ADDRESS() : null,
+          userCouponId: discountState.userCouponId || '',
+          usePoints: discountState.usePoints || 0,
+          mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
+        });
+        if (result.data && result.data.url) {
+          window.location.href = result.data.url;
+          return;
+        }
+        throw new Error('決済ページのURLを取得できませんでした。');
+      } catch (err) {
+        console.error('createCheckoutSession failed:', err);
+        btn.disabled = false;
+        btn.textContent = 'オンライン決済へ進む';
+        if (typeof renderSummary === 'function') renderSummary();
+        var msg = err && err.message ? String(err.message) : '';
+        // Firebase の汎用 INTERNAL 等はそのまま出さず、対処可能な案内にする。
+        if (!msg || /^(internal|INTERNAL|deadline-exceeded|unavailable)$/i.test(msg) ||
+            (err && /^(internal|deadline-exceeded|unavailable)$/.test(String(err.code || '').replace(/^functions\//, '')))) {
+          msg = '決済ページを作成できませんでした。通信状態をご確認のうえ、少し時間をおいて再度お試しください。';
+        }
+        setNote(msg, true);
+      }
     });
   })();
   </script>
