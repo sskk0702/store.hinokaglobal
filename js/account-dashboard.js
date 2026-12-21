@@ -2274,7 +2274,9 @@
       window.history.replaceState(null, '', window.location.pathname + window.location.hash);
     }
     if (failed || !code) {
-      showError('login-error', 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。');
+      // 診断用: 失敗段階（authorize/state/callback）を文末に表示する
+      showError('login-error', 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。' +
+        (failed ? '（' + failed + '）' : ''));
       return;
     }
     // コールドスタート時にプリフライト/初回リクエストが 503 になることが
@@ -2291,7 +2293,9 @@
         }
         return resp.json().then(function (json) {
           if (!resp.ok || !json || !json.result || !json.result.token) {
-            throw new Error((json && json.error && json.error.message) || 'exchange failed');
+            var e2 = new Error((json && json.error && json.error.message) || 'exchange failed');
+            e2.code = 'exchange/' + ((json && json.error && json.error.status) || resp.status);
+            throw e2;
           }
           return json.result.token;
         });
@@ -2313,10 +2317,13 @@
       if (window.console && console.error) {
         console.error('LINE login failed:', err && (err.code || err.message || err));
       }
+      // 診断用: エラーコードを文末に表示する（原因特定後に外す）
+      var diag = err && (err.code || err.name);
       showError('login-error',
-        (err && err.message && /LINE/.test(err.message))
+        ((err && err.message && /LINE/.test(err.message))
           ? err.message
-          : 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。');
+          : 'LINEログインが完了しませんでした。恐れ入りますが、再度お試しください。') +
+        (diag ? '（' + diag + '）' : ''));
     });
   }
 

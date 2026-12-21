@@ -3160,11 +3160,11 @@ exports.lineLoginExchange = onCall(
       throw new HttpsError('failed-precondition',
         'LINEログインの有効期限が切れております。恐れ入りますが、再度ログインしてください。');
     }
+    // email / email_verified は custom claims に入れない:
+    // 同じメールを持つ既存アカウント（Google/メール登録）と競合すると
+    // createCustomToken / signInWithCustomToken が失敗し得るため。
+    // メールアドレスは users/{uid} に保存済みで、ログインには不要。
     const claims = { provider: 'line' };
-    if (consumed.email) {
-      claims.email = consumed.email;
-      claims.email_verified = true;
-    }
     const token = await admin.auth().createCustomToken(consumed.uid, claims);
     return { token };
   }
