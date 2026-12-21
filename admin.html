@@ -74,20 +74,26 @@
     .section-title { font-size:14px; font-weight:500; letter-spacing:0.08em; margin:0 0 12px; }
     .section-title .count-badge { display:inline-block; background:#c9a96e; color:#fff; font-size:10px; padding:2px 8px; border-radius:8px; margin-left:8px; vertical-align:2px; }
     .b2b-section { margin-bottom:32px; }
-    .b2b-actions { display:flex; gap:8px; }
-    .b2b-actions button { padding:6px 16px; font-size:11px; cursor:pointer; font-family:inherit; letter-spacing:0.06em; border:1px solid #ddd; background:#fff; }
+    .b2b-actions { display:flex; flex-direction:column; gap:10px; }
+    .b2b-actions button { width:100%; padding:12px 16px; font-size:12px; cursor:pointer; font-family:inherit; letter-spacing:0.1em; border:1px solid #ddd; background:#fff; }
     .b2b-actions button.approve { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
     .b2b-actions button.approve:hover { background:#333; }
     .b2b-actions button.reject { color:#c00; border-color:#c00; }
     .b2b-actions button.reject:hover { background:#fff5f5; }
     .b2b-actions button:disabled { opacity:0.4; cursor:default; }
-    /* 法人申請：審査書類まわりは詰め込まず、1申請をゆったり見せる */
-    .table-wrap .orders-table.b2b-table { min-width:1240px; }
-    .b2b-table th { padding:14px 18px; }
-    .b2b-table td { padding:18px; vertical-align:top; line-height:1.75; }
+    /* 法人申請：横スクロールなし、1申請=1カードで全情報を一画面に */
+    .b2b-cards { display:flex; flex-direction:column; gap:18px; }
+    .b2b-card { background:#fff; border:1px solid #ece5d8; box-shadow:0 1px 4px rgba(0,0,0,.05); padding:22px 24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 176px; gap:28px; align-items:start; }
+    .b2b-card h3 { margin:0 0 14px; font-size:11px; letter-spacing:.14em; color:#8a6420; font-weight:700; }
+    .b2b-info { margin:0; display:grid; grid-template-columns:88px minmax(0,1fr); row-gap:10px; column-gap:14px; font-size:12px; line-height:1.6; }
+    .b2b-info dt { color:#8a7a5c; font-size:11px; }
+    .b2b-info dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+    .b2b-info .company { font-size:15px; font-weight:600; }
+    .b2b-card .b2b-new-badge { margin-top:0; }
+    @media (max-width:1100px){ .b2b-card{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 150px; gap:20px; padding:18px;} }
+    @media (max-width:820px){ .b2b-card{grid-template-columns:1fr;} .b2b-actions{flex-direction:column;} }
     .b2b-new-badge { display:inline-block; margin-top:6px; padding:3px 10px; border-radius:999px; background:#b05a4a; color:#fff; font-size:10px; font-weight:700; letter-spacing:.08em; white-space:nowrap; }
     .b2b-new-badge.first { background:#8a6420; }
-    .b2b-doc-cell { min-width:320px; }
     .b2b-doc-versions { display:flex; flex-direction:column; gap:10px; }
     .b2b-doc-version { border:1px solid #ece5d8; background:#fffdf9; padding:12px 14px; }
     .b2b-doc-version.latest { border-color:#c9a96e; background:#faf5eb; }
@@ -2735,24 +2741,23 @@
           '②審査書類（登記簿謄本＝履歴事項全部証明書／印鑑証明書）が発行から3ヶ月以内で、商号・本店所在地・代表者名が法人番号の公表情報と一致するか確認　' +
           '③登記簿謄本は会社法人等番号（12桁）が法人番号の下12桁と一致するか確認。' +
           '不一致・期限切れ等の場合は、各申請の「補件依頼」から該当テンプレートを選んで送信してください。</p>' +
-          '<div class="table-wrap"><table class="orders-table b2b-table"><thead><tr>' +
-          '<th>申請日</th><th>会社名</th><th>法人番号</th><th>ご担当者名</th><th>電話番号</th><th>メールアドレス</th><th>審査書類</th><th>審査</th>' +
-          '</tr></thead><tbody id="b2bTbody"></tbody></table></div>';
+          '<div class="b2b-cards" id="b2bCards"></div>';
         area.innerHTML = html;
-        var tbody = document.getElementById('b2bTbody');
+        var tbody = document.getElementById('b2bCards');
         apps.forEach(function(a) {
           var dateStr = '—';
           if (a._appliedObj) {
             var p = function(n){ return n < 10 ? '0'+n : ''+n; };
             dateStr = a._appliedObj.getFullYear() + '/' + p(a._appliedObj.getMonth()+1) + '/' + p(a._appliedObj.getDate());
           }
-          var tr = document.createElement('tr');
+          var tr = document.createElement('article');
+          tr.className = 'b2b-card';
           var corpNo = /^[0-9]{13}$/.test(a.corporateNumber || '') ? a.corporateNumber : '';
           var round = Number(a.b2bApplicationRound) || 1;
           var isReapply = !!a.b2bIsReapplication || round > 1;
           var badge = isReapply
-            ? '<br><span class="b2b-new-badge">再申請（第' + round + '回）</span>'
-            : '<br><span class="b2b-new-badge first">新規申請</span>';
+            ? '<span class="b2b-new-badge">再申請（第' + round + '回）</span>'
+            : '<span class="b2b-new-badge first">新規申請</span>';
           var versionsHtml = (a._docVersions && a._docVersions.length)
             ? '<div class="b2b-doc-versions">' + a._docVersions.map(function(v, i) {
                 return '<div class="b2b-doc-version' + (i === 0 ? ' latest' : '') + '">' +
@@ -2771,15 +2776,17 @@
               }).join('') + '</div>'
             : '<span class="b2b-doc-empty">未提出</span>';
           tr.innerHTML =
-            '<td>' + dateStr + badge + '</td>' +
-            '<td style="font-weight:500;">' + esc(a.companyName || a.company || '—') + '</td>' +
-            '<td style="font-size:11px;white-space:nowrap;">' + (corpNo
-              ? esc(corpNo) + '<br><a href="https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=' + corpNo + '" target="_blank" rel="noopener">国税庁で照合</a>'
-              : '<span style="color:#b05a4a;">未入力</span>') + '</td>' +
-            '<td>' + esc(a.contactName || a.displayName || '—') + '</td>' +
-            '<td>' + esc(a.phone || a.phoneNumber || '—') + '</td>' +
-            '<td style="font-size:11px;">' + esc(a.email || '—') + '</td>' +
-            '<td class="b2b-doc-cell">' + versionsHtml +
+            '<div><h3>申請情報</h3><dl class="b2b-info">' +
+            '<dt>会社名</dt><dd class="company">' + esc(a.companyName || a.company || '—') + '</dd>' +
+            '<dt>申請日</dt><dd>' + dateStr + '　' + badge + '</dd>' +
+            '<dt>法人番号</dt><dd>' + (corpNo
+              ? esc(corpNo) + '　<a href="https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=' + corpNo + '" target="_blank" rel="noopener">国税庁で照合</a>'
+              : '<span style="color:#b05a4a;">未入力</span>') + '</dd>' +
+            '<dt>ご担当者</dt><dd>' + esc(a.contactName || a.displayName || '—') + '</dd>' +
+            '<dt>電話番号</dt><dd>' + esc(a.phone || a.phoneNumber || '—') + '</dd>' +
+            '<dt>メール</dt><dd>' + esc(a.email || '—') + '</dd>' +
+            '</dl></div>' +
+            '<div><h3>審査書類</h3>' + versionsHtml +
             '<div class="b2b-doc-request">' +
               '<div class="b2b-doc-request-label">補件依頼（資料不足の場合）</div>' +
               '<select data-b2b-template aria-label="補件依頼テンプレート">' +
@@ -2799,11 +2806,11 @@
                     : '') +
                   '</span>'
                 : '') +
-            '</div></td>' +
-            '<td><div class="b2b-actions">' +
-            '<button class="approve" data-b2b-action="approve" data-uid="' + esc(a._uid) + '">承認</button>' +
-            '<button class="reject" data-b2b-action="reject" data-uid="' + esc(a._uid) + '">却下</button>' +
-            '</div></td>';
+            '</div></div>' +
+            '<div><h3>審査</h3><div class="b2b-actions">' +
+            '<button class="approve" data-b2b-action="approve" data-uid="' + esc(a._uid) + '">承認する</button>' +
+            '<button class="reject" data-b2b-action="reject" data-uid="' + esc(a._uid) + '">却下する</button>' +
+            '</div></div>';
           tbody.appendChild(tr);
         });
         tbody.addEventListener('click', function(e) {
@@ -2813,7 +2820,7 @@
           var uid = btn.dataset.uid;
           var app = apps.find(function(x) { return x._uid === uid; });
           if (btn.dataset.b2bMail !== undefined) {
-            var row = btn.closest('tr');
+            var row = btn.closest('.b2b-card');
             var select = row ? row.querySelector('select[data-b2b-template]') : null;
             sendB2BDocumentRequest(app, select ? select.value : '', '', btn);
             return;
