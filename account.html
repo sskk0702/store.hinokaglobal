@@ -53,7 +53,7 @@
   #authSection .pa-line-btn:hover{border-color:#05a648;background:#05b34c;box-shadow:0 8px 24px rgba(6,199,85,.28)}
   #authSection .pa-line-note{margin-top:12px;text-align:center;font-size:11px;line-height:1.8;color:#a39a8b}
   #authSection .pa-line-note a{color:#8a6420}
-  #authSection .pa-divider{display:flex;align-items:center;gap:16px;margin:26px 0 6px;color:#b3aa9c;font-size:11px;letter-spacing:.2em}
+  #authSection .pa-divider{display:flex;align-items:center;gap:16px;margin:28px 0 20px;color:#b3aa9c;font-size:11px;letter-spacing:.2em}
   #authSection .pa-divider::before,#authSection .pa-divider::after{content:"";flex:1;height:1px;background:#eee7da}
   #authSection .pa-form-group{margin:22px 0 0}
   #authSection .pa-form-group>label{display:block;font-size:11px;font-weight:600;letter-spacing:.16em;color:#8a8175;margin-bottom:2px}
@@ -77,6 +77,8 @@
   #authSection .pa-forgot-link,#authSection .pa-text-link{color:#8a6420;font-size:13px;background:none;border:0;cursor:pointer;text-decoration:none}
   #authSection .pa-forgot-link:hover,#authSection .pa-text-link:hover{text-decoration:underline}
   #authSection .pa-personal-note{margin-top:26px;padding-top:20px;border-top:1px solid #f0eadd;text-align:center;font-size:12px;line-height:1.9;color:#a39a8b}
+  #authSection .pa-note-login-link{font-size:12px;font-weight:600;padding:0;text-decoration:underline;text-underline-offset:3px}
+  #authSection .auth-panel>.pa-form-group:first-of-type,#authSection #loginCard>.pa-form-group:first-of-type{margin-top:4px}
   #authSection .pa-consent-box{margin-top:24px;display:grid;gap:12px;font-size:13px;color:#6f675c}
   #authSection .pa-consent-box label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.7}
   #authSection .pa-consent-box a{color:#8a6420}
@@ -142,16 +144,6 @@
                 </p>
               </div>
 
-              <button class="pa-social-btn" id="googleLoginBtn" type="button">
-                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-4z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.2C29.5 35.6 26.9 36.5 24 36.5c-5.2 0-9.7-3.5-11.3-8.2l-6.5 5C9.9 39.7 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20H24v8h11.3c-.8 2.3-2.2 4.2-4.2 5.5l6.2 5.2C41.4 35.3 44 30 44 24c0-1.3-.1-2.7-.4-4z"/></svg>
-                Google でログイン
-              </button>
-              <button class="pa-social-btn pa-line-btn" id="lineLoginBtn" type="button">
-                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2.8C6.4 2.8 1.9 6.8 1.9 11.7c0 4.4 3.9 8.1 9.1 8.8.4 0 .8.2 1 .5.1.3.1.7 0 1.1l-.2.9c0 .3-.2 1 .9.6 1.1-.5 6.1-3.7 8.3-6.3 1.6-1.7 2.3-3.6 2.3-5.6C23.3 6.8 18.8 2.8 12 2.8z"/></svg>
-                LINE でログイン
-              </button>
-              <p class="pa-line-note">LINEでログインすると、<a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したものとみなします。LINEにご登録のメールアドレスは、ご注文確認・配送等のご連絡に利用いたします。</p>
-              <div class="pa-divider">または</div>
 
               <div class="pa-form-group">
                 <label for="login-email">メールアドレス</label>
@@ -177,6 +169,18 @@
                 <a href="#" id="forgotPwLink" class="pa-forgot-link">パスワードをお忘れの方はこちら</a>
               </div>
 
+
+              <div class="pa-divider">または</div>
+              <button class="pa-social-btn" id="googleLoginBtn" type="button">
+                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-4z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.2C29.5 35.6 26.9 36.5 24 36.5c-5.2 0-9.7-3.5-11.3-8.2l-6.5 5C9.9 39.7 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20H24v8h11.3c-.8 2.3-2.2 4.2-4.2 5.5l6.2 5.2C41.4 35.3 44 30 44 24c0-1.3-.1-2.7-.4-4z"/></svg>
+                Google でログイン
+              </button>
+              <button class="pa-social-btn pa-line-btn" id="lineLoginBtn" type="button">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2.8C6.4 2.8 1.9 6.8 1.9 11.7c0 4.4 3.9 8.1 9.1 8.8.4 0 .8.2 1 .5.1.3.1.7 0 1.1l-.2.9c0 .3-.2 1 .9.6 1.1-.5 6.1-3.7 8.3-6.3 1.6-1.7 2.3-3.6 2.3-5.6C23.3 6.8 18.8 2.8 12 2.8z"/></svg>
+                LINE でログイン
+              </button>
+              <p class="pa-line-note">LINEでログインすると、<a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したものとみなします。LINEにご登録のメールアドレスは、ご注文確認・配送等のご連絡に利用いたします。</p>
+
             </div>
 
             <div id="resetPanel" style="display:none;" class="pa-reset-card">
@@ -200,16 +204,6 @@
             <div class="msg-error" id="reg-error" role="alert" aria-live="polite"></div>
             <div class="msg-success" id="reg-success"></div>
 
-            <button class="pa-social-btn" id="googleRegisterBtn" type="button">
-              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-4z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.2C29.5 35.6 26.9 36.5 24 36.5c-5.2 0-9.7-3.5-11.3-8.2l-6.5 5C9.9 39.7 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20H24v8h11.3c-.8 2.3-2.2 4.2-4.2 5.5l6.2 5.2C41.4 35.3 44 30 44 24c0-1.3-.1-2.7-.4-4z"/></svg>
-              Google で登録
-            </button>
-            <button class="pa-social-btn pa-line-btn" id="lineRegisterBtn" type="button">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2.8C6.4 2.8 1.9 6.8 1.9 11.7c0 4.4 3.9 8.1 9.1 8.8.4 0 .8.2 1 .5.1.3.1.7 0 1.1l-.2.9c0 .3-.2 1 .9.6 1.1-.5 6.1-3.7 8.3-6.3 1.6-1.7 2.3-3.6 2.3-5.6C23.3 6.8 18.8 2.8 12 2.8z"/></svg>
-              LINE で登録
-            </button>
-            <p class="pa-line-note">LINEでログインすると、<a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したものとみなします。LINEにご登録のメールアドレスは、ご注文確認・配送等のご連絡に利用いたします。</p>
-            <div class="pa-divider">または</div>
 
             <div class="pa-form-group">
               <label>ご登録区分</label>
@@ -295,8 +289,20 @@
 
             <button class="pa-login-btn" id="registerBtn" type="button">登録する</button>
 
+
+            <div class="pa-divider">または</div>
+            <button class="pa-social-btn" id="googleRegisterBtn" type="button">
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-4z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3 0 5.7 1.1 7.8 2.9L37.5 9C34 5.9 29.2 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.2C29.5 35.6 26.9 36.5 24 36.5c-5.2 0-9.7-3.5-11.3-8.2l-6.5 5C9.9 39.7 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20H24v8h11.3c-.8 2.3-2.2 4.2-4.2 5.5l6.2 5.2C41.4 35.3 44 30 44 24c0-1.3-.1-2.7-.4-4z"/></svg>
+              Google で登録
+            </button>
+            <button class="pa-social-btn pa-line-btn" id="lineRegisterBtn" type="button">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2.8C6.4 2.8 1.9 6.8 1.9 11.7c0 4.4 3.9 8.1 9.1 8.8.4 0 .8.2 1 .5.1.3.1.7 0 1.1l-.2.9c0 .3-.2 1 .9.6 1.1-.5 6.1-3.7 8.3-6.3 1.6-1.7 2.3-3.6 2.3-5.6C23.3 6.8 18.8 2.8 12 2.8z"/></svg>
+              LINE で登録
+            </button>
+            <p class="pa-line-note">LINEでログインすると、<a href="legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したものとみなします。LINEにご登録のメールアドレスは、ご注文確認・配送等のご連絡に利用いたします。</p>
+
             <div class="pa-personal-note">
-              すでにアカウントをお持ちのお客様は「ログイン」タブよりお進みください。
+              すでにアカウントをお持ちのお客様は「<button class="pa-text-link pa-note-login-link" type="button" data-auth-tab="login" onclick="setTimeout(function(){var e=document.getElementById('login-email');if(e)e.focus({preventScroll:true});},0)">ログイン</button>」タブよりお進みください。
             </div>
           </section>
 
