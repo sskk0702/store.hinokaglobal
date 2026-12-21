@@ -291,6 +291,61 @@
     }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261221g">
+  <style id="cart-redesign">
+    body{background:#faf8f4}
+    .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
+    .cart-header-inner{max-width:1120px;padding:26px 32px 18px;align-items:center}
+    .cart-header-deco{display:none}
+    .cart-header-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:21px;font-weight:600;letter-spacing:.28em;color:#101623;flex-direction:row;align-items:baseline;gap:14px}
+    .cart-header-title::after{content:'';width:44px;height:1px;background:linear-gradient(90deg,#c9a96e,transparent);align-self:center}
+    .cart-header-sub{font-size:10px;letter-spacing:.3em;color:#a89c88}
+    .cart-header-back{font-size:11.5px;letter-spacing:.1em;color:#8a8175;border-bottom:none;padding:6px 2px}
+    .cart-header-back:hover{color:#8a6420}
+    .cart-page{max-width:1120px;padding:22px 32px 64px;grid-template-columns:minmax(0,1fr) 330px;gap:28px}
+    #cartItems{display:flex;flex-direction:column;gap:0;background:#fffdf9;border:1px solid #ece5d8;border-radius:18px;overflow:hidden}
+    #cartItems:empty{display:none}
+    .cart-item{grid-template-columns:84px minmax(0,1fr);gap:16px;padding:16px 20px;background:transparent;border:none;border-bottom:1px solid #f0e8d8;border-radius:0;box-shadow:none}
+    .cart-item:last-child{border-bottom:none}
+    .cart-item:hover{box-shadow:none;transform:none;background:#fff}
+    .cart-item-img{border-radius:10px;border-color:#ece5d8;background:#faf6ee}
+    .cart-item-name{font-size:13.5px;color:#1d1f23}
+    .cart-item-price{font-family:inherit;font-size:14px;font-weight:600;color:#101623;font-variant-numeric:tabular-nums}
+    .qty-btn{width:30px;height:30px;background:#fff;border-color:#e6dcc8;color:#8a6420;border-radius:50%}
+    .qty-num{width:46px;height:30px;border-color:#e6dcc8;background:#fff;border-radius:999px;margin:0 4px}
+    .cart-empty{border:none;background:transparent;padding:64px 16px}
+    .cart-summary{background:#fffdf9;border:1px solid #ece5d8;border-radius:18px;box-shadow:0 10px 30px rgba(16,22,35,.06);top:calc(var(--nav-height) + 16px)}
+    .summary-header{background:none;border-bottom:1px solid #eee5d3;padding:18px 22px 12px}
+    .summary-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:15px;letter-spacing:.22em;color:#101623}
+    .summary-body{padding:8px 22px 0}
+    .summary-row{font-size:12.5px;color:#6b6257;border-bottom:1px solid #f0e8d8}
+    .summary-total{padding:14px 22px;border-top:1px solid #c9a96e;background:none;color:#101623}
+    .summary-total span:last-child{color:#101623;font-size:19px;font-variant-numeric:tabular-nums}
+    .checkout-btn{background:#101623;border-radius:999px;margin:4px 18px 0;width:calc(100% - 36px);padding:14px;letter-spacing:.14em}
+    .summary-notes{padding:12px 22px 6px;border-top:none}
+    .pay-icons{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:10px 18px 2px}
+    .pay-icons .brand-chip{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:24px;padding:0 7px;gap:3px;border:1px solid #e3e3e3;border-radius:4px;background:#fff;font-size:9px;font-weight:700;color:#333;line-height:1;font-family:Arial,sans-serif}
+    .pay-icons .visa{color:#1a1f71;font-style:italic;font-size:10px}
+    .pay-icons .jcb{color:#003087}.pay-icons .amex{background:#006fcf;border-color:#006fcf;color:#fff}
+    .pay-icons .applepay{color:#000;font-size:10px;font-weight:600}
+    .pay-icons .gpay{color:#3c4043;font-size:10px;font-weight:500}
+    .pay-icons .alipay{background:#1677ff;border-color:#1677ff;color:#fff;font-size:11px}
+    .pay-icons .wechat{background:#07c160;border-color:#07c160}
+    .pay-icons .paypal{font-style:italic;font-size:10px}
+    .pay-icons .pp-dark{color:#253b80}.pay-icons .pp-light{color:#179bd7}
+    .pay-icons .mc-circles{position:relative;width:26px;height:16px;display:inline-block}
+    .pay-icons .mc-circles::before,.pay-icons .mc-circles::after{content:'';position:absolute;top:0;width:16px;height:16px;border-radius:50%}
+    .pay-icons .mc-circles::before{left:0;background:#eb001b}
+    .pay-icons .mc-circles::after{right:0;background:rgba(247,158,27,.85)}
+    .summary-badge{border-top:none;padding:8px 22px 16px}
+    @media(max-width:900px){
+      .cart-page{grid-template-columns:1fr;padding:16px 16px 56px;gap:18px}
+      .cart-summary{position:static}
+      .cart-header-inner{padding:20px 16px 14px;flex-direction:row;align-items:center}
+      .cart-header-title{font-size:17px;letter-spacing:.2em}
+      .cart-header-sub{display:none}
+      .cart-item{grid-template-columns:72px minmax(0,1fr);padding:14px 16px}
+    }
+  </style>
 </head>
 <body>
 
@@ -336,22 +391,17 @@
         <p>在庫状況により、お届け時期が変動する場合がございます。</p>
         <p>※北海道・沖縄・離島への送料は1,500円（税込）です。お会計画面で再計算いたします。</p>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px;">
-  <!-- Visa -->
-  <span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:32px;border:1px solid #ddd;border-radius:4px;background:#fff;font-size:14px;font-weight:800;font-style:italic;letter-spacing:0.02em;color:#1A1F71;font-family:Arial,sans-serif;">VISA</span>
-  <!-- Mastercard -->
-  <svg width="52" height="32" viewBox="0 0 42 28" style="border:1px solid #ddd;border-radius:4px;background:#fff;">
-    <circle cx="16" cy="14" r="9" fill="#EB001B"/>
-    <circle cx="26" cy="14" r="9" fill="#F79E1B"/>
-    <path d="M21 7.3a9 9 0 010 13.4A9 9 0 0121 7.3z" fill="#FF5F00"/>
-  </svg>
-  <!-- JCB -->
-  <span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:32px;border:1px solid #ddd;border-radius:4px;background:#fff;font-size:11px;font-weight:700;color:#003087;">JCB</span>
-  <!-- Amex -->
-  <span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:32px;border:1px solid #ddd;border-radius:4px;background:#006FCF;font-size:11px;font-weight:700;color:#fff;">AMEX</span>
-  <!-- PayPal -->
-  <span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:32px;border:1px solid #ddd;border-radius:4px;background:#fff;font-size:11px;font-weight:800;font-style:italic;font-family:Arial,sans-serif;"><span style="color:#253B80;">Pay</span><span style="color:#179BD7;">Pal</span></span>
-</div>
+      <div class="pay-icons" role="img" aria-label="オンライン決済対応：Visa、Mastercard、JCB、American Express、Apple Pay、Google Pay、Alipay、WeChat Pay、PayPal">
+        <span class="brand-chip visa" title="Visa">VISA</span>
+        <span class="brand-chip" title="Mastercard"><span class="mc-circles"></span></span>
+        <span class="brand-chip jcb" title="JCB">JCB</span>
+        <span class="brand-chip amex" title="American Express">AMEX</span>
+        <span class="brand-chip applepay" title="Apple Pay"><svg width="11" height="13" viewBox="0 0 384 512" fill="#000"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>Pay</span>
+        <span class="brand-chip gpay" title="Google Pay"><svg width="13" height="13" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-4.8C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 4.8C41 35.4 44 30.2 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Pay</span>
+        <span class="brand-chip alipay" title="Alipay（支付宝）">支</span>
+        <span class="brand-chip wechat" title="WeChat Pay（微信支付）"><svg width="16" height="13" viewBox="0 0 24 19"><ellipse cx="9" cy="8" rx="8" ry="6.5" fill="#fff"/><ellipse cx="16.5" cy="12.5" rx="6.5" ry="5" fill="#d9f5e3"/><circle cx="6" cy="7" r="1.1" fill="#07c160"/><circle cx="11.5" cy="7" r="1.1" fill="#07c160"/><circle cx="14.5" cy="11.8" r=".9" fill="#07c160"/><circle cx="19" cy="11.8" r=".9" fill="#07c160"/></svg></span>
+        <span class="brand-chip paypal" title="PayPal"><span class="pp-dark">Pay</span><span class="pp-light">Pal</span></span>
+      </div>
       <div class="summary-badge">
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
         SSL による安全な決済
