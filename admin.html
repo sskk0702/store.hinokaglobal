@@ -413,12 +413,21 @@
       #adminHeader #adminLogout { min-height:44px; padding:10px 14px; font-size:12px; }
       #adminHeader .role-badge { display:none; }
       #adminBody { padding:12px 10px calc(28px + env(safe-area-inset-bottom)); }
-      #adminBody .admin-layout { gap:10px; }
-      /* 导航：吸顶 + 横向滑动 + 大触控，当前项始终可见 */
+      /* 布局改块级：导航的吸顶范围是整个布局高度（网格时被行高困住，滑下去就跟不上） */
+      #adminBody .admin-layout { display:block; }
+      /* 导航：吸顶跟随 + 横向滑动 + 大触控；下滑隐藏、上滑/停下自动显示（JS 切 .nav-auto-hidden） */
       #adminBody #adminNav { position:sticky; top:8px; z-index:60; flex-direction:row; flex-wrap:nowrap;
         overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;
-        scroll-snap-type:x proximity; padding:6px; border-radius:14px;
-        box-shadow:0 6px 20px rgba(16,22,35,.14); }
+        scroll-snap-type:x proximity; padding:6px; margin-bottom:10px; border-radius:14px;
+        box-shadow:0 6px 20px rgba(16,22,35,.14);
+        transform:translateY(0); opacity:1; visibility:visible;
+        transition:transform .28s ease, opacity .28s ease, visibility 0s; }
+      #adminBody #adminNav.nav-auto-hidden { transform:translateY(calc(-100% - 16px)); opacity:0;
+        visibility:hidden; pointer-events:none;
+        transition:transform .28s ease, opacity .28s ease, visibility 0s linear .28s; }
+      @media (prefers-reduced-motion:reduce) {
+        #adminBody #adminNav, #adminBody #adminNav.nav-auto-hidden { transition:none; }
+      }
       #adminBody #adminNav::-webkit-scrollbar { display:none; }
       #adminBody #adminNav button { flex:0 0 auto; width:auto; min-height:48px; padding:10px 16px;
         border:none; border-radius:999px; font-size:13px; scroll-snap-align:start; }
@@ -3127,6 +3136,49 @@
       var btn = e.target.closest('button');
       if (btn && window.innerWidth <= 768) nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
     });
+
+    /* 手机导航自动显隐：向下滑隐藏，向上滑或停下来自动显示，不必滑回顶部。
+       仅 <=768px 生效；桌面端侧栏不受影响。 */
+    if (nav) {
+      var mq = window.matchMedia('(max-width:768px)');
+      var anchorY = window.scrollY || 0;   /* 上次显/隐判定的位置，累计位移防抖 */
+      var stopTimer = null;
+      var ticking = false;
+      function showNav() {
+        nav.classList.remove('nav-auto-hidden');
+        anchorY = window.scrollY || 0;
+      }
+      function hideNav() {
+        if (nav.contains(document.activeElement)) return; /* 焦点在导航内不藏 */
+        nav.classList.add('nav-auto-hidden');
+        anchorY = window.scrollY || 0;
+      }
+      function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(function () {
+          ticking = false;
+          if (!mq.matches || !nav.offsetHeight) { showNav(); return; } /* 桌面/未登录不藏 */
+          var y = window.scrollY || 0;
+          /* 停下来约0.65秒后自动显示（惯性滚动期间事件不断，计时会顺延到真停下） */
+          clearTimeout(stopTimer);
+          stopTimer = setTimeout(showNav, 650);
+          if (y <= 120) { showNav(); return; }          /* 接近顶部始终显示 */
+          var diff = y - anchorY;
+          if (diff > 24) hideNav();                     /* 累计下滑超过24px隐藏 */
+          else if (diff < -12) showNav();               /* 累计上滑超过12px显示 */
+        });
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      /* 手指按住/操作导航本身时保持显示，不被计时器或滚动藏掉 */
+      ['touchstart', 'pointerdown', 'focusin'].forEach(function (type) {
+        nav.addEventListener(type, function () { clearTimeout(stopTimer); showNav(); }, { passive: true });
+      });
+      /* 切到桌面宽度立即恢复显示；切回手机也先显示 */
+      var onMqChange = function () { clearTimeout(stopTimer); showNav(); };
+      if (mq.addEventListener) mq.addEventListener('change', onMqChange);
+      else if (mq.addListener) mq.addListener(onMqChange);
+    }
   })();
   </script>
 </body>
