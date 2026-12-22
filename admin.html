@@ -402,6 +402,104 @@
     @media (max-width:480px) {
       .admin-header .admin-brand-divider, .admin-header .admin-brand-sub { display:none; }
     }
+
+    /* ===== 手机端改善（<=768px）：导航吸顶横滑 / 表格卡片化 / 触控>=44px =====
+       选择器带 #adminBody 提权，压过后加载的 design-system.css 同名规则 */
+    @media (max-width:768px) {
+      html, body { overflow-x:clip; }
+      body { -webkit-tap-highlight-color:transparent; }
+      /* 顶栏：紧凑，登出按钮够大 */
+      #adminHeader { padding:10px 12px; gap:8px; }
+      #adminHeader #adminLogout { min-height:44px; padding:10px 14px; font-size:12px; }
+      #adminHeader .role-badge { display:none; }
+      #adminBody { padding:12px 10px calc(28px + env(safe-area-inset-bottom)); }
+      #adminBody .admin-layout { gap:10px; }
+      /* 导航：吸顶 + 横向滑动 + 大触控，当前项始终可见 */
+      #adminBody #adminNav { position:sticky; top:8px; z-index:60; flex-direction:row; flex-wrap:nowrap;
+        overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+        scroll-snap-type:x proximity; padding:6px; border-radius:14px;
+        box-shadow:0 6px 20px rgba(16,22,35,.14); }
+      #adminBody #adminNav::-webkit-scrollbar { display:none; }
+      #adminBody #adminNav button { flex:0 0 auto; width:auto; min-height:48px; padding:10px 16px;
+        border:none; border-radius:999px; font-size:13px; scroll-snap-align:start; }
+      #adminBody #adminNav .nav-badge { min-width:20px; height:20px; font-size:11px; }
+      #adminBody .view-heading { font-size:16px; margin-bottom:12px; }
+      #adminBody .admin-section, #adminBody .b2b-section, #adminBody .inventory-section { padding:16px 12px; margin-bottom:16px; }
+      /* KPI：两列不挤，数字不溢出 */
+      #adminBody .kpi-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+      #adminBody .kpi-card { padding:14px 12px; min-height:44px; }
+      #adminBody .kpi-card .stat-val { font-size:20px; }
+      #adminBody .kpi-card.ship-pending .stat-val { font-size:30px; }
+      #adminBody .ship-alert-banner { font-size:15px; padding:14px; min-height:48px; }
+      #adminBody .todo-card { padding:14px 12px; }
+      #adminBody .todo-row { flex-direction:column; align-items:stretch; gap:8px; }
+      #adminBody .todo-row button { min-height:44px; width:100%; }
+      /* 筛选/工具栏：一列排满，不再横挤 */
+      #adminBody .filter-bar { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; }
+      #adminBody .filter-bar > * { min-width:0; width:100%; }
+      #adminBody .filter-bar label { display:flex; align-items:center; gap:8px; }
+      #adminBody .filter-bar label select { flex:1; min-width:0; }
+      #adminBody .inventory-controls { flex-direction:column; align-items:stretch; gap:10px; padding:12px; }
+      #adminBody .inventory-controls label { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+      #adminBody .product-filter-btn { min-height:44px; padding:8px 14px; }
+      #adminBody .sales-toggle button { min-height:44px; flex:1 1 auto; }
+      /* 全部按钮/输入：触控>=44px，输入16px防iOS缩放 */
+      #adminBody button { min-height:44px; touch-action:manipulation; }
+      #adminBody input, #adminBody select, #adminBody textarea { font-size:16px; min-height:44px; }
+      #adminBody input[type="checkbox"], #adminBody input[type="radio"] { width:22px; height:22px; min-height:0; flex:none; }
+      #adminBody .hnk-stepper-btn { width:40px; min-width:40px; min-height:44px; }
+      #adminBody .action-btns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      #adminBody .action-btns button { width:100%; padding:10px 8px; font-size:12px; }
+      #adminBody .ship-form { flex-direction:column; align-items:stretch; }
+      #adminBody .ship-form select, #adminBody .ship-form input, #adminBody .ship-form button { width:100%; }
+      #adminBody .form-actions { display:grid; grid-template-columns:minmax(0,1fr); }
+      #adminBody .form-actions button { width:100%; }
+      #adminBody .form-check { padding-top:6px; min-height:44px; }
+      /* 表格卡片化：一行=一卡，列名由JS写入 data-label 显示在左侧 */
+      #adminBody .table-wrap { overflow:visible; background:transparent; box-shadow:none; border:none; }
+      #adminBody .table-wrap .orders-table,
+      #adminBody .table-wrap .orders-table.products-table,
+      #adminBody .table-wrap .orders-table.products-table--fallback {
+        display:block; width:100%; min-width:0 !important; table-layout:auto; background:transparent; box-shadow:none; }
+      #adminBody .orders-table colgroup { display:none; }
+      #adminBody .orders-table thead { display:none; }
+      #adminBody .orders-table tbody { display:flex; flex-direction:column; gap:10px; }
+      #adminBody .orders-table tbody tr { display:block; background:#fff; border:1px solid #ece5d8;
+        border-radius:14px; padding:8px 14px; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+      #adminBody .orders-table tbody tr:hover td { background:transparent; }
+      #adminBody .orders-table tr.low-stock { background:#fff5f5; }
+      #adminBody .orders-table tr.order-overdue > td { background:transparent !important; }
+      #adminBody .orders-table tr.order-overdue { background:#fdecea; border-color:#f3c6c2; }
+      #adminBody .orders-table td { display:grid; grid-template-columns:96px minmax(0,1fr); gap:10px;
+        align-items:center; padding:8px 0; font-size:13px; white-space:normal !important;
+        overflow-wrap:anywhere; border-bottom:1px solid #f3efe6; }
+      #adminBody .orders-table td:last-child { border-bottom:none; }
+      #adminBody .orders-table td::before { content:attr(data-label); font-size:10px; font-weight:700;
+        letter-spacing:.08em; color:#8a7a5c; line-height:1.5; }
+      #adminBody .orders-table td:not([data-label])::before,
+      #adminBody .orders-table td[data-label=""]::before { content:none; }
+      #adminBody .orders-table td:not([data-label]),
+      #adminBody .orders-table td[data-label=""] { grid-template-columns:minmax(0,1fr); }
+      #adminBody .orders-table td[colspan] { display:block; }
+      #adminBody .orders-table td[colspan]::before { content:none; }
+      #adminBody .orders-table tr.detail-row { background:#f9f6f0; }
+      #adminBody .orders-table tr.detail-row td { display:block; padding:12px 2px; }
+      #adminBody .orders-table .stock-input, #adminBody .orders-table .product-price-input { width:100%; }
+      #adminBody .products-table .product-name-cell { min-width:0; }
+      #adminBody .products-table .product-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      #adminBody .products-table .product-actions .stock-save { width:100%; }
+      #adminBody .products-table .product-reorder-cell label { grid-template-columns:52px minmax(0,1fr) 14px; }
+      #adminBody .empty, #adminBody .loading { padding:36px 12px; }
+      /* 图表/法人卡/弹窗 */
+      #adminBody .bar-chart { overflow-x:visible; padding:14px 12px; }
+      #adminBody .bar-row { min-width:0; grid-template-columns:64px minmax(0,1fr) 84px; gap:8px; }
+      #adminBody .b2b-card { padding:16px 14px; gap:16px; }
+      #adminBody .b2b-info { grid-template-columns:76px minmax(0,1fr); }
+      #adminBody .b2b-doc-view { width:100%; min-height:44px; }
+      .b2b-preview-overlay { padding:0; }
+      .b2b-preview-dialog { width:100%; height:100dvh; }
+      .b2b-preview-close { width:44px; height:44px; }
+    }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261221nav">
 </head>
@@ -2991,5 +3089,45 @@
   <script src="js/admin-ops-operations.js?v=20261221i"></script>
   <script src="js/admin-ops-security.js?v=20261221f"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
+
+  <script>
+  /* 手机端表格卡片化：把表头文字写入每格 data-label，CSS 据此显示列名。
+     动态渲染的表格由 MutationObserver 持续补标，不改各渲染函数。 */
+  (function () {
+    function labelTable(table) {
+      var heads = table.querySelectorAll('thead th');
+      if (!heads.length) return;
+      var labels = [];
+      heads.forEach(function (th) { labels.push(th.textContent.trim()); });
+      table.querySelectorAll('tbody tr').forEach(function (tr) {
+        if (tr.classList.contains('detail-row')) return;
+        var idx = 0;
+        tr.querySelectorAll(':scope > td').forEach(function (td) {
+          if (td.hasAttribute('colspan')) { td.removeAttribute('data-label'); return; }
+          var label = labels[idx] || '';
+          if (td.getAttribute('data-label') !== label) td.setAttribute('data-label', label);
+          idx++;
+        });
+      });
+    }
+    function labelAll(root) {
+      (root || document).querySelectorAll('table.orders-table').forEach(labelTable);
+    }
+    var body = document.getElementById('adminBody');
+    if (!body) return;
+    labelAll(body);
+    var queued = false;
+    new MutationObserver(function () {
+      if (queued) return; queued = true;
+      requestAnimationFrame(function () { queued = false; labelAll(body); });
+    }).observe(body, { childList: true, subtree: true });
+    /* 导航切换后把当前项滚入可见区 */
+    var nav = document.getElementById('adminNav');
+    if (nav) nav.addEventListener('click', function (e) {
+      var btn = e.target.closest('button');
+      if (btn && window.innerWidth <= 768) nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
+    });
+  })();
+  </script>
 </body>
 </html>
