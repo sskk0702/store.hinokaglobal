@@ -408,8 +408,10 @@
     @media (max-width:768px) {
       html, body { overflow-x:clip; }
       body { -webkit-tap-highlight-color:transparent; }
-      /* 顶栏：紧凑，登出按钮够大 */
-      #adminHeader { padding:10px 12px; gap:8px; }
+      /* 顶栏：紧凑，登出按钮够大。手机端取消顶栏吸顶（design-system.css 里
+         .admin-header 是 sticky top:0 z:100，会把ダッシュボード那排导航
+         #adminNav 盖在下面看不见）；手机端只让导航排吸顶+自动显隐 */
+      #adminHeader { position:static; padding:10px 12px; gap:8px; }
       #adminHeader #adminLogout { min-height:44px; padding:10px 14px; font-size:12px; }
       #adminHeader .role-badge { display:none; }
       #adminBody { padding:12px 10px calc(28px + env(safe-area-inset-bottom)); }
@@ -3149,7 +3151,9 @@
         anchorY = window.scrollY || 0;
       }
       function hideNav() {
-        if (nav.contains(document.activeElement)) return; /* 焦点在导航内不藏 */
+        /* 点过导航按钮后焦点会残留在按钮上，若因此不藏，导航就再也藏不掉；
+           隐藏前先失焦（键盘焦点时 focusin 已保证显示，下滑隐藏属用户主动滚动） */
+        if (nav.contains(document.activeElement)) document.activeElement.blur();
         nav.classList.add('nav-auto-hidden');
         anchorY = window.scrollY || 0;
       }
