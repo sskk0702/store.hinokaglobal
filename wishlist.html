@@ -31,7 +31,8 @@
     .list-back a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 30px;border-radius:999px;background:transparent;color:#8a8175;border:1px solid #e8dfd0;font-size:12px;font-weight:500;letter-spacing:.14em;text-indent:.14em;text-decoration:none;transition:.2s;box-sizing:border-box}
     .list-back a:hover{color:#101623;border-color:#d9c9a3;background:#fffdf9}
 
-    .wishlist-section { padding: 48px; min-height: 50vh; }
+    .wishlist-section { padding: 24px 48px 40px; }
+    .wishlist-section.is-empty .list-back{margin-top:6px}
 
     .wishlist-grid {
       display: grid;
@@ -97,38 +98,38 @@
 
     .empty-state {
       grid-column: 1 / -1;
-      text-align: center; padding: 80px 24px;
+      text-align: center; padding: 30px 20px 34px;
       color: var(--gray-dark);
     }
     .empty-state-icon {
-      font-size: 56px; margin-bottom: 20px; display: block; opacity: 0.25;
+      font-size: 40px; margin-bottom: 14px; display: block; opacity: 0.25;
     }
     .empty-state-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 24px; font-weight: 300; letter-spacing: 0.15em;
-      margin-bottom: 10px; color: var(--black);
+      font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;
+      font-size: 16px; font-weight: 500; letter-spacing: .08em; text-indent:.08em;
+      margin-bottom: 8px; color: #101623;
     }
-    .empty-state p { font-size: 13px; margin-bottom: 28px; line-height: 2; }
+    .empty-state p { font-size: 12.5px; margin-bottom: 20px; line-height: 1.8; color:#8a8175; }
     .empty-state a {
-      display: inline-block; padding: 14px 40px;
-      border: 1px solid var(--brand-dark);
-      font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
+      display: inline-flex; align-items:center; justify-content:center; min-height:44px; padding: 0 28px;
+      border: 1px solid #101623; border-radius:999px; background:#101623;
+      font-size: 12px; font-weight:500; letter-spacing: .12em; text-indent:.12em; text-decoration:none;
       transition: background var(--transition), color var(--transition);
-      color: var(--brand-ink);
+      color: #f3e9d2;
     }
-    .empty-state a:visited { color: var(--brand-ink); }
-    .empty-state a:hover { background: var(--brand-ink); color: var(--brand-cream); }
+    .empty-state a:visited { color: #f3e9d2; }
+    .empty-state a:hover { background: #1d2740; color: #fff; }
 
     @media (max-width: 1024px) { .wishlist-grid { grid-template-columns: repeat(3,1fr); } }
     @media (max-width: 768px) {
-      .wishlist-section { padding: 24px 16px; }
+      .wishlist-section { padding: 14px 16px 36px; }
       .page-header { padding: 16px 12px 2px; }
       .page-title { font-size:15px; letter-spacing:.22em; text-indent:.22em; }
       .list-back{margin-top:36px}
       .wishlist-grid { grid-template-columns: repeat(2,1fr); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261223navsym">
+  <link rel="stylesheet" href="css/design-system.css?v=20261223empty">
   <style>
     /* ページタイトル：小さい中央タイトル＋金ラインのみ */
     body .page-header{padding:22px 24px 8px;background:transparent;border-bottom:none;text-align:center}
@@ -219,13 +220,14 @@
       grid.innerHTML = '';
 
       const known = wishlist.filter(id => PRODUCT_MAP[id]);
+      document.querySelector('.wishlist-section').classList.toggle('is-empty', known.length === 0);
       if (known.length === 0) {
         grid.innerHTML = `
           <div class="empty-state">
             <span class="empty-state-icon" aria-hidden="true">♡</span>
             <p class="empty-state-title">ウィッシュリストに商品はございません</p>
-            <p>気になる商品のハートマークを選択いただくと、<br>ウィッシュリストに追加されます。</p>
-            <a href="store.html">お買い物を始める</a>
+            <p>気になる商品のハートマークで追加できます。</p>
+            <a href="product-list.html">すべての商品を見る</a>
           </div>`;
         return;
       }

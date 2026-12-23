@@ -336,7 +336,7 @@
       .add-to-cart-btn { padding: 14px; font-size: 11px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261223navsym">
+  <link rel="stylesheet" href="css/design-system.css?v=20261223empty">
 </head>
 <body>
 
@@ -665,7 +665,7 @@
     if (!product) {
       document.title = 'HINOKA | 商品が見つかりませんでした';
       var layout = document.querySelector('.product-layout');
-      if (layout) layout.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:80px 24px;"><h1 style="font-size:20px;font-weight:500;letter-spacing:0.08em;margin-bottom:16px;">商品が見つかりませんでした</h1><p style="font-size:13px;line-height:2;color:#666;margin-bottom:28px;">お探しの商品は、販売を終了しているか、URLが変更されている可能性がございます。</p><a href="store.html" style="display:inline-block;padding:14px 40px;background:#111;color:#fff;font-size:11px;letter-spacing:0.15em;">トップページへ戻る</a></div>';
+      if (layout) layout.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px 20px 44px;"><h1 style="font-size:17px;font-weight:500;letter-spacing:0.06em;margin-bottom:10px;">商品が見つかりませんでした</h1><p style="font-size:12.5px;line-height:1.85;color:#8a8175;margin-bottom:22px;">販売を終了しているか、URLが変更されている可能性がございます。</p><a href="product-list.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 28px;border-radius:999px;background:#101623;color:#f3e9d2;font-size:12px;letter-spacing:0.12em;text-decoration:none;">すべての商品を見る</a></div>';
       var rv = document.getElementById('reviewsSection'); if (rv) rv.style.display = 'none';
       var bn = document.getElementById('breadName'); if (bn) bn.textContent = '商品が見つかりませんでした';
       return;

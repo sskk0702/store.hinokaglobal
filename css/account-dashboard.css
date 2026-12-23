@@ -206,7 +206,7 @@ body.is-logged-out #accountShell { display: none !important; }
 .info-row { display: grid; grid-template-columns: 150px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); font-size: 12px; }
 .info-row:last-child { border-bottom: 0; }
 .info-label { color: var(--muted); }
-.empty { text-align: center; padding: 56px 20px; color: var(--muted); font-size: 13px; line-height: 1.9; border: 1px dashed var(--line); background: var(--soft); grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+.empty { text-align: center; padding: 32px 20px; color: var(--muted); font-size: 13px; line-height: 1.9; border: 1px dashed var(--line); background: var(--soft); grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 24px; font-size: 12px; letter-spacing: .06em; opacity: 0; pointer-events: none; transition: opacity .2s ease; z-index: 9999; white-space: nowrap; }
 .toast.show { opacity: 1; }
 .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 9998; padding: 20px; }
@@ -752,7 +752,7 @@ body { background: #faf8f4; background-image: none; color: #101623; }
 #accountShell .section-title { font-family: 'Noto Sans JP', sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: .05em; color: #101623 !important; }
 #accountShell .empty {
   background: #fff; border: 1px dashed #ddd3c2; border-radius: 18px;
-  padding: 52px 24px; color: #a39a8b; font-size: 13px; line-height: 2;
+  padding: 32px 20px; color: #a39a8b; font-size: 13px; line-height: 1.85;
 }
 #accountShell .mini-btn {
   height: 38px; padding: 0 18px; border-radius: 999px; border: 1px solid #ddd3c2;
