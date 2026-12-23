@@ -2200,3 +2200,29 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 }
 .menu-service-links .drawer-badge { margin-left: auto; }
 .menu-service-links .drawer-badge.visible { display: flex; }
+
+/* ── モバイルヘッダー左右対称化 (2026-12-23) ──
+   左: ハンバーガー+検索 / 中央: HINOKA ロゴ真ん中 / 右: アカウント+バッグ
+   PC(641px以上)は従来レイアウトのまま変更しない */
+@media (max-width: 640px) {
+  #main-nav { padding: 0 14px; }
+  /* 左右グループの箱を外し、アイコンを直接並べ替える（DOM・ID・クリックは不変） */
+  #main-nav .nav-left, #main-nav .nav-actions { display: contents; }
+  #main-nav .hamburger-btn { order: 1; }
+  #main-nav #navSearchBtn { order: 2; }
+  #main-nav .nav-actions .nav-icon-btn[href="account.html"] { order: 3; margin-left: auto; }
+  #main-nav .nav-cart-btn { order: 4; }
+  /* 両側とも同じ大きさ・同じ間隔のタップ領域で対称に */
+  #main-nav .hamburger-btn, #main-nav .nav-icon-btn {
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+    padding: 0; margin: 0; flex: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #main-nav .nav-actions .nav-icon-btn[href="account.html"] { margin-left: auto; }
+  #main-nav .nav-icon-btn svg { width: 21px; height: 21px; }
+  /* ロゴは画面の真ん中。letter-spacing の末尾余白分だけ光学補正 */
+  #main-nav .nav-center {
+    position: absolute; left: 50%;
+    transform: translateX(calc(-50% + .15em));
+  }
+}
