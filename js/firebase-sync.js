@@ -288,7 +288,10 @@
       var guestPending = _guestCartPendingUid === uid;
 
       _cartReadyUid = uid;
-      if (cartSnap) _guestCartPendingUid = null;
+      if (cartSnap) {
+        _guestCartPendingUid = null;
+        try { localStorage.removeItem('hinoka_cart_guest_pending_uid'); } catch (e) {}
+      }
 
       if (guestPending && cartSnap) {
         // ゲストカートはアカウント側カートと合算して引き継ぐ。
@@ -431,7 +434,15 @@
     var lastUid = null;
     try { lastUid = localStorage.getItem(LAST_UID_KEY); } catch (e) {}
     var ownerUid = lastUid || currentUid;
-    TARGETS.forEach(function (t) { migrateLegacyTarget(t, ownerUid); });
+    TARGETS.forEach(function (t) {
+      // ウィッシュリスト／閲覧履歴の旧・無uidキーはゲストのもの。
+      // 前回ユーザーが特定できない場合は次のアカウントへ引き継がず破棄する。
+      if (!lastUid && (t.key === 'hinoka_wishlist' || t.key === 'hinoka_browsing_history')) {
+        try { localStorage.removeItem(t.key); } catch (e) {}
+        return;
+      }
+      migrateLegacyTarget(t, ownerUid);
+    });
     // 旧タイムスタンプ/ランク等の残骸は帰属不明のため破棄する
     // （分離キー側が正。残すと別ユーザーへ漏れる）。
     try { localStorage.removeItem('_hinoka_sync_ts'); } catch (e) {}
@@ -602,6 +613,8 @@
     // 統一カートと旧・分離カートも残さない
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     try { localStorage.removeItem('hinoka_cart_owner'); } catch (e) {}
+    try { localStorage.removeItem('hinoka_cart_guest'); } catch (e) {}
+    try { localStorage.removeItem('hinoka_cart_guest_pending_uid'); } catch (e) {}
     try { localStorage.removeItem('hinoka_cart_updated_at'); } catch (e) {}
     try { localStorage.removeItem('hinoka_cart_dirty_at'); } catch (e) {}
     LEGACY_CART_BASES.forEach(function (base) {
@@ -617,17 +630,24 @@
 
   // ── 認証 ─────────────────────────────────────────────────────
   auth.onAuthStateChanged(function (user) {
+    if (typeof HinokaMode !== 'undefined' && HinokaMode.setAuthUid) {
+      HinokaMode.setAuthUid(user ? user.uid : null);
+    }
     if (user) {
       if (_uid && _uid !== user.uid) stopListening();
       // 前のユーザー（別人）のカートが残っていたら合算せず破棄する。
       // ゲストカートは本人のものとして引き継ぐ。
       if (typeof HinokaMode !== 'undefined') {
         var owner = HinokaMode.cartOwner();
+        var guestPendingFlag = null;
+        try { guestPendingFlag = localStorage.getItem('hinoka_cart_guest_pending_uid'); } catch (e) {}
         if (owner && owner !== 'guest' && owner !== user.uid) {
           // 別ユーザーの残留。dirty にすると本人のリモートを空で
           // 上書きしてしまうため、破棄専用の dropCart を使う。
           HinokaMode.dropCart();
-        } else if (owner === 'guest') {
+        } else if (owner === 'guest' || guestPendingFlag === user.uid) {
+          // hinoka-mode が先に所有者を本人へ移した場合も、ゲスト分は
+          // リモートと一度だけ合算する（合算後はゲスト分を残さない）。
           if (readCart().length) _guestCartPendingUid = user.uid;
           HinokaMode.setCartOwner(user.uid);
         }

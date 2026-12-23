@@ -22,7 +22,12 @@
 
   // Firebase Auth の永続化データから現在の uid を同期的に読む
   // （onAuthStateChanged を待たずにバッジ表示前に判定するため）。
+  var _knownUid = null;
+  var _knownUidSet = false;
   function authUidSync() {
+    // Auth リスナーで確定した uid があればそれを正とする
+    // （永続化方式により同期読み取りが失敗しても所有者を誤らない）。
+    if (_knownUidSet) return _knownUid;
     // 「ログイン状態を保持しない」場合は SESSION 永続化で
     // sessionStorage 側に入るため、両方を見る。localStorage だけ
     // 見るとログイン中でも未ログイン扱いになり、本人のカートを
@@ -85,29 +90,57 @@
     setCartOwner(null);
     window.dispatchEvent(new Event('cartUpdated'));
   }
-  // 所有者チェック。破棄したら true。
+  var GUEST_PENDING_KEY = 'hinoka_cart_guest_pending_uid';
+  function clearGuestScopedLeftovers() {
+    // 未分键のウィッシュリスト／閲覧履歴はゲストのもの。ログイン時に
+    // 次のアカウントへ引き継がず、ログアウト後も残さない。
+    ['hinoka_wishlist', 'hinoka_browsing_history', 'hinoka_cart_guest'].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    window.dispatchEvent(new Event('wishlistUpdated'));
+    window.dispatchEvent(new Event('historyUpdated'));
+  }
+  // 所有者チェック／認証状態遷移。破棄・切替したら true。
+  // 遷移ルール:
+  //  guest→uid : ゲストカートは一度だけ本人カートへ合算し、ゲスト分は消す
+  //              （firebase-sync がリモートと合算できるよう pending を残す）
+  //  uid→guest : ログアウト。表示カートは空。ゲスト分は復元しない
+  //  uidA→uidB : Aの表示カートを消し、Bは空から（リモートで復元）
   function guardCartOwnership() {
     var items = readArray(CART_KEY);
-    if (!items.length) { if (cartOwner()) setCartOwner(null); return false; }
     var owner = cartOwner();
     var uid = authUidSync();
-    if (owner && owner !== 'guest') {
-      // ログイン中ユーザーのカート: 本人がログイン中なら保持、
-      // ログアウト済み／別ユーザーなら残留として破棄。
-      if (uid !== owner) { dropCart(); return true; }
+    if (!items.length) {
+      if (owner && owner !== (uid || 'guest')) setCartOwner(null);
+      if (!uid) { try { localStorage.removeItem(GUEST_PENDING_KEY); } catch (e) {} }
       return false;
     }
+    if (owner && owner !== 'guest') {
+      if (uid === owner) return false;
+      // ログアウト／別ユーザー: 前ユーザーのカートは表示しない
+      dropCart();
+      clearGuestScopedLeftovers();
+      return true;
+    }
     if (owner === 'guest') {
-      // ゲストカートは未ログイン閲覧用。ログインしたら本人のものとして引き継ぐ。
-      if (uid) setCartOwner(uid);
-      return false;
+      if (!uid) return false;
+      // ゲスト→ログイン: 一度だけ合算対象として本人へ移し、
+      // ゲスト所有としては残さない（ログアウト後に再出現させない）
+      setCartOwner(uid);
+      try {
+        localStorage.setItem(GUEST_PENDING_KEY, uid);
+        localStorage.removeItem('hinoka_cart_guest');
+      } catch (e) {}
+      clearGuestScopedLeftovers();
+      window.dispatchEvent(new Event('cartUpdated'));
+      return true;
     }
     // 所有者不明（旧データ）: 未ログインなら前回ユーザーの残留として破棄。
     // ログイン中は、前回ユーザーが別人なら破棄、本人／不明なら引き継ぐ。
-    if (!uid) { dropCart(); return true; }
+    if (!uid) { dropCart(); clearGuestScopedLeftovers(); return true; }
     var lastUid = null;
     try { lastUid = localStorage.getItem('_hinoka_last_uid'); } catch (e) {}
-    if (lastUid && lastUid !== uid) { dropCart(); return true; }
+    if (lastUid && lastUid !== uid) { dropCart(); clearGuestScopedLeftovers(); return true; }
     setCartOwner(uid);
     return false;
   }
@@ -234,6 +267,11 @@
     dropCart: dropCart,
     setCartOwner: setCartOwner,
     authUidSync: authUidSync,
+    setAuthUid: function (uid) {
+      _knownUid = uid || null;
+      _knownUidSet = true;
+      guardCartOwnership();
+    },
     guardCartOwnership: guardCartOwnership,
     cartEvent: function () { return 'cartUpdated'; },
     loadCart: function () { guardCartOwnership(); return migrateCart(); },
@@ -305,9 +343,38 @@
     // firebase-sync.js 等が後から初期化する場合に備え、少し待って確認する
     setTimeout(function () { window.HinokaMode.verifyEligibility(); }, 0);
     setTimeout(function () { window.HinokaMode.verifyEligibility(); }, 800);
+    watchAuth();
   }
   window.addEventListener('hinokaModeChanged', function () { window.HinokaMode.injectModeBanner(); });
   window.addEventListener('hinokaEligibilityChanged', function () { window.HinokaMode.injectModeBanner(); annotateB2BPrice(); });
+  // ログイン／ログアウト／アカウント切替をリロードなしで反映する
+  // （バッジ即時更新）。認証キーの storage 変更・ページ復帰・
+  // Firebase Auth リスナーのいずれでも所有者チェックを再実行する。
+  function watchAuth() {
+    guardCartOwnership();
+    if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+      try {
+        firebase.auth().onAuthStateChanged(function (u) { window.HinokaMode.setAuthUid(u ? u.uid : null); });
+        return;
+      } catch (e) {}
+    }
+    setTimeout(watchAuthRetry, 800);
+  }
+  var _watchTries = 0;
+  function watchAuthRetry() {
+    if (++_watchTries > 5) return;
+    if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+      try { firebase.auth().onAuthStateChanged(function (u) { window.HinokaMode.setAuthUid(u ? u.uid : null); }); return; } catch (e) {}
+    }
+    setTimeout(watchAuthRetry, 800);
+  }
+  window.addEventListener('storage', function (e) {
+    if (!e.key || e.key.indexOf('firebase:authUser:') === 0) guardCartOwnership();
+  });
+  window.addEventListener('pageshow', guardCartOwnership);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') guardCartOwnership();
+  });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
