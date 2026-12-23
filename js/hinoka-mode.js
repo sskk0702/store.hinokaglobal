@@ -91,6 +91,18 @@
     window.dispatchEvent(new Event('cartUpdated'));
   }
   var GUEST_PENDING_KEY = 'hinoka_cart_guest_pending_uid';
+  // ゲストカートはブラウザ内（localStorage）のみに保持し、サーバーへは
+  // 同期しない（IP・端末キーも使わない）。無期限に残すと共有端末や
+  // 久しぶりの再訪で前の商品が残って見えるため、最終変更から24時間
+  // 経過したゲストカートは期限切れとして破棄する。ログイン中カートは
+  // Firestore 同期対象のため期限なし。
+  var GUEST_CART_TTL_MS = 24 * 60 * 60 * 1000;
+  function guestCartExpired() {
+    var updatedAt = cartUpdatedAt();
+    // 変更時刻が無いゲストカートは旧データとして期限切れ扱い
+    // （現行の保存経路は必ず時刻を記録する）。
+    return !updatedAt || (Date.now() - updatedAt > GUEST_CART_TTL_MS);
+  }
   function clearGuestScopedLeftovers() {
     // 未分键のウィッシュリスト／閲覧履歴はゲストのもの。ログイン時に
     // 次のアカウントへ引き継がず、ログアウト後も残さない。
@@ -123,6 +135,12 @@
       return true;
     }
     if (owner === 'guest') {
+      if (guestCartExpired()) {
+        // 24時間以上放置されたゲストカートは破棄（ログイン時の合算対象にもしない）
+        dropCart();
+        try { localStorage.removeItem(GUEST_PENDING_KEY); } catch (e) {}
+        return true;
+      }
       if (!uid) return false;
       // ゲスト→ログイン: 一度だけ合算対象として本人へ移し、
       // ゲスト所有としては残さない（ログアウト後に再出現させない）
@@ -259,6 +277,8 @@
 
     cartKey: function () { return CART_KEY; },
     cartOwner: cartOwner,
+    GUEST_CART_TTL_MS: GUEST_CART_TTL_MS,
+    guestCartExpired: guestCartExpired,
     cartUpdatedAt: cartUpdatedAt,
     stampCartUpdated: stampCartUpdated,
     cartDirtyAt: cartDirtyAt,
