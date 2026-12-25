@@ -79,6 +79,58 @@
     return (typeof v === 'string' && v.trim() !== '') ? v : null;
   }
 
+  // カラー選択肢の正規化。img（画像URL）が正、imgIndex は互換用。
+  // 画像の並び替え・差し替えで imgIndex がずれても img で追従できる。
+  function normalizeColorOptions(v) {
+    if (!Array.isArray(v)) return null;
+    var out = [];
+    v.forEach(function (c) {
+      if (!c || typeof c !== 'object') return;
+      var hex = nonEmptyString(c.hex) || nonEmptyString(c.color);
+      var name = nonEmptyString(c.name) || '';
+      if (!hex && !name) return;
+      var img = nonEmptyString(c.img) || nonEmptyString(c.image) || nonEmptyString(c.imageUrl);
+      var idx = (typeof c.imgIndex === 'number' && isFinite(c.imgIndex)) ? Math.floor(c.imgIndex) : null;
+      out.push({ name: name, hex: hex || '', imgIndex: idx, img: img || null });
+    });
+    return out.length ? out : null;
+  }
+  function normalizeStringList(v) {
+    if (!Array.isArray(v)) return null;
+    var out = v.filter(function (x) { return nonEmptyString(x); });
+    return out.length ? out : null;
+  }
+  // img と imgIndex を現在の images 配列に合わせて相互補完する。
+  function reconcileColorImages(product) {
+    if (!product || !Array.isArray(product.colorOptions)) return product;
+    var images = Array.isArray(product.images) ? product.images : [];
+    product.colorOptions.forEach(function (co) {
+      if (co.img) {
+        var i = images.indexOf(co.img);
+        co.imgIndex = i >= 0 ? i : null; // 一覧外の画像は img 自体を表示側で使う
+      } else if (typeof co.imgIndex === 'number' && images[co.imgIndex]) {
+        co.img = images[co.imgIndex];
+      } else {
+        co.imgIndex = null; co.img = null; // 対応画像なし＝誤ジャンプさせない
+      }
+    });
+    return product;
+  }
+  // カラー（hex または名称）に対応する画像URL。無ければ null。
+  function colorImage(product, color) {
+    if (!product || !color || !Array.isArray(product.colorOptions)) return null;
+    var co = product.colorOptions.find(function (c) {
+      return c.hex === color || c.name === color;
+    });
+    if (!co) return null;
+    if (co.img) return co.img;
+    if (typeof co.imgIndex === 'number' && product.images && product.images[co.imgIndex]) {
+      return product.images[co.imgIndex];
+    }
+    return null;
+  }
+  window.HINOKA_COLOR_IMAGE = colorImage;
+
   // Firestoreの1ドキュメントを前台商品形式へ正規化する（新規ID用）。
   function normalizeNewProduct(id, data) {
     var category = nonEmptyString(data.category) || '';
@@ -91,15 +143,17 @@
       ? data.images.filter(function (u) { return nonEmptyString(u); }) : [];
     if (image && imageList.indexOf(image) === -1) imageList.unshift(image);
     var description = nonEmptyString(data.description) || '';
-    return {
+    var created = {
       id: id,
       name: nonEmptyString(data.name) || id,
       price: (price !== null && price >= 0) ? Math.floor(price) : 0,
       category: category,
       parentCat: parentMap[category] || '',
       images: imageList.length ? imageList : [PLACEHOLDER_IMG],
-      colors: ['#2c2c2c'],
-      sizes: ['FREE'],
+      colorOptions: normalizeColorOptions(data.colorOptions) || undefined,
+      colors: normalizeStringList(data.colors) ||
+        (normalizeColorOptions(data.colorOptions) || []).map(function (c) { return c.hex; }).filter(Boolean),
+      sizes: normalizeStringList(data.sizes) || ['FREE'],
       stock: (stock !== null) ? Math.max(0, Math.floor(stock)) : 0,
       moq: (moq !== null) ? Math.max(1, Math.floor(moq)) : 1,
       desc: description,
@@ -109,6 +163,9 @@
       createdAtMs: toEpochMs(data.createdAt),
       _fromFirestore: true
     };
+    if (!created.colorOptions) delete created.colorOptions;
+    if (!created.colors.length) created.colors = ['#2c2c2c'];
+    return reconcileColorImages(created);
   }
 
   // 既存商品へFirestoreの値を上書きする（同一オブジェクトを書き換える）。
@@ -151,6 +208,17 @@
 
     if (typeof data.featured === 'boolean') product.featured = data.featured;
 
+    var colorOptions = normalizeColorOptions(data.colorOptions);
+    if (colorOptions) product.colorOptions = colorOptions;
+    var colors = normalizeStringList(data.colors);
+    if (colors) product.colors = colors;
+    else if (colorOptions) {
+      product.colors = colorOptions.map(function (c) { return c.hex; }).filter(Boolean);
+    }
+    var sizes = normalizeStringList(data.sizes);
+    if (sizes) product.sizes = sizes;
+    reconcileColorImages(product);
+
     // 静的商品の上書き編集では createdAt を付けない運用のため、
     // 未設定なら null に戻す（古い値が残って新着誤判定しないように）。
     product.createdAtMs = toEpochMs(data.createdAt);
@@ -170,6 +238,12 @@
       var copy = {};
       Object.keys(p).forEach(function (k) { copy[k] = p[k]; });
       if (Array.isArray(p.images)) copy.images = p.images.slice();
+      if (Array.isArray(p.colorOptions)) {
+        copy.colorOptions = p.colorOptions.map(function (c) {
+          return { name: c.name, hex: c.hex, imgIndex: c.imgIndex, img: c.img || null };
+        });
+        reconcileColorImages(copy);
+      }
       byId[copy.id] = copy;
       return copy;
     });
@@ -298,6 +372,8 @@
     // テスト・検証用
     _mergeProducts: mergeProducts,
     _toEpochMs: toEpochMs,
-    _normalizeNewProduct: normalizeNewProduct
+    _normalizeNewProduct: normalizeNewProduct,
+    _colorImage: colorImage,
+    _reconcileColorImages: reconcileColorImages
   };
 })();

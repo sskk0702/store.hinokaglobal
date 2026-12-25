@@ -2261,7 +2261,7 @@
           found.moq = moq; found.price = p.price; found.name = p.name;
         } else {
           items.push({ id: id, name: p.name, price: p.price,
-            img: (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg',
+            img: (function(){ var co=(p.colorOptions||[])[0]; return (co&&(co.img||co.image||(typeof co.imgIndex==='number'&&p.images&&p.images[co.imgIndex])))||(p.images&&p.images[0])||p.mainImg||'assets/images/placeholder.jpg'; })(),
             qty: moq, color: color, colorName: colorName, size: size, moq: moq });
         }
         setCartItems(items);

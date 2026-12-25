@@ -661,7 +661,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261223cartiso"></script>
-  <script src="js/firestore-products.js?v=20261226imageupload"></script>
+  <script src="js/firestore-products.js?v=20261226colorimg"></script>
   <script src="js/public-content.js?v=20261221c"></script>
   <script>
   // 商品詳細の初期化。静的マスターにある商品は即時表示し、Firestore
@@ -1122,8 +1122,27 @@
     const galleryMain   = document.getElementById('galleryMain');
     const galleryThumbs = document.getElementById('galleryThumbs');
     let currentImg = 0;
+    // カラー対応画像（img）が画像一覧に無くてもギャラリーに含め、必ずジャンプできるようにする
+    const galleryImages = (product.images || []).slice();
+    (product.colorOptions || []).forEach(co => {
+      const u = co && (co.img || co.image);
+      if (u && !galleryImages.includes(u)) galleryImages.push(u);
+    });
+    if (!galleryImages.length) galleryImages.push('assets/images/placeholder.jpg');
+    function colorImageIndex(co) {
+      if (!co) return -1;
+      const u = co.img || co.image;
+      if (u) { const i = galleryImages.indexOf(u); if (i >= 0) return i; }
+      if (typeof co.imgIndex === 'number' && galleryImages[co.imgIndex]) return co.imgIndex;
+      return -1;
+    }
+    function selectedColorImage() {
+      const co = (product.colorOptions || []).find(c => c.hex === selectedColor || c.name === selectedColorName);
+      const i = colorImageIndex(co);
+      return i >= 0 ? galleryImages[i] : (galleryImages[0] || product.images[0]);
+    }
 
-    product.images.forEach((src, i) => {
+    galleryImages.forEach((src, i) => {
       const img = document.createElement('img');
       img.src = src; img.alt = product.name;
       img.className = i === 0 ? 'active' : '';
@@ -1155,9 +1174,9 @@
       }
     }
 
-    document.getElementById('galleryPrev').addEventListener('click', () => goTo((currentImg - 1 + product.images.length) % product.images.length));
-    document.getElementById('galleryNext').addEventListener('click', () => goTo((currentImg + 1) % product.images.length));
-    if (product.images.length <= 1) {
+    document.getElementById('galleryPrev').addEventListener('click', () => goTo((currentImg - 1 + galleryImages.length) % galleryImages.length));
+    document.getElementById('galleryNext').addEventListener('click', () => goTo((currentImg + 1) % galleryImages.length));
+    if (galleryImages.length <= 1) {
       document.getElementById('galleryPrev').style.display = 'none';
       document.getElementById('galleryNext').style.display = 'none';
       galleryThumbs.style.display = 'none';
@@ -1170,10 +1189,10 @@
       const prev = document.getElementById('lightboxPrev');
       const next = document.getElementById('lightboxNext');
       function show(){
-        lbImg.src = product.images[currentImg];
+        lbImg.src = galleryImages[currentImg];
         lbImg.alt = product.name;
-        lbCount.textContent = (currentImg+1) + ' / ' + product.images.length;
-        const single = product.images.length <= 1;
+        lbCount.textContent = (currentImg+1) + ' / ' + galleryImages.length;
+        const single = galleryImages.length <= 1;
         prev.style.display = single ? 'none' : '';
         next.style.display = single ? 'none' : '';
       }
@@ -1185,8 +1204,8 @@
       });
       document.getElementById('lightboxClose').addEventListener('click', close);
       lb.addEventListener('click', e => { if (e.target === lb) close(); });
-      prev.addEventListener('click', () => { goTo((currentImg-1+product.images.length)%product.images.length); show(); });
-      next.addEventListener('click', () => { goTo((currentImg+1)%product.images.length); show(); });
+      prev.addEventListener('click', () => { goTo((currentImg-1+galleryImages.length)%galleryImages.length); show(); });
+      next.addEventListener('click', () => { goTo((currentImg+1)%galleryImages.length); show(); });
       document.addEventListener('keydown', e => {
         if (!lb.classList.contains('open')) return;
         if (e.key === 'Escape') close();
@@ -1212,8 +1231,8 @@
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-          goTo(dx < 0 ? (currentImg + 1) % product.images.length
-                      : (currentImg - 1 + product.images.length) % product.images.length);
+          goTo(dx < 0 ? (currentImg + 1) % galleryImages.length
+                      : (currentImg - 1 + galleryImages.length) % galleryImages.length);
         }
       }, { passive: true });
       let mDown = false, mStartX = 0;
@@ -1222,8 +1241,8 @@
         if (!mDown) return; mDown = false;
         const dx = e.clientX - mStartX;
         if (Math.abs(dx) > 60) {
-          goTo(dx < 0 ? (currentImg + 1) % product.images.length
-                      : (currentImg - 1 + product.images.length) % product.images.length);
+          goTo(dx < 0 ? (currentImg + 1) % galleryImages.length
+                      : (currentImg - 1 + galleryImages.length) % galleryImages.length);
         }
       });
     })();
@@ -1239,8 +1258,11 @@
     }
 
     // ── カラー ──
-    let selectedColor = product.colorOptions ? product.colorOptions[0].hex : (product.colors ? product.colors[0] : '');
-    let selectedColorName = product.colorOptions ? product.colorOptions[0].name : '';
+    const colorParam = new URLSearchParams(location.search).get('color') || '';
+    const initialColorIdx = product.colorOptions
+      ? Math.max(0, product.colorOptions.findIndex(c => c.hex === colorParam || c.name === colorParam)) : 0;
+    let selectedColor = product.colorOptions ? product.colorOptions[initialColorIdx].hex : (product.colors ? product.colors[0] : '');
+    let selectedColorName = product.colorOptions ? product.colorOptions[initialColorIdx].name : '';
     const colorContainer = document.getElementById('colorOptions');
     colorContainer.setAttribute('role', 'radiogroup'); colorContainer.setAttribute('aria-label', 'カラー');
 
@@ -1249,10 +1271,10 @@
         const wrap = document.createElement('div');
         wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin-right:12px;cursor:pointer;';
         wrap.tabIndex = 0; wrap.setAttribute('role', 'radio');
-        wrap.setAttribute('aria-checked', String(idx === 0));
+        wrap.setAttribute('aria-checked', String(idx === initialColorIdx));
         wrap.setAttribute('aria-label', 'カラー：' + co.name);
         const dot = document.createElement('div');
-        dot.className = 'color-dot' + (idx === 0 ? ' selected' : '');
+        dot.className = 'color-dot' + (idx === initialColorIdx ? ' selected' : '');
         dot.style.background = co.hex;
         if (co.hex === '#fff' || co.hex === '#f5f5f5') dot.style.border = '1px solid #ccc';
         const label = document.createElement('span');
@@ -1265,10 +1287,9 @@
           colorContainer.querySelectorAll('[role="radio"]').forEach(r => r.setAttribute('aria-checked', 'false'));
           wrap.setAttribute('aria-checked', 'true');
           dot.classList.add('selected');
-          // 該当カラーの画像位置へジャンプ（共有ギャラリー内）
-          if (typeof co.imgIndex === 'number' && co.imgIndex < product.images.length) {
-            goTo(co.imgIndex);
-          }
+          // 該当カラーの画像へジャンプ（img URL優先・対応画像が無ければ誤ジャンプしない）
+          const gi = colorImageIndex(co);
+          if (gi >= 0) goTo(gi);
         };
         wrap.addEventListener('click', selectColor);
         wrap.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectColor(); } });
@@ -1292,6 +1313,11 @@
         dot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDot(); } });
         colorContainer.appendChild(dot);
       });
+    }
+
+    if (product.colorOptions && product.colorOptions[initialColorIdx]) {
+      const gi0 = colorImageIndex(product.colorOptions[initialColorIdx]);
+      if (gi0 > 0) goTo(gi0);
     }
 
     // カラーが1色のみの場合は選択UIを簡素化（名称のみ表示）
@@ -1378,10 +1404,10 @@
           subtotal += lineTotal;
           let itemImg = item.img || 'assets/images/placeholder.jpg';
           if (pd && pd.images && pd.colorOptions) {
-            const co = pd.colorOptions.find(c => c.hex === item.color);
-            if (co && typeof co.imgIndex === 'number' && pd.images[co.imgIndex]) {
-              itemImg = pd.images[co.imgIndex];
-            }
+            const co = pd.colorOptions.find(c => c.hex === item.color || c.name === item.colorName);
+            const mapped = co && (co.img || co.image ||
+              (typeof co.imgIndex === 'number' && pd.images[co.imgIndex]));
+            if (mapped) itemImg = mapped;
           }
           const el = document.createElement('div');
           el.className = 'cart-sidebar-item';
@@ -1513,11 +1539,11 @@
       }
       showQtyMsg('');
       const exist = items.find(i => i.id === id && i.color === selectedColor && i.size === selectedSize);
-      if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; exist.price = currentPrice; exist.name = product.name; }
+      if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; exist.price = currentPrice; exist.name = product.name; exist.img = selectedColorImage(); }
       else {
         items.push({ id, name: product.name, price: currentPrice,
                      color: selectedColor, colorName: selectedColorName || selectedColor,
-                     size: selectedSize, img: product.images[0], qty, moq });
+                     size: selectedSize, img: selectedColorImage(), qty, moq });
       }
       if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(items); else localStorage.setItem(_ck(), JSON.stringify(items));
       window.dispatchEvent(new Event('cartUpdated'));

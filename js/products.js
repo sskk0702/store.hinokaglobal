@@ -209,11 +209,11 @@
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b031_1.jpg','assets/images/b031_2.jpg','assets/images/b031_3.jpg','assets/images/b031_4.jpg','assets/images/b031_5.jpg','assets/images/b031_6.jpg','assets/images/b031_7.jpg','assets/images/b031_8.jpg','assets/images/b031_9.jpg','assets/images/b031_10.jpg'],
      colorOptions:[
-       {name:'黒',       hex:'#2c2c2c', imgIndex:0},
-       {name:'紫',       hex:'#6b21a8', imgIndex:2},
-       {name:'グレー',   hex:'#808080', imgIndex:4},
-       {name:'ブルー',   hex:'#1a3a6b', imgIndex:6},
-       {name:'イエロー', hex:'#f6c90e', imgIndex:8}
+       {name:'黒',       hex:'#2c2c2c', imgIndex:0, img:'assets/images/b031_1.jpg'},
+       {name:'紫',       hex:'#6b21a8', imgIndex:2, img:'assets/images/b031_3.jpg'},
+       {name:'グレー',   hex:'#808080', imgIndex:4, img:'assets/images/b031_5.jpg'},
+       {name:'ブルー',   hex:'#1a3a6b', imgIndex:6, img:'assets/images/b031_7.jpg'},
+       {name:'イエロー', hex:'#f6c90e', imgIndex:8, img:'assets/images/b031_9.jpg'}
      ],
      colors:['#2c2c2c','#6b21a8','#808080','#1a3a6b','#f6c90e'],
      sizes:['XS','S','M','L'],stock:500,moq:10,
@@ -240,9 +240,9 @@
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b032_1.jpg','assets/images/b032_2.jpg','assets/images/b032_3.jpg','assets/images/b032_4.jpg'],
      colorOptions:[
-       {name:'ブラック', hex:'#2c2c2c', imgIndex:0},
-       {name:'カーキ',   hex:'#8b7355', imgIndex:1},
-       {name:'ミリタリーグリーン', hex:'#4a5e3a', imgIndex:2}
+       {name:'ブラック', hex:'#2c2c2c', imgIndex:0, img:'assets/images/b032_1.jpg'},
+       {name:'カーキ',   hex:'#8b7355', imgIndex:1, img:'assets/images/b032_2.jpg'},
+       {name:'ミリタリーグリーン', hex:'#4a5e3a', imgIndex:2, img:'assets/images/b032_3.jpg'}
      ],
      colors:['#2c2c2c','#8b7355','#4a5e3a'],
      sizes:['FREE'],stock:300,moq:3,
@@ -260,8 +260,8 @@
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b037_1.jpg','assets/images/b037_2.jpg'],
      colorOptions:[
-       {name:'ブラック', hex:'#2c2c2c', imgIndex:0},
-       {name:'ネイビー', hex:'#1a3a6b', imgIndex:1}
+       {name:'ブラック', hex:'#2c2c2c', imgIndex:0, img:'assets/images/b037_1.jpg'},
+       {name:'ネイビー', hex:'#1a3a6b', imgIndex:1, img:'assets/images/b037_2.jpg'}
      ],
      colors:['#2c2c2c','#1a3a6b'],
      sizes:['S','M','L','XL','2XL','3XL','4XL','5XL','6XL','7XL'],stock:0,moq:10,
@@ -293,8 +293,8 @@
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b039_1.jpg','assets/images/b039_2.jpg','assets/images/b039_3.jpg','assets/images/b039_4.jpg','assets/images/b039_5.jpg','assets/images/b039_6.jpg','assets/images/b039_7.jpg','assets/images/b039_8.jpg','assets/images/b039_9.jpg'],
      colorOptions:[
-       {name:'カーキ',   hex:'#8b7355', imgIndex:0},
-       {name:'ネイビー', hex:'#1a3a6b', imgIndex:4}
+       {name:'カーキ',   hex:'#8b7355', imgIndex:0, img:'assets/images/b039_1.jpg'},
+       {name:'ネイビー', hex:'#1a3a6b', imgIndex:4, img:'assets/images/b039_5.jpg'}
      ],
      colors:['#8b7355','#1a3a6b'],
      sizes:['165','170','175','180','185','190','195'],stock:200,moq:5,
@@ -322,9 +322,9 @@
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b040_1.jpg','assets/images/b040_2.jpg','assets/images/b040_3.jpg','assets/images/b040_4.jpg','assets/images/b040_5.jpg','assets/images/b040_6.jpg','assets/images/b040_7.jpg'],
      colorOptions:[
-       {name:'蛍光イエロー', hex:'#f6c90e', imgIndex:0},
-       {name:'グレー',       hex:'#808080', imgIndex:3},
-       {name:'オレンジ',     hex:'#ff7f00', imgIndex:5}
+       {name:'蛍光イエロー', hex:'#f6c90e', imgIndex:0, img:'assets/images/b040_1.jpg'},
+       {name:'グレー',       hex:'#808080', imgIndex:3, img:'assets/images/b040_4.jpg'},
+       {name:'オレンジ',     hex:'#ff7f00', imgIndex:5, img:'assets/images/b040_6.jpg'}
      ],
      colors:['#f6c90e','#808080','#ff7f00'],
      sizes:['L','XL','XXL','XXXL'],stock:200,moq:5,
@@ -584,10 +584,10 @@
      category:'dog',parentCat:'pet',
      images:['assets/images/p009_1.jpg','assets/images/p009_2.jpg','assets/images/p009_3.jpg','assets/images/p009_4.jpg','assets/images/p009_5.jpg'],
      colorOptions:[
-       {name:'ブラック', hex:'#2c2c2c', imgIndex:0},
-       {name:'ピンク',   hex:'#ff91a4', imgIndex:2},
-       {name:'イエロー', hex:'#f6c90e', imgIndex:4},
-       {name:'ブルー',   hex:'#1a90d4', imgIndex:0} // p009_6〜8欠落のため暫定で先頭画像
+       {name:'ブラック', hex:'#2c2c2c', imgIndex:0, img:'assets/images/p009_1.jpg'},
+       {name:'ピンク',   hex:'#ff91a4', imgIndex:1, img:'assets/images/p009_2.jpg'},
+       {name:'イエロー', hex:'#f6c90e', imgIndex:2, img:'assets/images/p009_3.jpg'},
+       {name:'ブルー',   hex:'#1a90d4', imgIndex:3, img:'assets/images/p009_4.jpg'}
      ],
      colors:['#2c2c2c','#ff91a4','#f6c90e','#1a90d4'],
      sizes:['S','M','L','XL','XXL'],
@@ -617,8 +617,8 @@
      category:'dog',parentCat:'pet',
      images:['assets/images/p010_1.jpg','assets/images/p010_2.jpg','assets/images/p010_3.jpg','assets/images/p010_4.jpg'],
      colorOptions:[
-       {name:'グレー', hex:'#808080', imgIndex:0},
-       {name:'ブラウン', hex:'#8b4513', imgIndex:2}
+       {name:'グレー', hex:'#808080', imgIndex:0, img:'assets/images/p010_1.jpg'},
+       {name:'ブラウン', hex:'#8b4513', imgIndex:2, img:'assets/images/p010_3.jpg'}
      ],
      colors:['#808080','#8b4513'],
      sizes:['28×51×39cm'],
@@ -763,9 +763,9 @@
      category:'pet-toys',parentCat:'pet',
      images:['assets/images/p031_1.jpg','assets/images/p031_2.jpg','assets/images/p031_3.jpg','assets/images/p031_4.jpg','assets/images/p031_5.jpg'],
      colorOptions:[
-       {name:'クリスマスディア',  hex:'#8b5e3c', imgIndex:0},
-       {name:'サンタクロース',    hex:'#cc2200', imgIndex:2},
-       {name:'スノーマン',        hex:'#f5f5f5', imgIndex:4}
+       {name:'クリスマスディア',  hex:'#8b5e3c', imgIndex:0, img:'assets/images/p031_1.jpg'},
+       {name:'サンタクロース',    hex:'#cc2200', imgIndex:2, img:'assets/images/p031_3.jpg'},
+       {name:'スノーマン',        hex:'#f5f5f5', imgIndex:4, img:'assets/images/p031_5.jpg'}
      ],
      colors:['#8b5e3c','#cc2200','#f5f5f5'],
      sizes:['21cm（ディア）','27.5cm（サンタ）','26cm（スノーマン）'],
@@ -790,9 +790,9 @@
      category:'pet-toys',parentCat:'pet',
      images:['assets/images/p032_1.jpg','assets/images/p032_2.jpg','assets/images/p032_3.jpg','assets/images/p032_4.jpg','assets/images/p032_5.jpg','assets/images/p032_6.jpg','assets/images/p032_7.jpg','assets/images/p032_8.jpg','assets/images/p032_9.jpg'],
      colorOptions:[
-       {name:'グリーン', hex:'#3a7a3a', imgIndex:0},
-       {name:'レッド',   hex:'#cc2200', imgIndex:3},
-       {name:'オレンジ', hex:'#ff7f00', imgIndex:6}
+       {name:'グリーン', hex:'#3a7a3a', imgIndex:0, img:'assets/images/p032_1.jpg'},
+       {name:'レッド',   hex:'#cc2200', imgIndex:3, img:'assets/images/p032_4.jpg'},
+       {name:'オレンジ', hex:'#ff7f00', imgIndex:6, img:'assets/images/p032_7.jpg'}
      ],
      colors:['#3a7a3a','#cc2200','#ff7f00'],
      sizes:['24×14cm'],
@@ -817,9 +817,9 @@
      category:'pet-toys',parentCat:'pet',
      images:['assets/images/p033_1.jpg','assets/images/p033_2.jpg','assets/images/p033_3.jpg','assets/images/p033_4.jpg','assets/images/p033_5.jpg'],
      colorOptions:[
-       {name:'クマ', hex:'#8b5e3c', imgIndex:0},
-       {name:'ウシ', hex:'#f5f5f5', imgIndex:2},
-       {name:'サル', hex:'#d4870a', imgIndex:4}
+       {name:'クマ', hex:'#8b5e3c', imgIndex:0, img:'assets/images/p033_1.jpg'},
+       {name:'ウシ', hex:'#f5f5f5', imgIndex:2, img:'assets/images/p033_3.jpg'},
+       {name:'サル', hex:'#d4870a', imgIndex:4, img:'assets/images/p033_5.jpg'}
      ],
      colors:['#8b5e3c','#f5f5f5','#d4870a'],
      sizes:['28×32cm'],

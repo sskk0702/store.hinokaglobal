@@ -89,6 +89,17 @@ return '<span class="stock-badge stock-ok">在庫あり</span>';
 }
 
 function isSoldOut(p) { return!p.madeToOrder &&!(Number(p.stock) > 0);}
+// カラー対応画像URL（img優先、imgIndex互換）。対応が無ければ null。
+function colorImageOf(p, co) {
+if (!p || !co) return null;
+if (co.img || co.image) return co.img || co.image;
+if (typeof co.imgIndex === 'number' && p.images && p.images[co.imgIndex]) return p.images[co.imgIndex];
+return null;
+}
+function colorOptionsOf(p) {
+if (p.colorOptions && p.colorOptions.length) return p.colorOptions;
+return (p.colors || []).map(function (hex) { return { name: '', hex: hex, imgIndex: null, img: null };});
+}
 function variantCount(p) {
 var colors = p.colorOptions? p.colorOptions.length: (p.colors? p.colors.length: 1);
 var sizes = p.sizes? p.sizes.length: 1;
@@ -174,6 +185,18 @@ actionHtml = '<button type="button" class="pc-action" data-action="quick-add" da
 (info.qty > 1? info.qty + '点（最低注文数量）を': '') + 'バッグに入れる</button>';
 }
 
+var colorOpts = colorOptionsOf(p);
+var colorsHtml = colorOpts.length > 1
+? '<div class="pc-colors" role="group" aria-label="カラー">' + colorOpts.map(function (co, i) {
+var mapped = colorImageOf(p, co);
+return '<button type="button" class="pc-color-dot' + (i === 0? ' selected': '') +
+'" data-action="color" data-id="' + esc(p.id) + '" data-color-index="' + i +
+'" style="background:' + esc(co.hex || '#ccc') + '" aria-label="カラー：' + esc(co.name || co.hex || '') +
+'" aria-pressed="' + (i === 0) + '" title="' + esc(co.name || '') + '"' +
+(mapped? ' data-color-img="' + esc(mapped) + '"': '') + '></button>';
+}).join('') + '<span class="pc-color-name">' + esc(colorOpts[0].name || '') + '</span></div>'
+: '';
+
 var card = document.createElement('div');
 card.className = 'product-card';
 card.innerHTML =
@@ -187,8 +210,9 @@ card.innerHTML =
 '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>' +
 '</button>' +
 '</div>' +
-'<p class="product-name"><a href="' + detailUrl + '">' + esc(p.name) + '</a></p>' +
+'<p class="product-name"><a class="pc-detail-link" href="' + detailUrl + '">' + esc(p.name) + '</a></p>' +
 '<p class="pc-code">商品コード：' + esc(p.id) + '</p>' +
+colorsHtml +
 reviewHtml +
 priceHtml +
 (metaParts.length? '<p class="pc-price-meta">' + esc(metaParts.join('　／　')) + '</p>': '') +
@@ -234,7 +258,7 @@ var exist = items.find(function (i) { return i.id === p.id && i.color === color 
 if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = qty; exist.price = p.price; exist.name = p.name;}
 else {
 items.push({ id: p.id, name: p.name, price: p.price, color: color, colorName: colorName,
-size: size, img: (p.images && p.images[0]) || '', qty: qty, moq: qty});
+size: size, img: colorImageOf(p, (p.colorOptions || [])[0]) || (p.images && p.images[0]) || '', qty: qty, moq: qty});
 }
 if (window.HinokaMode) window.HinokaMode.saveCart(items);
 else { try { localStorage.setItem('hinoka_cart', JSON.stringify(items));} catch (e) {}}
@@ -293,6 +317,34 @@ saveWishlist(list);
 var now = list.indexOf(id)!== -1;
 btn.classList.toggle('active', now);
 btn.setAttribute('aria-pressed', String(now));
+} else if (action === 'color') {
+e.stopPropagation();
+var cp = findProduct(id);
+var opts = cp? colorOptionsOf(cp): [];
+var co = opts[Number(btn.getAttribute('data-color-index'))];
+if (cp && co) {
+card.querySelectorAll('.pc-color-dot').forEach(function (d) {
+d.classList.toggle('selected', d === btn);
+d.setAttribute('aria-pressed', String(d === btn));
+});
+var nameEl = card.querySelector('.pc-color-name');
+if (nameEl) nameEl.textContent = co.name || '';
+var mapped = colorImageOf(cp, co);
+if (mapped) {
+var main = card.querySelector('.main-img');
+var subImg = card.querySelector('.sub-img');
+if (main) main.src = mapped;
+if (subImg) subImg.style.display = 'none'; // hover第二画像で上書きしない
+}
+var link = card.querySelector('.pc-detail-link');
+if (link) link.href = 'product-detail.html?id=' + encodeURIComponent(cp.id) +
+'&color=' + encodeURIComponent(co.hex || co.name || '');
+var act = card.querySelector('a.pc-action');
+if (act && /product-detail/.test(act.getAttribute('href') || '')) {
+act.href = 'product-detail.html?id=' + encodeURIComponent(cp.id) +
+'&color=' + encodeURIComponent(co.hex || co.name || '');
+}
+}
 } else if (action === 'quick-add') {
 e.stopPropagation();
 var p = findProduct(id);
@@ -394,6 +446,10 @@ style.textContent = [
 '.pc-points{font-size:11px;color:#8a6420;margin:0 0 2px;letter-spacing:.03em}',
 '.pc-b2b-guide{font-size:11px;color:#8a6420;margin:0 0 2px;letter-spacing:.03em}',
 '.pc-badges{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:22px;margin-top:4px}',
+'.pc-colors{display:flex;align-items:center;gap:6px;margin:2px 0 5px;min-height:20px}',
+'.pc-color-dot{width:18px;height:18px;border-radius:50%;border:1px solid rgba(13,21,38,.25);padding:0;cursor:pointer;flex:none}',
+'.pc-color-dot.selected{box-shadow:0 0 0 2px #faf6ee,0 0 0 3.5px #c9a96e}',
+'.pc-color-name{font-size:10.5px;color:#6b6252;letter-spacing:.04em}',
 '.pc-badges.moq-badge,.pc-badges.featured-badge{margin-top:0}',
 '.pc-action-msg{font-size:11px;color:#6f675c;line-height:1.6;margin:6px 0 0;min-height:0}',
 '.pc-action-msg:empty{display:none}',
@@ -429,6 +485,7 @@ normalizeText: normalizeText,
 isSoldOut: isSoldOut,
 popularityScore: popularityScore,
 ratingScore: ratingScore,
+colorImageOf: colorImageOf,
 reviewAgg: function () { return reviewAgg;},
 viewer: function () { return viewer;},
 _setViewerForTest: function (v) { viewer = v;},

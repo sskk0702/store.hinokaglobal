@@ -271,6 +271,12 @@
     .pf-image-actions { display:flex; gap:4px; margin-top:6px; }
     .pf-image-actions button { flex:1; min-height:32px; border:1px solid #ddd; background:#fff; cursor:pointer; font-size:11px; font-family:inherit; }
     .pf-image-actions button:hover { border-color:#c9a96e; background:#faf5eb; }
+    .pf-color-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; border:1px solid #e4d7bd; background:#fff; padding:8px; margin-top:8px; }
+    .pf-color-row input[type="text"] { flex:1 1 130px; min-height:38px; }
+    .pf-color-row input[type="color"] { width:44px; height:38px; padding:2px; border:1px solid #ddd; background:#fff; cursor:pointer; }
+    .pf-color-row select { flex:2 1 200px; min-height:38px; font-family:inherit; }
+    .pf-color-thumb { width:44px; height:38px; object-fit:cover; border:1px solid #e4d7bd; background:#faf6ee; }
+    .pf-color-row button { min-height:38px; border:1px solid #ddd; background:#fff; cursor:pointer; font-size:11px; font-family:inherit; padding:0 12px; }
     .pf-upload-status { font-size:11px; color:#666; margin-top:8px; line-height:1.7; white-space:pre-line; }
     .pf-upload-progress { height:6px; background:#eee5d3; margin-top:6px; display:none; }
     .pf-upload-progress i { display:block; height:100%; width:0; background:#c9a96e; transition:width .2s; }
@@ -712,6 +718,10 @@
                     <div id="pfImagePreviewWrap" style="display:none;">
                       <img id="pfImagePreview" class="product-image-preview" alt="商品画像プレビュー">
                     </div></div>
+                  <div class="form-field full"><label>カラーと対応画像（色を選ぶとその画像へジャンプします）</label>
+                    <div id="pfColorList"></div>
+                    <button type="button" class="toolbar-btn" id="pfColorAdd" style="margin-top:8px;">＋ カラーを追加</button>
+                    <p class="note-text" style="margin:6px 0 0;">カラー名と色見本を入力し、上の商品画像から対応する1枚を選んでください。画像の並び替え・メイン変更をしても対応は画像そのものに紐づくためずれません。「指定なし」のカラーは画像ジャンプしません。カラーが1色だけの商品は追加不要です。</p></div>
                   <div class="form-field full"><label for="pfDesc">商品説明</label>
                     <textarea id="pfDesc" rows="4" placeholder="商品説明をご入力ください"></textarea></div>
                   <div class="form-check" style="display:block;">
@@ -3197,7 +3207,7 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261226imageupload"></script>
+  <script src="js/admin-extras.js?v=20261226colorimg"></script>
   <script src="js/admin-ops-common.js?v=20261221i"></script>
   <script src="js/admin-ops-sales.js?v=20261221i"></script>
   <script src="js/admin-ops-operations.js?v=20261221i"></script>

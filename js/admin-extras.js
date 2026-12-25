@@ -28,6 +28,7 @@
   var productStockFilter = 'all';    // 商品一覧：在庫数フィルター
   var productSortStockAsc = false;   // 商品一覧：在庫少ない順
   var pfImages = [];                 // フォーム編集中の商品画像URL（先頭がメイン）
+  var pfColors = [];                 // フォーム編集中のカラー [{name,hex,img}]（img=対応画像URL）
   var pfUploading = false;
 
   // 商品ID採番ルール：大文字1文字＋数字3桁以上
@@ -113,6 +114,9 @@
         desc: p.desc || '',
         imageUrl: (p.images && p.images[0]) || '',
         images: p.images || [],
+        colorOptions: p.colorOptions || null,
+        colors: p.colors || [],
+        sizes: p.sizes || [],
         published: (Number(p.stock) || 0) > 0,
         featured: p.featured === true,
         reorderPoint: p.reorderPoint != null ? Number(p.reorderPoint) : null,
@@ -137,6 +141,9 @@
         desc: d.desc != null ? d.desc : (d.description != null ? d.description : (base.desc || '')),
         imageUrl: d.imageUrl || d.image || images[0] || base.imageUrl || '',
         images: images,
+        colorOptions: Array.isArray(d.colorOptions) && d.colorOptions.length ? d.colorOptions : (base.colorOptions || null),
+        colors: Array.isArray(d.colors) && d.colors.length ? d.colors : (base.colors || []),
+        sizes: Array.isArray(d.sizes) && d.sizes.length ? d.sizes : (base.sizes || []),
         published: d.published != null ? !!d.published
           : (d.active != null ? !!d.active : !!base.published),
         featured: d.featured != null ? d.featured === true : !!base.featured,
@@ -155,11 +162,24 @@
   }
   function productDocData(p) {
     var images = (Array.isArray(p.images) && p.images.length) ? p.images.slice() : (p.imageUrl ? [p.imageUrl] : []);
+    var colorOptions = (Array.isArray(p.colorOptions) ? p.colorOptions : [])
+      .filter(function (c) { return c && (c.name || c.hex); })
+      .map(function (c) {
+        var img = c.img || c.image || null;
+        var idx = img ? images.indexOf(img) : (typeof c.imgIndex === 'number' ? c.imgIndex : null);
+        if (!img && idx != null && images[idx]) img = images[idx];
+        return { name: c.name || '', hex: c.hex || '', img: img || null,
+                 imgIndex: (idx != null && idx >= 0 && images[idx]) ? idx : null };
+      });
     return {
       id: p.id, name: p.name, price: p.price, moq: p.moq, stock: p.stock,
       category: p.category || '', parentCat: p.parentCat || '',
       desc: p.desc || '', description: p.desc || '',
       imageUrl: images[0] || p.imageUrl || '', image: images[0] || p.imageUrl || '', images: images,
+      colorOptions: colorOptions.length ? colorOptions : null,
+      colors: colorOptions.length
+        ? colorOptions.map(function (c) { return c.hex; }).filter(Boolean)
+        : (Array.isArray(p.colors) ? p.colors : []),
       published: !!p.published, active: !!p.published, featured: !!p.featured,
       reorderPoint: p.reorderPoint != null ? Number(p.reorderPoint) : null,
       leadTimeDays: p.leadTimeDays != null ? Number(p.leadTimeDays) : null,
@@ -557,6 +577,41 @@
         '</div></div>';
     }).join('');
     syncPfImageUrl();
+    renderPfColors();
+  }
+  function renderPfColors() {
+    var list = $('pfColorList');
+    if (!list) return;
+    list.innerHTML = pfColors.map(function (c, i) {
+      var opts = '<option value="">対応画像：指定なし（ジャンプしません）</option>' +
+        pfImages.map(function (url, j) {
+          var tail = url.split('/').pop().split('?')[0];
+          return '<option value="' + esc(url) + '"' + (c.img === url ? ' selected' : '') +
+            '>画像' + (j + 1) + (j === 0 ? '（メイン）' : '') + '：' + esc(tail) + '</option>';
+        }).join('') +
+        (c.img && pfImages.indexOf(c.img) === -1
+          ? '<option value="' + esc(c.img) + '" selected>指定済み画像（一覧外）</option>' : '');
+      return '<div class="pf-color-row" data-pf-color-row="' + i + '">' +
+        '<input type="color" data-pf-color-hex value="' + esc(/^#[0-9a-fA-F]{6}$/.test(c.hex || '') ? c.hex : '#2c2c2c') + '" aria-label="色見本">' +
+        '<input type="text" data-pf-color-name value="' + esc(c.name || '') + '" placeholder="カラー名（例：ブラック）" aria-label="カラー名">' +
+        '<select data-pf-color-img aria-label="対応画像">' + opts + '</select>' +
+        (c.img ? '<img class="pf-color-thumb" src="' + esc(c.img) + '" alt="">' : '') +
+        '<button type="button" data-pf-color-delete="' + i + '">削除</button></div>';
+    }).join('') || '<p class="note-text" style="margin:4px 0 0;">カラーは未設定です（単色商品はこのままで構いません）。</p>';
+  }
+  function setPfColors(product) {
+    if (product && Array.isArray(product.colorOptions) && product.colorOptions.length) {
+      pfColors = product.colorOptions.map(function (c) {
+        var img = c.img || c.image ||
+          (typeof c.imgIndex === 'number' && product.images ? product.images[c.imgIndex] : null);
+        return { name: c.name || '', hex: c.hex || '#2c2c2c', img: img || '' };
+      });
+    } else if (product && Array.isArray(product.colors) && product.colors.length > 1) {
+      pfColors = product.colors.map(function (hex) { return { name: '', hex: hex, img: '' }; });
+    } else {
+      pfColors = [];
+    }
+    renderPfColors();
   }
   function setPfImages(images, mainUrl) {
     var seen = {};
@@ -669,6 +724,7 @@
     $('pfCategory').value = p.category || '';
     $('pfDesc').value = p.desc || '';
     setPfImages(p.images || [], p.imageUrl || '');
+    setPfColors(p);
     $('pfPublished').checked = !!p.published;
     if ($('pfFeatured')) $('pfFeatured').checked = !!p.featured;
     if ($('pfReorderPoint')) $('pfReorderPoint').value = p.reorderPoint != null ? p.reorderPoint : '';
@@ -692,6 +748,7 @@
     $('pfModeLabel').textContent = '新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。';
     $('pfSubmit').textContent = '新規商品を登録する';
     setPfImages([], '');
+    setPfColors(null);
     pfUploadStatus('');
     updateProductIdStatus();
     applyRole(currentRole);
@@ -798,8 +855,17 @@
     if (!Number.isInteger(price) || price < 0) { alert('価格は0以上の整数（円）でご入力ください。'); return; }
     if (!Number.isInteger(moq) || moq < 1) { alert('MOQ（最低注文数量）は1以上の整数でご入力ください。'); return; }
     if (!Number.isInteger(stock) || stock < 0) { alert('在庫数は0以上の整数でご入力ください。'); return; }
+    var colorRows = pfColors.filter(function (c) { return (c.name || '').trim() || c.img; });
+    if (colorRows.some(function (c) { return !(c.name || '').trim(); })) {
+      alert('対応画像を指定したカラーは、カラー名もご入力ください。');
+      return;
+    }
     var p = {
       id: id, name: name, price: price, moq: moq, stock: stock,
+      colorOptions: colorRows.length ? colorRows.map(function (c) {
+        return { name: c.name.trim(), hex: c.hex || '#2c2c2c', img: c.img || null };
+      }) : (existing ? existing.colorOptions : null),
+      colors: existing ? (existing.colors || []) : [],
       category: category,
       parentCat: existing ? (existing.parentCat || CATEGORY_PARENT[category] || '')
         : (CATEGORY_PARENT[category] || ''),
@@ -2229,6 +2295,34 @@
     bindOnce.done = true;
     $('productForm').addEventListener('submit', submitProductForm);
     $('pfReset').addEventListener('click', resetProductForm);
+    var pfColorAdd = $('pfColorAdd');
+    if (pfColorAdd) pfColorAdd.addEventListener('click', function () {
+      pfColors.push({ name: '', hex: '#2c2c2c', img: '' });
+      renderPfColors();
+    });
+    var pfColorList = $('pfColorList');
+    if (pfColorList) {
+      pfColorList.addEventListener('input', function (e) {
+        var row = e.target.closest('[data-pf-color-row]');
+        if (!row) return;
+        var c = pfColors[Number(row.dataset.pfColorRow)];
+        if (!c) return;
+        if (e.target.hasAttribute('data-pf-color-name')) c.name = e.target.value;
+        if (e.target.hasAttribute('data-pf-color-hex')) c.hex = e.target.value;
+      });
+      pfColorList.addEventListener('change', function (e) {
+        var row = e.target.closest('[data-pf-color-row]');
+        if (!row) return;
+        var c = pfColors[Number(row.dataset.pfColorRow)];
+        if (c && e.target.hasAttribute('data-pf-color-img')) { c.img = e.target.value; renderPfColors(); }
+      });
+      pfColorList.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-pf-color-delete]');
+        if (!del) return;
+        pfColors.splice(Number(del.dataset.pfColorDelete), 1);
+        renderPfColors();
+      });
+    }
     $('pfCategory').addEventListener('input', function () { autoFillProductId(false); });
     $('pfCategory').addEventListener('change', function () { autoFillProductId(false); });
     $('pfId').addEventListener('input', function () {
