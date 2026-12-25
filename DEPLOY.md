@@ -10,6 +10,7 @@
 |---|---|
 | `createCheckoutSession` | onCall，需登录。入参 `{cart:[{id,qty,size?}], mode?, userCouponId?, usePoints?, receiptName?, shippingAddress}`（shippingAddress 必須）。服务端按 `functions/products.json` 校验价格/MOQ/库存/住所/保有クーポン/ポイント，创建 Stripe Checkout Session（`locale:'ja'` 固定）返回 `{url, shipping, total, ...}`。お届け先は当サイトで入力済みのものを Stripe Customer（`users/{uid}.stripeCustomerId` に保持）へ保存して決済ページへ事前入力（確認のみ、変更可）。送料は都道府県から確定（通常 ¥550／北海道・沖縄・離島 ¥1,500）し単一 `shipping_options` で提示、合計は送料込み |
 | `stripeWebhook` | onRequest。验签后 `checkout.session.completed` 时写 `orders`（文档 id = Stripe session id，幂等）、事务扣 `inventory` 库存（不足标记 `needsReview: true`，不扣成负数）、保有クーポンを使用済み化（競合は `couponHeldConflict` + `needsReview`）、マスター `coupons.usedCount` 加算、記録実際の送料 `shipping`/`shippingLabel`（決済ページで住所変更され送料不足の場合は `shippingMismatch: true` + `needsReview: true` で管理者確認）、累加 `users.totalSpent`（商品小计口径） |
+| `createPayPalOrder` / `capturePayPalOrder` | onCall，需登录。PayPal Orders API v2 サーバー検証。`createPayPalOrder` は入参 `{cart, shippingAddress, customerEmail?, receiptName?, userCouponId?, usePoints?}` を受け、金額（価格/MOQ/在庫/送料/法人割引/保有クーポン/ポイント）をサーバー確定して期待金額レコード `paypal_orders`（クライアントアクセス不可）に保存し、PayPal 注文を作成して `{paypalOrderId, total, ...}` を返す。`capturePayPalOrder` は入参 `{paypalOrderId}` で捕捉し、捕捉金額（JPY）が期待金額と一致した場合のみ `orders/{paypalOrderId}` を作成（在庫・クーポン・ポイント・累計消費をトランザクション処理、確認メールは `onOrderCreated`）。金額不一致は注文を作らず `paypal_orders` を要確認にする。client-id は公開値（checkout.html と同一）、secret は Secret Manager の `PAYPAL_CLIENT_SECRET`（本人が登録、チャットに貼らない）。live/sandbox は client-id/secret の組の認証結果で自動判定 |
 | `claimCoupon` | onCall，需登录。入参 `{code}`。マスター `coupons/{CODE}` を検証し `users/{uid}/coupons/code_{CODE}` へスナップショット保存（同一コード1ユーザー1枚、使用済みの再受け取り不可）。結帳画面のコード入力はこの受け取り専用で、利用は保有カード選択 |
 | `notifyBankTransfer` | onCall，需登录。入参 `{orderId?, orderNumber}`。マイページのお支払い待ち（銀行振込）注文から顧客が振込完了を店舗へ通知する。本人・銀行振込・お支払い待ちのみ受付し、info@ へメール送信＋注文へ `transferNotifiedAt`/`transferNotifyCount` を刻む（12時間以内の再通知は重複送信せず `alreadyNotified` を返す）。入金確認そのものではないため、admin は口座照合後に「入金を確認する」を押す。管理画面の注文一覧・詳細に「振込通知あり」表示 |
 | `getCheckoutOrder` | onCall，需登录。入参 `{sessionId}`。決済完了画面が `session_id` で注文を照会する。`orders/{sessionId}` があれば本人確認のうえ返し、無ければ Stripe セッションを照会して入金済みなら `fulfillOrder`（冪等）で補完作成して返す（Webhook 遅延・未達時の自己修復）。非同期決済の入金待ちは `awaiting_payment`。完了画面はあわせて Firestore の `orders/{session_id}` を最大60秒ポーリングする |
@@ -631,6 +632,11 @@ orders 白名单へ `userCouponId`/`phone` 追加）のデプロイも必要。
 - 2026-12-21 銀行振込完了通知で `notifyBankTransfer` を追加したため、
   FUNCTIONS リストへ `functions:notifyBankTransfer` の追加が必要
   （未追加だとマイページの「振込が完了しました」通知が送信できない）。
+- 2026-12-24 PayPal サーバー検証で `createPayPalOrder` /
+  `capturePayPalOrder` を追加したため、workflow の FUNCTIONS リストへ
+  `functions:createPayPalOrder,functions:capturePayPalOrder` の追加と、
+  Secret Manager への `PAYPAL_CLIENT_SECRET` 登録（本人が実施）が必要
+  （未追加・未登録だと PayPal ボタンはエラーになる）。
 - `functions/assets` のフォント（ipaexg.ttf）は base64 テキスト
   （ipaexg.ttf.b64）としてリポジトリに入れ、CI で復元する。印章は
   js/company-seal.js から抽出する。どちらも無いと PDF 添付が無効になる。
@@ -652,3 +658,57 @@ orders 白名单へ `userCouponId`/`phone` 追加）のデプロイも必要。
 
 将来の強化案：JSON キーの代わりに Workload Identity Federation
 （キーレス認証）へ移行すると、長期キーの漏洩リスクが無くなる。
+
+## 銀行振込 入金期限チェック（2026-12-25 追加）
+
+`processBankTransferDeadlines`（onCall）：銀行振込・お支払い待ち注文を
+走査し、期限（注文日の翌日から3営業日目、土日除く）まで1営業日以内
+なら提醒メール、期限超過なら自動キャンセル
+（`cancelledReason='payment_timeout'`、お客様へは
+onOrderStatusChange のキャンセルメール、info@ へ別途通知）を行う。
+冪等（提醒済み・キャンセル済みは再処理しない）。
+
+- デプロイ：workflow の FUNCTIONS リストへ
+  `functions:processBankTransferDeadlines` の追加が必要
+  （未追加の間、管理画面の「期限チェックを実行」ボタンは
+  未デプロイ案内を表示する）。
+- 手動実行：管理画面「注文管理」の「期限チェックを実行」ボタン
+  （admin/staff ログインのみ）。密钥は不要。
+- 定期実行（任意）：Cloud Scheduler が未有効のため
+  GitHub Actions cron で毎日 JST 9:00 に呼び出す。
+  密钥 `CRON_SECRET` は本人が同じ値を2か所に登録する
+  （値はチャットに貼らない）：
+  1. Google Cloud Secret Manager（プロジェクト hinoka-0304）に
+     シークレット名 `CRON_SECRET` で登録
+  2. GitHub リポジトリ Settings → Secrets and variables →
+     Actions に `CRON_SECRET` で同じ値を登録
+  関数側は defineSecret で束縛せず実行時に Secret Manager から
+  読み取るため、未登録でもデプロイと手動実行は妨げられない
+  （cron 経路のみ認証失敗）。読み取りに失敗する場合は、関数の
+  実行時サービスアカウントへ「Secret Manager のシークレット
+  アクセサー」ロールを付与する。
+- workflow ファイル `.github/workflows/bank-deadline-cron.yml`
+  （本人が GitHub ウェブ画面で新規作成し、以下を貼り付ける）：
+
+```yaml
+name: Bank Transfer Deadline Check
+on:
+  schedule:
+    - cron: '0 0 * * *'  # UTC 0:00 = JST 9:00
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call processBankTransferDeadlines
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          payload=$(jq -n --arg s "$CRON_SECRET" '{data:{cronSecret:$s}}')
+          response=$(curl -sS -X POST \
+            -H 'Content-Type: application/json' \
+            -d "$payload" \
+            https://asia-northeast1-hinoka-0304.cloudfunctions.net/processBankTransferDeadlines)
+          echo "$response"
+          echo "$response" | jq -e '.result.ok == true' > /dev/null
+```

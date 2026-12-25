@@ -155,12 +155,27 @@
  *    セッションを照会して入金済みなら fulfillOrder で補完作成する
  *    （Webhook 遅延・未達時の自己修復）。入金待ちは awaiting_payment。
  *
- * 20. notifyBankTransfer (onCall, 需登录)
+ * 20. createPayPalOrder / capturePayPalOrder (onCall, 需登录)
+ *    PayPal Orders API v2 のサーバー検証経路。金額は
+ *    computeCheckoutAmounts でサーバー確定し、paypal_orders に
+ *    期待金額・明細を保存してから PayPal 注文を作成する。
+ *    capture 時は PayPal 側の捕捉金額（JPY・合計）が期待金額と
+ *    一致した場合のみ orders へ書き、在庫・クーポン・ポイントを
+ *    トランザクション処理する（注文確認メールは onOrderCreated）。
+ *    client-id は公開値、secret は PAYPAL_CLIENT_SECRET。
+ *
+ * 21. notifyBankTransfer (onCall, 需登录)
  *    入参 { orderId?, orderNumber }。マイページのお支払い待ち注文から
  *    顧客が「振込完了」を店舗へ通知する。本人注文・銀行振込・
  *    お支払い待ちのみ受付し、info@ へメール送信＋注文へ
  *    transferNotifiedAt を刻む（12時間以内の再通知は重複送信しない）。
  *    入金確認そのものではない（確認は admin の入金確認操作）。
+ *
+ * 22. processBankTransferDeadlines (onCall, admin/staff または cron 密钥)
+ *    銀行振込お支払い待ち注文の期限チェック。期限まで1営業日以内に
+ *    提醒メール、期限超過で自動キャンセル（cancelledReason=
+ *    'payment_timeout'）＋ info@ 通知。GitHub Actions cron から
+ *    data.cronSecret（Secret Manager の CRON_SECRET と照合）でも実行可。
  *
  * 密钥：defineSecret，绝不写进代码。设置方法见 DEPLOY.md。
  * 产品同步：改 js/products.js 后运行 node functions/scripts/sync-products.js
@@ -182,6 +197,10 @@ const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY');
 const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
 const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
 const LINE_CHANNEL_SECRET = defineSecret('LINE_CHANNEL_SECRET');
+const PAYPAL_CLIENT_SECRET = defineSecret('PAYPAL_CLIENT_SECRET');
+// PayPal client-id は公開値（checkout.html の SDK と同一）。secret のみ Secret Manager。
+const PAYPAL_CLIENT_ID =
+  'AdVxpBQ5AzoeJbEalf8DkZwaJdYJiBiY3FUcLZsAF6FuvXH5P_sYm32o2lmDzNhr8JmG7GJ3NKABlEPi';
 
 setGlobalOptions({ region: 'asia-northeast1', maxInstances: 10 });
 admin.initializeApp();
@@ -713,7 +732,12 @@ function checkoutStageError(stage, err, secretMode) {
     { stage, secretMode: secretMode || null, ...info });
 }
 
-async function createCheckoutSessionHandler(request, ctx) {
+/**
+ * 注文金額のサーバー確定（Stripe / PayPal 共通）。
+ * 価格・MOQ・在庫・送料・法人割引・保有クーポン・ポイントを
+ * すべてサーバー側で検証・計算する。フロントの金額は受け取らない。
+ */
+async function computeCheckoutAmounts(request, ctx) {
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'ログインが必要です。');
     }
@@ -827,7 +851,7 @@ async function createCheckoutSessionHandler(request, ctx) {
           `「${product.name}」の価格情報に不備があるため、現在ご注文いただけません。お手数ですが管理者へお問い合わせください。`);
       }
       subtotal += price * qty;
-      cartSummary.push({ id, size, qty, price });
+      cartSummary.push({ id, name: product.name, size, qty, price });
       lineItems.push({
         quantity: qty,
         price_data: {
@@ -840,29 +864,6 @@ async function createCheckoutSessionHandler(request, ctx) {
         },
       });
     }
-
-    ctx.stage = 'secret';
-    const secretInfo = stripeSecretInfo(STRIPE_SECRET_KEY.value());
-    ctx.secretMode = secretInfo.mode;
-    if (secretInfo.hadWhitespace) {
-      console.warn('createCheckoutSession: STRIPE_SECRET_KEY had ' +
-        'leading/trailing whitespace (trimmed before use)');
-    }
-    if (secretInfo.mode === 'empty' || secretInfo.mode === 'publishable' ||
-        secretInfo.mode === 'unknown') {
-      // pk_（公開キー）や空・形式不明のまま Stripe を呼ぶと
-      // 認証エラーが笼统な INTERNAL に化けるため、先に明示する。
-      throw checkoutStageError('secret', {
-        type: 'configuration_error',
-        code: `secret_key_${secretInfo.mode}`,
-        message: 'STRIPE_SECRET_KEY is not a secret key (sk_test_/sk_live_)',
-      }, secretInfo.mode);
-    }
-    const stripe = new Stripe(secretInfo.key);
-    console.info('createCheckoutSession start', {
-      secretMode: secretInfo.mode,
-      itemKinds: merged.size, subtotal, shipping,
-    });
 
     // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
     // 会員種別は登録定型。旧フロントの mode パラメータは互換のため受け取るが判定には使わない。
@@ -961,6 +962,46 @@ async function createCheckoutSessionHandler(request, ctx) {
       throw new HttpsError('failed-precondition',
         '注文金額の計算に不備があるため、現在ご注文いただけません。お手数ですが管理者へお問い合わせください。');
     }
+
+    return {
+      uid, email, shippingAddress, shipping, cartSummary, lineItems,
+      subtotal, userData, effectiveMode, tier, discountAmount,
+      couponCode, userCouponId, couponDiscount, pointsUsed,
+      totalDiscount, receiptName,
+      total: subtotal - totalDiscount + shipping,
+    };
+}
+
+async function createCheckoutSessionHandler(request, ctx) {
+    const computed = await computeCheckoutAmounts(request, ctx);
+    const {
+      uid, email, shippingAddress, shipping, cartSummary, lineItems,
+      subtotal, userData, effectiveMode, tier, discountAmount,
+      couponCode, userCouponId, couponDiscount, pointsUsed,
+      totalDiscount, receiptName,
+    } = computed;
+    ctx.stage = 'secret';
+    const secretInfo = stripeSecretInfo(STRIPE_SECRET_KEY.value());
+    ctx.secretMode = secretInfo.mode;
+    if (secretInfo.hadWhitespace) {
+      console.warn('createCheckoutSession: STRIPE_SECRET_KEY had ' +
+        'leading/trailing whitespace (trimmed before use)');
+    }
+    if (secretInfo.mode === 'empty' || secretInfo.mode === 'publishable' ||
+        secretInfo.mode === 'unknown') {
+      // pk_（公開キー）や空・形式不明のまま Stripe を呼ぶと
+      // 認証エラーが笼统な INTERNAL に化けるため、先に明示する。
+      throw checkoutStageError('secret', {
+        type: 'configuration_error',
+        code: `secret_key_${secretInfo.mode}`,
+        message: 'STRIPE_SECRET_KEY is not a secret key (sk_test_/sk_live_)',
+      }, secretInfo.mode);
+    }
+    const stripe = new Stripe(secretInfo.key);
+    console.info('createCheckoutSession start', {
+      secretMode: secretInfo.mode,
+      itemKinds: cartSummary.length, subtotal, shipping,
+    });
 
     // amount_off coupon 精确扣减折扣额（percent_off 的逐行取整可能与
     // 前端 Math.round(subtotal*率/100) 差 1 円，故不用）。
@@ -1276,6 +1317,486 @@ exports.createCheckoutSession = onCall(
       // （以前は笼统な INTERNAL になり原因が追えなかった）。
       throw checkoutStageError(ctx.stage || 'unknown', err, ctx.secretMode);
     }
+  }
+);
+
+
+// ════════════════════════════════════════════════════════════
+// PayPal サーバー検証（Orders API v2）
+// createPayPalOrder: 金額をサーバー確定し、期待金額・明細を
+//   paypal_orders/{paypalOrderId} に保存して PayPal 注文を作成。
+// capturePayPalOrder: PayPal 側で捕捉し、捕捉金額（JPY）が
+//   保存済み期待金額と一致した場合のみ注文を確定する。
+//   注文ドキュメント作成で onOrderCreated が確認メールを送る。
+// ※ 新規関数のため workflow の FUNCTIONS リストへ
+//   functions:createPayPalOrder,functions:capturePayPalOrder の
+//   追加と、Secret Manager への PAYPAL_CLIENT_SECRET 登録が必要。
+// ════════════════════════════════════════════════════════════
+const PAYPAL_API_BASES = [
+  'https://api-m.paypal.com', // live
+  'https://api-m.sandbox.paypal.com', // sandbox
+];
+
+/**
+ * PayPal OAuth トークン取得。client-id/secret の組が live か
+ * sandbox かは認証結果で判定する（組が合わない環境では
+ * invalid_client になるため、もう一方を試す）。
+ * 戻り値 { base, accessToken, mode }
+ */
+async function paypalAccessToken() {
+  const secret = String(PAYPAL_CLIENT_SECRET.value() || '').trim();
+  if (!secret) {
+    throw new HttpsError('failed-precondition',
+      'PayPal決済の設定が完了しておりません。お手数ですが他のお支払い方法をお選びください。');
+  }
+  const basic = Buffer.from(PAYPAL_CLIENT_ID + ':' + secret).toString('base64');
+  let lastStatus = 0;
+  for (const base of PAYPAL_API_BASES) {
+    const res = await fetch(base + '/v1/oauth2/token', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Basic ' + basic,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: 'grant_type=client_credentials',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        base,
+        accessToken: data.access_token,
+        mode: base.includes('sandbox') ? 'sandbox' : 'live',
+      };
+    }
+    lastStatus = res.status;
+    // 認証エラー以外（障害等）は環境違いではないため打ち切る
+    if (res.status !== 401 && res.status !== 400) break;
+  }
+  console.error('paypal auth failed', { status: lastStatus });
+  throw new HttpsError('failed-precondition',
+    'PayPal決済の設定に問題があるため、現在ご利用いただけません。お手数ですが他のお支払い方法をお選びください。');
+}
+
+async function paypalApi(auth, method, path, body, requestId) {
+  const headers = {
+    Authorization: 'Bearer ' + auth.accessToken,
+    'Content-Type': 'application/json',
+  };
+  if (requestId) headers['PayPal-Request-Id'] = requestId;
+  const res = await fetch(auth.base + path, {
+    method,
+    headers,
+    body: body == null ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { /* 非JSON応答 */ }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function paypalErrorIssue(data) {
+  const details = data && Array.isArray(data.details) ? data.details : [];
+  return details.length ? String(details[0].issue || '') : '';
+}
+
+exports.createPayPalOrder = onCall(
+  { secrets: [PAYPAL_CLIENT_SECRET], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    const ctx = { stage: 'paypal-create' };
+    const c = await computeCheckoutAmounts(request, ctx);
+    const auth = await paypalAccessToken();
+    // custom_id で PayPal 注文と当店の期待金額レコードを紐付ける
+    const pendingRef = db.collection('paypal_orders').doc();
+    const customId = pendingRef.id;
+    const result = await paypalApi(auth, 'POST', '/v2/checkout/orders', {
+      intent: 'CAPTURE',
+      purchase_units: [{
+        reference_id: 'hinoka',
+        custom_id: customId,
+        description: 'HINOKA オンラインストア ご注文',
+        amount: {
+          currency_code: 'JPY',
+          value: String(c.total), // JPY は小数なし・サーバー確定額
+          breakdown: {
+            item_total: { currency_code: 'JPY', value: String(c.subtotal) },
+            shipping: { currency_code: 'JPY', value: String(c.shipping) },
+            discount: { currency_code: 'JPY', value: String(c.totalDiscount) },
+          },
+        },
+        items: c.cartSummary.map((it) => ({
+          name: (it.size ? `${it.name}（${it.size}）` : it.name).slice(0, 127),
+          quantity: String(it.qty),
+          unit_amount: { currency_code: 'JPY', value: String(it.price) },
+          sku: it.id,
+        })),
+        shipping: {
+          name: { full_name: deliveryDisplayName(c.shippingAddress).slice(0, 300) },
+          address: {
+            address_line_1: c.shippingAddress.line1,
+            address_line_2: c.shippingAddress.line2 || undefined,
+            admin_area_2: c.shippingAddress.city,
+            admin_area_1: c.shippingAddress.prefecture,
+            postal_code: c.shippingAddress.postalCode,
+            country_code: 'JP',
+          },
+        },
+      }],
+      application_context: {
+        brand_name: 'HINOKA',
+        locale: 'ja-JP',
+        shipping_preference: 'SET_PROVIDED_ADDRESS',
+        user_action: 'PAY_NOW',
+      },
+    }, 'create-' + customId);
+    if (!result.ok || !result.data || !result.data.id) {
+      console.error('paypal create order failed', {
+        status: result.status, issue: paypalErrorIssue(result.data),
+        mode: auth.mode,
+      });
+      throw new HttpsError('unavailable',
+        'PayPal決済を開始できませんでした。少し時間をおいて再度お試しください。');
+    }
+    const paypalOrderId = result.data.id;
+    const formEmail = String(
+      (request.data && request.data.customerEmail) || '').trim().slice(0, 200);
+    await pendingRef.set({
+      uid: c.uid,
+      email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formEmail)
+        ? formEmail : (c.email || ''),
+      paypalOrderId,
+      paypalMode: auth.mode,
+      status: 'CREATED',
+      items: c.cartSummary.map((it) => ({
+        id: it.id, name: it.name, size: it.size || null,
+        qty: it.qty, price: it.price, amount: it.price * it.qty,
+      })),
+      subtotal: c.subtotal,
+      shipping: c.shipping,
+      shippingLabel: c.shipping >= SHIPPING_REMOTE
+        ? '北海道・沖縄・離島' : '通常配送',
+      discount: c.totalDiscount,
+      b2bDiscount: c.discountAmount,
+      couponCode: c.couponCode || null,
+      userCouponId: c.userCouponId || null,
+      couponDiscount: c.couponDiscount,
+      pointsUsed: c.pointsUsed,
+      total: c.total,
+      mode: c.effectiveMode,
+      tier: c.tier ? c.tier.name : null,
+      receiptName: c.receiptName,
+      shippingAddress: c.shippingAddress,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.info('paypal order created', {
+      mode: auth.mode, total: c.total, itemKinds: c.cartSummary.length,
+    });
+    return {
+      paypalOrderId,
+      total: c.total,
+      subtotal: c.subtotal,
+      shipping: c.shipping,
+      discount: c.totalDiscount,
+      pointsUsed: c.pointsUsed,
+    };
+  }
+);
+
+/**
+ * PayPal 捕捉済み注文を当店注文として確定する。
+ * 在庫・保有クーポン・ポイント・累計消費を同一トランザクションで
+ * 処理し、orders/{paypalOrderId} を作成する（冪等）。
+ * 戻り値: 注文サマリー（既存注文の場合も同じ形）。
+ */
+async function fulfillPayPalOrder(pending, capture) {
+  const orderRef = db.collection('orders').doc(pending.paypalOrderId);
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  const addr = pending.shippingAddress || {};
+  const addrText = [
+    addr.companyName, addr.departmentName,
+    addr.contactName ? addr.contactName + ' 様' : '',
+    addr.postalCode ? '〒' + addr.postalCode : '',
+    addr.prefecture || '', addr.city || '',
+    addr.line1 || '', addr.line2 || '',
+  ].filter(Boolean).join(' ');
+  const pointsBase = Math.max(0,
+    pending.subtotal - pending.b2bDiscount -
+    pending.couponDiscount - pending.pointsUsed);
+  let summary = null;
+
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.get(orderRef);
+    if (existing.exists) {
+      summary = checkoutOrderSummary(existing.data() || {});
+      return;
+    }
+    const items = pending.items || [];
+    const qtyById = new Map();
+    for (const item of items) {
+      if (!item.id || !isValidProductId(item.id)) continue;
+      qtyById.set(item.id, (qtyById.get(item.id) || 0) + (Number(item.qty) || 0));
+    }
+    const invReads = [];
+    for (const [id, qty] of qtyById) {
+      const ref = db.collection('inventory').doc(id);
+      const snap = await tx.get(ref);
+      let seedStock = null;
+      if (!(snap.exists && typeof snap.data().stock === 'number')) {
+        const staticProduct = BY_ID.get(id);
+        if (staticProduct) {
+          seedStock = staticProduct.stock;
+        } else {
+          const productSnap = await tx.get(db.collection('products').doc(id));
+          const stock = productSnap.exists ? Number(productSnap.data().stock) : NaN;
+          seedStock = Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0;
+        }
+      }
+      invReads.push({ id, qty, ref, snap, seedStock });
+    }
+    const couponRef = pending.couponCode
+      ? db.collection('coupons').doc(pending.couponCode) : null;
+    const couponSnap = couponRef ? await tx.get(couponRef) : null;
+    const heldCouponRef = (pending.uid && pending.userCouponId)
+      ? db.collection('users').doc(pending.uid)
+          .collection('coupons').doc(pending.userCouponId)
+      : null;
+    const heldCouponSnap = heldCouponRef ? await tx.get(heldCouponRef) : null;
+    const userRef = pending.uid ? db.collection('users').doc(pending.uid) : null;
+    const userSnap = userRef ? await tx.get(userRef) : null;
+
+    const shortages = [];
+    for (const { id, qty, ref, snap, seedStock } of invReads) {
+      const current =
+        snap.exists && typeof snap.data().stock === 'number'
+          ? snap.data().stock : seedStock;
+      if (current < qty) {
+        shortages.push({ id, requested: qty, available: current });
+        tx.set(ref, { stock: current, updatedAt: now }, { merge: true });
+      } else {
+        tx.set(ref, { stock: current - qty, updatedAt: now }, { merge: true });
+      }
+    }
+
+    let couponHeldConflict = false;
+    if (heldCouponRef) {
+      if (!heldCouponSnap.exists) {
+        couponHeldConflict = true;
+      } else {
+        const held = heldCouponSnap.data() || {};
+        if (held.status === 'used' && held.usedOrderId !== pending.paypalOrderId) {
+          couponHeldConflict = true;
+        } else if (held.status !== 'used') {
+          tx.set(heldCouponRef, {
+            status: 'used', usedAt: now,
+            usedOrderId: pending.paypalOrderId, updatedAt: now,
+          }, { merge: true });
+        }
+      }
+    }
+    let couponOverLimit = false;
+    let couponMissing = false;
+    if (couponRef) {
+      if (!couponSnap.exists) {
+        couponMissing = true;
+      } else {
+        const coupon = couponSnap.data() || {};
+        const usageLimit = coupon.usageLimit == null ? null : Number(coupon.usageLimit);
+        const usedCount = Math.max(0, Math.floor(Number(coupon.usedCount) || 0));
+        couponOverLimit =
+          usageLimit != null && Number.isFinite(usageLimit) && usedCount + 1 > usageLimit;
+        tx.set(couponRef, {
+          usedCount: admin.firestore.FieldValue.increment(1),
+          updatedAt: now,
+        }, { merge: true });
+      }
+    }
+
+    const userData = userSnap && userSnap.exists ? (userSnap.data() || {}) : {};
+    const rawPoints = Math.max(0, Math.floor(Number(userData.points) || 0));
+    const currentPoints = availablePoints(userData);
+    const expiredPoints = rawPoints - currentPoints;
+    const pointsBalanceShortage = pending.pointsUsed > currentPoints;
+    const personalRank = personalRankFor(userData.totalSpent);
+    const pointRate = pending.mode === 'b2b' ? 0.01 : personalRank.pointRate;
+    const pointsEarned = Math.floor(pointsBase * pointRate);
+    const newPoints =
+      Math.max(0, currentPoints - pending.pointsUsed) + pointsEarned;
+
+    const orderNumber = 'HNK-' + pending.paypalOrderId.slice(-8).toUpperCase();
+    const orderData = {
+      uid: pending.uid,
+      userId: pending.uid,
+      orderNumber,
+      date: now,
+      name: addr.name || '',
+      companyName: addr.companyName || '',
+      departmentName: addr.departmentName || '',
+      contactName: addr.contactName || '',
+      email: pending.email || '',
+      phone: addr.phone || '',
+      addr: addrText,
+      subtotal: pending.subtotal,
+      shipping: pending.shipping,
+      shippingLabel: pending.shippingLabel || '通常配送',
+      prefecture: addr.prefecture || '',
+      total: pending.total,
+      discount: pending.discount,
+      mode: pending.mode || 'personal',
+      receiptName: pending.receiptName || '',
+      tier: pending.tier || null,
+      b2bDiscount: pending.b2bDiscount,
+      couponCode: pending.couponCode || null,
+      userCouponId: pending.userCouponId || null,
+      couponDiscount: pending.couponDiscount,
+      pointsUsed: pending.pointsUsed,
+      pointsEarned,
+      pointRate,
+      personalRank: pending.mode === 'b2b' ? null : personalRank.name,
+      appliedCoupon: pending.couponCode || null,
+      appliedPoints: pending.pointsUsed,
+      paymentMethod: 'PayPal',
+      paymentMethodType: 'paypal',
+      items,
+      status: '注文完了',
+      source: 'paypal-checkout',
+      paypalOrderId: pending.paypalOrderId,
+      paypalCaptureId: capture.id || null,
+      paypalMode: pending.paypalMode || null,
+      needsReview: shortages.length > 0 || couponOverLimit ||
+        couponMissing || couponHeldConflict || pointsBalanceShortage,
+      couponOverLimit,
+      couponMissing,
+      couponHeldConflict,
+      pointsBalanceShortage,
+      shortages,
+      createdAt: now,
+    };
+    tx.set(orderRef, orderData);
+    tx.set(db.collection('paypal_orders').doc(pending.paypalOrderId), {
+      status: 'CAPTURED',
+      captureId: capture.id || null,
+      capturedAt: now,
+      orderNumber,
+    }, { merge: true });
+
+    if (userRef) {
+      const goodsPaid = Math.max(0, pending.subtotal - pending.discount);
+      tx.set(userRef, {
+        totalSpent: admin.firestore.FieldValue.increment(goodsPaid),
+        points: newPoints,
+        ...((pointsEarned > 0 || pending.pointsUsed > 0)
+          ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+        updatedAt: now,
+      }, { merge: true });
+      if (expiredPoints > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid: pending.uid, type: 'expire', points: -expiredPoints,
+          orderId: pending.paypalOrderId, createdAt: now,
+        });
+      }
+      if (pending.pointsUsed > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid: pending.uid, type: 'use', points: -pending.pointsUsed,
+          orderId: pending.paypalOrderId, createdAt: now,
+        });
+      }
+      if (pointsEarned > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid: pending.uid, type: 'earn', points: pointsEarned,
+          orderId: pending.paypalOrderId, createdAt: now,
+        });
+      }
+    }
+    summary = checkoutOrderSummary({ ...orderData, date: null });
+  });
+  return summary;
+}
+
+exports.capturePayPalOrder = onCall(
+  { secrets: [PAYPAL_CLIENT_SECRET], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const paypalOrderId = String(
+      (request.data && request.data.paypalOrderId) || '').trim();
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(paypalOrderId)) {
+      throw new HttpsError('invalid-argument', 'PayPal注文番号が正しくありません。');
+    }
+    // 期待金額レコードは custom_id（paypal_orders ドキュメントID）で引く。
+    // create 時に paypalOrderId を刻んであるため、そちらでも照会できる。
+    let pendingSnap = null;
+    const byOrderId = await db.collection('paypal_orders')
+      .where('paypalOrderId', '==', paypalOrderId).limit(1).get();
+    if (!byOrderId.empty) pendingSnap = byOrderId.docs[0];
+    if (!pendingSnap || !pendingSnap.exists) {
+      throw new HttpsError('not-found',
+        'PayPal注文が見つかりませんでした。お手数ですが再度お試しください。');
+    }
+    const pending = { ...pendingSnap.data(), paypalOrderId };
+    if (pending.uid !== request.auth.uid) {
+      throw new HttpsError('permission-denied',
+        'このPayPal注文はご本人のものではありません。');
+    }
+    // すでに確定済みなら冪等に注文サマリーを返す
+    const existingOrder = await db.collection('orders').doc(paypalOrderId).get();
+    if (existingOrder.exists) {
+      return { status: 'COMPLETED', order: checkoutOrderSummary(existingOrder.data() || {}) };
+    }
+
+    const auth = await paypalAccessToken();
+    let result = await paypalApi(auth, 'POST',
+      '/v2/checkout/orders/' + encodeURIComponent(paypalOrderId) + '/capture',
+      {}, 'capture-' + paypalOrderId);
+    if (!result.ok && paypalErrorIssue(result.data) === 'ORDER_ALREADY_CAPTURED') {
+      // 前回 capture 後に通信が切れた場合。注文詳細を取得して検証する
+      result = await paypalApi(auth, 'GET',
+        '/v2/checkout/orders/' + encodeURIComponent(paypalOrderId), null);
+    }
+    if (!result.ok || !result.data) {
+      console.error('paypal capture failed', {
+        status: result.status, issue: paypalErrorIssue(result.data),
+        mode: auth.mode,
+      });
+      throw new HttpsError('unavailable',
+        'PayPal決済を確定できませんでした。お支払いが完了している場合は、時間をおいて注文履歴をご確認ください。');
+    }
+    const ppOrder = result.data;
+    const unit = (ppOrder.purchase_units || [])[0] || {};
+    const captures = (unit.payments && unit.payments.captures) || [];
+    const capture = captures.find((cap) => cap.status === 'COMPLETED') || captures[0] || {};
+    const capturedAmount = capture.amount || unit.amount || {};
+    const amountOk =
+      ppOrder.status === 'COMPLETED' &&
+      capture.status === 'COMPLETED' &&
+      capturedAmount.currency_code === 'JPY' &&
+      Number(capturedAmount.value) === pending.total &&
+      (!unit.custom_id || unit.custom_id === pendingSnap.id);
+    if (!amountOk) {
+      // 金額不一致・未完了は注文を作らず管理者確認へ（入金済みでも発送しない）
+      console.error('paypal capture verification failed', {
+        ppStatus: ppOrder.status || null,
+        captureStatus: capture.status || null,
+        currency: capturedAmount.currency_code || null,
+        captured: capturedAmount.value || null,
+        expected: pending.total,
+        mode: auth.mode,
+      });
+      await pendingSnap.ref.set({
+        status: 'NEEDS_REVIEW',
+        reviewReason: 'capture amount/status mismatch',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+      throw new HttpsError('failed-precondition',
+        'PayPal決済の確認に問題が発生いたしました。お手数ですが info@hinokaglobal.com までお問い合わせください。');
+    }
+    const order = await fulfillPayPalOrder(pending, capture);
+    console.info('paypal order fulfilled', {
+      mode: auth.mode, total: pending.total,
+      orderNumber: order && order.orderNumber,
+    });
+    return { status: 'COMPLETED', order };
   }
 );
 
@@ -2001,6 +2522,397 @@ exports.notifyBankTransfer = onCall(
   }
 );
 
+
+// ════════════════════════════════════════════════════════════
+// 銀行振込 入金期限チェック（提醒メール＋期限超過の自動キャンセル）
+// Cloud Scheduler 未有効のため onSchedule は使わない。
+// - 管理画面ボタン（admin/staff ログイン）から手動実行できる。
+// - GitHub Actions cron からは data.cronSecret で実行できる。
+//   期待値は Secret Manager の CRON_SECRET を実行時に読み取る
+//   （defineSecret で束縛しないため、未登録でもデプロイ・手動実行は
+//   妨げられない。未登録時は cron 経路のみ認証失敗になる）。
+// 期限：注文日（日本時間）の翌日から数えて3営業日目（土日除く、
+// 祝日は考慮しない）の終わり。マイページのカウントダウンと同一算法。
+// ════════════════════════════════════════════════════════════
+function orderCreatedMs(order) {
+  const fields = ['date', 'createdAt', 'orderedAt', 'paidAt'];
+  for (const f of fields) {
+    const v = order && order[f];
+    if (!v) continue;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (v instanceof Date) return v.getTime();
+    if (typeof v === 'number' && v > 0) return v;
+    if (typeof v === 'string') {
+      const t = Date.parse(v);
+      if (Number.isFinite(t)) return t;
+    }
+    if (typeof v.seconds === 'number') return v.seconds * 1000;
+  }
+  return 0;
+}
+
+// 日本時間の暦日を UTC 0時として表す（営業日計算用）
+function jstCalendarDayMs(ms) {
+  const d = new Date(ms + 9 * 60 * 60 * 1000);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+function bankTransferDeadline(orderMs) {
+  if (!orderMs) return null;
+  let cur = jstCalendarDayMs(orderMs);
+  let added = 0;
+  while (added < 3) {
+    cur += 24 * 60 * 60 * 1000;
+    const dow = new Date(cur).getUTCDay();
+    if (dow !== 0 && dow !== 6) added++;
+  }
+  const d = new Date(cur);
+  const wk = ['日', '月', '火', '水', '木', '金', '土'][d.getUTCDay()];
+  return {
+    // 期限日の日本時間 23:59:59.999
+    deadlineMs: cur - 9 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000 - 1,
+    dateText: d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' +
+      d.getUTCDate() + '日（' + wk + '）',
+  };
+}
+
+// 今日（日本時間）の翌日から期限日までの営業日数。期限日当日は0。
+function businessDaysUntilDeadline(nowMs, deadlineMs) {
+  let cur = jstCalendarDayMs(nowMs);
+  const end = jstCalendarDayMs(deadlineMs);
+  let count = 0;
+  while (cur < end) {
+    cur += 24 * 60 * 60 * 1000;
+    const dow = new Date(cur).getUTCDay();
+    if (dow !== 0 && dow !== 6) count++;
+  }
+  return count;
+}
+
+let cronSecretCache = { value: '', at: 0 };
+async function fetchCronSecret() {
+  if (cronSecretCache.value &&
+      Date.now() - cronSecretCache.at < 5 * 60 * 1000) {
+    return cronSecretCache.value;
+  }
+  try {
+    const tokenRes = await fetch(
+      'http://metadata.google.internal/computeMetadata/v1/instance/' +
+      'service-accounts/default/token',
+      { headers: { 'Metadata-Flavor': 'Google' } });
+    if (!tokenRes.ok) return '';
+    const tokenJson = await tokenRes.json();
+    const project = process.env.GCLOUD_PROJECT || 'hinoka-0304';
+    const res = await fetch(
+      'https://secretmanager.googleapis.com/v1/projects/' + project +
+      '/secrets/CRON_SECRET/versions/latest:access',
+      { headers: { Authorization: 'Bearer ' + tokenJson.access_token } });
+    if (!res.ok) return '';
+    const json = await res.json();
+    const value = Buffer.from(
+      (json.payload && json.payload.data) || '', 'base64')
+      .toString('utf8').trim();
+    if (value) cronSecretCache = { value, at: Date.now() };
+    return value;
+  } catch (e) {
+    console.warn('fetchCronSecret failed:', e && e.message);
+    return '';
+  }
+}
+
+function secretMatches(given, expected) {
+  if (!given || !expected) return false;
+  const a = crypto.createHash('sha256').update(String(given)).digest();
+  const b = crypto.createHash('sha256').update(String(expected)).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function bankReminderEmail(order, deadline) {
+  const payer = order.orderNumber + ' ' +
+    (order.companyName || order.name || '');
+  return {
+    subject: '【HINOKA】お振込み期限のご案内（注文番号：' +
+      order.orderNumber + '）',
+    html: mailLayout(
+      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、' +
+      '誠にありがとうございます。</p>' +
+      '<p>下記のご注文につきまして、お振込み期限が近づいておりますので、' +
+      'ご案内いたします。すでにお振込みいただいている場合は、' +
+      '行き違いとなりますのでご容赦ください。</p>' +
+      orderMetaTable(order) +
+      '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;' +
+      'font-size:13px;line-height:2;">' +
+      'お振込期限：<strong>' + escHtml(deadline.dateText) + 'まで</strong><br>' +
+      '銀行名：<strong>' + escHtml(BANK_ACCOUNT.name) + '</strong><br>' +
+      '支店名：<strong>' + escHtml(BANK_ACCOUNT.branch) + '</strong><br>' +
+      '口座種別：' + escHtml(BANK_ACCOUNT.type) + '<br>' +
+      '口座番号：<strong>' + escHtml(BANK_ACCOUNT.number) + '</strong><br>' +
+      '口座名義：<strong>' + escHtml(BANK_ACCOUNT.holder) + '</strong><br>' +
+      'お振込金額：<strong>' + yen(order.total) + '</strong><br>' +
+      '振込依頼人名：<strong>' + escHtml(payer) + '</strong></div>' +
+      '<p>・振込依頼人名は上記のとおりご入力ください。<br>' +
+      '・お振込金額はご注文合計と正確に一致させてください' +
+      '（振込手数料はお客様のご負担となります）。<br>' +
+      '・土曜・日曜・祝日のお振込みは、翌営業日以降の入金確認となります。<br>' +
+      '・期限内にご入金が確認できない場合、ご注文をキャンセルさせて' +
+      'いただく場合がございます。<br>' +
+      '・商品の発送はご入金の確認後に開始いたします。</p>' +
+      '<p>ご不明な点がございましたら、info@hinokaglobal.com まで' +
+      'お問い合わせください。</p>'),
+  };
+}
+
+async function notifyAdminPaymentTimeout(order, deadline) {
+  await sendBrevoMail(
+    ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+    '【銀行振込・期限超過キャンセル】注文番号：' + order.orderNumber,
+    mailLayout(
+      '<p>銀行振込の入金期限を過ぎたため、下記のご注文を自動で' +
+      'キャンセルいたしました。</p>' +
+      '<table style="border-collapse:collapse;font-size:13px;' +
+      'line-height:1.8;margin:16px 0;">' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;' +
+      'white-space:nowrap;">注文番号</td><td style="padding:6px 0;">' +
+      escHtml(order.orderNumber) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;' +
+      'white-space:nowrap;">お客様</td><td style="padding:6px 0;">' +
+      escHtml(order.companyName || order.name || '—') + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;' +
+      'white-space:nowrap;">金額</td><td style="padding:6px 0;">' +
+      escHtml(yen(order.total)) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;' +
+      'white-space:nowrap;">お振込期限</td><td style="padding:6px 0;">' +
+      escHtml(deadline ? deadline.dateText : '—') + '</td></tr>' +
+      '</table>' +
+      '<p>お客様へはキャンセル通知メールを送信しております。' +
+      '後日入金が確認された場合は、お客様へご連絡のうえ、' +
+      '再注文または返金のご案内をお願いいたします。</p>' +
+      '<p>管理画面：<a href="' + SITE + '/admin.html" ' +
+      'style="color:#0d1526;">' + SITE + '/admin.html</a></p>',
+      { autoNotice: false }));
+}
+
+exports.processBankTransferDeadlines = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async (request) => {
+    const data = request.data || {};
+    let via = '';
+    if (request.auth) {
+      const role = await resolveAdminRole(request);
+      if (role === 'admin' || role === 'staff') via = 'admin';
+    }
+    if (!via && data.cronSecret) {
+      const expected = await fetchCronSecret();
+      if (secretMatches(data.cronSecret, expected)) via = 'cron';
+    }
+    if (!via) {
+      throw new HttpsError('permission-denied',
+        'この操作を実行する権限がありません。管理者としてログインするか、' +
+        '定期実行用のシークレットをご確認ください。');
+    }
+
+    const nowMs = Date.now();
+    const summary = {
+      ok: true, via, scanned: 0, reminded: 0, cancelled: 0,
+      skipped: 0, errors: 0, details: [],
+    };
+
+    // 前回 info@ 通知に失敗した期限超過キャンセルの再通知
+    try {
+      const retrySnap = await db.collection('orders')
+        .where('cancelledReason', '==', 'payment_timeout')
+        .limit(100).get();
+      for (const doc of retrySnap.docs) {
+        const d = doc.data() || {};
+        if (d.paymentTimeoutAdminNotifiedAt) continue;
+        const order = normalizeOrder(doc.id, d);
+        try {
+          await notifyAdminPaymentTimeout(
+            order, bankTransferDeadline(orderCreatedMs(d)));
+          await doc.ref.update({
+            paymentTimeoutAdminNotifiedAt:
+              admin.firestore.FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          console.error('payment timeout admin re-notify failed:',
+            doc.id, e && e.message);
+        }
+      }
+    } catch (e) {
+      console.warn('payment timeout retry scan failed:', e && e.message);
+    }
+
+    const snap = await db.collection('orders')
+      .where('status', '==', 'お支払い待ち').limit(500).get();
+
+    for (const doc of snap.docs) {
+      const raw = doc.data() || {};
+      if (String(raw.paymentMethod || '').indexOf('銀行振込') === -1) {
+        summary.skipped++;
+        continue;
+      }
+      summary.scanned++;
+      const order = normalizeOrder(doc.id, raw);
+      const deadline = bankTransferDeadline(orderCreatedMs(raw));
+      if (!deadline) { summary.skipped++; continue; }
+
+      try {
+        if (nowMs > deadline.deadlineMs) {
+          // ── 期限超過：自動キャンセル（冪等トランザクション）──
+          let cancelled = false;
+          await db.runTransaction(async (tx) => {
+            const fresh = await tx.get(doc.ref);
+            if (!fresh.exists) return;
+            const d = fresh.data() || {};
+            if (d.status !== 'お支払い待ち' ||
+                String(d.paymentMethod || '').indexOf('銀行振込') === -1) {
+              return;
+            }
+            const dl = bankTransferDeadline(orderCreatedMs(d));
+            if (!dl || Date.now() <= dl.deadlineMs) return;
+
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            // 在庫回補は実際に差し引いた注文のみ（フロント作成の
+            // 銀行振込注文は未差引のため通常は回補なし）。
+            if (d.inventoryDeducted === true && !d.inventoryRestoredAt) {
+              const shortageIds = new Set(
+                (Array.isArray(d.shortages) ? d.shortages : [])
+                  .map((s) => s && s.id));
+              const qtyById = new Map();
+              for (const item of (Array.isArray(d.items) ? d.items : [])) {
+                if (!item || !isValidProductId(item.id)) continue;
+                if (shortageIds.has(item.id)) continue;
+                const qty = Number(item.qty != null ? item.qty
+                  : item.quantity) || 0;
+                if (qty <= 0) continue;
+                qtyById.set(item.id, (qtyById.get(item.id) || 0) + qty);
+              }
+              const reads = [];
+              for (const [id, qty] of qtyById) {
+                const ref = db.collection('inventory').doc(id);
+                const invSnap = await tx.get(ref);
+                let seedStock = null;
+                if (!(invSnap.exists &&
+                      typeof invSnap.data().stock === 'number')) {
+                  const staticProduct = BY_ID.get(id);
+                  if (staticProduct) {
+                    seedStock = staticProduct.stock;
+                  } else {
+                    const pSnap = await tx.get(
+                      db.collection('products').doc(id));
+                    const stock = pSnap.exists
+                      ? Number(pSnap.data().stock) : NaN;
+                    seedStock = Number.isFinite(stock)
+                      ? Math.max(0, Math.floor(stock)) : 0;
+                  }
+                }
+                reads.push({ qty, ref, invSnap, seedStock });
+              }
+              for (const r of reads) {
+                const current = r.invSnap.exists &&
+                  typeof r.invSnap.data().stock === 'number'
+                  ? r.invSnap.data().stock : r.seedStock;
+                tx.set(r.ref,
+                  { stock: current + r.qty, updatedAt: now },
+                  { merge: true });
+              }
+            }
+            tx.update(doc.ref, {
+              status: 'キャンセル',
+              cancelledReason: 'payment_timeout',
+              cancelledAt: now,
+              statusUpdatedAt: now,
+              paymentDeadlineAt: new Date(dl.deadlineMs),
+              refundStatus: 'not-required',
+              refundAmount: 0,
+              ...(d.inventoryDeducted === true && !d.inventoryRestoredAt
+                ? { inventoryRestoredAt: now } : {}),
+            });
+            cancelled = true;
+          });
+          if (!cancelled) { summary.skipped++; continue; }
+          summary.cancelled++;
+          summary.details.push({
+            orderNumber: order.orderNumber, action: 'cancelled',
+            deadline: deadline.dateText,
+          });
+          // お客様へのキャンセルメールは onOrderStatusChange が送る。
+          // ここでは info@ へ通知し、失敗時は次回実行で再通知する。
+          try {
+            await notifyAdminPaymentTimeout(order, deadline);
+            await doc.ref.update({
+              paymentTimeoutAdminNotifiedAt:
+                admin.firestore.FieldValue.serverTimestamp(),
+            });
+          } catch (e) {
+            console.error('payment timeout admin notify failed:',
+              doc.id, e && e.message);
+          }
+        } else if (businessDaysUntilDeadline(nowMs, deadline.deadlineMs) <= 1 &&
+                   !raw.paymentReminderSentAt) {
+          // ── 期限まで1営業日以内：提醒メール（claim で二重送信防止）──
+          if (!order.email || !order.email.includes('@')) {
+            summary.skipped++;
+            continue;
+          }
+          let claimed = false;
+          await db.runTransaction(async (tx) => {
+            const fresh = await tx.get(doc.ref);
+            if (!fresh.exists) return;
+            const d = fresh.data() || {};
+            if (d.status !== 'お支払い待ち' || d.paymentReminderSentAt) {
+              return;
+            }
+            const claimMs = d.paymentReminderClaimAt &&
+              typeof d.paymentReminderClaimAt.toMillis === 'function'
+              ? d.paymentReminderClaimAt.toMillis() : 0;
+            if (claimMs && Date.now() - claimMs < 10 * 60 * 1000) return;
+            tx.update(doc.ref, {
+              paymentReminderClaimAt:
+                admin.firestore.FieldValue.serverTimestamp(),
+            });
+            claimed = true;
+          });
+          if (!claimed) { summary.skipped++; continue; }
+          try {
+            const mail = bankReminderEmail(order, deadline);
+            const messageId = await sendBrevoMail(
+              order.email, order.name || order.email,
+              mail.subject, mail.html);
+            await doc.ref.update({
+              paymentReminderSentAt:
+                admin.firestore.FieldValue.serverTimestamp(),
+              paymentReminderMessageId: messageId || '',
+              paymentReminderClaimAt:
+                admin.firestore.FieldValue.delete(),
+            });
+            summary.reminded++;
+            summary.details.push({
+              orderNumber: order.orderNumber, action: 'reminded',
+              deadline: deadline.dateText,
+            });
+          } catch (e) {
+            await doc.ref.update({
+              paymentReminderClaimAt:
+                admin.firestore.FieldValue.delete(),
+            }).catch(() => {});
+            throw e;
+          }
+        } else {
+          summary.skipped++;
+        }
+      } catch (e) {
+        summary.errors++;
+        console.error('processBankTransferDeadlines order failed:',
+          doc.id, e && e.message);
+      }
+    }
+    return summary;
+  }
+);
+
 // ════════════════════════════════════════════════════════════
 // 法人会員申請の自動通知メール
 // ════════════════════════════════════════════════════════════
@@ -2535,6 +3447,7 @@ function normalizeOrder(orderId, data) {
     refundId: String(d.refundId || ''),
     refundAmount: Number(d.refundAmount) || 0,
     refundStatus: String(d.refundStatus || ''),
+    cancelledReason: String(d.cancelledReason || ''),
     needsReview: d.needsReview === true,
     items,
     subtotal,
@@ -2870,7 +3783,9 @@ function cancelEmail(order) {
     subject: '【HINOKA】ご注文キャンセルのお知らせ（注文番号：' + order.orderNumber + '）',
     html: mailLayout(
       '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
-      '<p>下記のご注文につきまして、キャンセル手続きが完了いたしましたので、お知らせいたします。</p>' +
+      (order.cancelledReason === 'payment_timeout'
+        ? '<p>お振込み期限内にご入金が確認できなかったため、下記のご注文をキャンセルさせていただきました。すでにお振込みいただいている場合は、注文番号とあわせて info@hinokaglobal.com までご連絡ください。</p>'
+        : '<p>下記のご注文につきまして、キャンセル手続きが完了いたしましたので、お知らせいたします。</p>') +
       orderMetaTable(order) +
       orderItemsTable(order) +
       refundHtml +

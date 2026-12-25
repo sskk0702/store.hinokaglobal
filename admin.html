@@ -596,7 +596,9 @@
           <div style="background:#fff8e6;border:1px solid #e5cf9d;border-radius:12px;padding:14px 18px;margin:0 0 16px;font-size:12.5px;line-height:1.9;color:#5c4a12;">
             <strong>銀行振込（未入金・入金待ち）の確認手順</strong><br>
             ① GMOあおぞらネット銀行の会社口座で入金を確認　② 金額・振込依頼人名（注文番号＋注文者名／会社名）を注文と照合　③ 一致したら注文詳細の「入金を確認する」を押す（入金確認メール自動送信→発送待ちへ移動）<br>
-            ※未入金の注文は発送しないでください。お振込期限は注文日より3営業日以内です。金額不一致・名義不明の場合は入金確認を押さず、お客様へご連絡ください。
+            ※未入金の注文は発送しないでください。お振込期限は注文日より3営業日以内です。金額不一致・名義不明の場合は入金確認を押さず、お客様へご連絡ください。<br>
+            <button type="button" id="bankDeadlineBtn" class="toolbar-btn" style="margin-top:8px;">期限チェックを実行（提醒メール送信・期限超過の自動キャンセル）</button>
+            <span id="bankDeadlineResult" style="margin-left:10px;font-size:12px;"></span>
           </div>
           <div class="filter-bar">
             <select id="filterStatus">
@@ -1450,6 +1452,36 @@
     //   発送済み    ：発送済み
     //   完了        ：注文完了（Stripe注文は決済完了時点でこの状態で
     //                 作成されるため、追跡番号が無い場合は未発送として扱う）
+    // 銀行振込お振込期限：注文日の翌日から3営業日目（土日除く）の終わり。
+    // マイページ・バックエンド processBankTransferDeadlines と同一算法。
+    function bankDeadlineInfo(o) {
+      if (!o || o.status !== 'お支払い待ち' || !o._dateObj) return null;
+      var d = new Date(o._dateObj.getTime());
+      d.setHours(0, 0, 0, 0);
+      var added = 0;
+      while (added < 3) {
+        d.setDate(d.getDate() + 1);
+        if (d.getDay() !== 0 && d.getDay() !== 6) added++;
+      }
+      d.setHours(23, 59, 59, 999);
+      var wk = ['日','月','火','水','木','金','土'][d.getDay()];
+      var overdue = Date.now() > d.getTime();
+      var remain = 0;
+      if (!overdue) {
+        var cur = new Date(); cur.setHours(0,0,0,0);
+        var end = new Date(d.getTime()); end.setHours(0,0,0,0);
+        while (cur < end) {
+          cur.setDate(cur.getDate() + 1);
+          if (cur.getDay() !== 0 && cur.getDay() !== 6) remain++;
+        }
+      }
+      return {
+        text: 'お振込期限 ' + (d.getMonth()+1) + '/' + d.getDate() + '（' + wk + '）',
+        overdue: overdue,
+        remainText: overdue ? '期限超過' : (remain === 0 ? '本日期限' : '残り' + remain + '営業日'),
+        reminded: !!o.paymentReminderSentAt
+      };
+    }
     function orderFlowStep(o) {
       if (o.status === 'キャンセル') return -1;
       if (o.status === 'お支払い待ち' || o.status === '請求書払い') return 0;
@@ -1475,7 +1507,7 @@
         ? '<div style="font-size:11.5px;color:#1e5c33;background:#eaf5ec;border:1px solid #a9d6b5;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;"><strong>お客様から振込完了の通知がありました。</strong>会社口座で金額と振込依頼人名を照合し、一致した場合のみ下の「入金を確認する」を押してください。</div>'
         : '') +
       (o.status === 'お支払い待ち'
-        ? '<div style="font-size:11.5px;color:#7a5510;background:#fff8e6;border:1px solid #e5cf9d;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;">未入金・入金待ちです。会社口座（GMOあおぞらネット銀行）で金額 ¥' + (Number(o.total)||0).toLocaleString('ja-JP') + ' と振込依頼人名（' + esc(o.orderNumber || '') + '＋注文者名／会社名）を照合し、一致した場合のみ下の「入金を確認する」を押してください。未入金のまま発送しないでください。</div>'
+        ? '<div style="font-size:11.5px;color:#7a5510;background:#fff8e6;border:1px solid #e5cf9d;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;">' + (function(){ var bi = bankDeadlineInfo(o); return bi ? '<strong>' + esc(bi.text) + '（' + esc(bi.remainText) + (bi.reminded ? '・提醒メール送信済み' : '') + '）</strong><br>' : ''; })() + '未入金・入金待ちです。会社口座（GMOあおぞらネット銀行）で金額 ¥' + (Number(o.total)||0).toLocaleString('ja-JP') + ' と振込依頼人名（' + esc(o.orderNumber || '') + '＋注文者名／会社名）を照合し、一致した場合のみ下の「入金を確認する」を押してください。未入金のまま発送しないでください。</div>'
         : '');
     }
     function orderActionButtonsHtml(o) {
@@ -1573,7 +1605,15 @@
             : (shipPendingRow ? '<span class="ship-pending-badge">未発送</span>' : '')) +
           (o.status === 'お支払い待ち' && o.transferNotifiedAt
             ? '<span style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:#eaf5ec;color:#1e5c33;border:1px solid #a9d6b5;font-size:10.5px;font-weight:700;">振込通知あり</span>'
-            : '') + '</td>';
+            : '') +
+          (function() {
+            var bi = bankDeadlineInfo(o);
+            if (!bi) return '';
+            var bg = bi.overdue ? '#fdecea;color:#b3261e;border:1px solid #f0b8b3'
+              : '#fff8e6;color:#7a5510;border:1px solid #e5cf9d';
+            return '<br><span style="display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;background:' + bg + ';font-size:10.5px;font-weight:700;">' +
+              esc(bi.text) + '・' + esc(bi.remainText) + (bi.reminded ? '・提醒済み' : '') + '</span>';
+          })() + '</td>';
         tbody.appendChild(tr);
 
         var detailTr = document.createElement('tr');
@@ -1811,6 +1851,38 @@
 
     document.getElementById('filterStatus').addEventListener('change', renderOrders);
     document.getElementById('filterSearch').addEventListener('input', renderOrders);
+    document.getElementById('bankDeadlineBtn').addEventListener('click', async function() {
+      var btn = this;
+      var resultEl = document.getElementById('bankDeadlineResult');
+      if (!confirm('銀行振込の期限チェックを実行します。\n・期限まで1営業日以内の注文へ提醒メールを送信\n・期限を過ぎた未入金注文を自動キャンセル（お客様・店舗へ通知）\nよろしいですか？')) return;
+      btn.disabled = true;
+      resultEl.textContent = '実行中...';
+      try {
+        var callable = firebase.app().functions('asia-northeast1')
+          .httpsCallable('processBankTransferDeadlines');
+        var result = await callable({});
+        var d = (result && result.data) || {};
+        resultEl.textContent = '完了：対象 ' + (d.scanned || 0) + '件／提醒 ' +
+          (d.reminded || 0) + '件／自動キャンセル ' + (d.cancelled || 0) +
+          '件' + (d.errors ? '／エラー ' + d.errors + '件' : '');
+        loadOrders();
+      } catch(e) {
+        var code = (e && e.code) || '';
+        resultEl.textContent = '';
+        if (code.indexOf('not-found') !== -1 || code.indexOf('internal') !== -1 ||
+            code.indexOf('unavailable') !== -1) {
+          alert('期限チェック機能はまだデプロイされていません。\n' +
+            'GitHub の .github/workflows/deploy-functions.yml の FUNCTIONS リストへ\n' +
+            'functions:processBankTransferDeadlines\n' +
+            'を追加して保存すると、自動デプロイ後にこのボタンが使えるようになります。');
+        } else {
+          alert('期限チェックに失敗しました。\n' + ((e && e.message) || code));
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     document.getElementById('refreshBtn').addEventListener('click', function() {
       if (this.disabled) return;
       loadOrders();
