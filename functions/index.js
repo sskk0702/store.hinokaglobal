@@ -197,7 +197,8 @@ const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY');
 const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
 const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
 const LINE_CHANNEL_SECRET = defineSecret('LINE_CHANNEL_SECRET');
-const PAYPAL_CLIENT_SECRET = defineSecret('PAYPAL_CLIENT_SECRET');
+// PAYPAL_CLIENT_SECRET は defineSecret で束縛しない（未登録でも他関数の
+// デプロイを妨げないため）。実行時に Secret Manager から読み取る。
 // PayPal client-id は公開値（checkout.html の SDK と同一）。secret のみ Secret Manager。
 const PAYPAL_CLIENT_ID =
   'AdVxpBQ5AzoeJbEalf8DkZwaJdYJiBiY3FUcLZsAF6FuvXH5P_sYm32o2lmDzNhr8JmG7GJ3NKABlEPi';
@@ -1343,8 +1344,39 @@ const PAYPAL_API_BASES = [
  * invalid_client になるため、もう一方を試す）。
  * 戻り値 { base, accessToken, mode }
  */
+let paypalSecretCache = { value: '', at: 0 };
+async function fetchPaypalClientSecret() {
+  if (paypalSecretCache.value &&
+      Date.now() - paypalSecretCache.at < 5 * 60 * 1000) {
+    return paypalSecretCache.value;
+  }
+  try {
+    const tokenRes = await fetch(
+      'http://metadata.google.internal/computeMetadata/v1/instance/' +
+      'service-accounts/default/token',
+      { headers: { 'Metadata-Flavor': 'Google' } });
+    if (!tokenRes.ok) return '';
+    const tokenJson = await tokenRes.json();
+    const project = process.env.GCLOUD_PROJECT || 'hinoka-0304';
+    const res = await fetch(
+      'https://secretmanager.googleapis.com/v1/projects/' + project +
+      '/secrets/PAYPAL_CLIENT_SECRET/versions/latest:access',
+      { headers: { Authorization: 'Bearer ' + tokenJson.access_token } });
+    if (!res.ok) return '';
+    const json = await res.json();
+    const value = Buffer.from(
+      (json.payload && json.payload.data) || '', 'base64')
+      .toString('utf8').trim();
+    if (value) paypalSecretCache = { value, at: Date.now() };
+    return value;
+  } catch (e) {
+    console.warn('fetchPaypalClientSecret failed:', e && e.message);
+    return '';
+  }
+}
+
 async function paypalAccessToken() {
-  const secret = String(PAYPAL_CLIENT_SECRET.value() || '').trim();
+  const secret = await fetchPaypalClientSecret();
   if (!secret) {
     throw new HttpsError('failed-precondition',
       'PayPal決済の設定が完了しておりません。お手数ですが他のお支払い方法をお選びください。');
@@ -1400,7 +1432,7 @@ function paypalErrorIssue(data) {
 }
 
 exports.createPayPalOrder = onCall(
-  { secrets: [PAYPAL_CLIENT_SECRET], cors: [SITE],
+  { cors: [SITE],
     memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
     const ctx = { stage: 'paypal-create' };
@@ -1713,7 +1745,7 @@ async function fulfillPayPalOrder(pending, capture) {
 }
 
 exports.capturePayPalOrder = onCall(
-  { secrets: [PAYPAL_CLIENT_SECRET], cors: [SITE],
+  { cors: [SITE],
     memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
     if (!request.auth) {
