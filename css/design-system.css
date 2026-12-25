@@ -2226,3 +2226,34 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
     transform: translateX(calc(-50% + .15em));
   }
 }
+
+/* ── Footer luxe v2 (2026-12-25) ───────────────────────────── */
+.store-footer.footer-luxe-v2{position:relative;margin-top:auto;padding:52px 24px 26px;color:#b8bec9;border-top:1px solid rgba(201,169,110,.55);background:radial-gradient(720px 300px at 50% -80px,rgba(201,169,110,.13),rgba(201,169,110,0) 65%),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23c9a96e' stroke-opacity='.07'><path d='M36 0L72 36L36 72L0 36Z'/><path d='M36 18L54 36L36 54L18 36Z'/></g><circle cx='36' cy='36' r='1.4' fill='%23c9a96e' fill-opacity='.1'/></svg>"),linear-gradient(180deg,#131c2e 0%,#0d1420 100%)}
+.footer-luxe-v2 .footer-luxe-inner{max-width:1280px;margin:0 auto}
+.footer-luxe-v2 .store-footer-grid{display:grid;grid-template-columns:1.7fr 1fr 1.1fr 1.2fr 1.1fr 1.3fr;gap:36px;padding-bottom:34px;margin-bottom:20px;border-bottom:1px solid rgba(201,169,110,.22)}
+.footer-luxe-v2 .footer-brand-logo{display:inline-block;font-family:"Cormorant Garamond",serif;font-size:26px;font-weight:400;letter-spacing:.38em;color:#f4eee1;text-decoration:none;margin-bottom:8px}
+.footer-luxe-v2 .footer-brand-sub{font-size:11px;letter-spacing:.1em;color:#c9a96e;margin-bottom:14px}
+.footer-luxe-v2 .footer-contact{font-size:12.5px;line-height:2;color:#aeb6c4}
+.footer-luxe-v2 .footer-contact a{color:#d9cfb4;text-decoration:none}
+.footer-luxe-v2 .footer-contact a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.footer-luxe-v2 .footer-col h4{font-size:11px;font-weight:700;letter-spacing:.22em;color:#c9a96e;margin:4px 0 12px}
+.footer-luxe-v2 .footer-col a{display:flex;align-items:center;min-height:40px;padding:2px 0;margin:0;font-size:13px;letter-spacing:.03em;color:#b8bec9;text-decoration:none;transition:color .2s,transform .2s}
+.footer-luxe-v2 .footer-col a:hover{color:#fff;transform:translateX(3px)}
+.footer-luxe-v2 .store-footer-bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+.footer-luxe-v2 .footer-copy{font-size:10.5px;letter-spacing:.14em;color:#8b93a3}
+.footer-luxe-v2 .footer-pay{display:inline-flex;flex-wrap:wrap;gap:5px}
+.footer-luxe-v2 .footer-chip{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:23px;padding:0 7px;border:1px solid rgba(255,255,255,.16);border-radius:4px;background:#fff;font:700 9px/1 Arial,sans-serif;color:#333}
+.footer-luxe-v2 .footer-chip.visa{color:#1a1f71;font-style:italic}
+.footer-luxe-v2 .footer-chip.jcb{color:#0b4ea2}
+.footer-luxe-v2 .footer-chip.amex{background:#2e77bc;color:#fff}
+.footer-luxe-v2 .footer-chip.alipay{background:#1677ff;color:#fff;font-size:11px}
+.footer-luxe-v2 .footer-chip.wechat{background:#07c160;color:#fff}
+.footer-luxe-v2 .footer-chip.paypal{color:#003087;font-style:italic}
+.footer-luxe-v2 .footer-mc{position:relative;width:22px;height:14px}
+.footer-luxe-v2 .footer-mc::before,.footer-luxe-v2 .footer-mc::after{content:"";position:absolute;top:0;width:14px;height:14px;border-radius:50%}
+.footer-luxe-v2 .footer-mc::before{left:0;background:#eb001b}
+.footer-luxe-v2 .footer-mc::after{right:0;background:#f79e1b;opacity:.85}
+.footer-luxe-v2 .footer-top{display:inline-flex;align-items:center;min-height:40px;font-size:11.5px;letter-spacing:.14em;color:#c9a96e;text-decoration:none}
+.footer-luxe-v2 .footer-top:hover{color:#fff}
+@media(max-width:1020px){.footer-luxe-v2 .store-footer-grid{grid-template-columns:1.4fr 1fr 1fr 1fr}.footer-luxe-v2 .footer-brand{grid-column:1/-1}}
+@media(max-width:640px){.store-footer.footer-luxe-v2{padding:40px 18px 22px}.footer-luxe-v2 .store-footer-grid{grid-template-columns:1fr 1fr;gap:26px 20px}.footer-luxe-v2 .footer-brand{grid-column:1/-1}.footer-luxe-v2 .store-footer-bottom{flex-direction:column;align-items:flex-start}}
