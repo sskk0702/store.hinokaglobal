@@ -16,7 +16,7 @@ permissions:
   contents: read
 env:
   FUNCTIONS: >-
-    functions:logoImage,functions:notifyBankTransfer,functions:getCheckoutOrder,functions:createCheckoutSession,functions:sendB2BDocumentRequestMail,functions:stripeWebhook,functions:onUserB2BStatusChange,functions:onOrderCreated,functions:onOrderStatusChange,functions:onInventoryChange,functions:refundOrder,functions:getStripePayouts,functions:sendWeeklyReportNow,functions:sendEstimateMail,functions:sendInvoiceMail,functions:sendDeliveryMail,functions:sendReceiptMail,functions:sendPurchaseOrderMail,functions:lineLoginStart,functions:claimCoupon,functions:issueCouponToUser,functions:lineAuthCallback,functions:lineLoginExchange,firestore:rules,storage,functions:processBankTransferDeadlines
+    functions:logoImage,functions:notifyBankTransfer,functions:getCheckoutOrder,functions:createCheckoutSession,functions:sendB2BDocumentRequestMail,functions:stripeWebhook,functions:onUserB2BStatusChange,functions:onOrderCreated,functions:onOrderStatusChange,functions:onInventoryChange,functions:refundOrder,functions:getStripePayouts,functions:sendWeeklyReportNow,functions:sendEstimateMail,functions:sendInvoiceMail,functions:sendDeliveryMail,functions:sendReceiptMail,functions:sendPurchaseOrderMail,functions:lineLoginStart,functions:claimCoupon,functions:issueCouponToUser,functions:lineAuthCallback,functions:lineLoginExchange,firestore:rules,storage,functions:processBankTransferDeadlines,functions:downloadReceiptPdf
 jobs:
   deploy:
     runs-on: ubuntu-latest
