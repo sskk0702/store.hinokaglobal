@@ -2282,8 +2282,28 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 
 /* mobile-overflow-fix-v1: 根源修复配套（global.css body flex 容器 width:100%） */
 .product-card,.products-grid>*,.store-products-grid>*,.wishlist-grid>*,.category-grid>*{min-width:0}
-.legal-layout>*,.help-main,.success-page,.cancel-page{overflow-wrap:anywhere}
+.legal-layout>*,.help-main,.success-page,.cancel-page{overflow-wrap:break-word}
 @media(max-width:768px){
   .reviews-section{padding:32px 16px 48px!important}
   .section-featured,.section-products{padding-left:16px!important;padding-right:16px!important}
+}
+
+/* mobile-table-fix-v2: 两列表格移动端 th 窄列+固定布局，防 td 被挤成竖条
+   根源：td:first-child nowrap + overflow-wrap:anywhere 让自动布局把首列撑宽、次列压到最小 */
+@media(max-width:768px){
+  .company-table,.spec-table{table-layout:fixed;width:100%}
+  .company-table td,.spec-table th,.spec-table td{padding:11px 10px;overflow-wrap:break-word;word-break:normal}
+  .company-table td:first-child{width:34%;white-space:normal;font-size:12px}
+  .company-table td:last-child{width:66%}
+  .company-table td a{overflow-wrap:anywhere}
+  .spec-table th{width:34%;white-space:normal}
+  .spec-table td{width:66%}
+  .spec-table th[colspan]{width:auto}
+  .size-chart-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .size-chart th,.size-chart td{padding:8px 8px}
+  .activity-table th,.activity-table td{padding:11px 10px}
+  .order-meta dd,.order-row span:last-child{overflow-wrap:break-word}
+  .summary-row{gap:16px}
+  .summary-row>span:first-child{min-width:0}
+  .summary-row>span:last-child{flex-shrink:0;text-align:right}
 }

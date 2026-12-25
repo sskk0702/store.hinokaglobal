@@ -1503,3 +1503,12 @@ body { background: #faf6ee; background-image: none; color: #0d1526; }
 #accountShell .lx-biz-standard .lx-biz-hero-stats,#accountShell .lx-biz-gold .lx-biz-hero-stats{border-left-color:rgba(13,21,38,.1)}
 #accountShell .lx-biz-standard .lx-btn-ghost-light,#accountShell .lx-biz-gold .lx-btn-ghost-light{border-color:#c9bfa9;color:#4a4438}
 #accountShell .overview-tier{display:inline-block;margin-left:10px;padding:3px 12px;border:1px solid #e3d3ae;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.12em;color:#8a6420;background:#fdfaf3}
+
+/* mobile-table-fix-v2: 规则表移动端固定布局 th 34% */
+@media (max-width:768px){
+  #accountShell .rules-table{table-layout:fixed}
+  #accountShell .rules-table tbody th{width:34%;white-space:normal;padding:12px 8px 12px 0}
+  #accountShell .rules-table td{width:66%;padding:12px 0 12px 8px;overflow-wrap:break-word}
+  #accountShell .asset-facts>div{gap:16px}
+  #accountShell .asset-facts dd{min-width:0;overflow-wrap:break-word}
+}
