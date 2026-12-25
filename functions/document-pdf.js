@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { PDFDocument, rgb } = require('pdf-lib');
+const { PDFDocument, rgb, degrees } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 
 // 全站配色と統一: 深墨藏藍 / 香槟金 / 生成り
@@ -93,7 +93,37 @@ async function generateDocumentPdf(d) {
   const M = 52;                // 余白
   const CW = W - M * 2;        // 本文幅 491.28
   const BOTTOM = M + 26;       // フッター確保
+  // 防伪边饰: 极细双线边框 + 四角菱形 + 中央极淡水印。
+  // 边框在余白内侧(28/32pt), 不压内容; 水印透明度 0.045, 黑白打印不干扰阅读。
+  const decorate = (p) => {
+    p.drawRectangle({ x: 28, y: 28, width: W - 56, height: H - 56,
+      borderColor: NAVY, borderWidth: 0.7 });
+    p.drawRectangle({ x: 32, y: 32, width: W - 64, height: H - 64,
+      borderColor: GOLD, borderWidth: 0.4 });
+    const diamond = (cx, cy) => {
+      const r = 4.5;
+      const pts = [[cx, cy + r], [cx + r, cy], [cx, cy - r], [cx - r, cy]];
+      for (let i = 0; i < 4; i++) {
+        const a = pts[i]; const b = pts[(i + 1) % 4];
+        p.drawLine({ start: { x: a[0], y: a[1] }, end: { x: b[0], y: b[1] },
+          thickness: 0.8, color: GOLD });
+      }
+      p.drawCircle({ x: cx, y: cy, size: 1.1, color: GOLD });
+    };
+    diamond(28, H - 28); diamond(W - 28, H - 28);
+    diamond(28, 28); diamond(W - 28, 28);
+    const wm = 'H I N O K A';
+    const wmSize = 58;
+    const wmW = font.widthOfTextAtSize(wm, wmSize);
+    const rad = -24 * Math.PI / 180;
+    p.drawText(wm, {
+      x: W / 2 - (wmW / 2) * Math.cos(rad) + (wmSize / 2) * Math.sin(rad),
+      y: H / 2 - (wmW / 2) * Math.sin(rad) - (wmSize / 2) * Math.cos(rad),
+      size: wmSize, font, color: NAVY, opacity: 0.045, rotate: degrees(-24),
+    });
+  };
   let page = doc.addPage([W, H]);
+  decorate(page);
   let y = H - M;
 
   const text = (s, x, yy, size, color) => {
@@ -133,7 +163,7 @@ async function generateDocumentPdf(d) {
     });
     return out;
   };
-  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const newPage = () => { page = doc.addPage([W, H]); decorate(page); y = H - M; };
   const ensure = (need) => { if (y - need < BOTTOM) newPage(); };
 
   /* ---------------- 标题 ---------------- */
@@ -364,14 +394,19 @@ async function generateDocumentPdf(d) {
   const pages = doc.getPages();
   pages.forEach((p, i) => {
     p.drawLine({
-      start: { x: M, y: M - 6 }, end: { x: W - M, y: M - 6 },
+      start: { x: M, y: M - 4 }, end: { x: W - M, y: M - 4 },
       thickness: 0.6, color: RULE,
     });
-    const left = '株式会社HINOKA' + (d.number ? '　' + d.number : '');
-    p.drawText(left, { x: M, y: M - 20, size: 8, font, color: FAINT });
+    const issuedAt = new Intl.DateTimeFormat('ja-JP', {
+      timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+    }).format(new Date());
+    const left = '株式会社HINOKA' + (d.number ? '　' + d.number : '') +
+      '　発行日時：' + issuedAt;
+    p.drawText(left, { x: M, y: M - 16, size: 8, font, color: FAINT });
     const pg = (i + 1) + ' / ' + pages.length;
     p.drawText(pg, {
-      x: W - M - font.widthOfTextAtSize(pg, 8), y: M - 20,
+      x: W - M - font.widthOfTextAtSize(pg, 8), y: M - 16,
       size: 8, font, color: FAINT,
     });
   });
