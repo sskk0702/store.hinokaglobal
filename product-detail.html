@@ -661,7 +661,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261223cartiso"></script>
-  <script src="js/firestore-products.js?v=20261221newarrival"></script>
+  <script src="js/firestore-products.js?v=20261226imageupload"></script>
   <script src="js/public-content.js?v=20261221c"></script>
   <script>
   // 商品詳細の初期化。静的マスターにある商品は即時表示し、Firestore
@@ -943,10 +943,10 @@
     document.title = `HINOKA | ${product.name}`;
     const codeEl = document.getElementById('productCode');
     if (codeEl) codeEl.textContent = '商品コード：' + product.id;
+    let reviewAgg = null;
     updateSeoMeta();
 
     // ── SEO：meta/OGP/canonical/JSON-LD を商品に合わせて更新 ──
-    let reviewAgg = null;
     function updateSeoMeta(){
       const url = 'https://store.hinokaglobal.com/product-detail.html?id=' + encodeURIComponent(product.id);
       const desc = (product.desc || product.description || product.name) +
