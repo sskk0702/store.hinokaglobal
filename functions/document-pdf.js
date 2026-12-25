@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { PDFDocument, rgb, degrees } = require('pdf-lib');
+const { PDFDocument, rgb } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 
 // 全站配色と統一: 深墨藏藍 / 香槟金 / 生成り
@@ -93,8 +93,8 @@ async function generateDocumentPdf(d) {
   const M = 52;                // 余白
   const CW = W - M * 2;        // 本文幅 491.28
   const BOTTOM = M + 26;       // フッター確保
-  // 防伪边饰: 极细双线边框 + 四角菱形 + 中央极淡水印。
-  // 边框在余白内侧(28/32pt), 不压内容; 水印透明度 0.045, 黑白打印不干扰阅读。
+  // 防伪边饰: 极细双线边框 + 四角菱形(中央水印已按用户要求去掉)。
+  // 边框在余白内侧(28/32pt), 不压内容。
   const decorate = (p) => {
     p.drawRectangle({ x: 28, y: 28, width: W - 56, height: H - 56,
       borderColor: NAVY, borderWidth: 0.7 });
@@ -112,15 +112,6 @@ async function generateDocumentPdf(d) {
     };
     diamond(28, H - 28); diamond(W - 28, H - 28);
     diamond(28, 28); diamond(W - 28, 28);
-    const wm = 'H I N O K A';
-    const wmSize = 58;
-    const wmW = font.widthOfTextAtSize(wm, wmSize);
-    const rad = -24 * Math.PI / 180;
-    p.drawText(wm, {
-      x: W / 2 - (wmW / 2) * Math.cos(rad) + (wmSize / 2) * Math.sin(rad),
-      y: H / 2 - (wmW / 2) * Math.sin(rad) - (wmSize / 2) * Math.cos(rad),
-      size: wmSize, font, color: NAVY, opacity: 0.045, rotate: degrees(-24),
-    });
   };
   let page = doc.addPage([W, H]);
   decorate(page);
