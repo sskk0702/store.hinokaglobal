@@ -863,9 +863,9 @@
   // で判定し、降格はない。特典はポイント付与率のみ（functions/index.js と一致）。
   var RANK_TABLE = [
     { name: 'MEMBER',   label: 'メンバー', min: 0,      rate: 1,   pointRate: '1%' },
-    { name: 'SILVER',   label: 'シルバー', min: 50000,  rate: 1.5, pointRate: '1.5%' },
-    { name: 'GOLD',     label: 'ゴールド', min: 150000, rate: 2,   pointRate: '2%' },
-    { name: 'PLATINUM', label: 'プラチナ', min: 500000, rate: 3,   pointRate: '3%' }
+    { name: 'SILVER',   label: 'シルバー', min: 50000,  rate: 2,   pointRate: '2%' },
+    { name: 'GOLD',     label: 'ゴールド', min: 150000, rate: 3,   pointRate: '3%' },
+    { name: 'PLATINUM', label: 'プラチナ', min: 500000, rate: 5,   pointRate: '5%' }
   ];
   // 法人会員区分（法人会員の割引。functions/index.js B2B_TIERS と一致）
   var B2B_TABLE = [
@@ -1928,7 +1928,7 @@
         '</section>' +
         '<section class="rules-block"><h3 class="rules-title">ポイントのルール</h3>' +
           '<table class="rules-table"><tbody>' +
-          '<tr><th>付与</th><td>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜3%）で付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。</td></tr>' +
+          '<tr><th>付与</th><td>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜5%）で付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。</td></tr>' +
           '<tr><th>付与時期</th><td>決済完了時に自動で付与いたします。受け取り確認による追加付与はございません。</td></tr>' +
           '<tr><th>利用</th><td>1ポイント＝1円。1回のご注文で利用できる上限は、保有ポイントと「法人会員割引・クーポン割引適用後の商品小計の50%」のうち小さい方です。送料にはご利用いただけません。</td></tr>' +
           '<tr><th>併用</th><td>クーポンおよび法人会員割引と併用いただけます。</td></tr>' +

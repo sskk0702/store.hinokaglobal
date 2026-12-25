@@ -523,9 +523,9 @@ function b2bTierFor(totalSpent) {
 // 避けるため一律1%とする（account-dashboard.js の表示と一致させる）。
 const PERSONAL_RANKS = [
   { name: 'MEMBER',   label: 'メンバー',   min: 0,      pointRate: 0.01 },
-  { name: 'SILVER',   label: 'シルバー',   min: 50000,  pointRate: 0.015 },
-  { name: 'GOLD',     label: 'ゴールド',   min: 150000, pointRate: 0.02 },
-  { name: 'PLATINUM', label: 'プラチナ',   min: 500000, pointRate: 0.03 },
+  { name: 'SILVER',   label: 'シルバー',   min: 50000,  pointRate: 0.02 },
+  { name: 'GOLD',     label: 'ゴールド',   min: 150000, pointRate: 0.03 },
+  { name: 'PLATINUM', label: 'プラチナ',   min: 500000, pointRate: 0.05 },
 ];
 function personalRankFor(totalSpent) {
   const spent = Math.max(0, Number(totalSpent) || 0);
@@ -2169,7 +2169,7 @@ async function fulfillOrder(stripe, session) {
     const currentPoints = availablePoints(userData);
     const expiredPoints = rawPoints - currentPoints;
     const pointsBalanceShortage = pointsUsed > currentPoints;
-    // 個人会員：注文前ランクの付与率（1〜3%）。法人会員：一律1%。
+    // 個人会員：注文前ランクの付与率（1〜5%）。法人会員：一律1%。
     const orderMode = (session.metadata && session.metadata.mode) || 'personal';
     const personalRank = personalRankFor(userData.totalSpent);
     const pointRate = orderMode === 'b2b' ? 0.01 : personalRank.pointRate;
