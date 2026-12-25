@@ -84,6 +84,30 @@
   #authSection .pa-reset-title{font-family:"Cormorant Garamond",serif;font-size:20px;letter-spacing:.3em;text-align:center;color:#101623;margin:2px 0 6px}
   #authSection .pa-reset-desc{text-align:center;font-size:13px;color:#8a8175;line-height:1.8;margin:0 0 6px}
   #authSection .msg-error,#authSection .msg-success{border-radius:12px;font-size:13px;line-height:1.7}
+
+  /* Register panel luxe v3 — same compact standard as login */
+  #auth-register>.pa-form-group:nth-of-type(3){margin-top:0}
+  #auth-register .pa-form-group{margin-top:11px}
+  #auth-register .pa-form-group input[type="email"],#auth-register .pa-form-group input[type="password"],#auth-register .pa-form-group input[type="text"],#auth-register .pa-form-group input[type="tel"]{height:42px}
+  #auth-register .pa-type-row{display:flex;gap:10px;margin-top:7px}
+  #auth-register .pa-type-option{padding:9px 13px;min-height:44px;border-radius:11px;font-size:13.5px}
+  #auth-register .pa-reg-note{font-size:11px;color:#8a8175;line-height:1.65;margin:7px 0 0}
+  #auth-register .pa-reg-hint{font-size:10.5px;color:#9a9184;line-height:1.6;margin:3px 0 0}
+  #auth-register .pa-reg-required{color:#b05a4a;font-size:10px;letter-spacing:.08em}
+  #auth-register input[type="file"]{width:100%;margin-top:7px;padding:9px 11px;background:#fdfaf3;border:1px dashed #d8c9a8;border-radius:10px;font-size:12px;color:#6f675c}
+  #auth-register .pw-strength{margin-top:6px}
+  #auth-register .pw-strength-label{font-size:10.5px;line-height:1.5;color:#8a8175;margin-top:3px;min-height:0}
+  #auth-register .pw-strength-label:empty{display:none}
+  #auth-register #pwMatchHint{font-size:10.5px;line-height:1.5;margin:3px 0 0}
+  #auth-register #pwMatchHint:empty{display:none}
+  #auth-register .pa-consent-box{margin-top:12px;gap:6px;font-size:12px}
+  #auth-register .pa-consent-box label{line-height:1.55;gap:8px;min-height:24px}
+  #auth-register .pa-consent-box input{margin-top:1px}
+  #auth-register #registerBtn{margin-top:14px}
+  #auth-register .pa-divider{margin:13px 0 10px}
+  #auth-register .pa-personal-note{margin-top:11px;padding-top:9px;font-size:11.5px;line-height:1.6}
+  #auth-register #reg-b2b-social-note{font-size:11.5px;color:#6f675c;line-height:1.7;margin:14px 0 0;padding:11px 13px;background:#fff8ec;border:1px solid #e8d5ae;border-radius:10px}
+  #auth-register #reg-b2b-fields .pa-form-group:first-child{margin-top:11px}
   @media(max-width:560px){
     #authSection.pa-login-page{padding:18px 14px 34px}
     #authSection .pa-form-panel{padding:20px 22px 18px;border-radius:16px}
@@ -102,7 +126,7 @@
     </div>
   </div>
 
-  <main class="pa-login-page auth-luxe-v2" id="authSection" style="display:none;">
+  <main class="pa-login-page auth-luxe-v2 auth-register-v3" id="authSection" style="display:none;">
     <div class="pa-login-content">
       <div class="pa-login-wrapper">
 
@@ -206,7 +230,7 @@
 
             <div class="pa-form-group">
               <label>ご登録区分</label>
-              <div style="display:flex;gap:12px;">
+              <div class="pa-type-row">
                 <label class="pa-type-option">
                   <input type="radio" name="reg-account-type" value="personal" checked> 個人会員
                 </label>
@@ -214,7 +238,7 @@
                   <input type="radio" name="reg-account-type" value="b2b"> 法人会員
                 </label>
               </div>
-              <p style="font-size:12px;color:#6b6256;line-height:1.8;margin:8px 0 0;">
+              <p class="pa-reg-note">
                 会員種別はご登録時に確定いたします。法人会員は審査制で、審査完了後、法人価格および請求書払いをご利用いただけます。承認後は個人会員へ変更できません。個人会員から法人会員への移行は、登録後に審査制でお申し込みいただけます。
               </p>
             </div>
@@ -235,16 +259,16 @@
                 </div>
               </div>
               <div class="pa-form-group">
-                <label for="reg-corporate-number">法人番号 <span style="color:#b05a4a;">【必須】</span></label>
+                <label for="reg-corporate-number">法人番号 <span class="pa-reg-required">【必須】</span></label>
                 <input type="text" id="reg-corporate-number" placeholder="13桁の法人番号（例：7000012050002）" autocomplete="off" inputmode="numeric" maxlength="17" required>
-                <p style="font-size:11px;color:#6b6256;line-height:1.8;margin:4px 0 0;">国税庁「法人番号公表サイト」に掲載の13桁の番号をご入力ください（ハイフンなし）。</p>
+                <p class="pa-reg-hint">国税庁「法人番号公表サイト」に掲載の13桁の番号をご入力ください（ハイフンなし）。</p>
               </div>
               <div class="pa-form-group">
-                <label for="reg-b2b-document">審査書類 <span style="color:#b05a4a;">【必須】</span></label>
+                <label for="reg-b2b-document">審査書類 <span class="pa-reg-required">【必須】</span></label>
                 <input type="file" id="reg-b2b-document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
-                <p style="font-size:11px;color:#6b6256;line-height:1.8;margin:4px 0 0;">登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点をご提出ください。いずれも発行から3ヶ月以内のものに限ります（PDF/JPG/PNG、10MBまで）。</p>
+                <p class="pa-reg-hint">登記簿謄本（履歴事項全部証明書）または印鑑証明書のいずれか1点をご提出ください。いずれも発行から3ヶ月以内のものに限ります（PDF/JPG/PNG、10MBまで）。</p>
               </div>
-              <p style="font-size:12px;color:#6b6256;line-height:1.8;">お申し込み後、ご提出書類と法人番号をもとに審査を行います（目安：1〜3営業日）。結果はメールでご連絡いたします。書類の内容が確認できない場合は、追加書類のご提出をお願いする場合がございます。</p>
+              <p class="pa-reg-note">お申し込み後、ご提出書類と法人番号をもとに審査を行います（目安：1〜3営業日）。結果はメールでご連絡いたします。書類の内容が確認できない場合は、追加書類のご提出をお願いする場合がございます。</p>
             </div>
 
             <div class="pa-form-row-2" id="reg-personal-fields">
@@ -277,7 +301,7 @@
                 <span class="pw-bar" id="pwBar3"></span>
               </div>
               <div class="pw-strength-label" id="pwLabel" aria-live="polite"></div>
-              <p id="pwHint" style="font-size:11px;color:#6b6256;line-height:1.8;margin:4px 0 0;">8文字以上で、英大文字・英小文字・数字・記号を組み合わせるとより安全です。他のサービスと同じパスワードのご利用はお控えください。</p>
+              <p id="pwHint" class="pa-reg-hint">8文字以上で、英大文字・英小文字・数字・記号を組み合わせるとより安全です。他のサービスと同じパスワードのご利用はお控えください。</p>
             </div>
 
             <div class="pa-form-group">
@@ -288,7 +312,7 @@
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
               </div>
-              <p id="pwMatchHint" aria-live="polite" style="font-size:11px;line-height:1.8;margin:4px 0 0;"></p>
+              <p id="pwMatchHint" aria-live="polite"></p>
             </div>
 
             <div class="pa-consent-box">
@@ -300,7 +324,7 @@
 
             <!-- 法人会員は法人番号・審査書類の提出が必須のため、Google/LINE登録は不可。
                  法人区分選択時は account-dashboard.js がこのブロックを隠し、下の案内を表示する。 -->
-            <p id="reg-b2b-social-note" style="display:none;font-size:12px;color:#6b6256;line-height:1.9;margin:22px 0 0;padding:14px 16px;background:#fff8ec;border:1px solid #e8d5ae;border-radius:10px;">
+            <p id="reg-b2b-social-note" style="display:none;">
               法人会員は審査制のため、Google／LINEでの登録はご利用いただけません。上のフォームより、法人番号と審査書類（登記簿謄本または印鑑証明書）をご提出のうえお申し込みください。<br>
               すでにGoogle／LINEアカウントをお持ちの場合は、個人会員としてログイン後、マイアカウントの「法人会員」画面から同じ審査書類をご提出のうえお申し込みいただけます。
             </p>
