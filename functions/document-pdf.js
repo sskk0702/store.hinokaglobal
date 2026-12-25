@@ -1,262 +1,385 @@
 'use strict';
 /**
-* document-pdf.js — 見積書・請求書 PDF 生成（pdf-lib + Noto Sans JP）
-* 字体：assets/ipaexg.ttf（IPAフォントライセンス，免费商用）
-* 嵌入时 subset:true，只嵌入用到的字形，PDF 体积小。
-* 印章：assets/company-seal.png（任意，缺失时不盖章）
-*/
+ * document-pdf.js — 正式帳票 PDF 生成（pdf-lib + IPAexゴシック）
+ * 対象: 見積書・請求書・納品書・領収書・注文確認書・発注書
+ *
+ * 版式方針（大手企業の正式帳票に準拠）:
+ * - A4 / 余白 52pt、宛名（左）と発行情報（右）は独立カラムで重ならない
+ * - 挨拶文はヘッダーブロックの下に全幅で配置し、必ず折り返す
+ * - 社印は発行者ブロック内に専用スペースを確保して配置（文字に重ねない）
+ * - 明細表は No. 列付き、ページ跨ぎ時は表頭を繰り返す
+ * - 全ページにフッター（会社名・帳票番号・ページ番号）
+ * フォント: assets/ipaexg.ttf（無ければ assets/font/*.b64.partNN から復元）
+ * 社印: assets/company-seal.png（任意。CI 復元 or ローカル）
+ */
 const fs = require('fs');
 const path = require('path');
-const { PDFDocument, rgb} = require('pdf-lib');
+const { PDFDocument, rgb } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 
-const NAVY = rgb(0.063, 0.086, 0.137);
-const GOLD = rgb(0.788, 0.663, 0.431);
-const GRAY = rgb(0.45, 0.45, 0.45);
-const LIGHT = rgb(0.96, 0.95, 0.93);
-const RED = rgb(0.75, 0.15, 0.15);
+// 全站配色と統一: 深墨藏藍 / 香槟金 / 生成り
+const NAVY = rgb(0.051, 0.082, 0.149);      // #0d1526
+const GOLD = rgb(0.788, 0.663, 0.431);      // #c9a96e
+const INK = rgb(0.08, 0.08, 0.09);
+const GRAY = rgb(0.42, 0.42, 0.44);
+const FAINT = rgb(0.62, 0.60, 0.56);
+const LIGHT = rgb(0.980, 0.965, 0.933);     // 生成り #faf6ee
+const ROW_ALT = rgb(0.973, 0.961, 0.929);
+const RULE = rgb(0.86, 0.83, 0.76);
+const WHITE = rgb(1, 1, 1);
 
 let fontBytesCache = null;
 let sealBytesCache = undefined;
 
 function loadFontBytes() {
-if (!fontBytesCache) {
-try {
-fontBytesCache = fs.readFileSync(
-path.join(__dirname, 'assets', 'ipaexg.ttf'));
-} catch (e) {
-// CI の復元ステップが無い/失敗した場合の保険:
-// リポジトリ内の base64 テキスト（分割ファイル）から直接復元する。
-// フォント実体は GitHub に入っていないため、assets/font/ の
-// ipaexg.ttf.b64.partNN を連結してデコードする。
-const fontDir = path.join(__dirname, 'assets', 'font');
-const parts = fs.readdirSync(fontDir)
-.filter((f) => f.startsWith('ipaexg.ttf.b64.part')).sort();
-if (!parts.length) throw e;
-const b64 = parts.map((f) =>
-fs.readFileSync(path.join(fontDir, f), 'utf8')).join('');
-fontBytesCache = Buffer.from(b64.replace(/\s/g, ''), 'base64');
+  if (!fontBytesCache) {
+    try {
+      fontBytesCache = fs.readFileSync(
+        path.join(__dirname, 'assets', 'ipaexg.ttf'));
+    } catch (e) {
+      const fontDir = path.join(__dirname, 'assets', 'font');
+      const parts = fs.readdirSync(fontDir)
+        .filter((f) => f.startsWith('ipaexg.ttf.b64.part')).sort();
+      if (!parts.length) throw e;
+      const b64 = parts.map((f) =>
+        fs.readFileSync(path.join(fontDir, f), 'utf8')).join('');
+      fontBytesCache = Buffer.from(b64.replace(/\s/g, ''), 'base64');
+    }
+  }
+  return fontBytesCache;
 }
-}
-return fontBytesCache;
-}
+
 function loadSealBytes() {
-if (sealBytesCache === undefined) {
-try {
-sealBytesCache = fs.readFileSync(
-path.join(__dirname, 'assets', 'company-seal.png'));
-} catch (e) { sealBytesCache = null;}
+  if (sealBytesCache === undefined) {
+    try {
+      sealBytesCache = fs.readFileSync(
+        path.join(__dirname, 'assets', 'company-seal.png'));
+    } catch (e) { sealBytesCache = null; }
+  }
+  return sealBytesCache;
 }
-return sealBytesCache;
-}
+
 function yen(n) {
-const v = Number(n);
-return '¥' + (Number.isFinite(v)? Math.round(v): 0).toLocaleString('ja-JP');
+  const v = Number(n);
+  return '¥' + (Number.isFinite(v) ? Math.round(v) : 0).toLocaleString('ja-JP');
 }
+
+const GREETINGS = {
+  estimate: '下記のとおりお見積り申し上げます。ご検討のほど、よろしくお願い申し上げます。',
+  invoice: '下記のとおりご請求申し上げます。お支払期限までに下記口座へお振込みください。',
+  delivery: '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。',
+  receipt: '下記の金額を領収いたしました。',
+  purchase: '下記のとおり発注いたします。納期希望日までに納品先へお届けくださいますようお願い申し上げます。',
+  confirmation: '下記の内容でご注文を承りました。ご確認のほど、よろしくお願い申し上げます。',
+};
 
 /**
-* @param {object} d
-* kind: 'estimate'|'invoice'|'delivery'|'receipt'|'purchase'|'confirmation', title, number, addressee, honorific,
-* contactName?, issueDate, metaRows:[[label,value]...],
-* items:[{name,qty,price,amount}], amounts:{subtotal,shipping,discount,total},
-* totalLabel, note?, bankLines?:[string], footerNotes:[string]
-* @returns {Promise<Buffer>}
-*/
+ * @param {object} d
+ * kind: 'estimate'|'invoice'|'delivery'|'receipt'|'purchase'|'confirmation'
+ * title, number, addressee, honorific, contactName?, greet?,
+ * metaRows: [[label, value]...], items: [{name, qty, price, amount}],
+ * amounts: {subtotal, shipping, discount, total}, totalLabel,
+ * discountLabel?, extraLines?: [string], bankLines?: [string],
+ * note?: string, footerNotes: [string]
+ * @returns {Promise<Buffer>}
+ */
 async function generateDocumentPdf(d) {
-const doc = await PDFDocument.create();
-doc.registerFontkit(fontkit);
-const font = await doc.embedFont(loadFontBytes(), { subset: true});
-const W = 595.28; const H = 841.89; const M = 48;
-let page = doc.addPage([W, H]);
-let y = H - M;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(loadFontBytes(), { subset: true });
 
-const text = (s, x, yy, size, color) => {
-page.drawText(String(s == null? '': s), {
-x, y: yy, size: size || 10, font, color: color || rgb(0.1, 0.1, 0.1),
-});
-};
-const textR = (s, xRight, yy, size, color) => {
-const str = String(s == null? '': s);
-const w = font.widthOfTextAtSize(str, size || 10);
-text(str, xRight - w, yy, size, color);
-};
-const line = (x1, x2, yy, color, thickness) => {
-page.drawLine({
-start: { x: x1, y: yy}, end: { x: x2, y: yy},
-thickness: thickness || 0.7, color: color || rgb(0.85, 0.85, 0.85),
-});
-};
-const wrap = (s, maxW, size) => {
-const out = [];
-String(s || '').split('\n').forEach((para) => {
-let cur = '';
-for (const ch of para) {
-if (font.widthOfTextAtSize(cur + ch, size) > maxW && cur) {
-out.push(cur); cur = ch;
-} else cur += ch;
+  const W = 595.28;            // A4
+  const H = 841.89;
+  const M = 52;                // 余白
+  const CW = W - M * 2;        // 本文幅 491.28
+  const BOTTOM = M + 26;       // フッター確保
+  let page = doc.addPage([W, H]);
+  let y = H - M;
+
+  const text = (s, x, yy, size, color) => {
+    page.drawText(String(s == null ? '' : s), {
+      x, y: yy, size: size || 10, font, color: color || INK,
+    });
+  };
+  const textR = (s, xRight, yy, size, color) => {
+    const str = String(s == null ? '' : s);
+    text(str, xRight - font.widthOfTextAtSize(str, size || 10), yy, size, color);
+  };
+  const textC = (s, xCenter, yy, size, color) => {
+    const str = String(s == null ? '' : s);
+    text(str, xCenter - font.widthOfTextAtSize(str, size || 10) / 2, yy, size, color);
+  };
+  const line = (x1, x2, yy, color, thickness) => {
+    page.drawLine({
+      start: { x: x1, y: yy }, end: { x: x2, y: yy },
+      thickness: thickness || 0.7, color: color || RULE,
+    });
+  };
+  const rect = (x, yy, w, h, opts) => {
+    page.drawRectangle(Object.assign({ x, y: yy, width: w, height: h }, opts));
+  };
+  // 折り返し（日本語は文字単位、英数字の長い連続も割る）
+  const wrap = (s, maxW, size) => {
+    const out = [];
+    String(s == null ? '' : s).split('\n').forEach((para) => {
+      if (!para) { out.push(''); return; }
+      let cur = '';
+      for (const ch of para) {
+        if (cur && font.widthOfTextAtSize(cur + ch, size) > maxW) {
+          out.push(cur); cur = ch;
+        } else cur += ch;
+      }
+      out.push(cur);
+    });
+    return out;
+  };
+  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const ensure = (need) => { if (y - need < BOTTOM) newPage(); };
+
+  /* ---------------- 标题 ---------------- */
+  const title = String(d.title || '');
+  textC(title, W / 2, y - 22, 22, NAVY);
+  y -= 36;
+  line(M, W - M, y, GOLD, 1.6);
+  line(M, W - M, y - 3.5, GOLD, 0.5);
+  y -= 30;
+
+  /* ---------------- ヘッダーブロック ----------------
+   * 左カラム: 宛名・ご担当者（幅 252）
+   * 右カラム: メタ情報・発行者・社印（幅 215）
+   * 挨拶文はこの下に全幅。どの要素も重ならない。 */
+  const headerTop = y;
+  const leftW = 252;
+  const rightX = M + CW - 215;
+  const rightW = 215;
+
+  // 左: 宛名（長ければ折り返し、最大3行まで縮小）
+  let ly = headerTop;
+  const addressee = String(d.addressee || 'お客様') + (d.honorific || '');
+  let addrSize = 14;
+  let addrLines = wrap(addressee, leftW, addrSize);
+  while (addrLines.length > 2 && addrSize > 10.5) {
+    addrSize -= 1;
+    addrLines = wrap(addressee, leftW, addrSize);
+  }
+  addrLines.slice(0, 3).forEach((ln) => {
+    text(ln, M, ly - addrSize, addrSize, INK);
+    ly -= addrSize + 5;
+  });
+  ly -= 2;
+  line(M, M + leftW, ly, rgb(0.55, 0.52, 0.46), 0.8);
+  ly -= 20;
+  if (d.contactName) {
+    wrap('ご担当者：' + d.contactName + ' 様', leftW, 10).forEach((ln) => {
+      text(ln, M, ly, 10, INK); ly -= 15;
+    });
+  }
+
+  // 右: メタ情報（ラベル左・値右、値は折り返し）
+  let ry = headerTop;
+  (d.metaRows || []).forEach(([label, value]) => {
+    if (value == null || value === '') return;
+    const labelW = 78;
+    const valLines = wrap(String(value), rightW - labelW - 6, 9.5);
+    text(String(label), rightX, ry - 9.5, 9.5, GRAY);
+    valLines.forEach((ln, i) => {
+      textR(ln, M + CW, ry - 9.5 - i * 13, 9.5, INK);
+    });
+    ry -= Math.max(15, valLines.length * 13 + 2);
+  });
+
+  // 右: 発行者ブロック（社印用に右端 56pt を確保し、文字はその左に収める）
+  ry -= 10;
+  const issuerTop = ry;
+  const sealSize = 52;
+  const issuerTextW = rightW - sealSize - 8;
+  let iy = issuerTop;
+  text('株式会社HINOKA', rightX, iy - 12, 12, NAVY);
+  iy -= 27;
+  ['〒556-0014', '大阪市浪速区大国2丁目12番3号',
+    'TEL：06-7166-9902', 'メール：info@hinokaglobal.com'].forEach((s) => {
+    wrap(s, issuerTextW, 8.8).forEach((ln) => {
+      text(ln, rightX, iy - 8.8, 8.8, GRAY); iy -= 12.5;
+    });
+  });
+  const sealBytes = loadSealBytes();
+  if (sealBytes) {
+    try {
+      const seal = await doc.embedPng(sealBytes);
+      page.drawImage(seal, {
+        x: M + CW - sealSize, y: issuerTop - sealSize - 4,
+        width: sealSize, height: sealSize, opacity: 0.92,
+      });
+    } catch (e) { /* 社印失敗は帳票生成を止めない */ }
+  }
+  ry = Math.min(iy, issuerTop - sealSize - 4);
+
+  y = Math.min(ly, ry) - 16;
+
+  // 挨拶文（全幅・折り返し）
+  const greet = d.greet || GREETINGS[d.kind] || GREETINGS.invoice;
+  wrap(greet, CW, 10).forEach((ln) => {
+    ensure(16); text(ln, M, y - 10, 10, INK); y -= 15;
+  });
+  y -= 12;
+
+  /* ---------------- 合計金額ボックス ---------------- */
+  ensure(52);
+  rect(M, y - 42, CW, 42, { color: LIGHT, borderColor: GOLD, borderWidth: 1 });
+  text(String(d.totalLabel || '合計金額') + '（税込）', M + 16, y - 27, 12, NAVY);
+  textR(yen(d.amounts.total), M + CW - 16, y - 29, 19, NAVY);
+  y -= 58;
+
+  /* ---------------- 追加行（領収書の但し書き等）＋収入印紙欄 ---------------- */
+  const extra = (d.extraLines || []).filter(Boolean);
+  if (extra.length || d.kind === 'receipt') {
+    const stampW = 76;
+    const stampH = 56;
+    const textW = d.kind === 'receipt' ? CW - stampW - 16 : CW;
+    const lines = [];
+    extra.forEach((ln) => wrap(ln, textW, 10).forEach((w) => lines.push(w)));
+    const blockH = Math.max(lines.length * 15, d.kind === 'receipt' ? stampH : 0);
+    ensure(blockH + 10);
+    let ey = y;
+    lines.forEach((ln) => { text(ln, M, ey - 10, 10, INK); ey -= 15; });
+    if (d.kind === 'receipt') {
+      const sx = M + CW - stampW;
+      rect(sx, y - stampH, stampW, stampH,
+        { borderColor: RULE, borderWidth: 0.8, color: WHITE });
+      textC('収入印紙', sx + stampW / 2, y - 20, 8.5, FAINT);
+    }
+    y -= blockH + 14;
+  }
+
+  /* ---------------- 明細表 ---------------- */
+  const colNo = M + 8;
+  const colName = M + 40;
+  const colPriceR = M + 352;
+  const colQtyR = M + 414;
+  const colAmtR = M + CW - 10;
+  const nameW = colPriceR - colName - 62; // 単価列と重ならない幅
+
+  const tableHeader = () => {
+    ensure(28);
+    rect(M, y - 23, CW, 23, { color: NAVY });
+    textC('No.', M + 20, y - 15.5, 9, WHITE);
+    text('品名', colName, y - 15.5, 9.5, WHITE);
+    textR('単価（税込）', colPriceR, y - 15.5, 9.5, WHITE);
+    textR('数量', colQtyR, y - 15.5, 9.5, WHITE);
+    textR('金額（税込）', colAmtR, y - 15.5, 9.5, WHITE);
+    y -= 23;
+  };
+  tableHeader();
+
+  (d.items || []).forEach((it, idx) => {
+    const nameLines = wrap(it.name, nameW, 10);
+    const rowH = Math.max(23, nameLines.length * 14 + 9);
+    if (y - rowH < BOTTOM) { newPage(); tableHeader(); }
+    if (idx % 2 === 1) rect(M, y - rowH, CW, rowH, { color: ROW_ALT });
+    textC(String(idx + 1), M + 20, y - 16, 9.5, GRAY);
+    nameLines.forEach((ln, i) => text(ln, colName, y - 16 - i * 14, 10, INK));
+    textR(yen(it.price), colPriceR, y - 16, 10, INK);
+    textR(Number(it.qty).toLocaleString('ja-JP'), colQtyR, y - 16, 10, INK);
+    textR(yen(it.amount), colAmtR, y - 16, 10, INK);
+    y -= rowH;
+    line(M, M + CW, y, rgb(0.90, 0.88, 0.83), 0.5);
+  });
+
+  /* ---------------- 小計・税内訳 ---------------- */
+  const tax = Math.round(d.amounts.total * 10 / 110);
+  const sumRows = [['商品小計（税込）', yen(d.amounts.subtotal), false]];
+  if (Number(d.amounts.discount) > 0) {
+    sumRows.push([d.discountLabel || '割引', '−' + yen(d.amounts.discount), false]);
+  }
+  // 送料0（発注書・送料別途の見積）は行自体を出さない
+  if (Number(d.amounts.shipping) > 0) {
+    sumRows.push(['送料（税込）', yen(d.amounts.shipping), false]);
+  }
+  sumRows.push([String(d.totalLabel || '合計金額') + '（税込）',
+    yen(d.amounts.total), true]);
+  sumRows.push(['（内訳）10%対象（税抜）', yen(d.amounts.total - tax), false]);
+  sumRows.push(['（内訳）消費税額（10%）', yen(tax), false]);
+
+  y -= 6;
+  sumRows.forEach(([label, value, bold]) => {
+    ensure(21);
+    if (bold) line(M + CW - 252, M + CW, y + 3, NAVY, 1.2);
+    textR(label, colQtyR, y - 12, bold ? 10.5 : 9.8, bold ? NAVY : GRAY);
+    textR(value, colAmtR, y - 12, bold ? 12 : 10, bold ? NAVY : INK);
+    y -= bold ? 23 : 19;
+  });
+
+  /* ---------------- 振込先（請求書） ---------------- */
+  if (d.bankLines && d.bankLines.length) {
+    const bankWrapped = [];
+    d.bankLines.forEach((s) =>
+      wrap(s, CW - 28, 10).forEach((ln) => bankWrapped.push(ln)));
+    const boxH = 34 + bankWrapped.length * 16;
+    y -= 8;
+    ensure(boxH + 8);
+    rect(M, y - boxH, CW, boxH,
+      { color: LIGHT, borderColor: RULE, borderWidth: 0.8 });
+    text('【お振込先】', M + 14, y - 21, 10.5, NAVY);
+    let by = y - 40;
+    bankWrapped.forEach((s) => { text(s, M + 14, by, 10, INK); by -= 16; });
+    y -= boxH + 16;
+  }
+
+  /* ---------------- 備考 ---------------- */
+  if (d.note) {
+    y -= 4;
+    ensure(22);
+    text('備考', M, y - 11, 10.5, NAVY);
+    line(M, M + 34, y - 15, GOLD, 1);
+    y -= 24;
+    wrap(d.note, CW, 9.5).forEach((ln) => {
+      ensure(15); text(ln, M, y - 9.5, 9.5, INK); y -= 14.5;
+    });
+    y -= 4;
+  }
+
+  /* ---------------- 受領欄（納品書） ---------------- */
+  if (d.kind === 'delivery') {
+    const boxH = 64;
+    y -= 10;
+    ensure(boxH + 8);
+    rect(M, y - boxH, CW, boxH, { borderColor: RULE, borderWidth: 0.8, color: WHITE });
+    text('受領欄', M + 14, y - 20, 10, NAVY);
+    text('上記の商品を受領いたしました。', M + 14, y - 38, 9, GRAY);
+    text('受領日：　　　　年　　月　　日', M + 14, y - 54, 9.5, INK);
+    line(M + CW - 210, M + CW - 16, y - 54, rgb(0.55, 0.52, 0.46), 0.7);
+    text('ご署名', M + CW - 210, y - 38, 9, GRAY);
+    y -= boxH + 16;
+  }
+
+  /* ---------------- 脚注 ---------------- */
+  y -= 6;
+  (d.footerNotes || []).forEach((note) => {
+    wrap(note, CW, 8.5).forEach((ln) => {
+      ensure(14); text(ln, M, y - 8.5, 8.5, GRAY); y -= 13;
+    });
+  });
+
+  /* ---------------- フッター（全ページ） ---------------- */
+  const pages = doc.getPages();
+  pages.forEach((p, i) => {
+    p.drawLine({
+      start: { x: M, y: M - 6 }, end: { x: W - M, y: M - 6 },
+      thickness: 0.6, color: RULE,
+    });
+    const left = '株式会社HINOKA' + (d.number ? '　' + d.number : '');
+    p.drawText(left, { x: M, y: M - 20, size: 8, font, color: FAINT });
+    const pg = (i + 1) + ' / ' + pages.length;
+    p.drawText(pg, {
+      x: W - M - font.widthOfTextAtSize(pg, 8), y: M - 20,
+      size: 8, font, color: FAINT,
+    });
+  });
+
+  doc.setTitle(title.replace(/\s/g, '') + ' ' + (d.number || ''));
+  doc.setAuthor('株式会社HINOKA');
+  doc.setCreator('株式会社HINOKA オンラインストア');
+  return Buffer.from(await doc.save());
 }
-out.push(cur);
-});
-return out;
-};
-const ensure = (need) => {
-if (y - need < M + 30) { page = doc.addPage([W, H]); y = H - M;}
-};
 
-// 标题
-const title = d.title;
-const tw = font.widthOfTextAtSize(title, 24);
-text(title, (W - tw) / 2, y - 24, 24, NAVY);
-y -= 40;
-line(M, W - M, y, GOLD, 1.6);
-y -= 26;
-
-// 左：宛名 / 右：発行情報・自社
-const rightX = W - M - 210;
-text(d.addressee + (d.honorific || ''), M, y, 14, rgb(0.05, 0.05, 0.05));
-line(M, M + 250, y - 6, rgb(0.7, 0.7, 0.7), 0.7);
-let ly = y - 24;
-if (d.contactName) { text('ご担当者：' + d.contactName + ' 様', M, ly, 10); ly -= 16;}
-const greetMap = {
-estimate: '下記のとおりお見積り申し上げます。',
-invoice: '下記のとおりご請求申し上げます。',
-delivery: '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。',
-receipt: '下記の金額を領収いたしました。',
-purchase: '下記のとおり発注いたします。',
-confirmation: '下記の内容でご注文を承りました。',
-};
-text(d.greet || greetMap[d.kind] || greetMap.invoice, M, ly, 10);
-
-let ry = y;
-(d.metaRows || []).forEach(([label, value]) => {
-if (!value) return;
-text(label + '：', rightX, ry, 9.5, GRAY);
-textR(value, W - M, ry, 9.5);
-ry -= 15;
-});
-ry -= 6;
-text('株式会社HINOKA', rightX, ry, 12, NAVY);
-const sealBytes = loadSealBytes();
-if (sealBytes) {
-try {
-const seal = await doc.embedPng(sealBytes);
-page.drawImage(seal, {
-x: W - M - 58, y: ry - 22, width: 56, height: 56, opacity: 0.92,
-});
-} catch (e) { /* 印章失败不阻断 */}
-}
-ry -= 16;
-['〒556-0014 大阪市浪速区大国2丁目12番3号',
-'TEL：06-7166-9902',
-'メール：info@hinokaglobal.com'].forEach((s) => {
-text(s, rightX, ry, 9, GRAY); ry -= 13;
-});
-y = Math.min(ly, ry) - 22;
-
-// 合计大字框
-ensure(46);
-page.drawRectangle({
-x: M, y: y - 34, width: W - M * 2, height: 40,
-color: LIGHT, borderColor: GOLD, borderWidth: 1,
-});
-text(d.totalLabel + '（税込）', M + 16, y - 22, 12, NAVY);
-textR(yen(d.amounts.total), W - M - 16, y - 24, 18, NAVY);
-y -= 58;
-(d.extraLines || []).forEach((ln) => {
-ensure(18); text(ln, M, y, 10); y -= 18;
-});
-if (d.extraLines && d.extraLines.length) y -= 6;
-
-// 明细表
-const colName = M + 8;
-const colPriceR = M + 330;
-const colQtyR = M + 400;
-const colAmtR = W - M - 8;
-const header = () => {
-ensure(30);
-page.drawRectangle({
-x: M, y: y - 20, width: W - M * 2, height: 24, color: NAVY,
-});
-const c = rgb(1, 1, 1);
-text('品名', colName, y - 13, 9.5, c);
-textR('単価（税込）', colPriceR, y - 13, 9.5, c);
-textR('数量', colQtyR, y - 13, 9.5, c);
-textR('金額（税込）', colAmtR, y - 13, 9.5, c);
-y -= 24;
-};
-header();
-d.items.forEach((it, idx) => {
-const nameLines = wrap(it.name, 250, 10);
-const rowH = Math.max(22, nameLines.length * 14 + 8);
-if (y - rowH < M + 30) { page = doc.addPage([W, H]); y = H - M; header();}
-if (idx % 2 === 1) {
-page.drawRectangle({
-x: M, y: y - rowH, width: W - M * 2, height: rowH, color: LIGHT,
-});
-}
-nameLines.forEach((ln, i) => text(ln, colName, y - 16 - i * 14, 10));
-textR(yen(it.price), colPriceR, y - 16, 10);
-textR(Number(it.qty).toLocaleString('ja-JP'), colQtyR, y - 16, 10);
-textR(yen(it.amount), colAmtR, y - 16, 10);
-y -= rowH;
-line(M, W - M, y, rgb(0.9, 0.9, 0.9), 0.5);
-});
-
-// 小计区
-const tax = Math.round(d.amounts.total * 10 / 110);
-const sumRows = [
-['商品小計（税込）', yen(d.amounts.subtotal), false],
-];
-if (d.amounts.discount > 0) sumRows.push([d.discountLabel || '割引', '−' + yen(d.amounts.discount), false]);
-sumRows.push(['送料（税込）', yen(d.amounts.shipping), false]);
-sumRows.push([d.totalLabel + '（税込）', yen(d.amounts.total), true]);
-sumRows.push(['（内訳）10%対象（税抜）', yen(d.amounts.total - tax), false]);
-sumRows.push(['（内訳）消費税額（10%）', yen(tax), false]);
-y -= 8;
-sumRows.forEach(([label, value, bold]) => {
-ensure(20);
-if (bold) line(M + 260, W - M, y + 4, NAVY, 1.2);
-textR(label, colQtyR, y - 12, bold? 11: 10, bold? NAVY: GRAY);
-textR(value, colAmtR, y - 12, bold? 12: 10, bold? NAVY: undefined);
-y -= 20;
-});
-
-// 振込先
-if (d.bankLines && d.bankLines.length) {
-y -= 10;
-ensure(24 + d.bankLines.length * 16);
-const boxH = 26 + d.bankLines.length * 16;
-page.drawRectangle({
-x: M, y: y - boxH, width: W - M * 2, height: boxH,
-color: LIGHT, borderColor: rgb(0.85, 0.82, 0.75), borderWidth: 0.7,
-});
-text('', M + 14, y - 20, 10.5, NAVY);
-let by = y - 38;
-d.bankLines.forEach((s) => { text(s, M + 14, by, 10); by -= 16;});
-y -= boxH + 14;
-}
-
-// 備考
-if (d.note) {
-y -= 6;
-ensure(20);
-text('備考', M, y - 12, 10.5, NAVY); y -= 18;
-wrap(d.note, W - M * 2, 9.5).forEach((ln) => {
-ensure(16); text(ln, M, y - 12, 9.5); y -= 15;
-});
-}
-
-// 脚注
-y -= 14;
-(d.footerNotes || []).forEach((note) => {
-wrap(note, W - M * 2, 8.5).forEach((ln) => {
-ensure(14); text(ln, M, y - 10, 8.5, GRAY); y -= 13;
-});
-});
-
-doc.setTitle(title + ' ' + (d.number || ''));
-doc.setAuthor('株式会社HINOKA');
-return Buffer.from(await doc.save());
-}
-
-module.exports = { generateDocumentPdf};
+module.exports = { generateDocumentPdf };
