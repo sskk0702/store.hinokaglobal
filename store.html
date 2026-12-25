@@ -199,22 +199,6 @@
     .store-products-grid {
       display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 32px 24px;
     }
-    .store-product-card { display: block; text-decoration: none; color: inherit; min-width: 0; }
-    .store-product-image {
-      position: relative; overflow: hidden; aspect-ratio: 3/4;
-      background: #f5ead8; margin-bottom: 14px;
-    }
-    .store-product-image img {
-      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    }
-    .store-product-name { font-size: 13px; letter-spacing: 0.05em; margin-bottom: 4px; }
-    .store-product-price { font-size: 13px; color: var(--gray-dark); margin-bottom: 6px; }
-    .store-product-moq {
-      display: inline-block; font-size: 10px; letter-spacing: 0.06em;
-      padding: 2px 8px; border-radius: 10px;
-      border: 1px solid #c9a96e; color: #8a6a30;
-      background: rgba(201,169,110,0.08); margin-top: 4px;
-    }
     .store-products-more { text-align: center; margin-top: 40px; }
     .store-products-more a {
       display: inline-block; padding: 14px 48px;
@@ -363,6 +347,7 @@
   <script src="js/firebase-sync.js?v=20261223cartiso"></script>
   <script src="js/firestore-products.js?v=20261226imageupload"></script>
   <script src="js/public-content.js?v=20261221c"></script>
+  <script src="js/product-card.js?v=20261226list1"></script>
   <script>
     // ── Hero Slider ──
     (function () {
@@ -404,42 +389,38 @@
     })();
   </script>
   <script>
-    // ── おすすめ商品（静的商品＋Firestore商品マージ） ──
-    // 在庫のある商品を最大8件表示する。Firestoreで追加・更新された
-    // 商品を優先し、価格・最低注文数量はマージ後の値を使う。
-    // active=false の商品はマージ時点で除外される。
+    // ── おすすめ商品（商品一覧と同一カードコンポーネント） ──
+    // おすすめ（featured）→在庫あり→人気の順に最大8件。
+    // Firestore読み込み失敗時は静的商品のみ表示。
     (function () {
-      var escHtml = function (v) {
-        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-      };
+      var Card = window.HinokaProductCard;
+      var grid = document.getElementById('storeProductsGrid');
+      if (grid && Card) Card.bindGrid(grid);
       function renderStoreProducts() {
         var section = document.getElementById('storeProductsSection');
-        var grid = document.getElementById('storeProductsGrid');
-        if (!section || !grid) return;
-        var all = (window.HINOKA_PRODUCTS || []).filter(function (p) {
-          return p && (p.stock > 0 || p.madeToOrder) && p.price > 0;
+        if (!section || !grid || !Card) return;
+        var items = (window.HINOKA_PRODUCTS || [])
+          .filter(function (p) { return p && p.price > 0 && !Card.isSoldOut(p); })
+          .sort(function (a, b) {
+            return ((b.featured ? 1 : 0) - (a.featured ? 1 : 0)) ||
+              (Card.popularityScore(b) - Card.popularityScore(a)) ||
+              ((b.createdAtMs || 0) - (a.createdAtMs || 0));
+          })
+          .slice(0, 8);
+        grid.innerHTML = '';
+        if (!items.length) { section.style.display = 'none'; return; }
+        var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        items.forEach(function (p, i) {
+          grid.appendChild(Card.createCard(p, {
+            index: i, eagerCount: 0,
+            isNew: typeof p.createdAtMs === 'number' && p.createdAtMs >= cutoff
+          }));
         });
-        // Firestore由来（新規・更新）を先に表示する
-        all.sort(function (a, b) {
-          return (b._fromFirestore ? 1 : 0) - (a._fromFirestore ? 1 : 0);
-        });
-        var items = all.slice(0, 8);
-        if (!items.length) { section.style.display = 'none'; grid.innerHTML = ''; return; }
-        grid.innerHTML = items.map(function (p) {
-          var img = (p.images && p.images[0]) || 'assets/images/placeholder.jpg';
-          return '<a class="store-product-card" href="product-detail.html?id=' + encodeURIComponent(p.id) + '">'
-            + '<div class="store-product-image"><img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'assets/images/placeholder.jpg\'"></div>'
-            + '<p class="store-product-name">' + escHtml(p.name) + '</p>'
-            + '<p class="store-product-price">¥' + Number(p.price).toLocaleString() + '（税込）</p>'
-            + (p.moq && p.moq > 1 ? '<span class="store-product-moq">最低注文数量：' + Number(p.moq) + '点</span>' : '')
-            + '</a>';
-        }).join('');
         section.style.display = '';
       }
       renderStoreProducts();
       window.addEventListener('hinokaProductsUpdated', renderStoreProducts);
+      window.addEventListener('hinokaCardDataUpdated', renderStoreProducts);
     })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
