@@ -55,8 +55,9 @@
  *
  * 5. onOrderStatusChange (Firestore onDocumentWritten orders/{orderId})
  *    admin.html のステータス更新を契機に顧客へ自動メール:
- *    - →'発送済み'              : 商品発送のお知らせ（配送業者・追跡番号）
- *    - 'お支払い待ち'→'処理中'  : 入金確認のお知らせ（銀行振込）
+ *    - →'発送済み'              : 商品発送のお知らせ（納品書PDF添付）
+ *    - 'お支払い待ち'→'処理中'／paymentStatus→paid・overpaid
+ *                                : 入金確認のお知らせ（領収書PDF添付）
  *    - →'キャンセル'            : ご注文キャンセルのお知らせ
  *    それ以外の遷移・新規作成時（before なし）は送らない。
  *    status が実際に変わった時のみ送信し、送信後 lastStatusEmailAt /
@@ -107,6 +108,7 @@
  *
  * 13. sendDeliveryMail / sendReceiptMail (onCall, role=admin のみ)
  *    納品書／領収書（入金確認済みのみ）PDF添付メール。送信記録を刻む。
+ *    downloadReceiptPdf (onCall, 本人のみ) は顧客の領収書ダウンロード。
  *
  * 14. sendPurchaseOrderMail (onCall, role=admin のみ)
  *    仕入先へ発注書PDF添付メール。送信記録を刻む。
@@ -3724,7 +3726,7 @@ const CARRIERS = {
   },
 };
 
-function shippingEmail(order) {
+function shippingEmail(order, deliveryPdfAttached) {
   const carrier = CARRIERS[order.carrier] || null;
   const carrierName = carrier ? carrier.name : order.carrier;
   let deliveryHtml = '';
@@ -3753,6 +3755,8 @@ function shippingEmail(order) {
       '<p>通常、発送後2〜3営業日程度でお届けいたします。' +
       '北海道・沖縄・離島など一部地域では、さらにお時間をいただく場合がございます。<br>' +
       '追跡番号が配送業者のシステムに反映されるまで、数時間かかる場合がございます。</p>' +
+      (deliveryPdfAttached
+        ? '<p>※納品書PDFを添付しております。あわせてご確認ください。</p>' : '') +
       '<p>商品到着後、内容に誤りや破損がございましたら、' +
       'お早めに info@hinokaglobal.com までご連絡ください。</p>' +
       '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'
@@ -3760,7 +3764,9 @@ function shippingEmail(order) {
   };
 }
 
-function paymentConfirmedEmail(order) {
+function paymentConfirmedEmail(order, receiptPdfAttached) {
+  const alreadyShipped = order.status === '発送済み' ||
+    order.status === '注文完了' || !!order.trackingNumber;
   return {
     subject: '【HINOKA】ご入金確認のお知らせ（注文番号：' + order.orderNumber + '）',
     html: mailLayout(
@@ -3769,8 +3775,12 @@ function paymentConfirmedEmail(order) {
       'ご注文代金のご入金を確認いたしましたので、お知らせいたします。</p>' +
       orderMetaTable(order) +
       orderItemsTable(order) +
-      '<p>これより発送手続きを開始いたします。' +
-      '発送が完了いたしましたら、追跡番号とあわせて改めてご連絡いたします。</p>' +
+      (receiptPdfAttached
+        ? '<p>※領収書PDFを添付しております。あわせてご確認ください。</p>' : '') +
+      (alreadyShipped
+        ? '<p>この度はご利用いただき、誠にありがとうございました。</p>'
+        : '<p>これより発送手続きを開始いたします。' +
+          '発送が完了いたしましたら、追跡番号とあわせて改めてご連絡いたします。</p>') +
       '<p>ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。</p>'
     ),
   };
@@ -3828,7 +3838,8 @@ function cancelEmail(order) {
 }
 
 exports.onOrderStatusChange = onDocumentWritten(
-  { document: 'orders/{orderId}', secrets: [BREVO_API_KEY], retry: true },
+  { document: 'orders/{orderId}', secrets: [BREVO_API_KEY],
+    retry: true, memory: '512MiB', timeoutSeconds: 120 },
   async (event) => {
     const before = event.data && event.data.before && event.data.before.exists
       ? event.data.before.data() : null;
@@ -3838,37 +3849,72 @@ exports.onOrderStatusChange = onDocumentWritten(
     const after = afterSnap.data() || {};
     const prevStatus = String(before.status || '');
     const nextStatus = String(after.status || '');
-    // status が実際に変わった時のみ（送信済み刻印の更新では再送しない）
-    if (!nextStatus || prevStatus === nextStatus) return;
+    const statusChanged = !!nextStatus && prevStatus !== nextStatus;
+    // 入金消込（請求書払い・銀行振込）で全額入金が完了した遷移。
+    // 発送済み以降に入金登録された場合も status は変わらないため、
+    // paymentStatus の遷移でも入金確認メール（領収書添付）を送る。
+    const paymentCompleted =
+      !['paid', 'overpaid'].includes(String(before.paymentStatus || '')) &&
+      ['paid', 'overpaid'].includes(String(after.paymentStatus || ''));
+    if (!statusChanged && !paymentCompleted) return;
     // 同一イベントの再試行では再送しない
     if (event.id && after.lastStatusEmailEventId === event.id) return;
 
-    let mail = null;
-    if (nextStatus === '発送済み') {
-      mail = shippingEmail(normalizeOrder(event.params.orderId, after));
-    } else if (nextStatus === 'キャンセル') {
-      mail = cancelEmail(normalizeOrder(event.params.orderId, after));
-    } else if (nextStatus === '処理中' && prevStatus === 'お支払い待ち') {
-      // admin の「入金確認」操作（銀行振込の入金確認）
-      mail = paymentConfirmedEmail(normalizeOrder(event.params.orderId, after));
+    let kind = null;
+    if (statusChanged && nextStatus === '発送済み') {
+      kind = 'shipping';
+    } else if (statusChanged && nextStatus === 'キャンセル') {
+      kind = 'cancel';
+    } else if (paymentCompleted ||
+        (prevStatus === 'お支払い待ち' && nextStatus === '処理中')) {
+      // admin の「入金確認」操作（銀行振込）／入金消込の完了（請求書払い含む）
+      kind = 'payment';
     }
-    if (!mail) return; // その他の遷移は通知対象外
+    if (!kind) return; // その他の遷移は通知対象外
 
     const order = normalizeOrder(event.params.orderId, after);
+    // 発送メールには納品書、入金確認メールには領収書を PDF 添付する。
+    // 生成失敗時は添付なしで送信し、記録に pdfAttached=false を残す。
+    let attachments;
+    let pdfAttached = false;
+    if (kind === 'shipping' || kind === 'payment') {
+      const doc = buildOrderDocument(event.params.orderId, after,
+        kind === 'shipping' ? 'delivery' : 'receipt');
+      if (doc) {
+        const pdfResult = await tryPdfAttachment(
+          doc.fileName, doc.pdfParams, 'onOrderStatusChange');
+        pdfAttached = pdfResult.pdfAttached;
+        attachments = pdfResult.attachments;
+      }
+    }
+    const mail = kind === 'shipping'
+      ? shippingEmail(order, pdfAttached)
+      : kind === 'cancel'
+        ? cancelEmail(order)
+        : paymentConfirmedEmail(order, pdfAttached);
     if (order.email && order.email.includes('@')) {
-      await sendBrevoMail(order.email, order.name || order.email, mail.subject, mail.html);
+      await sendBrevoMail(order.email, order.name || order.email,
+        mail.subject, mail.html, attachments);
     } else {
       console.warn('onOrderStatusChange: order has no customer email, skipped:',
         event.params.orderId, nextStatus);
     }
-    // 送信記録を刻む（Admin SDK）。この更新は status 不変のため再送されない。
-    await afterSnap.ref.set({
+    // 送信記録を刻む（Admin SDK）。この更新では status / paymentStatus が
+    // 変わらないため再送されない。
+    const stamp = {
       lastStatusEmailAt: admin.firestore.FieldValue.serverTimestamp(),
       lastStatusEmailEventId: event.id || '',
       statusEmailLog: { [nextStatus]: admin.firestore.FieldValue.serverTimestamp() },
-    }, { merge: true });
+    };
+    if (kind === 'shipping') {
+      stamp.shippingEmailDeliveryPdfAttached = pdfAttached;
+    } else if (kind === 'payment') {
+      stamp.paymentEmailReceiptPdfAttached = pdfAttached;
+    }
+    await afterSnap.ref.set(stamp, { merge: true });
   }
 );
+
 
 
 // ════════════════════════════════════════════════════════════
@@ -4988,14 +5034,66 @@ async function tryPdfAttachment(fileName, pdfParams, logLabel) {
 function isPaidOrderData(data) {
   const status = String((data && data.status) || '');
   if (!data || status === 'キャンセル' || data.refundId) return false;
+  // 入金消込の記録がある場合はそれを正とする（一部入金では発行しない）。
+  const paymentStatus = String(data.paymentStatus || '');
+  if (paymentStatus) return paymentStatus === 'paid' || paymentStatus === 'overpaid';
+  const total = Number(data.total != null ? data.total : data.totalAmount) || 0;
+  if (typeof data.paidAmount === 'number' && total > 0) {
+    return data.paidAmount >= total;
+  }
   const m = String(data.paymentMethod || data.paymentType || '');
-  if (m.includes('請求書')) return false;
+  if (m.includes('請求書')) return false; // 消込記録なし＝未入金として扱う
   if (m.includes('銀行振込')) return status !== 'お支払い待ち';
   if (m.includes('Stripe') || m.includes('クレジットカード') ||
-      m.includes('PayPal')) {
+      m.includes('PayPal') || m.includes('Alipay') ||
+      m.includes('WeChat') || m.includes('Apple Pay') ||
+      m.includes('Google Pay')) {
     return status !== 'お支払い待ち';
   }
   return ['処理中', '発送済み', '注文完了', '完了'].includes(status);
+}
+
+// 注文から納品書／領収書 PDF の生成パラメータを組み立てる共通処理。
+// 管理者の手動送信・自動メール添付・顧客ダウンロードで共用する。
+// 明細が無い注文は null（添付なし送信／ダウンロード不可）。
+function buildOrderDocument(orderId, data, kind) {
+  const isReceipt = kind === 'receipt';
+  const docName = isReceipt ? '領収書' : '納品書';
+  const order = normalizeOrder(orderId, data);
+  const items = normalizeDocumentItems(data.items);
+  if (!items.length) return null;
+  const docNumber = (isReceipt ? 'RCP-' : 'DLV-') + order.orderNumber;
+  const addressee = String(data.receiptName || '').trim() ||
+    order.name || 'お客様';
+  const amounts = {
+    subtotal: order.subtotal, shipping: order.shipping,
+    discount: order.discount, total: order.total,
+  };
+  const totalLabel = isReceipt ? '領収金額' : '合計金額';
+  return {
+    isReceipt, docName, docNumber, addressee, order, items, amounts,
+    totalLabel,
+    fileName: docName + '_' + docNumber + '.pdf',
+    pdfParams: {
+      kind, title: isReceipt ? '領 収 書' : '納 品 書', number: docNumber,
+      addressee, honorific: documentHonorific(addressee),
+      metaRows: [
+        [docName + '番号', docNumber],
+        ['注文番号', order.orderNumber],
+        ['発行日', formatDocumentDate(new Date())],
+        ...(isReceipt ? [] : [['納品日', formatDocumentDate(new Date())]]),
+      ],
+      items, amounts, totalLabel,
+      extraLines: isReceipt
+        ? ['但し書き：商品代金として（注文番号：' + order.orderNumber + '）'] : [],
+      footerNotes: [
+        ...(isReceipt
+          ? ['※金額が5万円以上の紙の領収書には、収入印紙の貼付が必要です。']
+          : ['※商品に不備等ございましたら、商品到着後7日以内にご連絡ください。']),
+        '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
+      ],
+    },
+  };
 }
 
 async function sendOrderDocumentMail(request, kind) {
@@ -5021,19 +5119,12 @@ async function sendOrderDocumentMail(request, kind) {
     throw new HttpsError('failed-precondition',
       '領収書は、入金確認済みの注文にのみ発行できます。');
   }
-  const order = normalizeOrder(orderId, data);
-  const items = normalizeDocumentItems(data.items);
-  if (!items.length) {
+  const doc = buildOrderDocument(orderId, data, kind);
+  if (!doc) {
     throw new HttpsError('failed-precondition',
       '注文明細が登録されていないため、' + docName + 'メールを送信できません。');
   }
-  const docNumber = (isReceipt ? 'RCP-' : 'DLV-') + order.orderNumber;
-  const addressee = String(data.receiptName || '').trim() || order.name || 'お客様';
-  const amounts = {
-    subtotal: order.subtotal, shipping: order.shipping,
-    discount: order.discount, total: order.total,
-  };
-  const totalLabel = isReceipt ? '領収金額' : '合計金額';
+  const { order, items, docNumber, addressee, amounts, totalLabel } = doc;
   const body =
     '<p>' + escHtml(addressee) + escHtml(documentHonorific(addressee)) + '</p>' +
     '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
@@ -5061,26 +5152,7 @@ async function sendOrderDocumentMail(request, kind) {
     '<p>ご不明な点がございましたら、本メールへご返信ください。<br>' +
     '今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>';
   const { pdfAttached, attachments } = await tryPdfAttachment(
-    docName + '_' + docNumber + '.pdf',
-    {
-      kind, title: isReceipt ? '領 収 書' : '納 品 書', number: docNumber,
-      addressee, honorific: documentHonorific(addressee),
-      metaRows: [
-        [docName + '番号', docNumber],
-        ['注文番号', order.orderNumber],
-        ['発行日', formatDocumentDate(new Date())],
-        ...(isReceipt ? [] : [['納品日', formatDocumentDate(new Date())]]),
-      ],
-      items, amounts, totalLabel,
-      extraLines: isReceipt
-        ? ['但し書き：商品代金として（注文番号：' + order.orderNumber + '）'] : [],
-      footerNotes: [
-        ...(isReceipt
-          ? ['※金額が5万円以上の紙の領収書には、収入印紙の貼付が必要です。']
-          : ['※商品に不備等ございましたら、商品到着後7日以内にご連絡ください。']),
-        '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
-      ],
-    },
+    doc.fileName, doc.pdfParams,
     isReceipt ? 'sendReceiptMail' : 'sendDeliveryMail');
   try {
     await sendBrevoMail(
@@ -5119,6 +5191,85 @@ exports.sendDeliveryMail = onCall(
 exports.sendReceiptMail = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE] },
   async (request) => sendOrderDocumentMail(request, 'receipt'));
+
+// 顧客本人の領収書ダウンロード（マイアカウント注文履歴）。
+// 入金確認済み・本人注文のみ。PDF は base64 で返し、フロントが
+// Blob 化して保存する（署名URL不要・有効期限管理不要）。
+exports.downloadReceiptPdf = onCall(
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const orderId = String((request.data && request.data.orderId) || '').trim();
+    const orderNumber = String(
+      (request.data && request.data.orderNumber) || '').trim();
+    if ((!orderId && !orderNumber) || orderId.includes('/') ||
+        orderNumber.length > 64) {
+      throw new HttpsError('invalid-argument', '注文情報の形式が正しくありません。');
+    }
+    let orderRef = null;
+    let data = null;
+    if (orderId) {
+      orderRef = db.collection('orders').doc(orderId);
+      const snap = await orderRef.get();
+      if (snap.exists) data = snap.data() || {};
+    }
+    if (!data && orderNumber) {
+      const q = await db.collection('orders')
+        .where('orderNumber', '==', orderNumber).limit(5).get();
+      for (const doc of q.docs) {
+        const d = doc.data() || {};
+        if (d.uid === uid || d.userId === uid) {
+          orderRef = doc.ref; data = d; break;
+        }
+      }
+    }
+    if (!data || !orderRef) {
+      throw new HttpsError('not-found',
+        'ご注文が見つかりませんでした。注文履歴を再読み込みしてお試しください。');
+    }
+    if (data.uid !== uid && data.userId !== uid) {
+      throw new HttpsError('permission-denied',
+        'この注文の領収書をダウンロードする権限がありません。');
+    }
+    if (orderNumber && data.orderNumber &&
+        String(data.orderNumber) !== orderNumber) {
+      throw new HttpsError('invalid-argument', '注文番号が一致しません。');
+    }
+    if (!isPaidOrderData(data)) {
+      throw new HttpsError('failed-precondition',
+        '領収書は、入金確認済みの注文にのみ発行できます。');
+    }
+    const doc = buildOrderDocument(orderRef.id, data, 'receipt');
+    if (!doc) {
+      throw new HttpsError('failed-precondition',
+        '注文明細が登録されていないため、領収書を発行できません。');
+    }
+    let pdf;
+    try {
+      const { generateDocumentPdf } = require('./document-pdf');
+      pdf = await generateDocumentPdf(doc.pdfParams);
+    } catch (err) {
+      console.error('downloadReceiptPdf PDF generation failed:', err.message);
+      throw new HttpsError('unavailable',
+        '領収書PDFを生成できませんでした。時間をおいて再度お試しください。');
+    }
+    try {
+      await orderRef.update({
+        receiptDownloadedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } catch (err) {
+      console.warn('downloadReceiptPdf: stamp failed:', err.message);
+    }
+    return {
+      fileName: doc.fileName,
+      docNumber: doc.docNumber,
+      orderNumber: doc.order.orderNumber,
+      pdfBase64: pdf.toString('base64'),
+    };
+  });
 
 exports.sendPurchaseOrderMail = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE] },

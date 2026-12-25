@@ -712,3 +712,17 @@ jobs:
           echo "$response"
           echo "$response" | jq -e '.result.ok == true' > /dev/null
 ```
+
+## 納品書・領収書の自動添付／ダウンロード（2026-12-25 追加）
+
+- 発送メール（onOrderStatusChange →「発送済み」）に納品書PDFを自動添付。
+  生成失敗時は添付なしで送信し、`shippingEmailDeliveryPdfAttached` に記録。
+- 入金確認メール（銀行振込「お支払い待ち」→「処理中」、および入金消込で
+  `paymentStatus` が `paid`/`overpaid` へ遷移した場合＝請求書払い含む）に
+  領収書PDFを自動添付。生成失敗時は添付なしで送信し、
+  `paymentEmailReceiptPdfAttached` に記録。
+- `downloadReceiptPdf`（onCall、本人の入金確認済み注文のみ）：
+  マイアカウント注文履歴の「領収書をダウンロード」から呼ぶ。
+  デプロイには workflow の FUNCTIONS リストへ
+  `functions:downloadReceiptPdf` の追加が必要
+  （未追加の間、ボタンは未デプロイ案内を表示する）。

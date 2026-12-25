@@ -466,6 +466,9 @@
       rawStatus: String(o.status || ''),
       statusText: o.statusText || (remote && o.status && ['pay','ship','receive','review','done','cancel','refund'].indexOf(o.status) === -1 ? o.status : statusText(status)),
       paymentMethod: o.paymentMethod || '',
+      paymentStatus: o.paymentStatus || '',
+      paidAmount: typeof o.paidAmount === 'number' ? o.paidAmount : null,
+      refundId: o.refundId || '',
       name: o.name || '',
       companyName: o.companyName || '',
       email: o.email || '',
@@ -1188,6 +1191,72 @@
     });
   }
 
+  // 領収書を発行できる「入金確認済み」判定（functions の isPaidOrderData と一致）
+  function isPaidOrder(order) {
+    if (!order || !order.remote) return false;
+    if (order.rawStatus === 'キャンセル' || order.status === 'cancel' ||
+        order.refundId) return false;
+    if (order.paymentStatus) {
+      return order.paymentStatus === 'paid' ||
+        order.paymentStatus === 'overpaid';
+    }
+    if (typeof order.paidAmount === 'number' && order.total > 0) {
+      return order.paidAmount >= order.total;
+    }
+    var m = String(order.paymentMethod || '');
+    if (m.indexOf('請求書') !== -1) return false;
+    if (m.indexOf('銀行振込') !== -1) return order.rawStatus !== 'お支払い待ち';
+    if (m.indexOf('Stripe') !== -1 || m.indexOf('クレジットカード') !== -1 ||
+        m.indexOf('PayPal') !== -1 || m.indexOf('Alipay') !== -1 ||
+        m.indexOf('WeChat') !== -1 || m.indexOf('Apple Pay') !== -1 ||
+        m.indexOf('Google Pay') !== -1) {
+      return order.rawStatus !== 'お支払い待ち';
+    }
+    return ['処理中', '発送済み', '注文完了', '完了'].indexOf(order.rawStatus) !== -1;
+  }
+  function downloadReceipt(order, btn) {
+    if (!window.firebase || !firebase.functions) {
+      showToast('領収書をダウンロードできませんでした。時間をおいて再度お試しください。');
+      return;
+    }
+    var original = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '発行中…'; }
+    firebase.app().functions('asia-northeast1')
+      .httpsCallable('downloadReceiptPdf')({
+        orderId: order.docId || '',
+        orderNumber: String(order.id)
+      }).then(function (res) {
+        var data = (res && res.data) || {};
+        if (!data.pdfBase64) throw new Error('empty');
+        var bin = atob(data.pdfBase64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var blob = new Blob([bytes], { type: 'application/pdf' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = data.fileName || ('領収書_' + order.id + '.pdf');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        // iOS Safari 等で download 属性が効かない場合の保険として
+        // 少し待ってから解放する（即時 revoke すると保存できない端末がある）
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        showToast('領収書PDFをダウンロードしました。');
+      }).catch(function (err) {
+        var code = err && err.code ? String(err.code) : '';
+        var msg = err && err.message ? String(err.message) : '';
+        if (code.indexOf('not-found') !== -1 ||
+            msg.indexOf('INTERNAL') !== -1 || code.indexOf('internal') !== -1) {
+          showToast('領収書ダウンロードは現在準備中です。お急ぎの場合は info@hinokaglobal.com までご連絡ください。');
+        } else {
+          showToast(msg || '領収書をダウンロードできませんでした。時間をおいて再度お試しください。');
+        }
+      }).finally(function () {
+        if (btn) { btn.disabled = false; btn.textContent = original; }
+      });
+  }
+
   function orderActions(order) {
     var map = {
       pay:     [['今すぐ支払う','pay-now'],         ['注文をキャンセル','cancel-order']],
@@ -1209,6 +1278,7 @@
       // キャンセル・削除・受け取り確認は表示しない。
       actions = [];
       if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
+      if (isPaidOrder(order)) actions.push(['領収書をダウンロード','download-receipt']);
       actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
     }
     return actions.map(function (a, i) {
@@ -1265,7 +1335,7 @@
     Promise.race([flush, timeout]).then(function () { location.href = url; });
   }
 
-  function handleOrderAction(action, orderId) {
+  function handleOrderAction(action, orderId, btn) {
     var orders = getOrders();
     var order  = orders.find(function (o) { return o.id === orderId; });
     if (!order && action !== 'delete-order') return;
@@ -1323,6 +1393,9 @@
         return;
       }
       gotoAfterCartSync('cart.html');
+
+    } else if (action === 'download-receipt') {
+      downloadReceipt(order, btn);
 
     } else if (action === 'after-service' || action === 'contact-support' || action === 'request-refund') {
       switchView('service');
@@ -1729,7 +1802,7 @@
       });
     });
     document.querySelectorAll('[data-order-action]').forEach(function (b) {
-      b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId); });
+      b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b); });
     });
     bindBankPanelActions();
   }
@@ -1840,7 +1913,7 @@
       });
     }
     document.querySelectorAll('[data-order-action]').forEach(function (b) {
-      b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId); });
+      b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b); });
     });
     bindBankPanelActions();
     var retry = document.getElementById('ordersRetryBtn');
