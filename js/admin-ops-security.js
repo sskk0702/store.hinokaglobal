@@ -294,7 +294,7 @@
         'font-family:\'Noto Sans JP\',sans-serif;color:#333;">' +
           '<div style="text-align:center;margin-bottom:24px;">' +
             '<div style="font-family:\'Cormorant Garamond\',serif;font-size:30px;' +
-            'font-weight:700;letter-spacing:.34em;text-indent:.34em;color:#101623;">HINOKA</div>' +
+            'font-weight:700;letter-spacing:.34em;text-indent:.34em;color:#0d1526;">HINOKA</div>' +
             '<div style="width:44px;height:2px;margin:12px auto;background:#c9a96e;border-radius:2px;"></div>' +
             '<div id="ops2faGateTitle" style="font-size:13px;font-weight:600;' +
             'letter-spacing:.28em;text-indent:.28em;color:#8a6420;">二要素認証</div>' +
@@ -315,8 +315,8 @@
           'line-height:1.6;color:#b3261e;background:#fdecea;' +
           'border:1px solid #f3c6c2;border-radius:10px;"></div>' +
           '<button type="button" id="ops2faGateSubmit" style="width:100%;' +
-          'min-height:52px;margin-top:18px;padding:14px 28px;background:#101623;' +
-          'border:1px solid #101623;border-radius:10px;color:#fff;font-size:15px;' +
+          'min-height:52px;margin-top:18px;padding:14px 28px;background:#0d1526;' +
+          'border:1px solid #0d1526;border-radius:10px;color:#fff;font-size:15px;' +
           'font-weight:600;letter-spacing:.08em;cursor:pointer;font-family:inherit;">' +
           '認証する</button>' +
           '<div style="display:flex;justify-content:space-between;gap:12px;' +

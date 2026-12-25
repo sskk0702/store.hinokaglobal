@@ -23,12 +23,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
   <style>
-    body{padding-top:var(--nav-height);background:#faf8f4;min-height:100vh;color:#14161a;}
+    body{padding-top:var(--nav-height);background:#faf6ee;min-height:100vh;color:#14161a;}
     .success-page{max-width:680px;margin:0 auto;padding:56px 24px 88px;text-align:center;}
     .success-check{width:64px;height:64px;margin:0 auto 26px;border:1px solid #c9a96e;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;}
-    .success-check svg{width:26px;height:26px;stroke:#101623;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+    .success-check svg{width:26px;height:26px;stroke:#0d1526;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
     .success-kicker{font-size:10px;letter-spacing:.34em;color:#8a6420;margin-bottom:14px;text-indent:.34em;}
-    .success-title{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;font-size:26px;font-weight:500;letter-spacing:.14em;color:#101623;margin:0 0 16px;}
+    .success-title{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;font-size:26px;font-weight:500;letter-spacing:.14em;color:#0d1526;margin:0 0 16px;}
     .success-gold{width:44px;height:1px;margin:0 auto 18px;background:linear-gradient(90deg,transparent,#c9a96e,transparent);}
     .success-sub{font-size:12.5px;color:#5c6068;letter-spacing:.04em;line-height:2;margin:0 0 34px;}
     .success-steps{display:flex;justify-content:center;gap:0;margin:0 auto 40px;max-width:460px;}
@@ -36,13 +36,13 @@
     .success-steps div::before{content:'';position:absolute;top:4px;left:50%;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:#ddd5c3;}
     .success-steps div::after{content:'';position:absolute;top:7px;left:calc(-50% + 8px);right:calc(50% + 8px);height:1px;background:#e3dccb;}
     .success-steps div:first-child::after{display:none;}
-    .success-steps div.done{color:#101623;font-weight:600;}
+    .success-steps div.done{color:#0d1526;font-weight:600;}
     .success-steps div.done::before{background:#c9a96e;box-shadow:0 0 0 4px #f3ead6;}
-    .order-card{background:#fff;border:1px solid #e8e2d4;border-radius:16px;padding:34px 36px 28px;text-align:left;margin-bottom:18px;box-shadow:0 12px 34px rgba(16,22,35,.05);}
+    .order-card{background:#fff;border:1px solid #e8e2d4;border-radius:16px;padding:34px 36px 28px;text-align:left;margin-bottom:18px;box-shadow:0 12px 34px rgba(13,21,38,.05);}
     .order-card h3{font-size:11px;font-weight:600;letter-spacing:.26em;color:#8a6420;margin:0 0 6px;}
-    .order-ref{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0 16px;border-bottom:1px solid #101623;margin-bottom:6px;}
+    .order-ref{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0 16px;border-bottom:1px solid #0d1526;margin-bottom:6px;}
     .order-ref span:first-child{font-size:11px;letter-spacing:.18em;color:#5c6068;}
-    .order-ref span:last-child{font-family:'Cormorant Garamond',serif;font-size:19px;letter-spacing:.08em;color:#101623;font-variant-numeric:tabular-nums;}
+    .order-ref span:last-child{font-family:'Cormorant Garamond',serif;font-size:19px;letter-spacing:.08em;color:#0d1526;font-variant-numeric:tabular-nums;}
     .order-item-row{display:flex;justify-content:space-between;gap:18px;font-size:13px;padding:11px 0;border-bottom:1px solid #f0ebdf;letter-spacing:.02em;}
     .order-item-row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;}
     .order-row{display:flex;justify-content:space-between;gap:18px;font-size:12.5px;padding:7px 0;color:#3c4048;}
@@ -50,9 +50,9 @@
     .order-row span:last-child{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;}
     .order-row.discount span:last-child{color:#8a6420;}
     .order-amounts{padding:12px 0 4px;}
-    .total-row{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #101623;margin-top:12px;padding-top:16px;}
-    .total-row span:first-child{font-size:11px;letter-spacing:.22em;color:#101623;font-weight:600;}
-    .total-row span:last-child{font-size:24px;font-weight:600;color:#101623;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+    .total-row{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #0d1526;margin-top:12px;padding-top:16px;}
+    .total-row span:first-child{font-size:11px;letter-spacing:.22em;color:#0d1526;font-weight:600;}
+    .total-row span:last-child{font-size:24px;font-weight:600;color:#0d1526;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
     .total-row small{font-size:10px;color:#8a8f98;font-weight:400;margin-left:6px;letter-spacing:.06em;}
     .order-meta{margin-top:20px;padding-top:18px;border-top:1px solid #f0ebdf;display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;}
     .order-meta dt{font-size:10px;letter-spacing:.2em;color:#8a6420;margin-bottom:5px;}
@@ -62,13 +62,13 @@
     .bank-notes{font-size:11.5px;line-height:2;padding-left:17px;margin:14px 0 0;color:#5c6068;}
     #bankCardBody{font-size:13px;line-height:2.2;}
     .success-actions{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:36px;}
-    .btn-primary{display:inline-block;padding:15px 54px;background:#101623;color:#fff;font-size:12px;letter-spacing:.24em;text-indent:.24em;border-radius:999px;text-decoration:none;transition:opacity .2s;}
+    .btn-primary{display:inline-block;padding:15px 54px;background:#0d1526;color:#fff;font-size:12px;letter-spacing:.24em;text-indent:.24em;border-radius:999px;text-decoration:none;transition:opacity .2s;}
     .btn-primary:hover{opacity:.85;}
     .btn-secondary{font-size:11.5px;letter-spacing:.1em;color:#5c6068;text-decoration:none;border-bottom:1px solid #c9a96e;padding-bottom:2px;}
-    .btn-secondary:hover{color:#101623;}
+    .btn-secondary:hover{color:#0d1526;}
     @media(max-width:560px){.success-page{padding:40px 16px 64px;}.order-card{padding:26px 20px 22px;border-radius:14px;}.order-meta{grid-template-columns:1fr;gap:12px;}.success-title{font-size:22px;}.btn-primary{width:100%;box-sizing:border-box;text-align:center;}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225footer2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
 </head>
 <body>
 
@@ -544,6 +544,6 @@
   })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
-  <script src="js/back-to-top.js?v=20261225top"></script>
+  <script src="js/back-to-top.js?v=20261225top2"></script>
 </body>
 </html>

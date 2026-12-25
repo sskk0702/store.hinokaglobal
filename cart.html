@@ -179,7 +179,7 @@
       cursor: pointer; background: none; border: none;
       transition: color 0.18s, background 0.18s; border-radius: 50%;
     }
-    .delete-btn:hover { color: #c0392b; background: rgba(192,57,43,0.08); }
+    .delete-btn:hover { color: #b3261e; background: rgba(192,57,43,0.08); }
 
     /* ─ 空バッグ ─ */
     .cart-empty {
@@ -238,7 +238,7 @@
       letter-spacing: 0.06em; color: var(--ca-text);
       background: linear-gradient(135deg, rgba(201,169,110,0.06) 0%, transparent 60%);
     }
-    .summary-total span:last-child { color: #c0392b; }
+    .summary-total span:last-child { color: #b3261e; }
 
     .checkout-btn {
       display: block; width: 100%; padding: 16px;
@@ -290,13 +290,13 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225footer2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
   <style id="cart-redesign">
-    body{background:#faf8f4}
+    body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
     .cart-header-inner{max-width:1120px;padding:26px 32px 18px;align-items:center}
     .cart-header-deco{display:none}
-    .cart-header-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:21px;font-weight:600;letter-spacing:.28em;color:#101623;flex-direction:row;align-items:baseline;gap:14px}
+    .cart-header-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:21px;font-weight:600;letter-spacing:.28em;color:#0d1526;flex-direction:row;align-items:baseline;gap:14px}
     .cart-header-title::after{content:'';width:44px;height:1px;background:linear-gradient(90deg,#c9a96e,transparent);align-self:center}
     .cart-header-sub{font-size:10px;letter-spacing:.3em;color:#a89c88}
     .cart-header-back{font-size:11.5px;letter-spacing:.1em;color:#8a8175;border-bottom:none;padding:6px 2px}
@@ -309,18 +309,18 @@
     .cart-item:hover{box-shadow:none;transform:none;background:#fff}
     .cart-item-img{border-radius:10px;border-color:#ece5d8;background:#faf6ee}
     .cart-item-name{font-size:13.5px;color:#1d1f23}
-    .cart-item-price{font-family:inherit;font-size:14px;font-weight:600;color:#101623;font-variant-numeric:tabular-nums}
+    .cart-item-price{font-family:inherit;font-size:14px;font-weight:600;color:#0d1526;font-variant-numeric:tabular-nums}
     .qty-btn{width:30px;height:30px;background:#fff;border-color:#e6dcc8;color:#8a6420;border-radius:50%}
     .qty-num{width:46px;height:30px;border-color:#e6dcc8;background:#fff;border-radius:999px;margin:0 4px}
     .cart-empty{border:none;background:transparent;padding:64px 16px}
-    .cart-summary{background:#fffdf9;border:1px solid #ece5d8;border-radius:18px;box-shadow:0 10px 30px rgba(16,22,35,.06);top:calc(var(--nav-height) + 16px)}
+    .cart-summary{background:#fffdf9;border:1px solid #ece5d8;border-radius:18px;box-shadow:0 10px 30px rgba(13,21,38,.06);top:calc(var(--nav-height) + 16px)}
     .summary-header{background:none;border-bottom:1px solid #eee5d3;padding:18px 22px 12px}
-    .summary-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:15px;letter-spacing:.22em;color:#101623}
+    .summary-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:15px;letter-spacing:.22em;color:#0d1526}
     .summary-body{padding:8px 22px 0}
     .summary-row{font-size:12.5px;color:#6b6257;border-bottom:1px solid #f0e8d8}
-    .summary-total{padding:14px 22px;border-top:1px solid #c9a96e;background:none;color:#101623}
-    .summary-total span:last-child{color:#101623;font-size:19px;font-variant-numeric:tabular-nums}
-    .checkout-btn{background:#101623;border-radius:999px;margin:4px 18px 0;width:calc(100% - 36px);padding:14px;letter-spacing:.14em}
+    .summary-total{padding:14px 22px;border-top:1px solid #c9a96e;background:none;color:#0d1526}
+    .summary-total span:last-child{color:#0d1526;font-size:19px;font-variant-numeric:tabular-nums}
+    .checkout-btn{background:#0d1526;border-radius:999px;margin:4px 18px 0;width:calc(100% - 36px);padding:14px;letter-spacing:.14em}
     .summary-notes{padding:12px 22px 6px;border-top:none}
     .pay-icons{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:10px 18px 2px}
     .pay-icons .brand-chip{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:24px;padding:0 7px;gap:3px;border:1px solid #e3e3e3;border-radius:4px;background:#fff;font-size:9px;font-weight:700;color:#333;line-height:1;font-family:Arial,sans-serif}
@@ -348,12 +348,12 @@
   </style>
 <style id="cart-wide">
 .cart-header-inner{max-width:1440px;margin:0 auto;padding:20px 20px 14px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
-.cart-header-back{position:relative;justify-self:start;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;color:rgba(16,22,35,.55);opacity:.8;transition:.2s}
+.cart-header-back{position:relative;justify-self:start;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;color:rgba(13,21,38,.55);opacity:.8;transition:.2s}
 .cart-header-back svg{width:22px;height:22px}
-.cart-header-back:hover,.cart-header-back:focus-visible{opacity:1;color:#101623;outline:none}
-.cart-header-back::after{content:attr(data-tooltip);position:absolute;left:46px;top:50%;transform:translateY(-50%) translateX(-4px);white-space:nowrap;background:#101623;color:#fff;font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:0;pointer-events:none;transition:.18s;z-index:20}
+.cart-header-back:hover,.cart-header-back:focus-visible{opacity:1;color:#0d1526;outline:none}
+.cart-header-back::after{content:attr(data-tooltip);position:absolute;left:46px;top:50%;transform:translateY(-50%) translateX(-4px);white-space:nowrap;background:#0d1526;color:#fff;font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:0;pointer-events:none;transition:.18s;z-index:20}
 .cart-header-back:hover::after,.cart-header-back:focus-visible::after{opacity:1;transform:translateY(-50%)}
-.cart-header-title{justify-self:center;text-align:center;font-size:20px;letter-spacing:.34em;text-indent:.34em;font-weight:500;color:rgba(16,22,35,.82);flex-direction:column;align-items:center;gap:5px}
+.cart-header-title{justify-self:center;text-align:center;font-size:20px;letter-spacing:.34em;text-indent:.34em;font-weight:500;color:rgba(13,21,38,.82);flex-direction:column;align-items:center;gap:5px}
 .cart-header-title::after{width:52px;background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
 .cart-header-sub{letter-spacing:.34em;text-indent:.34em}
 .cart-page{max-width:1440px;margin:0 auto;padding:18px 20px 64px;grid-template-columns:minmax(0,1fr) 380px;gap:22px}
@@ -378,13 +378,13 @@
 .cart-empty{border:none;background:transparent;padding:30px 20px 34px;text-align:center}
 .cart-empty-illustration{width:88px;height:88px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fffdf9 0%,#faf3e6 68%,#f5ead8 100%);border:1px solid #f0e4cf}
 .cart-empty-illustration svg{width:56px;height:56px}
-.cart-empty-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:16px;font-weight:500;letter-spacing:.08em;text-indent:.08em;color:#101623;margin:0 0 8px}
+.cart-empty-title{font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;font-size:16px;font-weight:500;letter-spacing:.08em;text-indent:.08em;color:#0d1526;margin:0 0 8px}
 .cart-empty .cart-empty-copy{font-size:12.5px;line-height:1.8;letter-spacing:.04em;color:#8a8175;margin:0 auto;max-width:420px}
 .cart-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
 .cart-empty a.cart-empty-primary,.cart-empty a.cart-empty-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:0 26px;border-radius:999px;font-size:12px;font-weight:500;letter-spacing:.14em;text-indent:.14em;text-decoration:none;transition:.2s;box-sizing:border-box}
-.cart-empty a.cart-empty-primary{background:#101623;color:#f3e9d2;border:1px solid #101623;box-shadow:0 6px 16px rgba(16,22,35,.16)}
+.cart-empty a.cart-empty-primary{background:#0d1526;color:#f3e9d2;border:1px solid #0d1526;box-shadow:0 6px 16px rgba(13,21,38,.16)}
 .cart-empty a.cart-empty-primary:visited{color:#f3e9d2}
-.cart-empty a.cart-empty-primary:hover{background:#1d2740;border-color:#1d2740;color:#fff}
+.cart-empty a.cart-empty-primary:hover{background:#1a2745;border-color:#1a2745;color:#fff}
 .cart-empty a.cart-empty-secondary{background:transparent;color:#8a8175;border:1px solid #e8dfd0}
 .cart-empty a.cart-empty-secondary:visited{color:#8a8175}
 .cart-empty a.cart-empty-secondary:hover{color:#8a6420;border-color:#d9c9a3;background:#fffdf9}
@@ -588,8 +588,8 @@
                 <path d="M36 34v-4a12 12 0 0 1 24 0v4"/>
                 <circle cx="36" cy="38" r="2.2" fill="#c9a96e" stroke="none"/>
                 <circle cx="60" cy="38" r="2.2" fill="#c9a96e" stroke="none"/>
-                <circle cx="41" cy="56" r="2" fill="#101623" stroke="none"/>
-                <circle cx="55" cy="56" r="2" fill="#101623" stroke="none"/>
+                <circle cx="41" cy="56" r="2" fill="#0d1526" stroke="none"/>
+                <circle cx="55" cy="56" r="2" fill="#0d1526" stroke="none"/>
                 <path d="M43 63c1.6 2 8.4 2 10 0"/>
                 <ellipse cx="35" cy="62" rx="3.4" ry="2" fill="#f3d9c8" stroke="none" opacity=".8"/>
                 <ellipse cx="61" cy="62" rx="3.4" ry="2" fill="#f3d9c8" stroke="none" opacity=".8"/>
@@ -790,6 +790,6 @@
   })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
-  <script src="js/back-to-top.js?v=20261225top"></script>
+  <script src="js/back-to-top.js?v=20261225top2"></script>
 </body>
 </html>

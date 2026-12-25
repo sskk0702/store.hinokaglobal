@@ -202,7 +202,7 @@
     '<p class="note-text" style="margin-top:8px;">商品を選択した明細は、入荷登録時に在庫へ自動で反映されます。手動品名のみの明細は在庫に反映されませんのでご注意ください。</p>' +
     '<div class="form-actions">' +
     '<button type="button" class="toolbar-btn" id="opsPoAddRow">明細行を追加する</button>' +
-    '<span style="font-size:13px;">発注金額合計（税込）：<strong id="opsPoTotal" style="color:#101623;">¥0</strong></span>' +
+    '<span style="font-size:13px;">発注金額合計（税込）：<strong id="opsPoTotal" style="color:#0d1526;">¥0</strong></span>' +
     '<button type="button" class="primary" id="opsPoCreate">発注を登録する</button>' +
     '</div></div>' +
     '</div>' +
@@ -421,7 +421,7 @@
         '<td style="font-weight:500;white-space:nowrap;">' + esc(po.poNumber || '—') +
         '<br><span style="font-size:10px;color:#999;">' + esc(OPS.fmtDate(po.createdAt)) + '</span></td>' +
         '<td>' + esc(po.supplierName || '—') + '</td>' +
-        '<td style="white-space:nowrap;' + (overdue ? 'color:#c0392b;font-weight:700;' : '') + '">' +
+        '<td style="white-space:nowrap;' + (overdue ? 'color:#b3261e;font-weight:700;' : '') + '">' +
         esc(po.desiredDeliveryDate ? OPS.fmtDate(po.desiredDeliveryDate) : '—') +
         (overdue ? '<br><span style="font-size:10px;">納期を過ぎております</span>' : '') + '</td>' +
         '<td style="white-space:nowrap;">' + yen(po.total) + '</td>' +
@@ -625,7 +625,7 @@
         '<td>' + lines + '</td><td>' + esc(r.by || '—') + '</td></tr>';
     }).join('');
     area.innerHTML =
-      '<div class="form-card" style="border-top:3px solid #101623;">' +
+      '<div class="form-card" style="border-top:3px solid #0d1526;">' +
       '<h3 class="section-title">発注詳細：' + esc(po.poNumber || '—') + '　' +
       statusBadge(PO_STATUS, PO_BADGE, po.status) + '</h3>' +
       '<p class="note-text">仕入先：' + esc(po.supplierName || '—') +
@@ -893,7 +893,7 @@
         '<td style="white-space:nowrap;">' + esc(n.type || '—') + '</td>' +
         '<td>' + esc(n.subject || '—') + '</td>' +
         '<td>' + esc(n.assignee || '—') + '</td>' +
-        '<td style="white-space:nowrap;' + (overdue ? 'color:#c0392b;font-weight:700;' : '') + '">' +
+        '<td style="white-space:nowrap;' + (overdue ? 'color:#b3261e;font-weight:700;' : '') + '">' +
         esc(n.dueDate ? OPS.fmtDate(n.dueDate) : '—') +
         (overdue ? '<br><span style="font-size:10px;">期限を過ぎております</span>' : '') + '</td>' +
         '<td>' + statusBadge(CS_STATUS, CS_BADGE, n.status) + '</td>' +
@@ -1006,7 +1006,7 @@
         '<td style="white-space:pre-wrap;">' + esc(f.text || '') + '</td></tr>';
     }).join('');
     area.innerHTML =
-      '<div class="form-card" style="border-top:3px solid #101623;">' +
+      '<div class="form-card" style="border-top:3px solid #0d1526;">' +
       '<h3 class="section-title">対応詳細：' + esc(n.subject || '—') + '　' +
       statusBadge(CS_STATUS, CS_BADGE, n.status) + '</h3>' +
       '<p class="note-text">お客様：' + esc(n.customerName || '—') +
@@ -1303,7 +1303,7 @@
   function csvCellDiff(oldText, newText, changed) {
     if (changed) {
       return '<span style="color:#999;text-decoration:line-through;">' + esc(oldText) +
-        '</span> → <strong style="color:#101623;background:#faf5eb;padding:1px 5px;' +
+        '</span> → <strong style="color:#0d1526;background:#faf5eb;padding:1px 5px;' +
         'border:1px solid #c9a96e;">' + esc(newText) + '</strong>';
     }
     return '<span style="color:#999;">' + esc(newText) + '</span>';
@@ -1319,7 +1319,7 @@
       if (r.errors.length) {
         return '<tr style="background:#fff5f5;">' +
           '<td>' + r.lineNo + '</td><td style="font-weight:500;">' + esc(r.id || '—') + '</td>' +
-          '<td colspan="6" style="color:#c0392b;">' + esc(r.errors.join('／')) + '</td></tr>';
+          '<td colspan="6" style="color:#b3261e;">' + esc(r.errors.join('／')) + '</td></tr>';
       }
       var o = r.old, n = r.next, c = r.changes;
       return '<tr' + (r.changed ? '' : ' style="opacity:.6;"') + '>' +

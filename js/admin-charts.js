@@ -1,12 +1,12 @@
 /**
  * js/admin-charts.js — 管理画面用SVGチャート（外部ライブラリ不使用）
  * 売上レポート／分析／ダッシュボードで共用する。
- * 配色は design-system.css の藏青（#101623）と金（#c9a96e / #8a6420）に統一。
+ * 配色は design-system.css の藏青（#0d1526）と金（#c9a96e / #8a6420）に統一。
  */
 (function () {
   'use strict';
 
-  var NAVY = '#101623';
+  var NAVY = '#0d1526';
   var NAVY2 = '#24304a';
   var NAVY3 = '#46536e';
   var GOLD = '#c9a96e';

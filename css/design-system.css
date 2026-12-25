@@ -14,12 +14,12 @@
 /* ── 0. 设计令牌 ─────────────────────────────────────────────────── */
 :root {
   --ds-ink:        #14161a;
-  --ds-navy:       #101623;
-  --ds-navy-2:     #1a2233;
+  --ds-navy:       #0d1526;
+  --ds-navy-2:     #16213a;
   --ds-text:       #1d1f23;
   --ds-text-2:     #555b63;
   --ds-text-3:     #686e76;
-  --ds-bg:         #faf9f6;
+  --ds-bg:         #faf6ee;
   --ds-surface:    #ffffff;
   --ds-surface-2:  #f4f1ea;
   --ds-line:       #e6e1d6;
@@ -36,7 +36,7 @@
   --ds-shadow-xs: 0 1px 2px rgba(20,22,26,.05);
   --ds-shadow-sm: 0 2px 8px rgba(20,22,26,.07), 0 1px 2px rgba(20,22,26,.05);
   --ds-shadow-md: 0 10px 28px rgba(20,22,26,.12), 0 2px 6px rgba(20,22,26,.06);
-  --ds-shadow-lg: 0 24px 56px rgba(16,22,35,.22);
+  --ds-shadow-lg: 0 24px 56px rgba(13,21,38,.22);
   --ds-ring: 0 0 0 3px rgba(168,132,44,.28);
   --ds-ease: cubic-bezier(.4,0,.2,1);
 }
@@ -92,7 +92,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 /* ── 3. 抽屉菜单 ─────────────────────────────────────────────────── */
-.menu-overlay, .cart-sidebar-overlay { background: rgba(16,22,35,.5); }
+.menu-overlay, .cart-sidebar-overlay { background: rgba(13,21,38,.5); }
 .side-menu, .right-drawer {
   background-color: var(--ds-surface); background-image: none;
   width: min(324px, 88vw); box-shadow: var(--ds-shadow-lg);
@@ -147,7 +147,7 @@ input[type="checkbox"], input[type="radio"] {
 #sideMenu .menu-subcategory a.nav-current { padding-left: 40px; }
 
 /* ── 4. 搜索 / 提示条 / 弹窗 / 购物车侧栏 ────────────────────────── */
-.search-modal { background: rgba(16,22,35,.94); }
+.search-modal { background: rgba(13,21,38,.94); }
 .search-modal-label { color: var(--ds-gold); font-size: 11px; font-weight: 700; }
 .search-modal input { border-bottom: 1px solid rgba(201,169,110,.55); color: var(--ds-cream); font-size: 24px; }
 .search-modal input:focus { border-bottom-color: var(--ds-gold); outline: none; }
@@ -157,7 +157,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 .cart-toast a { color: var(--ds-gold); border-bottom-color: rgba(201,169,110,.6); font-weight: 600; }
 .cart-toast a:hover { color: #e8d5a8; }
-.modal-overlay { background: rgba(16,22,35,.55); }
+.modal-overlay { background: rgba(13,21,38,.55); }
 .modal-box { border-radius: var(--ds-r-xl); padding: 36px; box-shadow: var(--ds-shadow-lg); }
 .modal-box h3 { font-family: 'Noto Sans JP', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: .02em; color: var(--ds-ink); }
 .modal-box p, .modal-box li { font-size: 14px; line-height: 1.85; color: var(--ds-text-2); }
@@ -412,12 +412,12 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
 }
 
 /* ── 9. 店铺首页 / 商品列表 / 详情 / 心愿单 ──────────────────────── */
-.slide::after { background: linear-gradient(180deg, rgba(16,22,35,.18) 0%, rgba(16,22,35,.08) 40%, rgba(16,22,35,.62) 100%); }
+.slide::after { background: linear-gradient(180deg, rgba(13,21,38,.18) 0%, rgba(13,21,38,.08) 40%, rgba(13,21,38,.62) 100%); }
 .slide-caption h2 {
   background: none; -webkit-text-fill-color: #ffffff; color: #ffffff;
-  font-weight: 600; letter-spacing: .06em; text-shadow: 0 2px 18px rgba(16,22,35,.45);
+  font-weight: 600; letter-spacing: .06em; text-shadow: 0 2px 18px rgba(13,21,38,.45);
 }
-.slide-caption p, .caption-jp { color: var(--ds-cream); text-shadow: 0 1px 10px rgba(16,22,35,.5); }
+.slide-caption p, .caption-jp { color: var(--ds-cream); text-shadow: 0 1px 10px rgba(13,21,38,.5); }
 .caption-sub { color: rgba(247,242,231,.85); letter-spacing: .18em; }
 .slider-dots .dot {
   width: 8px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.45);
@@ -432,7 +432,7 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
   transition: box-shadow .3s var(--ds-ease), transform .3s var(--ds-ease);
 }
 .category-card:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-3px); }
-.category-card-label { padding: 44px 24px 22px; background: linear-gradient(transparent, rgba(16,22,35,.72)); }
+.category-card-label { padding: 44px 24px 22px; background: linear-gradient(transparent, rgba(13,21,38,.72)); }
 .category-card-label h3 { font-size: 18px; font-weight: 600; letter-spacing: .06em; }
 .category-card-label span { font-size: 12px; color: rgba(247,242,231,.85); letter-spacing: .1em; }
 .page-header {
@@ -459,7 +459,7 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
 }
 .product-wish svg { stroke: var(--ds-ink); }
 .product-wish.active svg { fill: var(--ds-danger); stroke: var(--ds-danger); }
-.soldout-overlay { background: rgba(16,22,35,.48); }
+.soldout-overlay { background: rgba(13,21,38,.48); }
 .soldout-overlay span {
   background: rgba(255,255,255,.94); color: var(--ds-ink);
   font-size: 12px; font-weight: 700; letter-spacing: .1em;
@@ -732,7 +732,7 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
 .coupon-amount { font-size: 24px; font-weight: 700; color: var(--ds-gold-deep); }
 .info-label { font-size: 12.5px; font-weight: 600; color: var(--ds-text-3); }
 .info-val { font-size: 14px; color: var(--ds-text); }
-.modal-mask { background: rgba(16,22,35,.55); }
+.modal-mask { background: rgba(13,21,38,.55); }
 .modal { background: var(--ds-surface); border-radius: var(--ds-r-xl); box-shadow: var(--ds-shadow-lg); padding: 32px; }
 .modal-title { font-size: 18px; font-weight: 700; color: var(--ds-ink); }
 .close-btn {
@@ -1231,7 +1231,7 @@ button.kpi-card:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-
 }
 .heatmap-total { display:flex; align-items:center; justify-content:flex-end; padding-right:8px; font-size:12.5px; font-weight:700; color:var(--ds-ink); font-variant-numeric:tabular-nums; }
 .heatmap-legend { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12px; color:var(--ds-text-3); flex-wrap:wrap; }
-.heatmap-legend i { width:150px; height:10px; border-radius:999px; background:linear-gradient(90deg,#f4f1ea,#c9a96e,#101623); }
+.heatmap-legend i { width:150px; height:10px; border-radius:999px; background:linear-gradient(90deg,#f4f1ea,#c9a96e,#0d1526); }
 .dashboard-trend {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px;
   background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:var(--ds-r-lg);
@@ -1828,7 +1828,7 @@ textarea::-webkit-scrollbar-track { background: transparent; }
 @media screen {
 .doc-preview-overlay {
   position: fixed; inset: 0; z-index: 10000;
-  background: rgba(16,22,35,.62);
+  background: rgba(13,21,38,.62);
   display: flex; align-items: flex-start; justify-content: center;
   padding: 24px 16px; box-sizing: border-box;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -1839,7 +1839,7 @@ textarea::-webkit-scrollbar-track { background: transparent; }
   display: flex; flex-direction: column;
   background: var(--ds-surface-2, #f4f1ea);
   border-radius: var(--ds-r-lg, 14px);
-  box-shadow: var(--ds-shadow-lg, 0 24px 56px rgba(16,22,35,.22));
+  box-shadow: var(--ds-shadow-lg, 0 24px 56px rgba(13,21,38,.22));
   overflow: hidden; box-sizing: border-box;
 }
 .doc-preview-toolbar {
@@ -1847,7 +1847,7 @@ textarea::-webkit-scrollbar-track { background: transparent; }
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap;
   padding: 14px 18px;
-  background: var(--ds-navy, #101623); color: #ffffff;
+  background: var(--ds-navy, #0d1526); color: #ffffff;
 }
 .doc-preview-title {
   font-size: 15px; font-weight: 700; letter-spacing: .08em;
@@ -1868,10 +1868,10 @@ textarea::-webkit-scrollbar-track { background: transparent; }
 .doc-preview-btn:hover { border-color: var(--ds-gold, #c9a96e); color: var(--ds-gold, #c9a96e); }
 .doc-preview-btn-primary {
   background: var(--ds-gold, #c9a96e); border-color: var(--ds-gold, #c9a96e);
-  color: var(--ds-navy, #101623);
+  color: var(--ds-navy, #0d1526);
 }
 .doc-preview-btn-primary:hover {
-  background: #d8bc85; border-color: #d8bc85; color: var(--ds-navy, #101623);
+  background: #d8bc85; border-color: #d8bc85; color: var(--ds-navy, #0d1526);
 }
 .doc-preview-close {
   appearance: none; cursor: pointer; font-family: inherit;
@@ -1901,7 +1901,7 @@ textarea::-webkit-scrollbar-track { background: transparent; }
   width: 794px; min-height: 1123px;
   margin: 0 auto; padding: 56px 72px; box-sizing: border-box;
   background: #ffffff; color: #111111;
-  box-shadow: 0 12px 40px rgba(16,22,35,.28), 0 2px 8px rgba(16,22,35,.16);
+  box-shadow: 0 12px 40px rgba(13,21,38,.28), 0 2px 8px rgba(13,21,38,.16);
   font-family: 'Noto Sans JP','Hiragino Kaku Gothic ProN',sans-serif;
   font-size: 12px; line-height: 1.45; letter-spacing: normal;
   text-align: left;
@@ -2090,8 +2090,8 @@ textarea::-webkit-scrollbar-track { background: transparent; }
     font-size: 13px; font-weight: 700;
   }
   .doc-preview-mail-send {
-    border: 1px solid var(--ds-navy, #101623);
-    background: var(--ds-navy, #101623); color: #ffffff;
+    border: 1px solid var(--ds-navy, #0d1526);
+    background: var(--ds-navy, #0d1526); color: #ffffff;
   }
   .doc-preview-mail-send:hover:not(:disabled) {
     border-color: var(--ds-gold-deep, #8a6420);
@@ -2156,7 +2156,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 }
 
 /* 左ドロワー: 温白地・細金線 */
-.side-menu { background: #faf8f4; }
+.side-menu { background: #faf6ee; }
 .side-menu-header { border-bottom: 1px solid rgba(201,169,110,.35); }
 .menu-quick { padding: 10px 14px 4px; display: flex; flex-direction: column; gap: 2px; }
 .menu-quick a {
@@ -2228,7 +2228,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 }
 
 /* ── Footer luxe v2 (2026-12-25) ───────────────────────────── */
-.store-footer.footer-luxe-v2{position:relative;margin-top:auto;padding:52px 24px 26px;color:#b8bec9;border-top:1px solid rgba(201,169,110,.55);background:radial-gradient(720px 300px at 50% -80px,rgba(201,169,110,.13),rgba(201,169,110,0) 65%),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23c9a96e' stroke-opacity='.07'><path d='M36 0L72 36L36 72L0 36Z'/><path d='M36 18L54 36L36 54L18 36Z'/></g><circle cx='36' cy='36' r='1.4' fill='%23c9a96e' fill-opacity='.1'/></svg>"),linear-gradient(180deg,#131c2e 0%,#0d1420 100%)}
+.store-footer.footer-luxe-v2{position:relative;margin-top:auto;padding:52px 24px 26px;color:#b8bec9;border-top:1px solid rgba(201,169,110,.55);background:radial-gradient(720px 300px at 50% -80px,rgba(201,169,110,.13),rgba(201,169,110,0) 65%),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23c9a96e' stroke-opacity='.07'><path d='M36 0L72 36L36 72L0 36Z'/><path d='M36 18L54 36L36 54L18 36Z'/></g><circle cx='36' cy='36' r='1.4' fill='%23c9a96e' fill-opacity='.1'/></svg>"),linear-gradient(180deg,#0d1526 0%,#070d18 100%)}
 .footer-luxe-v2 .footer-luxe-inner{max-width:1280px;margin:0 auto}
 .footer-luxe-v2 .store-footer-grid{display:grid;grid-template-columns:1.7fr 1fr 1.1fr 1.2fr 1.1fr 1.3fr;gap:36px;padding-bottom:34px;margin-bottom:20px;border-bottom:1px solid rgba(201,169,110,.22)}
 .footer-luxe-v2 .footer-brand-logo{display:inline-block;font-family:"Cormorant Garamond",serif;font-size:26px;font-weight:400;letter-spacing:.38em;color:#f4eee1;text-decoration:none;margin-bottom:8px}
@@ -2259,10 +2259,23 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 .footer-luxe-v2 .footer-mc::before,.footer-luxe-v2 .footer-mc::after{content:"";position:absolute;top:0;width:16px;height:16px;border-radius:50%}
 .footer-luxe-v2 .footer-mc::before{left:0;background:#eb001b}
 .footer-luxe-v2 .footer-mc::after{right:0;background:rgba(247,158,27,.85)}
-.footer-luxe-v2 .footer-top{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:900;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(201,169,110,.75);background:rgba(16,22,35,.88);color:#e8d5a8;text-decoration:none;box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;visibility:hidden;transform:translateY(10px);pointer-events:none;transition:opacity .35s ease,transform .35s ease,visibility .35s,background .2s,color .2s}
+.footer-luxe-v2 .footer-top{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:900;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(201,169,110,.75);background:rgba(13,21,38,.88);color:#e8d5a8;text-decoration:none;box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;visibility:hidden;transform:translateY(10px);pointer-events:none;transition:opacity .35s ease,transform .35s ease,visibility .35s,background .2s,color .2s}
 .footer-luxe-v2 .footer-top.is-visible{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
-.footer-luxe-v2 .footer-top:hover{background:#c9a96e;color:#101623}
+.footer-luxe-v2 .footer-top:hover{background:#c9a96e;color:#0d1526}
 .footer-luxe-v2 .footer-top:focus-visible{outline:2px solid #c9a96e;outline-offset:3px;opacity:1;visibility:visible;pointer-events:auto}
 @media(prefers-reduced-motion:reduce){.footer-luxe-v2 .footer-top{transition:none}}
 @media(max-width:1020px){.footer-luxe-v2 .store-footer-grid{grid-template-columns:1.4fr 1fr 1fr 1fr}.footer-luxe-v2 .footer-brand{grid-column:1/-1}}
 @media(max-width:640px){.store-footer.footer-luxe-v2{padding:40px 18px 22px}.footer-luxe-v2 .store-footer-grid{grid-template-columns:1fr 1fr;gap:26px 20px}.footer-luxe-v2 .footer-brand{grid-column:1/-1}.footer-luxe-v2 .store-footer-bottom{flex-direction:column;align-items:center;text-align:center}.footer-luxe-v2 .footer-pay{margin-left:0;justify-content:center}.footer-luxe-v2 .footer-top{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:44px;height:44px}}
+
+/* luxe-palette-v3: 深墨藏蓝 #0d1526 + 香槟金 #c9a96e + 生成り #faf6ee 全站统一
+   回顶按钮 body 直下独立样式（与页脚解耦，JS 实测抬升避开支付徽章） */
+.hinoka-back-top{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:900;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(201,169,110,.8);background:rgba(13,21,38,.9);color:#e8d5a8;text-decoration:none;box-shadow:0 12px 28px rgba(7,13,24,.32);opacity:0;visibility:hidden;transform:translateY(10px);pointer-events:none;transition:opacity .35s ease,transform .35s ease,visibility .35s,bottom .25s ease,background .2s,color .2s}
+.hinoka-back-top.is-visible{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+.hinoka-back-top:hover{background:#c9a96e;color:#0d1526}
+.hinoka-back-top:focus-visible{outline:2px solid #c9a96e;outline-offset:3px;opacity:1;visibility:visible;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.hinoka-back-top{transition:none}}
+@media(max-width:640px){.hinoka-back-top{right:16px;width:44px;height:44px}}
+/* 质感微调：导航暖白半透明、主按钮深墨渐变、页脚更深邃 */
+#main-nav{background:rgba(250,246,238,.92)}
+#main-nav.nav-scrolled{background:rgba(250,246,238,.96)}
+.store-footer.footer-luxe-v2{background:radial-gradient(720px 300px at 50% -80px,rgba(201,169,110,.14),rgba(201,169,110,0) 65%),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23c9a96e' stroke-opacity='.07'><path d='M36 0L72 36L36 72L0 36Z'/><path d='M36 18L54 36L36 54L18 36Z'/></g><circle cx='36' cy='36' r='1.4' fill='%23c9a96e' fill-opacity='.1'/></svg>"),linear-gradient(180deg,#0d1526 0%,#070d18 100%)}

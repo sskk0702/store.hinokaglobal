@@ -671,10 +671,10 @@
     div.innerHTML =
       '<div class="modal" style="max-width:520px;padding:36px 34px 30px;text-align:center;background:#fffdf9;">' +
         '<div aria-hidden="true" style="width:46px;height:46px;margin:0 auto 18px;border:1px solid ' + (isWarning ? '#d8b7ae' : '#d9c69a') + ';border-radius:50%;display:flex;align-items:center;justify-content:center;color:' + (isWarning ? '#b05a4a' : '#8a6420') + ';font-family:Georgia,serif;font-size:22px;">' + (isWarning ? '!' : '✓') + '</div>' +
-        '<h3 id="b2bApplicationModalTitle" style="margin:0 0 8px;font-family:\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;font-size:19px;font-weight:500;letter-spacing:.12em;color:#101623;">' + esc(title) + '</h3>' +
+        '<h3 id="b2bApplicationModalTitle" style="margin:0 0 8px;font-family:\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;font-size:19px;font-weight:500;letter-spacing:.12em;color:#0d1526;">' + esc(title) + '</h3>' +
         '<div aria-hidden="true" style="width:44px;height:1px;margin:14px auto 20px;background:linear-gradient(90deg,transparent,#c9a96e,transparent);"></div>' +
         '<div style="font-size:13px;line-height:2;color:#4d463c;text-align:left;">' + body + '</div>' +
-        '<button type="button" id="b2bApplicationModalClose" style="margin-top:10px;min-width:180px;padding:12px 28px;border:1px solid #101623;border-radius:999px;background:#101623;color:#fff;font:inherit;font-size:12px;letter-spacing:.14em;cursor:pointer;">確認しました</button>' +
+        '<button type="button" id="b2bApplicationModalClose" style="margin-top:10px;min-width:180px;padding:12px 28px;border:1px solid #0d1526;border-radius:999px;background:#0d1526;color:#fff;font:inherit;font-size:12px;letter-spacing:.14em;cursor:pointer;">確認しました</button>' +
       '</div>';
     document.body.appendChild(div);
     var closeBtn = document.getElementById('b2bApplicationModalClose');
@@ -2640,7 +2640,7 @@
     var initial = (name || 'H').charAt(0).toUpperCase();
     var spend   = calcTotalSpend();
     var rank    = getMemberRank(spend);
-    var rankColors = { MEMBER: '#8a8175', SILVER: '#7d8791', GOLD: '#8a6420', PLATINUM: '#101623' };
+    var rankColors = { MEMBER: '#8a8175', SILVER: '#7d8791', GOLD: '#8a6420', PLATINUM: '#0d1526' };
     var rankColor  = rankColors[rank.name] || '#8b6f47';
     var rankMedals = {};
 

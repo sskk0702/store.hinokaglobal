@@ -39,7 +39,7 @@
     var style = document.createElement('style');
     style.id = 'hinokaAnnouncementStyle';
     style.textContent =
-      '.hinoka-announcement{position:relative;z-index:30;background:#101623;color:#f7f2e7;' +
+      '.hinoka-announcement{position:relative;z-index:30;background:#0d1526;color:#f7f2e7;' +
       'border-bottom:2px solid #c9a96e;padding:12px 52px 12px 20px;text-align:center;' +
       'font-size:13.5px;line-height:1.7;letter-spacing:.02em}' +
       '.hinoka-announcement strong{color:#c9a96e;margin-right:10px;letter-spacing:.08em}' +

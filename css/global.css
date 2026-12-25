@@ -36,7 +36,7 @@ body {
   font-family: 'Noto Sans JP', sans-serif;
   font-weight: 400;
   color: #1d1f23;
-  background-color: #faf9f6;
+  background-color: #faf6ee;
   min-height: 100vh;
   overflow-x: hidden;
   /* フッターを常に画面下端に固定（コンテンツが短いページでも余白が出ないように） */

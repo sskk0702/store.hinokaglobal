@@ -200,7 +200,7 @@
     '<div class="form-field"><label for="estShipping">送料（税込）</label><input type="number" id="estShipping" min="0" step="1" value="0"></div>' +
     '<div class="form-field"><label for="estDiscount">割引額</label><input type="number" id="estDiscount" min="0" step="1" value="0"></div>' +
     '<div class="form-field"><label>合計金額（税込）</label>' +
-    '<div style="padding:8px 0;font-size:15px;font-weight:700;color:#101623;" id="estTotalView">¥0</div>' +
+    '<div style="padding:8px 0;font-size:15px;font-weight:700;color:#0d1526;" id="estTotalView">¥0</div>' +
     '<p class="note-text" style="margin:0;" id="estSubtotalView">商品小計 ¥0</p></div>' +
     '<div class="form-field full"><label for="estNote">備考（見積書に印字されます）</label>' +
     '<textarea id="estNote" rows="3" maxlength="1000" placeholder="例：納期はご注文確定後7営業日以内。お支払い条件は月末締め翌月末払い。"></textarea></div>' +
@@ -431,7 +431,7 @@
     var rows = list.map(function (e) {
       var expired = e.status === '発行済' && e.validUntil && e.validUntil < today;
       var validCell = esc(OPS.fmtDate(e.validUntil)) +
-        (expired ? ' <span style="color:#c0392b;font-weight:700;">期限切れ</span>' : '');
+        (expired ? ' <span style="color:#b3261e;font-weight:700;">期限切れ</span>' : '');
       var statusSel = '<select class="est-status-sel" data-id="' + esc(e._id) + '"' +
         (OPS.canWrite() ? '' : ' disabled') + '>' +
         EST_STATUSES.map(function (s) {
@@ -447,7 +447,7 @@
         '<td>' + esc(e.customerName || '—') +
           (e.contactName ? '<br><span class="seed-label">' + esc(e.contactName) + ' 様</span>' : '') + '</td>' +
         '<td style="font-weight:500;">' + yen(e.total) + '</td>' +
-        '<td' + (expired ? ' style="color:#c0392b;"' : '') + '>' + validCell + '</td>' +
+        '<td' + (expired ? ' style="color:#b3261e;"' : '') + '>' + validCell + '</td>' +
         '<td>' + estStatusBadge(e.status) + '<br>' + statusSel + '</td>' +
         '<td style="white-space:normal;min-width:230px;">' +
           '<button type="button" class="toolbar-btn" data-est-act="preview" data-id="' + esc(e._id) + '"' + btnStyle() + '>プレビュー</button>' +
@@ -847,7 +847,7 @@
         '<td>' + yen(st.paid) +
           (st.legacy ? '<br><span class="seed-label">従来の入金確認済み（入金記録なし）</span>' : '') +
           (st.recCount ? '<br><span class="seed-label">入金記録 ' + st.recCount + ' 件</span>' : '') + '</td>' +
-        '<td style="font-weight:500;' + (st.residual < 0 ? 'color:#c0392b;' : '') + '">' +
+        '<td style="font-weight:500;' + (st.residual < 0 ? 'color:#b3261e;' : '') + '">' +
           (st.residual < 0 ? '超過 ' + yen(-st.residual) : yen(st.residual)) + '</td>' +
         '<td>' + badge(st.cls, st.label) + '</td></tr>';
     }).join('');

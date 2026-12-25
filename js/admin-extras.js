@@ -1037,7 +1037,7 @@
           '<span class="hbar-rank">' + (i + 1) + '</span>' +
           '<span class="hbar-label" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
           '<span class="hbar-track"><span class="hbar-fill" style="width:' +
-          Math.max(2, r.value / max * 100).toFixed(1) + '%;background:linear-gradient(90deg,#101623,' +
+          Math.max(2, r.value / max * 100).toFixed(1) + '%;background:linear-gradient(90deg,#0d1526,' +
           (zeroMode ? '#b3261e' : '#8a6420') + ')"></span></span>' +
           '<span class="hbar-value">' + num(r.value) + '回<small>' +
           (zeroMode ? '検索 ' + num(r.qty) + '回' : '結果なし ' + num(r.qty) + '回') +

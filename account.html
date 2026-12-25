@@ -18,12 +18,12 @@
   <meta name="twitter:title" content="HINOKA | マイアカウント">
   <meta name="twitter:description" content="HINOKA公式オンラインストアのマイアカウントページです。ログイン、会員登録、注文履歴の確認等をご利用いただけます。">
   <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
-  <meta name="theme-color" content="#faf8f4">
+  <meta name="theme-color" content="#faf6ee">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css">
-  <link rel="stylesheet" href="css/account-dashboard.css?v=20261223empty">
-  <link rel="stylesheet" href="css/design-system.css?v=20261225footer2">
+  <link rel="stylesheet" href="css/account-dashboard.css?v=20261225luxe3">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
 
   <style>
   /* Account auth luxe v2 — compact, patterned, scoped */
@@ -33,16 +33,16 @@
   #authSection .pa-login-content{max-width:440px;margin:0 auto;padding:0}
   #authSection .pa-login-wrapper{display:block;background:transparent;border:0;box-shadow:none;border-radius:0;overflow:visible}
   #authSection .pa-brand-panel{display:none!important}
-  #authSection .pa-form-panel{background:linear-gradient(180deg,#fff 0%,#fffdf9 100%);border:1px solid #e4d7bd;border-radius:18px;padding:24px 36px 22px;box-shadow:0 22px 50px rgba(58,45,20,.10),0 2px 8px rgba(16,22,35,.05),inset 0 1px 0 #fff;overflow:visible;position:relative}
+  #authSection .pa-form-panel{background:linear-gradient(180deg,#fff 0%,#fffdf9 100%);border:1px solid #e4d7bd;border-radius:18px;padding:24px 36px 22px;box-shadow:0 22px 50px rgba(58,45,20,.10),0 2px 8px rgba(13,21,38,.05),inset 0 1px 0 #fff;overflow:visible;position:relative}
   #authSection .pa-form-panel::before{content:"";position:absolute;top:0;left:36px;right:36px;height:2px;background:linear-gradient(90deg,transparent,#c9a96e,transparent);border-radius:2px}
   #authSection .pa-form-tabs{display:flex;gap:34px;justify-content:center;border-bottom:1px solid #eee5d3;margin-bottom:16px}
   #authSection .pa-tab{position:relative;background:none;border:0;padding:6px 2px 10px;min-height:44px;font-size:14px;letter-spacing:.14em;color:#a39a8b;cursor:pointer;transition:color .25s}
-  #authSection .pa-tab::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#101623;transform:scaleX(0);transform-origin:center;transition:transform .35s cubic-bezier(.22,1,.36,1)}
-  #authSection .pa-tab:hover{color:#101623}
-  #authSection .pa-tab.active{color:#101623;font-weight:600;border-bottom-color:transparent}
+  #authSection .pa-tab::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#0d1526;transform:scaleX(0);transform-origin:center;transition:transform .35s cubic-bezier(.22,1,.36,1)}
+  #authSection .pa-tab:hover{color:#0d1526}
+  #authSection .pa-tab.active{color:#0d1526;font-weight:600;border-bottom-color:transparent}
   #authSection .pa-tab.active::after{transform:scaleX(1)}
-  #authSection .pa-social-btn{width:100%;height:46px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:9px;background:#fff;border:1px solid #e0d5bf;border-radius:999px;font-size:13.5px;letter-spacing:.04em;color:#101623;cursor:pointer;transition:border-color .25s,box-shadow .25s,transform .15s}
-  #authSection .pa-social-btn:hover{border-color:#101623;box-shadow:0 8px 22px rgba(16,22,35,.08)}
+  #authSection .pa-social-btn{width:100%;height:46px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:9px;background:#fff;border:1px solid #e0d5bf;border-radius:999px;font-size:13.5px;letter-spacing:.04em;color:#0d1526;cursor:pointer;transition:border-color .25s,box-shadow .25s,transform .15s}
+  #authSection .pa-social-btn:hover{border-color:#0d1526;box-shadow:0 8px 22px rgba(13,21,38,.08)}
   #authSection .pa-social-btn:active{transform:scale(.99)}
   #authSection .pa-social-btn:disabled{opacity:.55;cursor:not-allowed}
   #authSection .pa-line-btn{margin-top:8px;background:#06c755;border-color:#06c755;color:#fff;font-weight:600}
@@ -53,21 +53,21 @@
   #authSection .pa-divider::before,#authSection .pa-divider::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#e3d5b8,transparent)}
   #authSection .pa-form-group{margin:13px 0 0}
   #authSection .pa-form-group>label{display:block;font-size:11px;font-weight:600;letter-spacing:.16em;color:#8a8175;margin-bottom:0}
-  #authSection .pa-form-group input[type="email"],#authSection .pa-form-group input[type="password"],#authSection .pa-form-group input[type="text"],#authSection .pa-form-group input[type="tel"]{width:100%;height:44px;padding:0 2px;background:transparent;border:0;border-bottom:1px solid #ddd3c2;border-radius:0;font-size:16px;color:#101623;outline:none;transition:border-color .25s;box-shadow:none}
+  #authSection .pa-form-group input[type="email"],#authSection .pa-form-group input[type="password"],#authSection .pa-form-group input[type="text"],#authSection .pa-form-group input[type="tel"]{width:100%;height:44px;padding:0 2px;background:transparent;border:0;border-bottom:1px solid #ddd3c2;border-radius:0;font-size:16px;color:#0d1526;outline:none;transition:border-color .25s;box-shadow:none}
   #authSection .pa-form-group input::placeholder{color:#c4bcb0;font-size:14px}
   #authSection .pa-form-group input:focus{border-bottom-color:#c9a96e;box-shadow:0 1px 0 #c9a96e}
-  #authSection .pa-form-group input:-webkit-autofill{-webkit-box-shadow:0 0 0 60px #fffdf9 inset;-webkit-text-fill-color:#101623;caret-color:#101623}
+  #authSection .pa-form-group input:-webkit-autofill{-webkit-box-shadow:0 0 0 60px #fffdf9 inset;-webkit-text-fill-color:#0d1526;caret-color:#0d1526}
   #authSection .pa-input-wrap{position:relative}
   #authSection .pa-input-wrap input{padding-right:44px!important}
   #authSection .pa-pw-toggle{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:#a39a8b;cursor:pointer}
-  #authSection .pa-pw-toggle:hover{color:#101623}
+  #authSection .pa-pw-toggle:hover{color:#0d1526}
   #authSection .pa-form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
   #authSection .pa-type-option{flex:1;display:flex;align-items:center;gap:9px;border:1px solid #e3dccf;border-radius:12px;padding:11px 14px;min-height:46px;cursor:pointer;font-size:14px;transition:border-color .25s,background .25s}
-  #authSection .pa-type-option:has(input:checked){border-color:#101623;background:#faf6ec}
-  #authSection input[type="radio"],#authSection input[type="checkbox"]{accent-color:#101623;width:17px;height:17px;flex:none}
+  #authSection .pa-type-option:has(input:checked){border-color:#0d1526;background:#faf6ec}
+  #authSection input[type="radio"],#authSection input[type="checkbox"]{accent-color:#0d1526;width:17px;height:17px;flex:none}
   #authSection .pa-form-check{display:flex;align-items:center;gap:9px;margin:12px 0 0;min-height:32px;font-size:13px;color:#6f675c;cursor:pointer}
-  #authSection .pa-login-btn{width:100%;height:48px;margin-top:16px;background:#101623;color:#fff;border:0;border-radius:999px;font-size:14px;font-weight:600;letter-spacing:.18em;text-indent:.18em;cursor:pointer;transition:background .25s,box-shadow .25s,transform .15s}
-  #authSection .pa-login-btn:hover:not(:disabled){background:#1d2740;box-shadow:0 12px 26px rgba(16,22,35,.18)}
+  #authSection .pa-login-btn{width:100%;height:48px;margin-top:16px;background:#0d1526;color:#fff;border:0;border-radius:999px;font-size:14px;font-weight:600;letter-spacing:.18em;text-indent:.18em;cursor:pointer;transition:background .25s,box-shadow .25s,transform .15s}
+  #authSection .pa-login-btn:hover:not(:disabled){background:#1a2745;box-shadow:0 12px 26px rgba(13,21,38,.18)}
   #authSection .pa-login-btn:active{transform:scale(.99)}
   #authSection .pa-login-btn:disabled{opacity:.45;cursor:not-allowed}
   #authSection .pa-login-links{text-align:center;margin-top:10px}
@@ -81,7 +81,7 @@
   #authSection .pa-consent-box a{color:#8a6420}
   #authSection .pw-strength{display:flex;gap:5px;margin-top:7px}
   #authSection .pw-bar{height:2px;flex:1;background:#eee7da;border-radius:2px}
-  #authSection .pa-reset-title{font-family:"Cormorant Garamond",serif;font-size:20px;letter-spacing:.3em;text-align:center;color:#101623;margin:2px 0 6px}
+  #authSection .pa-reset-title{font-family:"Cormorant Garamond",serif;font-size:20px;letter-spacing:.3em;text-align:center;color:#0d1526;margin:2px 0 6px}
   #authSection .pa-reset-desc{text-align:center;font-size:13px;color:#8a8175;line-height:1.8;margin:0 0 6px}
   #authSection .msg-error,#authSection .msg-success{border-radius:12px;font-size:13px;line-height:1.7}
 
@@ -528,6 +528,6 @@
   <script src="js/public-content.js?v=20261221c"></script>
   <script src="js/account-dashboard.js?v=20261222herotier"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
-  <script src="js/back-to-top.js?v=20261225top"></script>
+  <script src="js/back-to-top.js?v=20261225top2"></script>
 </body>
 </html>

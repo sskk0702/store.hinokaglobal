@@ -269,7 +269,7 @@
       padding: 8px 10px; text-align: center;
       border: 1px solid #ebe6dc; color: #333;
     }
-    .size-chart tr:nth-child(even) td { background: #faf8f4; }
+    .size-chart tr:nth-child(even) td { background: #faf6ee; }
     .size-chart-wrap { overflow-x: auto; }
 
     /* Sidebar qty controls */
@@ -336,7 +336,7 @@
       .add-to-cart-btn { padding: 14px; font-size: 11px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225footer2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
 </head>
 <body>
 
@@ -674,7 +674,7 @@
     if (!product) {
       document.title = 'HINOKA | 商品が見つかりませんでした';
       var layout = document.querySelector('.product-layout');
-      if (layout) layout.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px 20px 44px;"><h1 style="font-size:17px;font-weight:500;letter-spacing:0.06em;margin-bottom:10px;">商品が見つかりませんでした</h1><p style="font-size:12.5px;line-height:1.85;color:#8a8175;margin-bottom:22px;">販売を終了しているか、URLが変更されている可能性がございます。</p><a href="product-list.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 28px;border-radius:999px;background:#101623;color:#f3e9d2;font-size:12px;letter-spacing:0.12em;text-decoration:none;">すべての商品を見る</a></div>';
+      if (layout) layout.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px 20px 44px;"><h1 style="font-size:17px;font-weight:500;letter-spacing:0.06em;margin-bottom:10px;">商品が見つかりませんでした</h1><p style="font-size:12.5px;line-height:1.85;color:#8a8175;margin-bottom:22px;">販売を終了しているか、URLが変更されている可能性がございます。</p><a href="product-list.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 28px;border-radius:999px;background:#0d1526;color:#f3e9d2;font-size:12px;letter-spacing:0.12em;text-decoration:none;">すべての商品を見る</a></div>';
       var rv = document.getElementById('reviewsSection'); if (rv) rv.style.display = 'none';
       var bn = document.getElementById('breadName'); if (bn) bn.textContent = '商品が見つかりませんでした';
       return;
@@ -1434,6 +1434,6 @@
   })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
-  <script src="js/back-to-top.js?v=20261225top"></script>
+  <script src="js/back-to-top.js?v=20261225top2"></script>
 </body>
 </html>
