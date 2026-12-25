@@ -17,6 +17,7 @@
   <meta name="twitter:description" content="HINOKA公式オンラインストアの商品詳細ページです。商品の仕様、価格（税込）、在庫状況等をご確認いただけます。">
   <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
   <meta name="theme-color" content="#1a1710">
+  <link rel="canonical" id="canonicalLink" href="https://store.hinokaglobal.com/product-detail.html">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261225mobile2">
@@ -47,14 +48,6 @@
     .breadcrumb a:hover { color: #2a1c0e; text-decoration: underline; }
     .breadcrumb .bc-sep { margin: 0 6px; color: #ccc; }
     .breadcrumb .bc-current { color: #2a1c0e; font-weight: 500; }
-    .footer-shipping-badge {
-  font-size: 8px;
-  color: #777;
-  display: block;
-  margin-top: 4px;
-  line-height: 1.5;
-}
-
     .product-layout {
       display: grid;
       grid-template-columns: minmax(0,48%) minmax(0,52%);
@@ -192,19 +185,6 @@
       letter-spacing: 0.25em;
     }
 
-    /* Stripe Payment Link 購入ボタン（リンク未設定の商品では非表示） */
-    .stripe-buy-btn {
-      display: block; width: 100%; padding: 16px; box-sizing: border-box;
-      background: #635bff; color: #fff; text-align: center; text-decoration: none;
-      font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase;
-      transition: background var(--transition); margin: -8px 0 8px;
-    }
-    .stripe-buy-btn:hover { background: #5249e0; }
-    .stripe-buy-note {
-      font-size: 11px; color: var(--gray-dark); line-height: 1.8;
-      margin-bottom: 20px; letter-spacing: 0.03em;
-    }
-
     .product-desc {
       font-size: 13px; line-height: 2;
       color: var(--gray-dark); margin-bottom: 24px;
@@ -335,6 +315,75 @@
       .size-btn { min-width: 40px; height: 40px; font-size: 11px; }
       .add-to-cart-btn { padding: 14px; font-size: 11px; }
     }
+
+    /* ── 価格・購入情報（大厂规范化） ── */
+    .product-code{font-size:11px;letter-spacing:.14em;color:#999;margin-bottom:6px}
+    .title-review-summary{display:flex;align-items:center;gap:8px;font-size:12px;color:#8a8175;margin:-2px 0 12px;cursor:pointer;background:none;border:none;padding:0;font-family:inherit;text-align:left}
+    .title-review-summary .trs-stars{color:#c9a96e;letter-spacing:.08em;font-size:14px}
+    .price-main-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+    .price-original{font-size:14px;color:#999;text-decoration:line-through}
+    .b2b-tier-badge{display:inline-block;font-size:10px;letter-spacing:.12em;padding:3px 10px;border-radius:999px;background:#0d1526;color:#e8d5a8;vertical-align:middle}
+    .price-meta{font-size:11.5px;color:#8a8175;line-height:1.9;margin-bottom:4px}
+    .b2b-price-note{font-size:12px;color:#6f5a2e;background:rgba(201,169,110,.12);border-left:3px solid #c9a96e;padding:8px 12px;border-radius:0 4px 4px 0;margin:8px 0;line-height:1.8}
+    .b2b-price-note a{color:#8a6420;text-decoration:underline}
+    .points-note{font-size:12px;color:#2e7d32;margin:6px 0;line-height:1.8}
+    .delivery-note{font-size:12.5px;color:#333;line-height:1.9;margin:10px 0 16px;padding:10px 12px;background:#faf6ee;border:1px solid #eee3cb;border-radius:6px}
+    .delivery-note .dn-date{font-weight:600;color:#0d1526}
+    .buy-now-btn{width:100%;padding:16px;background:#fff;color:#0d1526;border:1.5px solid #0d1526;font-size:12px;letter-spacing:.2em;cursor:pointer;margin:-10px 0 20px;transition:background .2s,color .2s;font-family:inherit}
+    .buy-now-btn:hover{background:#0d1526;color:#f3e9d2}
+    .buy-now-btn:disabled{background:#f5f5f5;color:#bbb;border-color:#ddd;cursor:not-allowed}
+    .restock-btn{width:100%;padding:15px;background:#fff;color:#0d1526;border:1.5px solid #c9a96e;font-size:12px;letter-spacing:.14em;cursor:pointer;margin:-10px 0 12px;font-family:inherit}
+    .restock-btn:disabled{color:#999;border-color:#ddd;cursor:default}
+    .restock-msg{font-size:12px;color:#6f675c;line-height:1.8;margin:-4px 0 16px}
+    .qty-stepper{display:flex;align-items:stretch;width:132px}
+    .qty-stepper button{width:44px;height:44px;border:1px solid #0d1526;background:#0d1526;color:#e8d5a8;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+    .qty-stepper button:active{background:#c9a96e;color:#0d1526}
+    .qty-stepper input{width:44px;height:44px;text-align:center;border:1px solid #0d1526;border-left:none;border-right:none;font-size:15px;outline:none;font-family:inherit;background:#fff}
+    .option-single{font-size:13px;color:#333;margin-bottom:20px}
+    .option-single .option-label{margin-bottom:4px}
+    .gallery-main img{cursor:zoom-in}
+    /* ライトボックス */
+    .lightbox{position:fixed;inset:0;z-index:2000;background:rgba(7,13,24,.96);display:none;align-items:center;justify-content:center}
+    .lightbox.open{display:flex}
+    .lightbox img{max-width:94vw;max-height:86vh;object-fit:contain}
+    .lightbox-btn{position:absolute;background:rgba(255,255,255,.1);border:1px solid rgba(201,169,110,.6);color:#f3e9d2;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:18px;display:grid;place-items:center}
+    .lightbox-close{top:calc(14px + env(safe-area-inset-top,0px));right:16px}
+    .lightbox-prev{left:14px;top:50%;transform:translateY(-50%)}
+    .lightbox-next{right:14px;top:50%;transform:translateY(-50%)}
+    .lightbox-count{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:#e8d5a8;font-size:12px;letter-spacing:.2em}
+    /* 関連・最近見た商品 */
+    .related-section{width:100%;max-width:1200px;margin:0 auto;padding:8px 48px 48px}
+    .related-section h2{font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:400;letter-spacing:.12em;margin:28px 0 16px;color:#0d1526}
+    .related-row{display:flex;gap:14px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+    .related-card{flex:0 0 180px;scroll-snap-align:start;background:#fff;border:1px solid #eee3cb;border-radius:10px;overflow:hidden;text-decoration:none;color:inherit}
+    .related-card img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#faf6ee;display:block}
+    .related-card-body{padding:10px 12px 12px}
+    .related-card-name{font-size:12px;line-height:1.6;color:#222;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
+    .related-card-price{font-size:13px;font-weight:600;color:#0d1526;margin-top:4px}
+    .related-card-stock{font-size:10.5px;color:#8a8175;margin-top:2px}
+    /* レビュー分布・バッジ */
+    .review-dist{display:grid;gap:5px;min-width:180px;flex:1;max-width:320px}
+    .review-dist-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#8a8175}
+    .review-dist-bar{flex:1;height:7px;background:#f0eadd;border-radius:99px;overflow:hidden}
+    .review-dist-fill{height:100%;background:#c9a96e;border-radius:99px}
+    .verified-badge{display:inline-block;font-size:10px;letter-spacing:.06em;color:#2e7d32;border:1px solid #b9d8bc;background:#eef7ee;border-radius:999px;padding:2px 9px}
+    .review-form-toggle{padding:11px 26px;background:#fff;color:#0d1526;border:1px solid #0d1526;border-radius:999px;font-size:12px;letter-spacing:.12em;cursor:pointer;font-family:inherit}
+    /* モバイル粘性購入バー */
+    .sticky-buy-bar{display:none}
+    @media (max-width:768px){
+      .related-section{padding:4px 16px 36px}
+      .related-card{flex-basis:148px}
+      body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+      .sticky-buy-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:950;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(250,246,238,.97);border-top:1px solid #e4d7bd;box-shadow:0 -6px 20px rgba(13,21,38,.12)}
+      .sticky-buy-price{flex:0 1 auto;min-width:0}
+      .sticky-buy-price .sbp-main{font-size:16px;font-weight:700;color:#0d1526;white-space:nowrap}
+      .sticky-buy-price .sbp-sub{font-size:10px;color:#8a8175;white-space:nowrap}
+      .sticky-buy-bar button{flex:1;min-height:46px;font-size:12px;letter-spacing:.1em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap}
+      .sticky-add{background:#0d1526;color:#f3e9d2;border:1px solid #0d1526}
+      .sticky-buy{background:#fff;color:#0d1526;border:1.5px solid #0d1526}
+      .sticky-buy-bar button:disabled{background:#eee;color:#aaa;border-color:#ddd;cursor:not-allowed}
+      .hinoka-back-top{margin-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+    }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261225footer4">
 </head>
@@ -362,8 +411,18 @@
 
     <!-- 右：商品情報 -->
     <div class="product-info">
+      <p class="product-code" id="productCode"></p>
       <h1 class="product-name" id="productName">商品情報を読み込んでおります…</h1>
-      <p class="product-price" id="productPrice" aria-live="polite">—</p>
+      <button type="button" class="title-review-summary" id="titleReviewSummary" style="display:none;" aria-label="カスタマーレビューを見る"></button>
+      <div class="price-main-row">
+        <p class="product-price" id="productPrice" aria-live="polite">—</p>
+        <span class="price-original" id="priceOriginal" style="display:none;"></span>
+        <span class="b2b-tier-badge" id="b2bTierBadge" style="display:none;"></span>
+      </div>
+      <p class="price-meta" id="priceMeta"></p>
+      <div class="b2b-price-note" id="b2bPriceNote" style="display:none;"></div>
+      <p class="points-note" id="pointsNote" style="display:none;"></p>
+      <p class="product-shipping-note" id="shippingNote">送料：全国一律 ¥550（税込）／北海道・沖縄・離島 ¥1,500（税込）</p>
 
       <div class="product-info-top">
         <!-- ★ カテゴリーをリンクに変更 -->
@@ -383,23 +442,30 @@
       <div id="stockInfo"></div>
       <div id="moqInfo"></div>
 
-      <p class="option-label">カラー</p>
-      <div class="color-options" id="colorOptions"></div>
-
-      <p class="option-label">サイズ</p>
-      <div class="size-options" id="sizeOptions"></div>
+      <div id="colorBlock">
+        <p class="option-label">カラー</p>
+        <div class="color-options" id="colorOptions"></div>
+      </div>
+      <div id="sizeBlock">
+        <p class="option-label">サイズ</p>
+        <div class="size-options" id="sizeOptions"></div>
+      </div>
 
       <div style="margin-bottom:20px;">
         <p class="option-label"><label for="qtyInput">数量</label></p>
-        <div style="display:flex;align-items:center;gap:0;width:120px;">
-          <button type="button" id="qtyDecBtn" aria-label="数量を減らす" style="width:36px;height:36px;border:1px solid #ccc;background:#f9f6f1;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">−</button>
-          <input type="number" id="qtyInput" value="1" min="1" step="1" inputmode="numeric" aria-describedby="qtyMsg" style="width:48px;height:36px;text-align:center;border:1px solid #ccc;border-left:none;border-right:none;font-size:14px;outline:none;">
-          <button type="button" id="qtyIncBtn" aria-label="数量を増やす" style="width:36px;height:36px;border:1px solid #ccc;background:#f9f6f1;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">+</button>
+        <div class="qty-stepper">
+          <button type="button" id="qtyDecBtn" aria-label="数量を減らす">−</button>
+          <input type="number" id="qtyInput" value="1" min="1" step="1" inputmode="numeric" aria-describedby="qtyMsg" data-no-stepper>
+          <button type="button" id="qtyIncBtn" aria-label="数量を増やす">+</button>
         </div>
       </div>
 
       <p id="qtyMsg" role="alert" style="display:none;color:#9c2b1b;font-size:12px;line-height:1.8;margin:-8px 0 12px;"></p>
+      <div class="delivery-note" id="deliveryNote" style="display:none;"></div>
       <button type="button" class="add-to-cart-btn" id="addToCartBtn" disabled>読み込み中…</button>
+      <button type="button" class="buy-now-btn" id="buyNowBtn" disabled>今すぐ買う</button>
+      <button type="button" class="restock-btn" id="restockBtn" style="display:none;">入荷通知を受け取る</button>
+      <p class="restock-msg" id="restockMsg" role="status" style="display:none;"></p>
 
       <p class="product-desc" id="productDesc"></p>
 
@@ -418,7 +484,7 @@
             <table class="spec-table"><tbody>
               <tr><th>通常送料</th><td><strong>550円（税込）</strong></td></tr>
               <tr><th>北海道・沖縄・離島</th><td><strong>1,500円（税込）</strong></td></tr>
-              <tr><th>配送方法</th><td>標準配送のみ（月〜金 8:00〜17:00）</td></tr>
+              <tr><th>配送方法</th><td>ヤマト運輸または佐川急便（当社指定）</td></tr>
               <tr><th>最短お届け</th><td>ご注文日の翌々日<br><span style="font-size:11px;color:#888;">※受注品はお時間をいただく場合があります</span></td></tr>
               <tr><th>配送エリア</th><td>日本国内のみ</td></tr>
             </tbody></table>
@@ -434,10 +500,9 @@
               <tr><th>申込期限</th><td>お受け取りから7日以内にご連絡ください</td></tr>
               <tr><th>返送時の送料</th><td>お客様都合の返品：お客様負担<br>初期不良・誤送品：当社負担</td></tr>
               <tr><th>返品・交換不可</th><td>
-                カスタマイズ商品<br>
-                香水・フレグランス（ディフューザー含む）<br>
-                開封済み衛生用品<br>
-                セール品・返品不可と記載された商品
+                受注生産・カスタマイズ商品<br>
+                開封済み・使用済みの衛生用品<br>
+                返品不可と記載された商品
               </td></tr>
             </tbody></table>
           </div>
@@ -455,11 +520,13 @@
         <div id="reviewAvgScore" style="font-family:'Cormorant Garamond',serif;font-size:36px;color:#2a1c0e;line-height:1;"></div>
         <div id="reviewCount" style="font-size:11px;color:#888;margin-top:4px;letter-spacing:0.05em;"></div>
       </div>
+      <div class="review-dist" id="reviewDist" style="display:none;"></div>
     </div>
     <div id="reviewList" style="display:grid;gap:16px;margin-bottom:32px;"></div>
 
+    <button type="button" class="review-form-toggle" id="reviewFormToggle" aria-expanded="false">レビューを投稿する</button>
     <!-- レビュー投稿フォーム -->
-    <div id="reviewFormWrap" style="background:#faf7f2;border:1px solid rgba(201,169,110,0.2);padding:24px;border-radius:4px;">
+    <div id="reviewFormWrap" data-collapsed="1" style="display:none;margin-top:16px;background:#faf7f2;border:1px solid rgba(201,169,110,0.2);padding:24px;border-radius:4px;">
       <h3 style="font-size:13px;letter-spacing:0.1em;margin-bottom:16px;font-weight:500;">レビューを投稿する</h3>
       <div id="reviewLoginNotice" style="display:none;font-size:12px;color:#888;padding:12px 0;">
         <a href="account.html" style="color:#8b6f47;text-decoration:underline;">ログイン</a> するとレビューを投稿できます。
@@ -484,6 +551,35 @@
       </div>
     </div>
   </section>
+
+  <!-- 関連商品・最近チェックした商品 -->
+  <section class="related-section" id="relatedSection" style="display:none;">
+    <h2>関連商品</h2>
+    <div class="related-row" id="relatedRow"></div>
+  </section>
+  <section class="related-section" id="recentSection" style="display:none;">
+    <h2>最近チェックした商品</h2>
+    <div class="related-row" id="recentRow"></div>
+  </section>
+
+  <!-- 画像ライトボックス -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="商品画像の拡大表示">
+    <img id="lightboxImg" src="" alt="">
+    <button type="button" class="lightbox-btn lightbox-close" id="lightboxClose" aria-label="閉じる">×</button>
+    <button type="button" class="lightbox-btn lightbox-prev" id="lightboxPrev" aria-label="前の画像">‹</button>
+    <button type="button" class="lightbox-btn lightbox-next" id="lightboxNext" aria-label="次の画像">›</button>
+    <span class="lightbox-count" id="lightboxCount"></span>
+  </div>
+
+  <!-- モバイル粘性購入バー -->
+  <div class="sticky-buy-bar" id="stickyBuyBar">
+    <div class="sticky-buy-price">
+      <div class="sbp-main" id="stickyPrice">—</div>
+      <div class="sbp-sub" id="stickyPriceSub"></div>
+    </div>
+    <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
+    <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
+  </div>
 
   <!-- カートサイドバー -->
   <div class="cart-sidebar-overlay" id="cartSidebarOverlay"></div>
@@ -684,17 +780,210 @@
 
     // ── ページ情報セット ──
     let currentPrice = product.price;
+    // ── 閲覧者（法人区分・個人ランク）──
+    // 法人割引・ポイント付与率は functions/index.js と一致させる：
+    // 法人 STANDARD5/GOLD10/PLATINUM15%（商品小計に Math.round 適用）、
+    // 個人ポイント MEMBER1/SILVER2/GOLD3/PLATINUM5%、法人注文は一律1%。
+    const B2B_TIERS = [
+      { name:'STANDARD', discount:5,  min:0 },
+      { name:'GOLD',     discount:10, min:500000 },
+      { name:'PLATINUM', discount:15, min:2000000 }
+    ];
+    const PERSONAL_RANKS = [
+      { name:'MEMBER',   label:'メンバー',   min:0,      rate:0.01 },
+      { name:'SILVER',   label:'シルバー',   min:50000,  rate:0.02 },
+      { name:'GOLD',     label:'ゴールド',   min:150000, rate:0.03 },
+      { name:'PLATINUM', label:'プラチナ',   min:500000, rate:0.05 }
+    ];
+    const viewer = { loggedIn:false, isB2B:false, tier:B2B_TIERS[0], rank:PERSONAL_RANKS[0] };
+    function yen(n){ return '¥' + Math.round(Number(n)||0).toLocaleString(); }
+    function currentQty(){
+      const q = document.getElementById('qtyInput');
+      const v = q ? parseInt(q.value,10) : NaN;
+      return (!isNaN(v) && v > 0) ? v : Math.max(1, Number(product.moq)||1);
+    }
+    function packCount(){
+      // 入数が明記された商品のみ単価換算する（推測しない）
+      const name = String(product.name||'');
+      let m = name.match(/(\d+)\s*(枚|本|個|双|足|冊|組)入/);
+      if (m) return { n:Number(m[1]), unit:m[2] };
+      const specs = String(product.specs||'') + ' ' + (product.specsList||[]).map(x=>x.join('：')).join(' ');
+      m = specs.match(/セット内容：?\s*(\d+)\s*(双|枚|本|個|冊|組)/);
+      if (m) return { n:Number(m[1]), unit:m[2] };
+      return null;
+    }
+    function businessDayAfter(days){
+      const d = new Date(); let added = 0;
+      while (added < days) { d.setDate(d.getDate()+1); const w=d.getDay(); if (w!==0 && w!==6) added++; }
+      return d;
+    }
+    function fmtDate(d){
+      const w = ['日','月','火','水','木','金','土'][d.getDay()];
+      return (d.getMonth()+1) + '月' + d.getDate() + '日（' + w + '）';
+    }
+    function renderDeliveryNote(){
+      const el = document.getElementById('deliveryNote');
+      if (!el) return;
+      const out = !(Number(product.stock) > 0);
+      if (product.madeToOrder || out || product.active === false || !(currentPrice > 0)) {
+        el.style.display = 'none'; return;
+      }
+      // legal.html と一致：ご注文確認後、翌営業日に出荷予定・最短翌々日お届け。
+      // 具体日は2〜4営業日後の範囲で表示し、当日出荷は約束しない。
+      el.innerHTML = 'お届け予定：<span class="dn-date">' + fmtDate(businessDayAfter(2)) +
+        '〜' + fmtDate(businessDayAfter(4)) + '</span>頃' +
+        '<br><span style="font-size:11px;color:#8a8175;">ご注文確認後、翌営業日に出荷予定です。銀行振込の場合はご入金確認後の発送となります。地域・天候等により前後する場合がございます。</span>';
+      el.style.display = '';
+    }
+    function renderPriceBlock(){
+      const priceEl = document.getElementById('productPrice');
+      const origEl = document.getElementById('priceOriginal');
+      const badgeEl = document.getElementById('b2bTierBadge');
+      const metaEl = document.getElementById('priceMeta');
+      const noteEl = document.getElementById('b2bPriceNote');
+      const ptsEl = document.getElementById('pointsNote');
+      const stickyPrice = document.getElementById('stickyPrice');
+      const stickySub = document.getElementById('stickyPriceSub');
+      if (product.madeToOrder) { renderDeliveryNote(); syncStickyBar(); return; }
+      const p = Number(currentPrice) || 0;
+      const qty = currentQty();
+      if (!(p > 0)) {
+        priceEl.textContent = '価格はお問い合わせください';
+        [origEl,badgeEl,noteEl,ptsEl].forEach(e=>{ if(e) e.style.display='none'; });
+        if (metaEl) metaEl.textContent = '';
+        if (stickyPrice) stickyPrice.textContent = '—';
+        if (stickySub) stickySub.textContent = '';
+        renderDeliveryNote(); syncStickyBar(); return;
+      }
+      const subtotal = p * qty;
+      const meta = [];
+      meta.push('税抜 ' + yen(Math.floor(p/1.1)) + '（税込価格）');
+      const pack = packCount();
+      if (pack && pack.n > 1) meta.push('1' + pack.unit + 'あたり約 ' + yen(p/pack.n) + '（税込）');
+      if (qty > 1) meta.push(qty + '点の商品小計 ' + yen(subtotal) + '（税込）');
+      if (metaEl) metaEl.textContent = meta.join('　／　');
+      let pointsBase = subtotal;
+      if (viewer.isB2B) {
+        const disc = Math.round(subtotal * viewer.tier.discount / 100);
+        const b2bSubtotal = subtotal - disc;
+        pointsBase = b2bSubtotal;
+        priceEl.textContent = yen(b2bSubtotal/qty) + '（税込）';
+        origEl.textContent = yen(p); origEl.style.display = '';
+        badgeEl.textContent = '法人 ' + viewer.tier.name + ' ' + viewer.tier.discount + '%OFF';
+        badgeEl.style.display = '';
+        noteEl.innerHTML = '法人会員価格を表示しております。' + qty + '点の法人価格小計は <strong>' +
+          yen(b2bSubtotal) + '（税込）</strong>です。※法人割引はご注文全体の商品小計に対して計算いたしますため、単価表示は概算です。';
+        noteEl.style.display = '';
+        if (stickyPrice) stickyPrice.textContent = yen(b2bSubtotal/qty);
+        if (stickySub) stickySub.textContent = '法人価格（税込）／点';
+      } else {
+        priceEl.textContent = yen(p) + '（税込）';
+        origEl.style.display = 'none'; badgeEl.style.display = 'none';
+        const stdDisc = Math.round(subtotal * B2B_TIERS[0].discount / 100);
+        noteEl.innerHTML = '法人会員なら <strong>' + yen((subtotal-stdDisc)/qty) + '（税込）／点〜</strong>（STANDARD 5%OFF〜）。' +
+          '<a href="b2b.html">法人向けサービスのご案内</a>';
+        noteEl.style.display = '';
+        if (stickyPrice) stickyPrice.textContent = yen(p);
+        if (stickySub) stickySub.textContent = '税込／点';
+      }
+      const rate = viewer.isB2B ? 0.01 : viewer.rank.rate;
+      const pts = Math.floor(pointsBase * rate);
+      if (pts > 0) {
+        ptsEl.textContent = 'オンライン決済で ' + pts.toLocaleString() + 'pt 付与予定（' +
+          (viewer.isB2B ? '法人会員 1%' : viewer.rank.name + ' ' + Math.round(rate*100) + '%') +
+          '・送料/割引分を除く実支払商品額が対象、クーポン・ポイント利用時は変動いたします）';
+        ptsEl.style.display = '';
+      } else ptsEl.style.display = 'none';
+      renderDeliveryNote();
+      syncStickyBar();
+    }
+    function syncStickyBar(){
+      const add = document.getElementById('addToCartBtn');
+      const buy = document.getElementById('buyNowBtn');
+      const sAdd = document.getElementById('stickyAddBtn');
+      const sBuy = document.getElementById('stickyBuyBtn');
+      if (!add || !sAdd) return;
+      sAdd.disabled = add.disabled;
+      sAdd.textContent = add.textContent;
+      if (buy && sBuy) {
+        sBuy.disabled = buy.disabled;
+        sBuy.style.display = buy.style.display;
+      }
+    }
     function updatePriceDisplay(p) {
       currentPrice = p;
-      document.getElementById('productPrice').textContent = p > 0 ? `¥${Number(p).toLocaleString()}（税込）` : '価格はお問い合わせください';
+      renderPriceBlock();
     }
+    // 閲覧者情報を取得して価格表示へ反映（失敗時は個人価格のまま）
+    (function watchViewer(){
+      if (typeof firebase === 'undefined' || !firebase.auth) return;
+      firebase.auth().onAuthStateChanged(async function(user){
+        viewer.loggedIn = !!user;
+        viewer.isB2B = false; viewer.tier = B2B_TIERS[0]; viewer.rank = PERSONAL_RANKS[0];
+        if (user && firebase.firestore) {
+          try {
+            const snap = await firebase.firestore().collection('users').doc(user.uid).get();
+            const d = snap.exists ? (snap.data()||{}) : {};
+            const spent = Math.max(0, Number(d.totalSpent)||0);
+            viewer.isB2B = d.accountType === 'b2b';
+            B2B_TIERS.forEach(t=>{ if (spent >= t.min) viewer.tier = t; });
+            PERSONAL_RANKS.forEach(r=>{ if (spent >= r.min) viewer.rank = r; });
+          } catch(e) {}
+        }
+        renderPriceBlock();
+        if (typeof syncRestockBtn === 'function') syncRestockBtn();
+      });
+    })();
     document.getElementById('productName').textContent  = product.name;
     const addBtnInit = document.getElementById('addToCartBtn');
-    addBtnInit.disabled = false; addBtnInit.textContent = 'カートに入れる';
+    addBtnInit.disabled = false; addBtnInit.textContent = 'バッグに入れる';
     updatePriceDisplay(product.price);
     document.getElementById('productDesc').textContent  = product.desc || '';
     document.getElementById('breadName').textContent    = product.name;
     document.title = `HINOKA | ${product.name}`;
+    const codeEl = document.getElementById('productCode');
+    if (codeEl) codeEl.textContent = '商品コード：' + product.id;
+    updateSeoMeta();
+
+    // ── SEO：meta/OGP/canonical/JSON-LD を商品に合わせて更新 ──
+    let reviewAgg = null;
+    function updateSeoMeta(){
+      const url = 'https://store.hinokaglobal.com/product-detail.html?id=' + encodeURIComponent(product.id);
+      const desc = (product.desc || product.description || product.name) +
+        (Number(product.price) > 0 ? ' 価格 ¥' + Number(product.price).toLocaleString() + '（税込）。' : '') +
+        'HINOKA公式オンラインストア。';
+      const img = product.images && product.images[0]
+        ? new URL(product.images[0], 'https://store.hinokaglobal.com/').href : '';
+      const setMeta = (sel, val) => { const el = document.querySelector(sel); if (el && val) el.setAttribute('content', val); };
+      setMeta('meta[name="description"]', desc);
+      setMeta('meta[property="og:title"]', 'HINOKA | ' + product.name);
+      setMeta('meta[property="og:description"]', desc);
+      setMeta('meta[property="og:url"]', url);
+      if (img) { setMeta('meta[property="og:image"]', img); setMeta('meta[name="twitter:image"]', img); }
+      setMeta('meta[name="twitter:title"]', 'HINOKA | ' + product.name);
+      setMeta('meta[name="twitter:description"]', desc);
+      const canon = document.getElementById('canonicalLink');
+      if (canon) canon.setAttribute('href', url);
+      const ld = {
+        '@context':'https://schema.org', '@type':'Product',
+        name: product.name, sku: product.id, description: desc,
+        image: img ? [img] : undefined,
+        brand: { '@type':'Brand', name:'HINOKA' },
+        offers: {
+          '@type':'Offer', url: url, priceCurrency:'JPY',
+          price: Number(currentPrice) > 0 ? Number(currentPrice) : undefined,
+          availability: product.madeToOrder ? 'https://schema.org/PreOrder'
+            : (Number(product.stock) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock')
+        }
+      };
+      if (reviewAgg && reviewAgg.count > 0) {
+        ld.aggregateRating = { '@type':'AggregateRating',
+          ratingValue: reviewAgg.avg.toFixed(1), reviewCount: reviewAgg.count };
+      }
+      let tag = document.getElementById('productJsonLd');
+      if (!tag) { tag = document.createElement('script'); tag.type='application/ld+json'; tag.id='productJsonLd'; document.head.appendChild(tag); }
+      tag.textContent = JSON.stringify(ld);
+    }
 
     // ── 閲覧履歴に保存（最大10件・クロスデバイス同期）──
     (function saveHistory() {
@@ -730,14 +1019,25 @@
     function renderStockInfo() {
       const el = document.getElementById('stockInfo');
       const btn = document.getElementById('addToCartBtn');
+      const buyBtn = document.getElementById('buyNowBtn');
+      const restockBtn = document.getElementById('restockBtn');
+      const syncBuyState = () => {
+        const purchasable = !btn.disabled && !product.madeToOrder;
+        if (buyBtn) { buyBtn.disabled = !purchasable; buyBtn.style.display = product.madeToOrder ? 'none' : ''; }
+        const outOfStock = !product.madeToOrder && product.active !== false &&
+          typeof product.stock === 'number' && !(product.stock > 0);
+        if (restockBtn) restockBtn.style.display = outOfStock ? '' : 'none';
+        renderDeliveryNote(); syncStickyBar();
+      };
       if (product.active === false) {
         el.innerHTML = '<span class="stock-info stock-none">販売終了</span>';
         btn.disabled = true;
         btn.setAttribute('aria-disabled', 'true');
         btn.textContent = '販売終了';
+        syncBuyState();
         return;
       }
-      if (product.stock === undefined || product.stock === null) { el.innerHTML = ''; return; }
+      if (product.stock === undefined || product.stock === null) { el.innerHTML = ''; syncBuyState(); return; }
       const s = product.stock;
       let cls, label;
       if (product.madeToOrder) { cls = 'stock-low'; label = '受注生産'; }
@@ -753,8 +1053,9 @@
       } else if (!product.madeToOrder) {
         btn.disabled = false;
         btn.removeAttribute('aria-disabled');
-        btn.textContent = 'カートに入れる';
+        btn.textContent = 'バッグに入れる';
       }
+      syncBuyState();
     }
     function renderMoqInfo() {
       const el = document.getElementById('moqInfo');
@@ -856,6 +1157,49 @@
 
     document.getElementById('galleryPrev').addEventListener('click', () => goTo((currentImg - 1 + product.images.length) % product.images.length));
     document.getElementById('galleryNext').addEventListener('click', () => goTo((currentImg + 1) % product.images.length));
+    if (product.images.length <= 1) {
+      document.getElementById('galleryPrev').style.display = 'none';
+      document.getElementById('galleryNext').style.display = 'none';
+      galleryThumbs.style.display = 'none';
+    }
+    // ── ライトボックス（クリックで全画面拡大） ──
+    (function initLightbox(){
+      const lb = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lightboxImg');
+      const lbCount = document.getElementById('lightboxCount');
+      const prev = document.getElementById('lightboxPrev');
+      const next = document.getElementById('lightboxNext');
+      function show(){
+        lbImg.src = product.images[currentImg];
+        lbImg.alt = product.name;
+        lbCount.textContent = (currentImg+1) + ' / ' + product.images.length;
+        const single = product.images.length <= 1;
+        prev.style.display = single ? 'none' : '';
+        next.style.display = single ? 'none' : '';
+      }
+      function open(){ show(); lb.classList.add('open'); document.body.style.overflow='hidden'; }
+      function close(){ lb.classList.remove('open'); document.body.style.overflow=''; }
+      galleryMain.addEventListener('click', e => {
+        if (e.target.closest('.gallery-arrow')) return;
+        if (e.target.tagName === 'IMG') open();
+      });
+      document.getElementById('lightboxClose').addEventListener('click', close);
+      lb.addEventListener('click', e => { if (e.target === lb) close(); });
+      prev.addEventListener('click', () => { goTo((currentImg-1+product.images.length)%product.images.length); show(); });
+      next.addEventListener('click', () => { goTo((currentImg+1)%product.images.length); show(); });
+      document.addEventListener('keydown', e => {
+        if (!lb.classList.contains('open')) return;
+        if (e.key === 'Escape') close();
+        if (e.key === 'ArrowLeft') prev.click();
+        if (e.key === 'ArrowRight') next.click();
+      });
+      let tx=0, ty=0;
+      lb.addEventListener('touchstart', e=>{ tx=e.touches[0].clientX; ty=e.touches[0].clientY; }, {passive:true});
+      lb.addEventListener('touchend', e=>{
+        const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+        if (Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)) (dx<0?next:prev).click();
+      }, {passive:true});
+    })();
 
     // ── スワイプで画像切替（タッチ／マウスドラッグ両対応）──
     (function enableSwipe() {
@@ -950,6 +1294,20 @@
       });
     }
 
+    // カラーが1色のみの場合は選択UIを簡素化（名称のみ表示）
+    (function simplifySingleColor(){
+      const opts = product.colorOptions && product.colorOptions.length
+        ? product.colorOptions : (product.colors||[]).map(c=>({name:'',hex:c}));
+      if (opts.length === 1) {
+        const block = document.getElementById('colorBlock');
+        if (block) block.innerHTML = '<div class="option-single"><p class="option-label">カラー</p>' +
+          escHtml(opts[0].name || '単色') + '</div>';
+      } else if (opts.length === 0) {
+        const block = document.getElementById('colorBlock');
+        if (block) block.style.display = 'none';
+      }
+    })();
+
     // ── サイズ ──
     let selectedSize = '';
     const sizeContainer = document.getElementById('sizeOptions');
@@ -973,6 +1331,13 @@
     if (product.sizes.length === 1) {
       const only = sizeContainer.querySelector('.size-btn');
       if (only) only.click();
+      // サイズが1種のみ（FREE等）はボタンではなく名称のみ表示
+      const block = document.getElementById('sizeBlock');
+      if (block) block.innerHTML = '<div class="option-single"><p class="option-label">サイズ</p>' +
+        escHtml(product.sizes[0]) + '</div>';
+    } else if (product.sizes.length === 0) {
+      const block = document.getElementById('sizeBlock');
+      if (block) block.style.display = 'none';
     }
 
     // ── ウィッシュリスト ──
@@ -1125,36 +1490,102 @@
       });
     }
 
-    // ── カートに入れる（数量対応） ──
-    document.getElementById('addToCartBtn').removeEventListener('click', () => {});
-    if (!product.madeToOrder) {
-      document.getElementById('addToCartBtn').addEventListener('click', function cartAdd() {
-        const moq   = Math.max(1, Number(product.moq) || 1);
-        if (!(currentPrice > 0)) { showQtyMsg('当該商品は価格が確定していないため、カートへ追加できません。お問い合わせください。'); return; }
-        if (typeof product.stock === 'number' && !(product.stock > 0)) { showQtyMsg('申し訳ございません。当該商品は在庫がございません。'); return; }
-        if ((product.sizes.length > 1 || product.priceBySize) && !selectedSize) { showQtyMsg('サイズをお選びください。'); sizeContainer.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-        const rawQty = qtyInput ? parseInt(qtyInput.value, 10) : moq;
-        if (isNaN(rawQty) || rawQty < moq) { if (qtyInput) qtyInput.value = moq; showQtyMsg('数量は' + moq + '点以上でご入力ください。当該商品の最低注文数量は' + moq + '点です。'); return; }
-        const qty = rawQty;
-        const items = readCartSafe();
-        const inCart = items.filter(i => i.id === id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
-        if (typeof product.stock === 'number' && inCart + qty > product.stock) {
-          showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点です（ショッピングバッグ内：' + inCart + '点）。数量をご調整ください。');
-          return;
-        }
-        showQtyMsg('');
-        const exist = items.find(i => i.id === id && i.color === selectedColor && i.size === selectedSize);
-        if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; exist.price = currentPrice; exist.name = product.name; }
-        else {
-          items.push({ id, name: product.name, price: currentPrice,
-                       color: selectedColor, colorName: selectedColorName || selectedColor,
-                       size: selectedSize, img: product.images[0], qty, moq });
-        }
-        if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(items); else localStorage.setItem(_ck(), JSON.stringify(items));
-        window.dispatchEvent(new Event('cartUpdated'));
-        openCartSidebar();
-      });
+    if (qtyInput) {
+      ['input','change'].forEach(ev => qtyInput.addEventListener(ev, renderPriceBlock));
+      qtyDecBtn.addEventListener('click', () => setTimeout(renderPriceBlock, 0));
+      qtyIncBtn.addEventListener('click', () => setTimeout(renderPriceBlock, 0));
     }
+
+    // ── バッグに入れる（数量対応） ──
+    function addCurrentToCart() {
+      const moq = Math.max(1, Number(product.moq) || 1);
+      if (!(currentPrice > 0)) { showQtyMsg('当該商品は価格が確定していないため、バッグへ追加できません。お問い合わせください。'); return false; }
+      if (typeof product.stock === 'number' && !(product.stock > 0)) { showQtyMsg('申し訳ございません。当該商品は在庫がございません。'); return false; }
+      if ((product.sizes.length > 1 || product.priceBySize) && !selectedSize) { showQtyMsg('サイズをお選びください。'); sizeContainer.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+      const rawQty = qtyInput ? parseInt(qtyInput.value, 10) : moq;
+      if (isNaN(rawQty) || rawQty < moq) { if (qtyInput) qtyInput.value = moq; showQtyMsg('数量は' + moq + '点以上でご入力ください。当該商品の最低注文数量は' + moq + '点です。'); renderPriceBlock(); return false; }
+      const qty = rawQty;
+      const items = readCartSafe();
+      const inCart = items.filter(i => i.id === id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+      if (typeof product.stock === 'number' && inCart + qty > product.stock) {
+        showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点です（ショッピングバッグ内：' + inCart + '点）。数量をご調整ください。');
+        return false;
+      }
+      showQtyMsg('');
+      const exist = items.find(i => i.id === id && i.color === selectedColor && i.size === selectedSize);
+      if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = moq; exist.price = currentPrice; exist.name = product.name; }
+      else {
+        items.push({ id, name: product.name, price: currentPrice,
+                     color: selectedColor, colorName: selectedColorName || selectedColor,
+                     size: selectedSize, img: product.images[0], qty, moq });
+      }
+      if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(items); else localStorage.setItem(_ck(), JSON.stringify(items));
+      window.dispatchEvent(new Event('cartUpdated'));
+      return true;
+    }
+    if (!product.madeToOrder) {
+      document.getElementById('addToCartBtn').addEventListener('click', () => {
+        if (addCurrentToCart()) openCartSidebar();
+      });
+      const buyNow = () => { if (addCurrentToCart()) location.href = 'checkout.html'; };
+      document.getElementById('buyNowBtn').addEventListener('click', buyNow);
+      document.getElementById('stickyAddBtn').addEventListener('click', () => {
+        if (addCurrentToCart()) openCartSidebar();
+      });
+      document.getElementById('stickyBuyBtn').addEventListener('click', buyNow);
+    } else {
+      document.getElementById('stickyAddBtn').addEventListener('click', () => { location.href = 'account.html#service'; });
+      const sb = document.getElementById('stickyBuyBtn'); if (sb) sb.style.display = 'none';
+    }
+
+    // ── 入荷通知（在庫なし時・ログイン会員） ──
+    // users/{uid}/restock_notifications/{productId} に登録する。
+    // 入荷時のメール送信は自動化されておらず、管理側で登録を確認して
+    // 連絡する運用（firestore.rules で本人読み書き可）。
+    let restockRegistered = false;
+    async function syncRestockBtn() {
+      const btn = document.getElementById('restockBtn');
+      if (!btn || btn.style.display === 'none') return;
+      const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      if (!user || !firebase.firestore) return;
+      try {
+        const snap = await firebase.firestore().collection('users').doc(user.uid)
+          .collection('restock_notifications').doc(product.id).get();
+        restockRegistered = snap.exists;
+        if (restockRegistered) { btn.disabled = true; btn.textContent = '入荷通知を登録済みです'; }
+      } catch(e) {}
+    }
+    window.syncRestockBtn = syncRestockBtn;
+    document.getElementById('restockBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('restockBtn');
+      const msg = document.getElementById('restockMsg');
+      const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      if (!user) {
+        msg.innerHTML = '入荷通知のご登録には<a href="account.html" style="color:#8a6420;text-decoration:underline;">ログイン</a>が必要です。';
+        msg.style.display = '';
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await firebase.firestore().collection('users').doc(user.uid)
+          .collection('restock_notifications').doc(product.id).set({
+            productId: product.id,
+            productName: String(product.name||'').slice(0,200),
+            email: user.email || '',
+            status: 'waiting',
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        restockRegistered = true;
+        btn.textContent = '入荷通知を登録済みです';
+        msg.textContent = '入荷通知を受け付けました。再入荷の際にメールでご案内いたします。';
+        msg.style.display = '';
+      } catch(e) {
+        btn.disabled = false;
+        msg.textContent = '登録できませんでした。時間をおいて再度お試しください。';
+        msg.style.display = '';
+      }
+    });
+    syncRestockBtn();
 
     // ── Firestoreマージ完了時の再描画 ──
     // 静的商品として即時表示した場合、マージ後に商品名・価格・在庫・
@@ -1195,8 +1626,49 @@
         if (thumbImg) thumbImg.src = product.images[0];
       }
       renderSidebar();
+      renderPriceBlock();
+      updateSeoMeta();
+      renderRelatedAndRecent();
     }
     window.addEventListener('hinokaProductsUpdated', refreshFromMergedProducts);
+
+    // ── 関連商品・最近チェックした商品 ──
+    function relatedCard(p) {
+      const img = (p.images && p.images[0]) || p.img || 'assets/images/placeholder.jpg';
+      const stockTxt = p.madeToOrder ? '受注生産'
+        : (typeof p.stock === 'number' ? (p.stock > 0 ? '在庫あり' : '在庫なし') : '');
+      return '<a class="related-card" href="product-detail.html?id=' + encodeURIComponent(p.id) + '">' +
+        '<img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" onerror="this.onerror=null;this.src=\'assets/images/placeholder.jpg\'">' +
+        '<div class="related-card-body"><p class="related-card-name">' + escHtml(p.name) + '</p>' +
+        '<p class="related-card-price">' + (Number(p.price) > 0 ? yen(p.price) + '（税込）' : '価格はお問い合わせください') + '</p>' +
+        (stockTxt ? '<p class="related-card-stock">' + stockTxt + (p.moq > 1 ? '／最低注文数量 ' + Number(p.moq) + '点' : '') + '</p>' : '') +
+        '</div></a>';
+    }
+    function renderRelatedAndRecent() {
+      const all = window.HINOKA_PRODUCTS || [];
+      const related = all.filter(p => p.id !== product.id && p.active !== false &&
+        (p.category === product.category || (product.parentCat && p.parentCat === product.parentCat)))
+        .sort((a,b) => ((b.stock>0)-(a.stock>0)) || (a.category===product.category ? -1 : 1))
+        .slice(0, 8);
+      const rSec = document.getElementById('relatedSection');
+      if (rSec) {
+        rSec.style.display = related.length ? '' : 'none';
+        document.getElementById('relatedRow').innerHTML = related.map(relatedCard).join('');
+      }
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem('hinoka_browsing_history') || '[]'); } catch(e) {}
+      const recent = (Array.isArray(history) ? history : [])
+        .filter(h => h && h.id && h.id !== product.id)
+        .map(h => all.find(p => p.id === h.id) || h)
+        .filter(p => p && p.name)
+        .slice(0, 8);
+      const recSec = document.getElementById('recentSection');
+      if (recSec) {
+        recSec.style.display = recent.length ? '' : 'none';
+        document.getElementById('recentRow').innerHTML = recent.map(relatedCard).join('');
+      }
+    }
+    renderRelatedAndRecent();
 
     // ── シェアボタン ──
     const shareBtn = document.getElementById('shareBtn');
@@ -1279,16 +1751,40 @@
         const reviews = publishedReviews;
         const list = document.getElementById('reviewList');
         if (!list) return;
+        const titleSummary = document.getElementById('titleReviewSummary');
+        const distEl = document.getElementById('reviewDist');
         if (reviews.length === 0) {
+          reviewAgg = null; updateSeoMeta();
           document.getElementById('reviewAvgStars').innerHTML = renderStars(0);
           document.getElementById('reviewAvgScore').textContent = '';
           document.getElementById('reviewCount').textContent = 'まだ公開レビューはありません';
-          list.innerHTML = '<p style="font-size:12px;color:#999;text-align:center;padding:20px 0;">まだ公開レビューはございません。投稿されたレビューは審査後に公開いたします。</p>';
+          if (distEl) distEl.style.display = 'none';
+          if (titleSummary) {
+            titleSummary.innerHTML = '<span class="trs-stars">☆☆☆☆☆</span><span>レビューはまだありません</span>';
+            titleSummary.style.display = 'flex';
+          }
+          list.innerHTML = '<p style="font-size:12px;color:#999;padding:4px 0 8px;">まだ公開レビューはございません。投稿されたレビューは審査後に公開いたします。</p>';
         } else {
           const avg = reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length;
+          reviewAgg = { avg: avg, count: reviews.length }; updateSeoMeta();
           document.getElementById('reviewAvgStars').innerHTML = renderStars(Math.round(avg));
           document.getElementById('reviewAvgScore').textContent = avg.toFixed(1);
           document.getElementById('reviewCount').textContent = reviews.length + '件の公開レビュー';
+          if (titleSummary) {
+            titleSummary.innerHTML = '<span class="trs-stars">' + renderStars(Math.round(avg)) + '</span>' +
+              '<span>' + avg.toFixed(1) + '（' + reviews.length + '件のレビュー）</span>';
+            titleSummary.style.display = 'flex';
+          }
+          if (distEl) {
+            distEl.innerHTML = [5,4,3,2,1].map(function(star){
+              const n = reviews.filter(r => Math.round(Number(r.rating)||0) === star).length;
+              const pct = reviews.length ? Math.round(n / reviews.length * 100) : 0;
+              return '<div class="review-dist-row"><span>★' + star + '</span>' +
+                '<span class="review-dist-bar"><span class="review-dist-fill" style="display:block;width:' + pct + '%"></span></span>' +
+                '<span>' + n + '件</span></div>';
+            }).join('');
+            distEl.style.display = 'grid';
+          }
           list.innerHTML = reviews.map(r => {
             const rating = Math.min(5, Math.max(0, Number(r.rating) || 0));
             const date = r._dateObj
@@ -1299,6 +1795,7 @@
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
                 <span style="font-size:14px;" aria-label="評価 ${rating}点（5点満点）">${renderStars(rating)}</span>
                 <span style="font-size:11px;font-weight:500;color:#2a1c0e;">${rating}.0</span>
+                <span class="verified-badge">購入者レビュー</span>
                 <span style="margin-left:auto;font-size:10px;color:#aaa;">${escHtml(date)}</span>
               </div>
               ${r.displayName ? `<p style="font-size:11px;color:#888;margin-bottom:4px;">${escHtml(r.displayName)}</p>` : ''}
@@ -1405,6 +1902,22 @@
           }
         });
       }
+
+      const formToggle = document.getElementById('reviewFormToggle');
+      const formWrap = document.getElementById('reviewFormWrap');
+      if (formToggle && formWrap) {
+        formToggle.addEventListener('click', () => {
+          const open = formWrap.style.display === 'none';
+          formWrap.style.display = open ? '' : 'none';
+          formToggle.setAttribute('aria-expanded', String(open));
+          formToggle.textContent = open ? '投稿フォームを閉じる' : 'レビューを投稿する';
+        });
+      }
+      const titleSummaryBtn = document.getElementById('titleReviewSummary');
+      if (titleSummaryBtn) titleSummaryBtn.addEventListener('click', () => {
+        const sec = document.getElementById('reviewsSection');
+        if (sec) sec.scrollIntoView({ behavior:'smooth', block:'start' });
+      });
 
       renderReviews();
       refreshPurchaseState().then(renderReviewForm);

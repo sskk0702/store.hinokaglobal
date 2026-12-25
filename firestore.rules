@@ -370,6 +370,12 @@ service cloud.firestore {
       allow read:  if isOwner(uid) || isAdmin();
       allow write: if isOwner(uid) || isStaffOrAbove();
     }
+    // 入荷通知の登録（商品詳細ページ・在庫なし時）。本人は自分の登録のみ
+    // 読み書き可。入荷時の連絡は管理側の運用（自動送信なし）。
+    match /users/{uid}/restock_notifications/{productId} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isStaffOrAbove();
+    }
 
     // ── 保有クーポン ─────────────────────────────────────────
     // users/{uid}/coupons/{heldId}：本人は自分の保有分のみ読み取り可
@@ -835,6 +841,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /line_login_codes/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── PayPal サーバー検証の期待金額レコード ──────────────
+    // paypal_orders は Cloud Functions（Admin SDK）専用。
+    // クライアントから改ざん・閲覧できないよう一切アクセス不可。
+    match /paypal_orders/{docId} {
       allow read, write: if false;
     }
 
