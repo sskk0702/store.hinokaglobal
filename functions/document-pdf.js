@@ -21,8 +21,22 @@ let sealBytesCache = undefined;
 
 function loadFontBytes() {
 if (!fontBytesCache) {
+try {
 fontBytesCache = fs.readFileSync(
 path.join(__dirname, 'assets', 'ipaexg.ttf'));
+} catch (e) {
+// CI の復元ステップが無い/失敗した場合の保険:
+// リポジトリ内の base64 テキスト（分割ファイル）から直接復元する。
+// フォント実体は GitHub に入っていないため、assets/font/ の
+// ipaexg.ttf.b64.partNN を連結してデコードする。
+const fontDir = path.join(__dirname, 'assets', 'font');
+const parts = fs.readdirSync(fontDir)
+.filter((f) => f.startsWith('ipaexg.ttf.b64.part')).sort();
+if (!parts.length) throw e;
+const b64 = parts.map((f) =>
+fs.readFileSync(path.join(fontDir, f), 'utf8')).join('');
+fontBytesCache = Buffer.from(b64.replace(/\s/g, ''), 'base64');
+}
 }
 return fontBytesCache;
 }
