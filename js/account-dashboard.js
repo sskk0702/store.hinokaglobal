@@ -151,6 +151,7 @@
     ordersError: false,
     ordersLoadedUid: null,
     ordersLoadedAt: 0,
+    ordersUnsub: null,
     expandedBankOrderId: '' // お支払い待ち（銀行振込）の手続きパネルを開いている注文
   };
 
@@ -230,7 +231,7 @@
     ['all',    'すべて'],
     ['pay',    'お支払い待ち'],
     ['ship',   '発送待ち'],
-    ['receive','受け取り待ち'],
+    ['receive','発送済み'],
     ['review', 'レビュー待ち'],
     ['done',   '完了'],
     ['cancel', 'キャンセル'],
@@ -396,14 +397,18 @@
 
   function normalizeStatus(order) {
     var st = String(order.status || '');
+    // 管理画面と同一判定：追跡番号あり／発送済み＝発送済み、
+    // 決済完了（注文完了・処理中）で追跡番号なし＝発送待ち。
+    // 注文完了＋追跡番号ありは管理側の「完了」操作後＝配達完了扱い。
+    if (st === 'キャンセル' || st === 'cancelled' || st === 'canceled') return 'cancel';
+    if (st === '返品・返金' || st === '返金') return 'refund';
+    if (st === '配達完了' || st === '完了' || st === 'completed') return 'done';
+    if (st === '注文完了' && order.trackingNumber) return 'done';
+    if (st === '発送済み' || st === '受け取り待ち' || order.trackingNumber) return 'receive';
+    if (st === '処理中' || st === '発送待ち' || st === '注文完了') return 'ship';
     var map = {
       'お支払い待ち': 'pay', '請求書払い': 'pay', 'pending': 'pay',
-      '処理中': 'ship', '発送待ち': 'ship',
-      '発送済み': 'receive', '受け取り待ち': 'receive',
-      'レビュー待ち': 'review',
-      '注文完了': 'done', '完了': 'done', 'completed': 'done',
-      'キャンセル': 'cancel', 'cancelled': 'cancel', 'canceled': 'cancel',
-      '返品・返金': 'refund', '返金': 'refund'
+      'レビュー待ち': 'review'
     };
     if (map[st]) return map[st];
     if (['pay','ship','receive','review','done','cancel','refund'].indexOf(st) !== -1) return st;
@@ -443,7 +448,7 @@
     return ({
       pay:     'お支払い待ち',
       ship:    '発送待ち',
-      receive: '受け取り待ち',
+      receive: '発送済み',
       review:  'レビュー待ち',
       done:    '完了',
       cancel:  'キャンセル',
@@ -464,7 +469,7 @@
       date: orderDateText(o.date, orderTimestamp(o)),
       status: status,
       rawStatus: String(o.status || ''),
-      statusText: o.statusText || (remote && o.status && ['pay','ship','receive','review','done','cancel','refund'].indexOf(o.status) === -1 ? o.status : statusText(status)),
+      statusText: remote ? statusText(status) : (o.statusText || statusText(status)),
       paymentMethod: o.paymentMethod || '',
       paymentStatus: o.paymentStatus || '',
       paidAmount: typeof o.paidAmount === 'number' ? o.paidAmount : null,
@@ -473,6 +478,8 @@
       companyName: o.companyName || '',
       email: o.email || '',
       transferNotifiedAt: orderTimestampRaw(o.transferNotifiedAt),
+      expediteRequestedAt: orderTimestampRaw(o.expediteRequestedAt),
+      shippedAt: orderTimestampRaw(o.shippedAt),
       total: Number(o.total != null ? o.total : (o.amount || 0)) || 0,
       subtotal: Number(o.subtotal || 0) || 0,
       shipping: Number(o.shipping || 0) || 0,
@@ -528,36 +535,48 @@
     });
     return out;
   }
+  // 管理画面のステータス変更（入金確認／発送／キャンセル）を
+  // onSnapshot で即時反映する。再読み込み不要で客人ページと連動。
   function loadRemoteOrders(uid, force) {
-    if (!uid || state.ordersLoading) return Promise.resolve();
-    // 決済直後にホームへ戻っても最新注文が出るよう、30秒以上経てば再取得
-    if (!force && state.ordersLoadedUid === uid && !state.ordersError &&
-        Date.now() - state.ordersLoadedAt < 30000) return Promise.resolve();
+    if (!uid) return Promise.resolve();
+    if (state.ordersUnsub && state.ordersLoadedUid === uid && !force) {
+      return Promise.resolve();
+    }
+    if (state.ordersUnsub) { state.ordersUnsub(); state.ordersUnsub = null; }
     state.ordersLoading = true;
     state.ordersError = false;
-    return db.collection('orders').where('uid', '==', uid).limit(100).get()
-      .then(function (snap) {
-        if (!state.user || state.user.uid !== uid) return;
-        var list = [];
-        snap.forEach(function (doc) {
-          var d = doc.data() || {};
-          d._docId = doc.id;
-          list.push(d);
-        });
-        state.remoteOrders = list;
-        state.ordersLoadedUid = uid;
-        state.ordersLoadedAt = Date.now();
-      })
-      .catch(function () {
-        if (state.user && state.user.uid === uid) state.ordersError = true;
-      })
-      .finally(function () {
-        state.ordersLoading = false;
-        if (state.user && state.user.uid === uid) {
+    state.ordersLoadedUid = uid;
+    return new Promise(function (resolve) {
+      var settled = false;
+      state.ordersUnsub = db.collection('orders').where('uid', '==', uid)
+        .limit(100).onSnapshot(function (snap) {
+          if (!state.user || state.user.uid !== uid) return;
+          var list = [];
+          snap.forEach(function (doc) {
+            var d = doc.data() || {};
+            d._docId = doc.id;
+            list.push(d);
+          });
+          state.remoteOrders = list;
+          state.ordersLoadedAt = Date.now();
+          state.ordersLoading = false;
+          state.ordersError = false;
           buildNavigation();
-          if (state.activeView === 'orders' || state.activeView === 'overview') renderCurrentView();
-        }
-      });
+          if (state.activeView === 'orders' || state.activeView === 'overview') {
+            renderCurrentView();
+          }
+          if (!settled) { settled = true; resolve(); }
+        }, function () {
+          if (state.user && state.user.uid === uid) {
+            state.ordersError = true;
+            state.ordersLoading = false;
+            if (state.activeView === 'orders' || state.activeView === 'overview') {
+              renderCurrentView();
+            }
+          }
+          if (!settled) { settled = true; resolve(); }
+        });
+    });
   }
 
   function getWishlistProducts() {
@@ -952,19 +971,26 @@
     return !isNaN(d.getTime()) && (Date.now() - d.getTime()) > 24 * 60 * 60 * 1000;
   }
 
+  // 配送業者公式の追跡URL（2026-12-25 核实）。
+  // ヤマト旧 jizen servlet は2024年廃止済みで PC で開けないため、
+  // 後継の member.kms parcel/detail?pno= を使用。佐川は okurijosearch.do。
   var CARRIER_URLS = {
-    yamato:    'https://jizen.kuronekoyamato.co.jp/jizen/servlet/crjz.b.CRJZb001?id=',
-    sagawa:    'https://k2k.sagawa-exp.co.jp/p/sagawa/web/otoiawase.jsp?SearchNo=',
-    japanpost: 'https://trackings.post.japanpost.jp/services/srv/search/direct?reqCodeNo1=',
-    seino:     'https://track.seino.co.jp/kamotsu/denpyoNumber.do?DENPYO_NO='
+    yamato:    'https://member.kms.kuronekoyamato.co.jp/parcel/detail?pno=',
+    sagawa:    'https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo=',
+    japanpost: 'https://trackings.post.japanpost.jp/services/srv/search/direct?searchKind=S003&locale=ja&SVID=023&reqCodeNo1=',
+    seino:     'https://track.seino.co.jp/cgi-bin/gnpquery.pgm?GNPNO1='
   };
 
   function trackingLink(order) {
     if (!order.trackingNumber) return '';
-    var carrier = order.carrier || 'sagawa';
-    var url     = (CARRIER_URLS[carrier] || CARRIER_URLS.sagawa) + encodeURIComponent(order.trackingNumber);
+    var carrier = order.carrier || '';
     var labels  = { yamato: 'ヤマト運輸', sagawa: '佐川急便', japanpost: '日本郵便', seino: '西濃運輸' };
-    return '<a href="' + esc(url) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#2b6cb0;padding:6px 12px;border:1px solid #bee3f8;background:#ebf8ff;margin-top:8px;text-decoration:none;">' + (labels[carrier] || '配送会社') + '　追跡番号：' + esc(order.trackingNumber) + ' →</a>';
+    var label = labels[carrier] || '配送会社';
+    if (!CARRIER_URLS[carrier]) {
+      return '<div style="margin-top:8px;font-size:11px;color:var(--muted);">' + label + '　追跡番号：' + esc(order.trackingNumber) + '</div>';
+    }
+    var url = CARRIER_URLS[carrier] + encodeURIComponent(order.trackingNumber);
+    return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#2b6cb0;padding:6px 12px;border:1px solid #bee3f8;background:#ebf8ff;margin-top:8px;text-decoration:none;">' + label + '　追跡番号：' + esc(order.trackingNumber) + '　配送状況を確認する →</a>';
   }
 
   function orderCard(order) {
@@ -979,6 +1005,18 @@
         (order.addr ? '<br>お届け先：' + esc(order.addr) : '') + '</div>';
     }
     if (order.trackingNumber) extra += trackingLink(order);
+    if (order.remote && order.status === 'ship') {
+      var waitedH = order.timestamp ? (Date.now() - order.timestamp) / 36e5 : 0;
+      var expedited = order.expediteRequestedAt &&
+        (Date.now() - order.expediteRequestedAt) < 12 * 36e5;
+      extra += '<div style="margin-top:8px;padding:8px 12px;background:#f8f8f6;border:1px solid #e5e0d5;font-size:11px;line-height:1.9;color:var(--muted);">' +
+        '<strong style="color:#101623;">発送準備中です。</strong>' +
+        (waitedH >= 24
+          ? 'ご注文から24時間以上経過しております。発送が完了しましたら追跡番号をメールとこちらでお知らせいたします。'
+          : '通常1〜2営業日以内に発送いたします。発送後は追跡番号をこちらに表示いたします。') +
+        (expedited ? '<br>発送催促を受け付け済みです。店舗へ通知済みです。' : '') +
+        '</div>';
+    }
     var preShipment = !order.trackingNumber &&
       (order.status === 'pay' || order.status === 'ship' ||
        (order.remote && order.rawStatus === '注文完了'));
@@ -1277,6 +1315,11 @@
       // Firestore の実注文は端末内だけの操作で状態を変えられないため、
       // キャンセル・削除・受け取り確認は表示しない。
       actions = [];
+      if (order.status === 'ship') {
+        var expedited = order.expediteRequestedAt &&
+          (Date.now() - order.expediteRequestedAt) < 12 * 36e5;
+        actions.push([expedited ? '発送催促済み' : '発送を急ぐ', 'expedite-shipping']);
+      }
       if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
       if (isPaidOrder(order)) actions.push(['領収書をダウンロード','download-receipt']);
       actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
@@ -1394,6 +1437,31 @@
       }
       gotoAfterCartSync('cart.html');
 
+    } else if (action === 'expedite-shipping') {
+      if (order.expediteRequestedAt &&
+          (Date.now() - order.expediteRequestedAt) < 12 * 36e5) {
+        showToast('発送催促はすでに受け付けています。店舗へ通知済みです。');
+        return;
+      }
+      if (!confirm('店舗へ発送を急ぐよう通知しますか？')) return;
+      if (btn) { btn.disabled = true; btn.textContent = '送信中…'; }
+      firebase.app().functions('asia-northeast1')
+        .httpsCallable('requestExpeditedShipping')({
+          orderId: order.docId || '',
+          orderNumber: String(order.id)
+        }).then(function (res) {
+          var data = (res && res.data) || {};
+          showToast(data.alreadyRequested
+            ? '発送催促はすでに受け付けています。'
+            : '店舗へ発送催促を通知しました。');
+          // onSnapshot が expediteRequestedAt を反映して再描画する
+        }).catch(function (err) {
+          if (btn) { btn.disabled = false; btn.textContent = '発送を急ぐ'; }
+          var msg = err && err.message ? String(err.message) : '';
+          showToast(msg && msg.indexOf('INTERNAL') === -1 ? msg
+            : '通知を送信できませんでした。info@hinokaglobal.com へご連絡ください。');
+        });
+
     } else if (action === 'download-receipt') {
       downloadReceipt(order, btn);
 
@@ -1402,8 +1470,12 @@
 
     } else if (action === 'track-order') {
       if (order && order.trackingNumber) {
-        var carrier = order.carrier || 'sagawa';
-        window.open((CARRIER_URLS[carrier] || CARRIER_URLS.sagawa) + encodeURIComponent(order.trackingNumber), '_blank', 'noopener');
+        var carrier = order.carrier || '';
+        if (CARRIER_URLS[carrier]) {
+          window.open(CARRIER_URLS[carrier] + encodeURIComponent(order.trackingNumber), '_blank', 'noopener,noreferrer');
+        } else {
+          showToast('追跡番号：' + order.trackingNumber);
+        }
       } else {
         showToast('追跡番号は発送後にメールでお知らせします。しばらくお待ちください。');
       }
@@ -1755,7 +1827,7 @@
     var statusRows = [
       ['pay',     'お支払い待ち', ICONS.card],
       ['ship',    '発送待ち',     ICONS.box],
-      ['receive', '受け取り待ち', ICONS.truck],
+      ['receive', '発送済み',     ICONS.truck],
       ['review',  'レビュー待ち', ICONS.star],
       ['refund',  '返品・返金',   ICONS.undo]
     ];
@@ -3554,6 +3626,7 @@
       var prevUid = _currentUid;
       _currentUid = null;
       state.user = null;
+      if (state.ordersUnsub) { state.ordersUnsub(); state.ordersUnsub = null; }
       state.remoteOrders = [];
       state.ordersLoadedUid = null;
       state.ordersError = false;

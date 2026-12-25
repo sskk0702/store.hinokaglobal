@@ -1503,6 +1503,9 @@
       (o.status === '注文完了' && !o.trackingNumber
         ? '<div style="font-size:11px;color:#856404;">※決済完了済み・未発送の注文です。発送手続きをお願いいたします。</div>'
         : '') +
+      (isShipPending(o) && o.expediteRequestedAt
+        ? '<div style="font-size:11.5px;color:#b3261e;background:#fdecea;border:1px solid #f0b8b3;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;"><strong>お客様から発送催促がありました。</strong>優先して発送手続きをお願いいたします。</div>'
+        : '') +
       (o.status === 'お支払い待ち' && o.transferNotifiedAt
         ? '<div style="font-size:11.5px;color:#1e5c33;background:#eaf5ec;border:1px solid #a9d6b5;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;"><strong>お客様から振込完了の通知がありました。</strong>会社口座で金額と振込依頼人名を照合し、一致した場合のみ下の「入金を確認する」を押してください。</div>'
         : '') +
@@ -1605,6 +1608,9 @@
             : (shipPendingRow ? '<span class="ship-pending-badge">未発送</span>' : '')) +
           (o.status === 'お支払い待ち' && o.transferNotifiedAt
             ? '<span style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:#eaf5ec;color:#1e5c33;border:1px solid #a9d6b5;font-size:10.5px;font-weight:700;">振込通知あり</span>'
+            : '') +
+          (shipPendingRow && o.expediteRequestedAt
+            ? '<span style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:#fdecea;color:#b3261e;border:1px solid #f0b8b3;font-size:10.5px;font-weight:700;">発送催促あり</span>'
             : '') +
           (function() {
             var bi = bankDeadlineInfo(o);

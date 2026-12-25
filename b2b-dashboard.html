@@ -853,7 +853,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
             '<div style="font-size:11px;color:var(--muted);margin-bottom:8px;letter-spacing:0.06em;">注文明細</div>' +
             itemsHtml +
             '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:500;"><span>お支払い方法: ' + esc(o.paymentMethod || '—') + '</span><span>合計: ' + fmtCurrency(orderAmount(o)) + '</span></div>' +
-            (o.trackingNumber ? '<div style="margin-top:6px;font-size:12px;">追跡番号：' + esc(o.trackingNumber) + '</div>' : '') +
+            (o.trackingNumber ? '<div style="margin-top:6px;font-size:12px;">追跡番号：' + esc(o.trackingNumber) + (function(){ var u={yamato:'https://member.kms.kuronekoyamato.co.jp/parcel/detail?pno=',sagawa:'https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo=',japanpost:'https://trackings.post.japanpost.jp/services/srv/search/direct?searchKind=S003&locale=ja&SVID=023&reqCodeNo1=',seino:'https://track.seino.co.jp/cgi-bin/gnpquery.pgm?GNPNO1='}[o.carrier]; return u ? '　<a href="' + u + encodeURIComponent(o.trackingNumber) + '" target="_blank" rel="noopener noreferrer">配送状況を確認する →</a>' : ''; })() + '</div>' : '') +
             '</td>';
           tbody.appendChild(detailTr);
 

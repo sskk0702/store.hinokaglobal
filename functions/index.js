@@ -2567,6 +2567,130 @@ exports.notifyBankTransfer = onCall(
 //   妨げられない。未登録時は cron 経路のみ認証失敗になる）。
 // 期限：注文日（日本時間）の翌日から数えて3営業日目（土日除く、
 // 祝日は考慮しない）の終わり。マイページのカウントダウンと同一算法。
+
+// ════════════════════════════════════════════════════════════
+// 発送催促（マイページ「発送を急ぐ」）
+// 本人の支払い完了・未発送注文のみ。12時間に1回まで、info@ へ通知し
+// expediteRequestedAt を刻む（管理画面に「発送催促あり」バッジ表示）。
+// ════════════════════════════════════════════════════════════
+exports.requestExpeditedShipping = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const orderId = String((request.data && request.data.orderId) || '').trim();
+    const orderNumber = String(
+      (request.data && request.data.orderNumber) || '').trim();
+    if ((!orderId && !orderNumber) || orderId.includes('/') ||
+        orderNumber.length > 64) {
+      throw new HttpsError('invalid-argument', '注文情報の形式が正しくありません。');
+    }
+    let orderRef = null;
+    let order = null;
+    if (orderId) {
+      orderRef = db.collection('orders').doc(orderId);
+      const snap = await orderRef.get();
+      if (snap.exists) order = snap.data() || {};
+    }
+    if (!order && orderNumber) {
+      const q = await db.collection('orders')
+        .where('orderNumber', '==', orderNumber).limit(5).get();
+      for (const doc of q.docs) {
+        const d = doc.data() || {};
+        if (d.uid === uid || d.userId === uid) {
+          orderRef = doc.ref; order = d; break;
+        }
+      }
+    }
+    if (!order || !orderRef) {
+      throw new HttpsError('not-found',
+        'ご注文が見つかりませんでした。注文履歴を再読み込みしてお試しください。');
+    }
+    if (order.uid !== uid && order.userId !== uid) {
+      throw new HttpsError('permission-denied',
+        'この注文を操作する権限がありません。');
+    }
+    const unshipped = !order.trackingNumber &&
+      (order.status === '処理中' || order.status === '注文完了');
+    if (!unshipped) {
+      throw new HttpsError('failed-precondition',
+        order.trackingNumber || order.status === '発送済み'
+          ? 'このご注文はすでに発送済みです。追跡番号をご確認ください。'
+          : 'このご注文は発送催促の対象ではありません。');
+    }
+    const lastMs = order.expediteRequestedAt &&
+      typeof order.expediteRequestedAt.toMillis === 'function'
+      ? order.expediteRequestedAt.toMillis() : 0;
+    if (lastMs && Date.now() - lastMs < 12 * 60 * 60 * 1000) {
+      return { alreadyRequested: true, requestedAt: lastMs };
+    }
+    const claimAt = Date.now();
+    let claimed = false;
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      const d = snap.data() || {};
+      if (d.trackingNumber || d.status === '発送済み' ||
+          d.status === 'キャンセル') return;
+      const lMs = d.expediteRequestedAt &&
+        typeof d.expediteRequestedAt.toMillis === 'function'
+        ? d.expediteRequestedAt.toMillis() : 0;
+      if (lMs && Date.now() - lMs < 12 * 60 * 60 * 1000) return;
+      const cMs = d.expediteClaimAt &&
+        typeof d.expediteClaimAt.toMillis === 'function'
+        ? d.expediteClaimAt.toMillis() : 0;
+      if (cMs && Date.now() - cMs < 5 * 60 * 1000) return;
+      tx.update(orderRef, {
+        expediteClaimAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      claimed = true;
+    });
+    if (!claimed) return { alreadyRequested: true, requestedAt: lastMs || claimAt };
+    try {
+      const messageId = await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【発送催促】注文番号：' + (order.orderNumber || orderNumber),
+        mailLayout(
+          '<p>お客様より、発送を急ぐようご連絡がありました。</p>' +
+          '<p>支払い完了・未発送の注文です。優先して発送手続きを' +
+          'お願いいたします。</p>' +
+          '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td>' +
+          '<td style="padding:6px 0;">' + escHtml(order.orderNumber || orderNumber) + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">お客様</td>' +
+          '<td style="padding:6px 0;">' +
+          escHtml(order.companyName || order.name || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">メール</td>' +
+          '<td style="padding:6px 0;">' + escHtml(order.email || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">合計金額</td>' +
+          '<td style="padding:6px 0;"><strong>¥' +
+          (Number(order.total) || 0).toLocaleString('ja-JP') + '</strong></td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">通知日時</td>' +
+          '<td style="padding:6px 0;">' + escHtml(formatJst(new Date())) + '</td></tr>' +
+          '</table>' +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" ' +
+          'style="color:#101623;">' + SITE + '/admin.html</a></p>',
+          { autoNotice: false }));
+      await orderRef.update({
+        expediteRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
+        expediteRequestCount: admin.firestore.FieldValue.increment(1),
+        expediteMessageId: messageId || '',
+        expediteClaimAt: admin.firestore.FieldValue.delete(),
+      });
+    } catch (err) {
+      await orderRef.update({
+        expediteClaimAt: admin.firestore.FieldValue.delete(),
+      }).catch(() => {});
+      console.error('requestExpeditedShipping mail failed:', err && err.message);
+      throw new HttpsError('unavailable',
+        '通知を送信できませんでした。少し時間をおいて再度お試しください。');
+    }
+    return { alreadyRequested: false, requestedAt: claimAt };
+  }
+);
+
 // ════════════════════════════════════════════════════════════
 function orderCreatedMs(order) {
   const fields = ['date', 'createdAt', 'orderedAt', 'paidAt'];
@@ -3709,13 +3833,13 @@ const CARRIERS = {
   yamato: {
     name: 'ヤマト運輸',
     trackingUrl: (n) =>
-      'https://toi.kuronekoyamato.co.jp/cgi-bin/tneko?init&q=' +
+      'https://member.kms.kuronekoyamato.co.jp/parcel/detail?pno=' +
       encodeURIComponent(n),
   },
   japanpost: {
     name: '日本郵便',
     trackingUrl: (n) =>
-      'https://trackings.post.japanpost.jp/services/srv/search/?requestNo1=' +
+      'https://trackings.post.japanpost.jp/services/srv/search/direct?searchKind=S003&locale=ja&SVID=023&reqCodeNo1=' +
       encodeURIComponent(n),
   },
   seino: {
