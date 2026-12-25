@@ -86,7 +86,10 @@
     var price = toFiniteNumber(data.price);
     var moq = toFiniteNumber(data.moq);
     var stock = toFiniteNumber(data.stock);
-    var image = nonEmptyString(data.image);
+    var image = nonEmptyString(data.image) || nonEmptyString(data.imageUrl);
+    var imageList = Array.isArray(data.images)
+      ? data.images.filter(function (u) { return nonEmptyString(u); }) : [];
+    if (image && imageList.indexOf(image) === -1) imageList.unshift(image);
     var description = nonEmptyString(data.description) || '';
     return {
       id: id,
@@ -94,7 +97,7 @@
       price: (price !== null && price >= 0) ? Math.floor(price) : 0,
       category: category,
       parentCat: parentMap[category] || '',
-      images: [image || PLACEHOLDER_IMG],
+      images: imageList.length ? imageList : [PLACEHOLDER_IMG],
       colors: ['#2c2c2c'],
       sizes: ['FREE'],
       stock: (stock !== null) ? Math.max(0, Math.floor(stock)) : 0,
@@ -122,8 +125,12 @@
     var stock = toFiniteNumber(data.stock);
     if (stock !== null) product.stock = Math.max(0, Math.floor(stock));
 
-    var image = nonEmptyString(data.image);
-    if (image) {
+    var imageList = Array.isArray(data.images)
+      ? data.images.filter(function (u) { return nonEmptyString(u); }) : [];
+    var image = nonEmptyString(data.image) || nonEmptyString(data.imageUrl);
+    if (imageList.length) {
+      product.images = imageList;
+    } else if (image) {
       var rest = (Array.isArray(product.images) ? product.images.slice(1) : [])
         .filter(function (u) { return u && u !== image; });
       product.images = [image].concat(rest);

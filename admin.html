@@ -259,6 +259,21 @@
     .form-actions button.primary { padding:9px 22px; font-size:11px; cursor:pointer; font-family:inherit; background:#1a1a1a; color:#fff; border:none; letter-spacing:.06em; }
     .form-actions button.primary:disabled { opacity:.45; cursor:default; }
     .product-image-preview { max-width:220px; max-height:220px; border:1px solid #eee; display:block; margin-top:8px; }
+    .pf-image-drop { border:1.5px dashed #c9a96e; background:#faf6ee; padding:18px; text-align:center; cursor:pointer; transition:background .2s,border-color .2s; }
+    .pf-image-drop:hover,.pf-image-drop.dragover { background:#f3ead8; border-color:#0d1526; }
+    .pf-image-drop strong { display:block; font-size:13px; color:#0d1526; margin-bottom:4px; }
+    .pf-image-drop span { font-size:11px; color:#777; }
+    .pf-image-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:10px; margin-top:10px; }
+    .pf-image-item { border:1px solid #e4d7bd; background:#fff; padding:6px; position:relative; }
+    .pf-image-item.main { border-color:#c9a96e; box-shadow:0 0 0 1px #c9a96e; }
+    .pf-image-item img { width:100%; height:96px; object-fit:cover; display:block; background:#faf6ee; }
+    .pf-image-badge { position:absolute; top:10px; left:10px; background:#0d1526; color:#fff; font-size:10px; padding:2px 7px; }
+    .pf-image-actions { display:flex; gap:4px; margin-top:6px; }
+    .pf-image-actions button { flex:1; min-height:32px; border:1px solid #ddd; background:#fff; cursor:pointer; font-size:11px; font-family:inherit; }
+    .pf-image-actions button:hover { border-color:#c9a96e; background:#faf5eb; }
+    .pf-upload-status { font-size:11px; color:#666; margin-top:8px; line-height:1.7; white-space:pre-line; }
+    .pf-upload-progress { height:6px; background:#eee5d3; margin-top:6px; display:none; }
+    .pf-upload-progress i { display:block; height:100%; width:0; background:#c9a96e; transition:width .2s; }
     .role-badge { font-size:10px; color:#c9a96e; border:1px solid #555; padding:4px 10px; white-space:nowrap; }
     /* ロール別表示制御（最終的な権限制御はルール／Functions側でも実施） */
     body[data-admin-role="staff"] [data-refund-action],
@@ -682,8 +697,18 @@
                       <option value="pet-toys" label="ペットおもちゃ（P）"></option><option value="dog" label="犬用品（P）"></option><option value="cat" label="猫用品（P）"></option>
                     </datalist>
                     <p class="note-text" style="margin:6px 0 0;">B＝法人向け／L＝生活用品／P＝ペット用品。カテゴリを変更すると、未編集の商品IDは自動で採番し直されます。</p></div>
-                  <div class="form-field wide"><label for="pfImageUrl">画像URL</label>
-                    <input type="url" id="pfImageUrl" placeholder="https://...（画像のURLをご入力ください）">
+                  <div class="form-field full"><label>商品画像（複数可・1枚目がメイン画像）</label>
+                    <div id="pfImageDrop" class="pf-image-drop" role="button" tabindex="0" aria-label="商品画像をアップロード">
+                      <strong>画像をドラッグ＆ドロップ、またはクリックして選択</strong>
+                      <span>JPG / PNG / WebP・1枚5MBまで・自動で最大1600pxに圧縮します</span>
+                    </div>
+                    <input type="file" id="pfImageFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                    <div id="pfImageList" class="pf-image-list"></div>
+                    <div id="pfUploadProgress" class="pf-upload-progress"><i></i></div>
+                    <p id="pfUploadStatus" class="pf-upload-status" role="status" aria-live="polite"></p>
+                    <label for="pfImageUrl" style="margin-top:10px;">メイン画像URL（手動入力も可）</label>
+                    <input type="url" id="pfImageUrl" placeholder="https://...（アップロードすると自動入力されます）">
+                    <p class="note-text" style="margin:6px 0 0;">画像はドラッグまたは「←」「→」で並び替え、「メイン」で先頭へ移動、「削除」で一覧から外せます。保存するまで店舗画面には反映されません。</p>
                     <div id="pfImagePreviewWrap" style="display:none;">
                       <img id="pfImagePreview" class="product-image-preview" alt="商品画像プレビュー">
                     </div></div>
@@ -3172,7 +3197,7 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261221newarrival"></script>
+  <script src="js/admin-extras.js?v=20261226imageupload"></script>
   <script src="js/admin-ops-common.js?v=20261221i"></script>
   <script src="js/admin-ops-sales.js?v=20261221i"></script>
   <script src="js/admin-ops-operations.js?v=20261221i"></script>

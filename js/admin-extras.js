@@ -4,7 +4,7 @@
  * 入金・対照／配送伝票。
  * admin.html 本体が公開する window.HINOKA_ADMIN ブリッジ経由で
  * db・auth・注文／顧客データ・共通関数を利用する。
- * （商品画像はURL入力＋プレビューのみ。）
+ * （商品画像は複数アップロード＋URL手動入力に対応。）
  */
 (function () {
   'use strict';
@@ -27,6 +27,8 @@
   var productCategoryFilter = 'all'; // 商品一覧：カテゴリフィルター
   var productStockFilter = 'all';    // 商品一覧：在庫数フィルター
   var productSortStockAsc = false;   // 商品一覧：在庫少ない順
+  var pfImages = [];                 // フォーム編集中の商品画像URL（先頭がメイン）
+  var pfUploading = false;
 
   // 商品ID採番ルール：大文字1文字＋数字3桁以上
   // B＝法人向け（工具・業務用品）／L＝生活用品／P＝ペット用品
@@ -152,12 +154,12 @@
     });
   }
   function productDocData(p) {
-    var images = p.imageUrl ? [p.imageUrl] : (p.images || []);
+    var images = (Array.isArray(p.images) && p.images.length) ? p.images.slice() : (p.imageUrl ? [p.imageUrl] : []);
     return {
       id: p.id, name: p.name, price: p.price, moq: p.moq, stock: p.stock,
       category: p.category || '', parentCat: p.parentCat || '',
       desc: p.desc || '', description: p.desc || '',
-      imageUrl: p.imageUrl || '', image: p.imageUrl || '', images: images,
+      imageUrl: images[0] || p.imageUrl || '', image: images[0] || p.imageUrl || '', images: images,
       published: !!p.published, active: !!p.published, featured: !!p.featured,
       reorderPoint: p.reorderPoint != null ? Number(p.reorderPoint) : null,
       leadTimeDays: p.leadTimeDays != null ? Number(p.leadTimeDays) : null,
@@ -536,16 +538,122 @@
       alert(id + ' の掲載状態・価格を保存いたしました。店舗画面に反映されます。');
     }
   }
+  function syncPfImageUrl() {
+    if ($('pfImageUrl')) $('pfImageUrl').value = pfImages[0] || '';
+    updateImagePreview();
+  }
+  function renderPfImages() {
+    var list = $('pfImageList');
+    if (!list) return;
+    list.innerHTML = pfImages.map(function (url, i) {
+      return '<div class="pf-image-item' + (i === 0 ? ' main' : '') + '" draggable="true" data-pf-image-index="' + i + '">' +
+        (i === 0 ? '<span class="pf-image-badge">メイン</span>' : '') +
+        '<img src="' + esc(url) + '" alt="商品画像' + (i + 1) + '">' +
+        '<div class="pf-image-actions">' +
+        '<button type="button" data-pf-image-move="-1" data-index="' + i + '" aria-label="左へ移動">←</button>' +
+        '<button type="button" data-pf-image-main="' + i + '">メイン</button>' +
+        '<button type="button" data-pf-image-move="1" data-index="' + i + '" aria-label="右へ移動">→</button>' +
+        '<button type="button" data-pf-image-delete="' + i + '">削除</button>' +
+        '</div></div>';
+    }).join('');
+    syncPfImageUrl();
+  }
+  function setPfImages(images, mainUrl) {
+    var seen = {};
+    pfImages = [];
+    (images || []).forEach(function (u) {
+      u = String(u || '').trim();
+      if (u && !seen[u]) { seen[u] = true; pfImages.push(u); }
+    });
+    mainUrl = String(mainUrl || '').trim();
+    if (mainUrl) {
+      pfImages = pfImages.filter(function (u) { return u !== mainUrl; });
+      pfImages.unshift(mainUrl);
+    }
+    renderPfImages();
+  }
   function updateImagePreview() {
-    var url = $('pfImageUrl').value.trim();
+    var url = pfImages[0] || ($('pfImageUrl') ? $('pfImageUrl').value.trim() : '');
     var img = $('pfImagePreview');
     var wrap = $('pfImagePreviewWrap');
-    if (url) {
+    if (!img || !wrap) return;
+    if (url) { img.src = url; wrap.style.display = ''; }
+    else { img.removeAttribute('src'); wrap.style.display = 'none'; }
+  }
+  function pfUploadStatus(msg) {
+    var el = $('pfUploadStatus');
+    if (el) el.textContent = msg || '';
+  }
+  function compressProductImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var max = 1600;
+        var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var type = file.type === 'image/png' ? 'image/webp' : (file.type || 'image/jpeg');
+        canvas.toBlob(function (blob) {
+          if (!blob && type === 'image/webp') {
+            canvas.toBlob(function (b2) { b2 ? resolve(b2) : reject(new Error('画像を変換できませんでした')); }, 'image/png');
+          } else if (blob) resolve(blob);
+          else reject(new Error('画像を変換できませんでした'));
+        }, type, 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('画像を読み込めませんでした')); };
       img.src = url;
-      wrap.style.display = '';
-    } else {
-      img.removeAttribute('src');
-      wrap.style.display = 'none';
+    });
+  }
+  async function uploadProductImages(files) {
+    if (isAccountant()) { alert('経理権限では商品画像をアップロードできません。'); return; }
+    if (!window.firebase || !firebase.storage) { alert('アップロード機能を読み込めませんでした。再読み込みしてお試しください。'); return; }
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length || pfUploading) return;
+    pfUploading = true;
+    var bar = $('pfUploadProgress');
+    var fill = bar ? bar.querySelector('i') : null;
+    if (bar) bar.style.display = '';
+    var done = 0, errors = [];
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var file = list[i];
+        try {
+          if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) === -1) {
+            throw new Error('JPG / PNG / WebP のみ対応しています');
+          }
+          if (file.size > 5 * 1024 * 1024) throw new Error('5MBを超えています');
+          pfUploadStatus('アップロード中 ' + (i + 1) + ' / ' + list.length + '：' + file.name);
+          var blob = await compressProductImage(file);
+          if (blob.size > 5 * 1024 * 1024) throw new Error('圧縮後も5MBを超えています');
+          var ext = blob.type === 'image/webp' ? 'webp' : (blob.type === 'image/png' ? 'png' : 'jpg');
+          var productKey = ($('pfId').value.trim().toUpperCase() || 'draft').replace(/[^A-Z0-9_-]/g, '');
+          var path = 'product-images/' + productKey + '/' + Date.now() + '-' +
+            Math.random().toString(36).slice(2, 10) + '.' + ext;
+          var task = firebase.storage().ref(path).put(blob, { contentType: blob.type });
+          await new Promise(function (resolve, reject) {
+            task.on('state_changed', function (snap) {
+              var pct = Math.round(((i + snap.bytesTransferred / snap.totalBytes) / list.length) * 100);
+              if (fill) fill.style.width = pct + '%';
+            }, reject, resolve);
+          });
+          var downloadUrl = await task.snapshot.ref.getDownloadURL();
+          if (pfImages.indexOf(downloadUrl) === -1) pfImages.push(downloadUrl);
+          done++;
+          renderPfImages();
+        } catch (e) {
+          errors.push(file.name + '：' + (e && e.message ? e.message : 'アップロード失敗'));
+        }
+      }
+    } finally {
+      pfUploading = false;
+      if (bar) bar.style.display = 'none';
+      if (fill) fill.style.width = '0';
+      pfUploadStatus((done ? done + '枚アップロードしました。保存すると店舗画面に反映されます。' : '') +
+        (errors.length ? '\n失敗：' + errors.join('\n') : ''));
     }
   }
   function fillProductForm(id) {
@@ -560,7 +668,7 @@
     $('pfStock').value = p.stock;
     $('pfCategory').value = p.category || '';
     $('pfDesc').value = p.desc || '';
-    $('pfImageUrl').value = p.imageUrl || '';
+    setPfImages(p.images || [], p.imageUrl || '');
     $('pfPublished').checked = !!p.published;
     if ($('pfFeatured')) $('pfFeatured').checked = !!p.featured;
     if ($('pfReorderPoint')) $('pfReorderPoint').value = p.reorderPoint != null ? p.reorderPoint : '';
@@ -568,7 +676,6 @@
     $('pfModeLabel').textContent = '編集中：' + p.id + '「' + p.name + '」（既存の商品IDはそのままご利用ください）';
     $('pfSubmit').textContent = '商品情報を更新する';
     updateProductIdStatus();
-    updateImagePreview();
     applyRole(currentRole);
     $('productFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -584,8 +691,9 @@
     if ($('pfLeadTimeDays')) $('pfLeadTimeDays').value = '';
     $('pfModeLabel').textContent = '新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。';
     $('pfSubmit').textContent = '新規商品を登録する';
+    setPfImages([], '');
+    pfUploadStatus('');
     updateProductIdStatus();
-    updateImagePreview();
     applyRole(currentRole);
   }
   // カテゴリの接頭辞で次の番号を採番する（最大番号＋1・欠番は再利用しない）
@@ -646,6 +754,7 @@
   }
   async function submitProductForm(e) {
     e.preventDefault();
+    if (pfUploading) { alert('画像アップロード中です。完了してから保存してください。'); return; }
     if (isAccountant()) { alert('経理権限では商品を登録・編集できません。'); return; }
     var category = $('pfCategory').value.trim();
     var id = $('pfId').value.trim().toUpperCase();
@@ -695,8 +804,8 @@
       parentCat: existing ? (existing.parentCat || CATEGORY_PARENT[category] || '')
         : (CATEGORY_PARENT[category] || ''),
       desc: $('pfDesc').value.trim(),
-      imageUrl: $('pfImageUrl').value.trim(),
-      images: existing ? (existing.images || []) : [],
+      imageUrl: pfImages[0] || $('pfImageUrl').value.trim(),
+      images: pfImages.length ? pfImages.slice() : ($('pfImageUrl').value.trim() ? [$('pfImageUrl').value.trim()] : []),
       published: $('pfPublished').checked,
       featured: !!($('pfFeatured') && $('pfFeatured').checked),
       reorderPoint: (function () {
@@ -2135,10 +2244,77 @@
       autoFillProductId(true);
     });
     updateProductIdStatus();
-    $('pfImageUrl').addEventListener('input', updateImagePreview);
+    $('pfImageUrl').addEventListener('change', function () {
+      var url = this.value.trim();
+      if (url) {
+        pfImages = pfImages.filter(function (u) { return u !== url; });
+        pfImages.unshift(url);
+      } else if (pfImages.length) {
+        pfImages.shift();
+      }
+      renderPfImages();
+    });
     $('pfImagePreview').addEventListener('error', function () {
       $('pfImagePreviewWrap').style.display = 'none';
     });
+    var pfDrop = $('pfImageDrop');
+    var pfFiles = $('pfImageFiles');
+    if (pfDrop && pfFiles) {
+      pfDrop.addEventListener('click', function () { pfFiles.click(); });
+      pfDrop.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pfFiles.click(); }
+      });
+      pfFiles.addEventListener('change', function () {
+        uploadProductImages(this.files);
+        this.value = '';
+      });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        pfDrop.addEventListener(ev, function (e) { e.preventDefault(); pfDrop.classList.add('dragover'); });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        pfDrop.addEventListener(ev, function (e) { e.preventDefault(); pfDrop.classList.remove('dragover'); });
+      });
+      pfDrop.addEventListener('drop', function (e) {
+        uploadProductImages(e.dataTransfer && e.dataTransfer.files);
+      });
+    }
+    var pfList = $('pfImageList');
+    if (pfList) {
+      var dragIndex = null;
+      pfList.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-pf-image-delete]');
+        var main = e.target.closest('[data-pf-image-main]');
+        var move = e.target.closest('[data-pf-image-move]');
+        if (del) { pfImages.splice(Number(del.dataset.pfImageDelete), 1); renderPfImages(); return; }
+        if (main) {
+          var mi = Number(main.dataset.pfImageMain);
+          pfImages.unshift(pfImages.splice(mi, 1)[0]);
+          renderPfImages(); return;
+        }
+        if (move) {
+          var idx = Number(move.dataset.index);
+          var next = idx + Number(move.dataset.pfImageMove);
+          if (next < 0 || next >= pfImages.length) return;
+          var tmp = pfImages[idx]; pfImages[idx] = pfImages[next]; pfImages[next] = tmp;
+          renderPfImages();
+        }
+      });
+      pfList.addEventListener('dragstart', function (e) {
+        var item = e.target.closest('[data-pf-image-index]');
+        dragIndex = item ? Number(item.dataset.pfImageIndex) : null;
+      });
+      pfList.addEventListener('dragover', function (e) { e.preventDefault(); });
+      pfList.addEventListener('drop', function (e) {
+        e.preventDefault();
+        var item = e.target.closest('[data-pf-image-index]');
+        if (!item || dragIndex == null) return;
+        var to = Number(item.dataset.pfImageIndex);
+        pfImages.splice(to, 0, pfImages.splice(dragIndex, 1)[0]);
+        dragIndex = null;
+        renderPfImages();
+      });
+    }
+    renderPfImages();
     $('productSearch').addEventListener('input', renderProductList);
     function clearProductFilters() {
       productStatusFilter = 'all';

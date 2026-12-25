@@ -5,6 +5,17 @@ service firebase.storage {
       return request.auth != null && request.auth.token.email_verified == true
         && request.auth.token.email in ['sun_hua@hinokaglobal.com', 'sh532650154@gmail.com'];
     }
+    // 商品画像の書き込み：従来管理者、または Firestore admins で
+    // active な admin / staff（経理 accountant は不可）。
+    function canWriteProductImages() {
+      return isAdmin() || (
+        request.auth != null
+        && request.auth.token.email_verified == true
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.token.email.lower()))
+        && firestore.get(/databases/(default)/documents/admins/$(request.auth.token.email.lower())).data.active == true
+        && firestore.get(/databases/(default)/documents/admins/$(request.auth.token.email.lower())).data.role in ['admin', 'staff']
+      );
+    }
     // 法人審査の確認書類：本人アップロード（PDF/JPG/PNG 10MBまで）、本人と管理者のみ閲覧
     match /b2b-documents/{uid}/{file} {
       allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
@@ -12,6 +23,15 @@ service firebase.storage {
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'];
       allow delete: if isAdmin();
+    }
+    // 商品画像：公開読み取り、書き込みは管理者／スタッフのみ。
+    // JPG/PNG/WebP、1ファイル5MB未満（クライアント圧縮後）。
+    match /product-images/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if canWriteProductImages()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+      allow delete: if canWriteProductImages();
     }
     match /{allPaths=**} { allow read, write: if false; }
   }
