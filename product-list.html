@@ -20,7 +20,7 @@
   <meta name="theme-color" content="#1a1710">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/global.css?v=20261225mobile1">
   <style>
     body {
       padding-top: var(--nav-height);
@@ -51,7 +51,7 @@
 
     .products-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4,minmax(0,1fr));
       gap: 32px 24px;
     }
 
@@ -251,14 +251,14 @@
     .load-more-btn:hover { background: var(--brand-ink); color: var(--brand-cream); }
     .load-more-btn.hidden { display: none; }
 
-    @media (max-width: 1024px) { .products-grid { grid-template-columns: repeat(3,1fr); } }
+    @media (max-width: 1024px) { .products-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
     @media (max-width: 768px) {
       .products-section { padding: 16px 12px 48px; }
       .page-header { padding: 18px 16px 14px; }
-      .products-grid { grid-template-columns: repeat(2,1fr); gap: 16px 10px; }
+      .products-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 10px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225mobile1">
   <style id="featured-warm">
     body{background:#faf6ee}
     /* ページタイトル：小さい中央タイトル＋金ラインのみ（左右アイコン・説明文なし） */
@@ -272,7 +272,7 @@
     .list-back a:hover{color:#0d1526;border-color:#d9c9a3;background:#fffdf9}
     .subcat-tabs{justify-content:center}
     .products-section{padding:22px 48px 72px;background:#faf6ee;background-image:none}
-    .sort-bar{max-width:1280px;margin:0 auto 26px;gap:8px}
+    .sort-bar{width:100%;max-width:1280px;margin:0 auto 26px;gap:8px}
     /* 並び替え：文字と釣り合う小ぶりなドロップダウン */
     .sort-bar-label{font-size:10.5px;letter-spacing:.12em;color:#a89c88}
     .sort-trigger{gap:5px;height:26px;min-height:26px;padding:0 10px;border:1px solid #e3d9c6;border-radius:999px;background:#fffdf9;box-shadow:none;font-size:10.5px;font-weight:400;letter-spacing:.06em;color:#5c5344;line-height:1}
@@ -294,7 +294,7 @@
     .soldout-toggle input[type="checkbox"]:checked::after{transform:translateX(16px);background:#e8d5a8}
     .soldout-toggle input[type="checkbox"]:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
     .soldout-toggle-count{font-size:9.5px;color:#b8ae9c}
-    .products-grid{max-width:1280px;margin:0 auto}
+    .products-grid{width:100%;max-width:1280px;margin:0 auto}
     .product-image-wrapper{background:#f7f1e5;border-radius:14px}
     .new-badge{position:absolute;top:12px;left:12px;z-index:2;font-size:9.5px;font-weight:600;letter-spacing:.18em;text-indent:.18em;padding:4px 10px 4px 8px;border-radius:999px;background:#0d1526;color:#e8d5a8}
     .featured-badge{display:inline-block;font-size:10px;letter-spacing:.1em;padding:2px 9px;border-radius:999px;background:#0d1526;color:#e8d5a8;margin-top:4px}

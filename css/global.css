@@ -43,6 +43,11 @@ body {
   display: flex;
   flex-direction: column;
 }
+/* mobile-overflow-fix: flex column 下 margin:0 auto 的容器会按 max-content 收缩宽于视口被裁。
+   在流容器强制 width:100%（max-width 仍封顶居中），子项 min-width:0 允许收缩。 */
+body > main, body > section, body > header, body > footer { width: 100%; min-width: 0; }
+body > * { min-width: 0; }
+img, table { max-width: 100%; }
 a { text-decoration: none; color: var(--brand-dark); }
 a:visited { color: var(--brand-dark); }
 a:hover, a:active { color: var(--brand-ink); }

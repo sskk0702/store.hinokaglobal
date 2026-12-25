@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#1a1710">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/global.css?v=20261225mobile1">
   <style>
     body { padding-top: var(--nav-height); }
     .page-header { padding: 22px 24px 8px; text-align: center; }
@@ -36,7 +36,7 @@
 
     .wishlist-grid {
       display: grid;
-      grid-template-columns: repeat(4,1fr);
+      grid-template-columns: repeat(4,minmax(0,1fr));
       gap: 32px 24px;
     }
 
@@ -120,16 +120,16 @@
     .empty-state a:visited { color: #f3e9d2; }
     .empty-state a:hover { background: #1a2745; color: #fff; }
 
-    @media (max-width: 1024px) { .wishlist-grid { grid-template-columns: repeat(3,1fr); } }
+    @media (max-width: 1024px) { .wishlist-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
     @media (max-width: 768px) {
       .wishlist-section { padding: 14px 16px 36px; }
       .page-header { padding: 16px 12px 2px; }
       .page-title { font-size:15px; letter-spacing:.22em; text-indent:.22em; }
       .list-back{margin-top:36px}
-      .wishlist-grid { grid-template-columns: repeat(2,1fr); gap: 16px 12px; }
+      .wishlist-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225mobile1">
   <style>
     /* ページタイトル：小さい中央タイトル＋金ラインのみ */
     body .page-header{padding:22px 24px 8px;background:transparent;border-bottom:none;text-align:center}

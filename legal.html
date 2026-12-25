@@ -20,13 +20,14 @@
   <meta name="theme-color" content="#1a1710">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/global.css?v=20261225mobile1">
   <style>
     body { padding-top: var(--nav-height); }
 
     .legal-layout {
       display: grid;
-      grid-template-columns: 220px 1fr;
+      grid-template-columns: 220px minmax(0,1fr);
+      width: 100%;
       max-width: 1100px;
       margin: 0 auto;
       padding: 48px 24px;
@@ -143,7 +144,7 @@
       .legal-nav { position: static; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225luxe3">
+  <link rel="stylesheet" href="css/design-system.css?v=20261225mobile1">
 </head>
 <body>
 

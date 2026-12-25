@@ -2279,3 +2279,11 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 #main-nav{background:rgba(250,246,238,.92)}
 #main-nav.nav-scrolled{background:rgba(250,246,238,.96)}
 .store-footer.footer-luxe-v2{background:radial-gradient(720px 300px at 50% -80px,rgba(201,169,110,.14),rgba(201,169,110,0) 65%),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23c9a96e' stroke-opacity='.07'><path d='M36 0L72 36L36 72L0 36Z'/><path d='M36 18L54 36L36 54L18 36Z'/></g><circle cx='36' cy='36' r='1.4' fill='%23c9a96e' fill-opacity='.1'/></svg>"),linear-gradient(180deg,#0d1526 0%,#070d18 100%)}
+
+/* mobile-overflow-fix-v1: 根源修复配套（global.css body flex 容器 width:100%） */
+.product-card,.products-grid>*,.store-products-grid>*,.wishlist-grid>*,.category-grid>*{min-width:0}
+.legal-layout>*,.help-main,.success-page,.cancel-page{overflow-wrap:anywhere}
+@media(max-width:768px){
+  .reviews-section{padding:32px 16px 48px!important}
+  .section-featured,.section-products{padding-left:16px!important;padding-right:16px!important}
+}
