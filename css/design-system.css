@@ -2724,3 +2724,27 @@ body .cart-summary .checkout-btn:hover{color:#0d1526;transform:translateY(-1px)}
 body .cart-summary .checkout-btn:active{transform:scale(.98)}
 @media(max-width:900px){body #cartItems .cart-item{grid-template-columns:64px minmax(0,1fr);padding:12px 42px 12px 12px}body #cartItems .cart-item-img{width:64px;height:72px}}
 @media (prefers-reduced-motion:reduce){body #cartItems .cart-item{transition-duration:.01s}}
+/* ページタイトル統一：英文金色小标＋日文标题（字距收紧）＋短金线 */
+body .hui-eyebrow{font-family:'Cormorant Garamond',serif;font-size:10px;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:#b8943f;text-transform:uppercase;text-align:center;line-height:1.6}
+body .hui-back-pill{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.42);border:1px solid rgba(201,169,110,.35);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);font-size:11px;font-weight:500;letter-spacing:.04em;color:rgba(13,21,38,.78);text-decoration:none;white-space:nowrap;transition:transform .3s cubic-bezier(.32,1.3,.38,1),background .2s}
+body .hui-back-pill:hover{background:rgba(255,255,255,.68);color:#0d1526}
+body .hui-back-pill:active{transform:scale(.96)}
+body .hui-back-pill--dark{background:rgba(255,255,255,.08);border-color:rgba(232,213,168,.4);color:rgba(244,238,225,.9);position:absolute;top:18px;left:18px}
+body .cart-header-inner{grid-template-columns:auto minmax(0,1fr) auto}
+body .cart-header-back{width:auto;height:28px;justify-self:start}
+body .cart-header-back::after{content:none}
+body .cart-header-title,body .page-title,body .page-heading{font-family:'Noto Serif JP','Hiragino Mincho ProN','Yu Mincho',serif;font-size:19px;font-weight:600;letter-spacing:.08em;text-indent:.08em;color:#0d1526;line-height:1.5}
+body .cart-header-title{display:flex;flex-direction:column;align-items:center;gap:2px;white-space:nowrap}
+body .cart-header-title::after,body .page-heading-rule{width:36px;height:1px;margin:8px auto 0;background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
+body .hui-page-head{position:relative}
+body .hui-page-head .hui-back-pill,body .page-header-inner .hui-back-pill{position:absolute;left:16px;top:20px;z-index:2}
+body .page-header-inner{position:relative}
+body .help-main h1{font-family:'Noto Serif JP','Hiragino Mincho ProN','Yu Mincho',serif;font-size:22px;font-weight:600;letter-spacing:.06em;color:#0d1526;margin:2px 0 12px}
+body .b2b-hero h1{letter-spacing:.08em;font-size:clamp(26px,4vw,38px)}
+@media(max-width:900px){
+ body .cart-header-title,body .page-title,body .page-heading{font-size:16.5px!important;letter-spacing:.06em;text-indent:.06em}
+ body .cart-header-inner{grid-template-columns:auto minmax(0,1fr);padding:14px 14px 10px}
+ body .cart-header-inner>span{display:none}
+ body .hui-back-pill{height:26px;padding:0 10px;font-size:10.5px}
+ body .hui-page-head .hui-back-pill,body .page-header-inner .hui-back-pill{left:12px;top:16px}
+}
