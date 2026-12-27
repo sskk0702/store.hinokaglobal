@@ -144,8 +144,8 @@ function sheet(opts) {
     '<div class="hui-options" role="listbox">' +
     options.map(function (o, i) {
       var on = String(o.value) === String(opts.value);
-      return '<button type="button" class="hui-option" role="option" data-hui-idx="' + i +
-        '" aria-checked="' + on + '"><span class="hui-opt-label">' + esc(o.label) +
+      return '<button type="button" class="hui-option' + (o.icon ? ' hui-option-icon' : '') + '" role="option" data-hui-idx="' + i +
+        '" aria-checked="' + on + '" aria-label="' + esc(o.label) + '" title="' + esc(o.label) + '">' + (o.icon ? '<span class="hui-opt-icon" aria-hidden="true">' + o.icon + '</span>' : '<span class="hui-opt-label">' + esc(o.label)) +
         (o.sub ? '<span class="hui-opt-sub">' + esc(o.sub) + '</span>' : '') +
         '</span><span class="hui-check" aria-hidden="true">' + CHECK_SVG + '</span></button>';
     }).join('') +

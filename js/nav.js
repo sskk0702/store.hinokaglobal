@@ -37,13 +37,13 @@
   <nav id="main-nav">
     <div class="nav-left">
       <button class="hamburger-btn" id="hamburgerBtn" aria-label="商品カテゴリメニューを開く" aria-expanded="false"><span></span><span></span><span></span></button>
-      <span class="nav-left-label">カテゴリ</span>
+      
     </div>
     <div class="nav-center"><a href="store.html" class="nav-logo">HINOKA</a><span class="nav-b2b-badge" id="navB2BBadge" style="display:none;">法人</span></div>
     <div class="nav-right nav-actions">
-      <button class="nav-icon-btn" id="navSearchBtn" aria-label="商品を検索">${ICONS.search}<span class="nav-action-label">検索</span></button>
-      <a class="nav-icon-btn" id="navAccountBtn" href="account.html" aria-label="マイアカウント" aria-haspopup="menu">${ICONS.account}<span class="nav-action-label">アカウント</span></a>
-      <a class="nav-icon-btn nav-cart-btn" href="cart.html" aria-label="ショッピングバッグ">${ICONS.bag}<span class="nav-action-label">バッグ</span><span class="cart-badge" id="navCartBadge">0</span></a>
+      <button class="nav-icon-btn" id="navSearchBtn" aria-label="商品を検索">${ICONS.search}</button>
+      <a class="nav-icon-btn" id="navAccountBtn" href="account.html" aria-label="マイアカウント" aria-haspopup="menu">${ICONS.account}</a>
+      <a class="nav-icon-btn nav-cart-btn" href="cart.html" aria-label="ショッピングバッグ">${ICONS.bag}<span class="cart-badge" id="navCartBadge">0</span></a>
     </div>
   </nav>
 
@@ -85,8 +85,8 @@
 
       <div class="menu-section-label">サービス</div>
       <div class="menu-service-links">
-        <a href="account.html">${ICONS.account}マイアカウント</a>
-        <a href="cart.html">${ICONS.bag}ショッピングバッグ<span class="drawer-badge" id="drawerCartBadge">0</span></a>
+        <a href="account.html" aria-label="マイアカウント" title="マイアカウント">${ICONS.account}</a>
+        <a href="cart.html" aria-label="ショッピングバッグ" title="ショッピングバッグ">${ICONS.bag}<span class="drawer-badge" id="drawerCartBadge">0</span></a>
         <a href="b2b.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>法人会員について</a>
         <a id="navB2BApplyLink" href="account.html#register-b2b" class="menu-service-sub">法人会員のお申し込み（審査制）</a>
         <a href="help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>ヘルプ・よくある質問</a>
@@ -243,14 +243,14 @@
       e.preventDefault();
       closeAll(); closeSearch();
       window.HinokaUI.sheet({
-        title: 'マイアカウント',
+        title: '',
         anchor: accountBtn,
         value: '',
         options: [
-          { value: 'account.html', label: 'マイアカウント' },
-          { value: 'account.html#orders', label: '注文履歴' },
-          { value: 'wishlist.html', label: 'お気に入り' },
-          { value: 'cart.html', label: 'ショッピングバッグ' },
+          { value: 'account.html', label: 'マイアカウント', icon: ICONS.account },
+          { value: 'account.html#orders', label: '注文履歴', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>' },
+          { value: 'wishlist.html', label: 'お気に入り', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>' },
+          { value: 'cart.html', label: 'ショッピングバッグ', icon: ICONS.bag },
           { value: 'account.html#login', label: 'ログイン・新規登録' }
         ],
         onPick: function (v) { location.href = v; }

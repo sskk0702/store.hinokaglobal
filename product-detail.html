@@ -392,8 +392,8 @@
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227swipefix1">
-  <script src="js/hinoka-ui.js?v=20261227swipefix1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227iconbag1">
+  <script src="js/hinoka-ui.js?v=20261227iconbag1"></script>
 </head>
 <body>
 
@@ -599,7 +599,7 @@
   <div class="cart-sidebar-overlay" id="cartSidebarOverlay"></div>
   <aside class="cart-sidebar" id="cartSidebar">
     <div class="cart-sidebar-header">
-      <span>ショッピングバッグ</span>
+      <span class="hui-bag-title" role="img" aria-label="ショッピングバッグ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="hui-title-count" id="cartSidebarCount"></span></span>
       <button type="button" class="cart-sidebar-close" id="cartSidebarClose" aria-label="ショッピングバッグを閉じる">&times;</button>
     </div>
     <div class="cart-sidebar-items" id="cartSidebarItems"></div>
@@ -621,7 +621,7 @@
           <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
           <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3-201号<br>
           電話：<a href="tel:+81671669902">06-7166-9902</a><br>
-          メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
+          メール：<a href="/cdn-cgi/l/email-protection#026b6c646d426a6b6c6d6963656e6d60636e2c616d6f"><span class="__cf_email__" data-cfemail="94fdfaf2fbd4fcfdfafbfff5f3f8fbf6f5f8baf7fbf9">[email&#160;protected]</span></a></div>
         </div>
         <nav class="footer-col" aria-label="ショップ">
           <h4>ショップ</h4>
@@ -649,7 +649,7 @@
           <a href="help.html">ヘルプ・よくある質問</a>
           <a href="legal.html#shipping">配送について</a>
           <a href="legal.html#return">返品ポリシー</a>
-          <a href="mailto:info@hinokaglobal.com">お問い合わせ</a>
+          <a href="/cdn-cgi/l/email-protection#a4cdcac2cbe4cccdcacbcfc5c3c8cbc6c5c88ac7cbc9">お問い合わせ</a>
         </nav>
         <nav class="footer-col" aria-label="会社情報">
           <h4>会社情報</h4>
@@ -668,8 +668,8 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227apple2"></script>
+  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="js/hinoka-mode.js?v=20261227wish1"></script>
+  <script src="js/nav.js?v=20261227iconbag1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1464,6 +1464,7 @@
       const container = document.getElementById('cartSidebarItems');
       container.innerHTML = '';
       let subtotal = 0;
+      var _sc=document.getElementById('cartSidebarCount'); if(_sc){var _q=items.reduce(function(s,i){return s+(Number(i.qty)||0)},0); _sc.textContent=_q?_q+'点':'';}
 
       if (items.length === 0) {
         container.innerHTML = '<div class="cart-sidebar-empty"><div class="cart-sidebar-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div><p>ショッピングバッグに<br>商品はございません。</p></div>';
