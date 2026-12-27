@@ -1,7 +1,7 @@
 /**
  * js/hinoka-ui.js — Apple 官网式科技感 UI（全站共用）
  * - HinokaUI.sheet({title, options:[{value,label,sub}], value, onPick, anchor})
- *   锚定触发按钮的小型毛玻璃 popover（宽202px、行高40px），
+ *   锚定触发按钮的小型毛玻璃 popover（内容自适应宽、行高40px），
  *   弹簧缩放淡入、transform-origin 朝向触发点，空间不足自动翻转。
  *   轻遮罩点击 / Esc / 小字取消均可关闭，关闭后焦点回触发元素。
  * - HinokaUI.toast(msg, {icon, action:{label,href}, duration})
@@ -36,7 +36,7 @@ function injectStyles() {
     'align-items:center;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box}',
     '.hui-backdrop.hui-pop-wrap{display:block;padding:0;background:rgba(7,13,24,.08);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}',
     '.hui-backdrop.hui-open{opacity:1}',
-    '.hui-sheet{position:fixed;width:202px;max-width:calc(100vw - 24px);box-sizing:border-box;border-radius:17px;overflow:hidden;',
+    '.hui-sheet{position:fixed;width:fit-content;min-width:148px;max-width:min(264px,calc(100vw - 24px));box-sizing:border-box;border-radius:17px;overflow:hidden;',
     'background:rgba(250,246,238,.82);backdrop-filter:blur(28px) saturate(1.6);',
     '-webkit-backdrop-filter:blur(28px) saturate(1.6);',
     'border:1px solid rgba(255,255,255,.65);box-shadow:0 18px 44px rgba(7,13,24,.28),inset 0 1px 0 rgba(255,255,255,.7);',
@@ -50,8 +50,8 @@ function injectStyles() {
     'font-family:inherit;font-size:13px;line-height:1.45;letter-spacing:.03em;color:#0d1526;text-align:left;cursor:pointer;',
     'transition:background .15s}',
     '.hui-option:active{background:rgba(201,169,110,.16)}',
-    '.hui-option .hui-opt-label{flex:1;min-width:0}',
-    '.hui-option .hui-opt-sub{display:block;font-size:10.5px;letter-spacing:.03em;color:#8a8175;margin-top:1px}',
+    '.hui-option .hui-opt-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.hui-option .hui-opt-sub{display:block;white-space:nowrap;font-size:10.5px;letter-spacing:.03em;color:#8a8175;margin-top:1px}',
     '.hui-option .hui-check{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;',
     'color:#fff;background:linear-gradient(180deg,#d8bc82,#b8943f);opacity:0;transform:scale(.6);',
     'transition:opacity .2s,transform .3s cubic-bezier(.32,1.4,.38,1)}',
@@ -77,7 +77,7 @@ function injectStyles() {
     '.hui-toast a{color:#8a6420;font-weight:700;text-decoration:none;white-space:nowrap}',
     /* confirm/alert：iOS 式居中弹窗 */
     '.hui-dialog-wrap{justify-content:center;padding:16px}',
-    '.hui-dialog{width:100%;max-width:240px;box-sizing:border-box;border-radius:22px;overflow:hidden;text-align:center;',
+    '.hui-dialog{width:fit-content;min-width:200px;max-width:min(264px,calc(100vw - 32px));box-sizing:border-box;border-radius:22px;overflow:hidden;text-align:center;',
     'background:rgba(250,246,238,.86);backdrop-filter:blur(30px) saturate(1.7);',
     '-webkit-backdrop-filter:blur(30px) saturate(1.7);',
     'border:1px solid rgba(255,255,255,.7);box-shadow:0 28px 70px rgba(7,13,24,.36),inset 0 1px 0 rgba(255,255,255,.75);',
