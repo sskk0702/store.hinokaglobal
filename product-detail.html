@@ -81,20 +81,15 @@
       position: absolute; top: 50%;
       transform: translateY(-50%);
       z-index: 5;
-      background: rgba(255,255,255,0.72);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      border: 1px solid rgba(0,0,0,0.08);
+      background: transparent; border: none; box-shadow: none;
       border-radius: 50%;
-      width: 32px; height: 32px;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; font-size: 12px; color: #333;
-      transition: background 0.2s, box-shadow 0.2s;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.10);
+      width: 44px; height: 44px; padding: 0;
+      display: grid; place-items: center;
+      cursor: pointer; color: #0d1526;
     }
-    .gallery-arrow:hover { background: rgba(255,255,255,0.95); box-shadow: 0 3px 12px rgba(0,0,0,0.15); }
-    .gallery-arrow.prev { left: 10px; }
-    .gallery-arrow.next { right: 10px; }
+    .gallery-arrow svg{width:26px;height:26px;padding:7px;box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.38);border:1px solid rgba(13,21,38,.07);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(13,21,38,.10)}
+    .gallery-arrow.prev { left: 2px; }
+    .gallery-arrow.next { right: 2px; }
 
     .gallery-thumbs {
       display: flex; gap: 8px;
@@ -302,11 +297,8 @@
       .gallery-thumbs img {
         width: 52px; height: 52px;
       }
-      .gallery-arrow {
-        width: 44px; height: 44px; font-size: 11px;
-      }
-      .gallery-arrow.prev { left: 8px; }
-      .gallery-arrow.next { right: 8px; }
+      .gallery-arrow.prev { left: 2px; }
+      .gallery-arrow.next { right: 2px; }
       .product-info { padding: 20px 16px 40px; }
       .product-name { font-size: 20px; }
       .product-price { font-size: 15px; }
@@ -388,8 +380,8 @@
       .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227pop1">
-  <script src="js/hinoka-ui.js?v=20261227pop1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227pop2">
+  <script src="js/hinoka-ui.js?v=20261227pop2"></script>
 </head>
 <body>
 
@@ -570,8 +562,8 @@
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="商品画像の拡大表示">
     <img id="lightboxImg" src="" alt="">
     <button type="button" class="lightbox-btn lightbox-close" id="lightboxClose" aria-label="閉じる">×</button>
-    <button type="button" class="lightbox-btn lightbox-prev" id="lightboxPrev" aria-label="前の画像">‹</button>
-    <button type="button" class="lightbox-btn lightbox-next" id="lightboxNext" aria-label="次の画像">›</button>
+    <button type="button" class="lightbox-btn lightbox-prev" id="lightboxPrev" aria-label="前の画像"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 2 4 7 9 12"/></svg></button>
+    <button type="button" class="lightbox-btn lightbox-next" id="lightboxNext" aria-label="次の画像"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 2 10 7 5 12"/></svg></button>
     <span class="lightbox-count" id="lightboxCount"></span>
   </div>
 
@@ -659,7 +651,7 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227pop1"></script>
+  <script src="js/nav.js?v=20261227pop2"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>

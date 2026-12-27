@@ -2414,3 +2414,29 @@ body .list-back a{
   letter-spacing:.24em;text-indent:.24em;
 }
 body .list-back a:hover{color:#0d1526;border-color:#c9a96e;background:rgba(255,253,249,.9)}
+
+/* ── 商品画像矢印 全站統一 (2026-12-27) ──
+   詳細ギャラリー/lightbox 共通: 44px透明熱区 + 26px半透明毛玻璃小円、贴边。
+   ページ内联旧样式（32px白円等）に勝つよう body 付き高優先度で固定する。 */
+body .gallery-arrow,body .lightbox-btn{
+  width:44px!important;height:44px!important;border-radius:50%!important;
+  background:transparent!important;border:none!important;box-shadow:none!important;
+  display:grid!important;place-items:center!important;cursor:pointer;padding:0!important;
+}
+body .gallery-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;color:#0d1526}
+body .gallery-arrow.prev{left:2px!important}
+body .gallery-arrow.next{right:2px!important}
+body .gallery-arrow svg,body .lightbox-btn svg{
+  width:26px!important;height:26px!important;padding:7px;box-sizing:border-box;border-radius:50%;
+  background:rgba(255,255,255,.38);border:1px solid rgba(13,21,38,.07);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  box-shadow:0 2px 8px rgba(13,21,38,.10);transition:background .2s;
+}
+body .gallery-arrow:hover,body .lightbox-btn:hover{background:transparent!important;box-shadow:none!important}
+body .gallery-arrow:hover svg,body .lightbox-btn:hover svg{background:rgba(255,255,255,.75)}
+body .lightbox-btn{position:absolute;color:rgba(243,233,210,.92)}
+body .lightbox-btn svg{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.18);box-shadow:none}
+body .lightbox-btn:hover svg{background:rgba(255,255,255,.28)}
+body .lightbox-prev{left:2px!important;top:50%;transform:translateY(-50%)}
+body .lightbox-next{right:2px!important;top:50%;transform:translateY(-50%)}
+body .lightbox-close{top:calc(8px + env(safe-area-inset-top,0px));right:8px;font-size:14px}
