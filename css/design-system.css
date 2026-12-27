@@ -2440,3 +2440,117 @@ body .lightbox-btn:hover svg{background:rgba(255,255,255,.28)}
 body .lightbox-prev{left:2px!important;top:50%;transform:translateY(-50%)}
 body .lightbox-next{right:2px!important;top:50%;transform:translateY(-50%)}
 body .lightbox-close{top:calc(8px + env(safe-area-inset-top,0px));right:8px;font-size:14px}
+
+/* ── Apple式モーション拡張 (2026-12-27) ──
+   検索=上部懸浮ガラスパネル / 購入バー=毛玻璃+収縮 /
+   色・サイズ選択=弹簧 / 数量=ガラス胶囊 / ハート弹跳 /
+   ページ淡入 / 画像 blur-up。BACK TO TOP はさらに小さい胶囊。 */
+body .list-back a{min-height:28px;padding:0 12px;font-size:9px;letter-spacing:.22em;text-indent:.22em}
+
+/* ページ淡入 */
+@keyframes huiPageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+body{animation:huiPageIn .45s ease both}
+
+/* 画像 blur-up（js/hinoka-ui.js が .hui-img/.hui-loaded を付ける） */
+img.hui-img{filter:blur(8px);opacity:.55;transition:filter .6s ease,opacity .6s ease}
+img.hui-img.hui-loaded{filter:none;opacity:1}
+
+/* 検索: 全屏暗幕 → 上部懸浮毛玻璃パネル */
+body .search-modal{
+  background:rgba(7,13,24,.18);
+  backdrop-filter:blur(3px) saturate(1.1);-webkit-backdrop-filter:blur(3px) saturate(1.1);
+  justify-content:flex-start;align-items:center;
+  padding:calc(var(--nav-height,60px) + 16px) 12px 12px;box-sizing:border-box;
+}
+body .search-modal-inner{
+  width:min(520px,100%);max-width:100%;text-align:left;box-sizing:border-box;
+  padding:24px 22px 20px;border-radius:26px;
+  background:rgba(250,246,238,.84);
+  backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:0 28px 70px rgba(7,13,24,.30),inset 0 1px 0 rgba(255,255,255,.7);
+  opacity:0;transform:translateY(-16px) scale(.97);transform-origin:top center;
+  transition:transform .42s cubic-bezier(.32,1.16,.38,1),opacity .26s ease;
+}
+body .search-modal.open .search-modal-inner{opacity:1;transform:none}
+body .search-modal-label{color:#8a6420;margin-bottom:14px}
+body .search-modal input{
+  box-sizing:border-box;border:1px solid rgba(201,169,110,.45);border-radius:999px;
+  background:rgba(255,255,255,.62);color:#0d1526;font-size:16px;letter-spacing:.04em;
+  padding:13px 20px;text-align:left;font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7);transition:border-color .2s,box-shadow .2s;
+}
+body .search-modal input:focus{border-color:#c9a96e;box-shadow:0 0 0 4px rgba(201,169,110,.18)}
+body .search-modal input::placeholder{color:#a39884}
+body .search-modal-close{
+  top:calc(var(--nav-height,60px) + 28px);right:max(24px,calc(50% - 248px));
+  width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(13,21,38,.06);border:1px solid rgba(13,21,38,.05);
+  color:#0d1526;font-size:15px;z-index:2;transition:background .2s;
+}
+body .search-modal-close:hover{background:rgba(201,169,110,.22);color:#0d1526}
+body .search-hot{margin-top:18px}
+body .search-hot-label{color:#8a8175}
+body .search-hot-chips a{
+  min-height:36px;padding:7px 14px;color:#0d1526;font-size:12.5px;
+  background:rgba(255,255,255,.55);border-color:rgba(201,169,110,.5);
+  transition:transform .3s cubic-bezier(.32,1.3,.38,1),background .2s;
+}
+body .search-hot-chips a:hover{background:rgba(201,169,110,.18);color:#0d1526}
+body .search-hot-chips a:active{transform:scale(.94)}
+
+/* 詳細・底部 sticky 購入バー: 毛玻璃+細線、スクロールで軽く収縮 */
+body .sticky-buy-bar{
+  background:rgba(250,246,238,.78)!important;
+  backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  border-top:1px solid rgba(201,169,110,.35)!important;
+  box-shadow:0 -10px 32px rgba(13,21,38,.14)!important;
+  transition:padding .35s cubic-bezier(.32,1.1,.38,1),box-shadow .35s ease;
+}
+body .sticky-buy-bar.hui-compact{
+  padding-top:6px!important;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important;
+  box-shadow:0 -4px 18px rgba(13,21,38,.10)!important;
+}
+body .sticky-buy-bar button{transition:transform .25s cubic-bezier(.32,1.3,.38,1)}
+body .sticky-buy-bar button:active{transform:scale(.96)}
+
+/* 色・サイズ選択: 弹簧缩放+金色環 */
+body .color-dot,body .pc-color-dot,body .size-btn{
+  transition:transform .35s cubic-bezier(.32,1.45,.38,1),box-shadow .25s ease,
+    background .2s,color .2s,border-color .2s;
+}
+body .color-dot:active,body .pc-color-dot:active,body .size-btn:active{transform:scale(.9)}
+body .color-dot.selected{transform:scale(1.14);box-shadow:0 0 0 2px #faf6ee,0 0 0 4px #c9a96e}
+body .pc-color-dot.selected{transform:scale(1.18)}
+body .size-btn{border-radius:999px}
+body .size-btn.selected{transform:scale(1.05);box-shadow:0 6px 16px rgba(13,21,38,.18),0 0 0 1.5px #c9a96e}
+
+/* 数量 stepper: 毛玻璃胶囊 */
+body .qty-stepper{
+  display:inline-flex;align-items:center;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,.6);border:1px solid rgba(201,169,110,.45);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+}
+body .qty-stepper button{
+  width:44px;height:44px;background:transparent;border:none;cursor:pointer;
+  font-size:17px;color:#0d1526;transition:background .15s,transform .25s cubic-bezier(.32,1.3,.38,1);
+}
+body .qty-stepper button:active{background:rgba(201,169,110,.18);transform:scale(.9)}
+body .qty-stepper input{
+  width:52px;height:44px;border:none;background:transparent;text-align:center;
+  font-size:16px;font-weight:600;color:#0d1526;outline:none;
+}
+
+/* ハート弹跳（カード/詳細共通） */
+@keyframes huiHeartPop{0%{transform:scale(1)}35%{transform:scale(1.4)}65%{transform:scale(.88)}100%{transform:scale(1)}}
+body .product-wish.active svg,body .wish-btn.active svg{animation:huiHeartPop .45s cubic-bezier(.32,1.3,.38,1)}
+body .product-wish,body .wish-btn{transition:transform .3s cubic-bezier(.32,1.3,.38,1)}
+body .product-wish:active,body .wish-btn:active{transform:scale(.88)}
+
+@media (prefers-reduced-motion:reduce){
+  body{animation:none}
+  body .search-modal-inner,body .sticky-buy-bar,body .color-dot,body .size-btn{transition-duration:.01s}
+  body .product-wish.active svg,body .wish-btn.active svg{animation:none}
+  img.hui-img{filter:none;opacity:1;transition:none}
+}

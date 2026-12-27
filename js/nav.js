@@ -42,7 +42,7 @@
     <div class="nav-center"><a href="store.html" class="nav-logo">HINOKA</a><span class="nav-b2b-badge" id="navB2BBadge" style="display:none;">法人</span></div>
     <div class="nav-right nav-actions">
       <button class="nav-icon-btn" id="navSearchBtn" aria-label="商品を検索">${ICONS.search}<span class="nav-action-label">検索</span></button>
-      <a class="nav-icon-btn" href="account.html" aria-label="マイアカウント">${ICONS.account}<span class="nav-action-label">アカウント</span></a>
+      <a class="nav-icon-btn" id="navAccountBtn" href="account.html" aria-label="マイアカウント" aria-haspopup="menu">${ICONS.account}<span class="nav-action-label">アカウント</span></a>
       <a class="nav-icon-btn nav-cart-btn" href="cart.html" aria-label="ショッピングバッグ">${ICONS.bag}<span class="nav-action-label">バッグ</span><span class="cart-badge" id="navCartBadge">0</span></a>
     </div>
   </nav>
@@ -233,6 +233,30 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { closeAll(); closeSearch(); }
   });
+
+  // アカウントアイコン: 直接ジャンプではなく Apple式小 popover（入口は全部残す）。
+  // HinokaUI 未読込ページ（checkout 等）では通常リンクとして account.html へ。
+  var accountBtn = document.getElementById('navAccountBtn');
+  if (accountBtn) {
+    accountBtn.addEventListener('click', function (e) {
+      if (!window.HinokaUI || !window.HinokaUI.sheet) return;
+      e.preventDefault();
+      closeAll(); closeSearch();
+      window.HinokaUI.sheet({
+        title: 'マイアカウント',
+        anchor: accountBtn,
+        value: '',
+        options: [
+          { value: 'account.html', label: 'マイアカウント' },
+          { value: 'account.html#orders', label: '注文履歴' },
+          { value: 'wishlist.html', label: 'お気に入り' },
+          { value: 'cart.html', label: 'ショッピングバッグ' },
+          { value: 'account.html#login', label: 'ログイン・新規登録' }
+        ],
+        onPick: function (v) { location.href = v; }
+      });
+    });
+  }
 
   // 現在のページに該当するナビゲーション項目を強調表示する。
   (function markCurrent() {

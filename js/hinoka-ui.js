@@ -340,6 +340,39 @@ function variantLabel(e) {
   return parts.join(' ／ ');
 }
 
+/* ── Apple式モーション: 画像 blur-up + 購入バー収縮 ── */
+function initMotion() {
+  try {
+    document.querySelectorAll('img').forEach(function (img) {
+      if (img.dataset.huiBlur) return;
+      img.dataset.huiBlur = '1';
+      img.classList.add('hui-img');
+      if (img.complete && img.naturalWidth) img.classList.add('hui-loaded');
+      else {
+        img.addEventListener('load', function () { img.classList.add('hui-loaded'); }, { once: true });
+        img.addEventListener('error', function () { img.classList.add('hui-loaded'); }, { once: true });
+      }
+    });
+    var bar = document.querySelector('.sticky-buy-bar');
+    if (bar && !bar.dataset.huiScroll) {
+      bar.dataset.huiScroll = '1';
+      var lastY = window.scrollY, ticking = false;
+      window.addEventListener('scroll', function () {
+        if (ticking) return; ticking = true;
+        requestAnimationFrame(function () {
+          var y = window.scrollY;
+          if (y > lastY + 6 && y > 240) bar.classList.add('hui-compact');
+          else if (y < lastY - 6 || y <= 240) bar.classList.remove('hui-compact');
+          lastY = y; ticking = false;
+        });
+      }, { passive: true });
+    }
+  } catch (e) {}
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMotion);
+else initMotion();
+window.addEventListener('load', initMotion);
+
 window.HinokaUI = {
   sheet: sheet,
   toast: toast,
