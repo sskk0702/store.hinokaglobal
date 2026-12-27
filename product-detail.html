@@ -367,11 +367,11 @@
       .related-card{flex-basis:148px}
       /* 浮栏避让留白放在藏蓝页脚内，避免 body 米色 padding 在页脚后形成整宽底带 */
       .store-footer{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
-      .sticky-buy-bar{display:flex;position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:950;align-items:center;gap:10px;padding:10px 12px;border-radius:28px;background:rgba(250,246,238,.9);border:1px solid rgba(201,169,110,.4);box-shadow:0 16px 44px rgba(13,21,38,.22)}
+      .sticky-buy-bar{display:flex;position:fixed;left:50%;transform:translateX(-50%);width:min(86vw,380px);bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:950;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(250,246,238,.78);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 54px rgba(13,21,38,.30),0 6px 18px rgba(13,21,38,.16)}
       .sticky-buy-price{flex:0 1 auto;min-width:0}
       .sticky-buy-price .sbp-main{font-size:16px;font-weight:700;color:#0d1526;white-space:nowrap}
       .sticky-buy-price .sbp-sub{font-size:10px;color:#8a8175;white-space:nowrap}
-      .sticky-buy-bar button{flex:1;min-height:46px;font-size:12px;letter-spacing:.1em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap}
+      .sticky-buy-bar button{flex:1;min-width:0;min-height:42px;font-size:11.5px;padding:0 6px;letter-spacing:.1em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap}
       .sticky-add{background:#0d1526;color:#f3e9d2;border:1px solid #0d1526}
       .sticky-buy{background:#fff;color:#0d1526;border:1.5px solid #0d1526}
       .sticky-buy-bar button:disabled{background:#eee;color:#aaa;border-color:#ddd;cursor:not-allowed}
@@ -381,8 +381,8 @@
       .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227float2">
-  <script src="js/hinoka-ui.js?v=20261227apple2"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227float3">
+  <script src="js/hinoka-ui.js?v=20261227float3"></script>
 </head>
 <body>
 
