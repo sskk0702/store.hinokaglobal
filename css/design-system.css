@@ -2748,3 +2748,27 @@ body .b2b-hero h1{letter-spacing:.08em;font-size:clamp(26px,4vw,38px)}
  body .hui-back-pill{height:26px;padding:0 10px;font-size:10.5px}
  body .hui-page-head .hui-back-pill,body .page-header-inner .hui-back-pill{left:12px;top:16px}
 }
+
+/* ページタイトル極簡化 (2026-12-27 title2): 左对齐无衬线、无小标无金线、继续购物底部小字 */
+body .cart-header{background:none;border-bottom:none}
+body .cart-header-inner{display:block;max-width:1440px;margin:0 auto;padding:28px 20px 4px;box-sizing:border-box}
+body .cart-header-title,body .page-title,body .page-heading{font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN',sans-serif;font-size:20px;font-weight:600;letter-spacing:.02em;text-indent:0;color:#0d1526;line-height:1.4;text-align:left;margin:0}
+body .cart-header-title{display:block;white-space:normal}
+body .cart-header-title::after,body .page-heading-rule{content:none;display:none}
+body .hui-title-count{font-size:12px;font-weight:400;color:rgba(13,21,38,.45);margin-left:10px;letter-spacing:.02em}
+body .hui-page-head,body .page-header{text-align:left}
+body .hui-page-head{margin:0;padding:28px 48px 4px;box-sizing:border-box}
+body .page-header-inner{max-width:1376px;margin:0 auto;padding:28px 48px 4px;box-sizing:border-box}
+body .page-header-center{display:block;text-align:left}
+body .help-main h1{font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN',sans-serif;font-size:20px;font-weight:600;letter-spacing:.02em;color:#0d1526;margin:0 0 12px}
+body .b2b-hero h1{letter-spacing:.02em}
+body .hui-continue-link{display:block;text-align:center;margin:14px auto 4px;font-size:12px;font-weight:400;letter-spacing:.04em;color:rgba(13,21,38,.55);text-decoration:none}
+body .hui-continue-link:hover{color:#0d1526;text-decoration:underline;text-underline-offset:3px}
+body .list-back a.hui-continue-link{display:inline-block;min-height:0;padding:8px 4px;border:none;background:none}
+@media(max-width:900px){
+ body .cart-header-title,body .page-title,body .page-heading{font-size:18px!important;letter-spacing:.02em;text-indent:0}
+ body .cart-header-inner{padding:20px 16px 2px}
+ body .hui-page-head{padding:20px 16px 2px!important}
+ body .page-header-inner{padding:20px 12px 2px}
+ body .help-main h1{font-size:18px}
+}

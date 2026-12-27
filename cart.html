@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227title1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227title2">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -402,9 +402,7 @@
   <!-- ── ページヘッダー ── -->
   <div class="cart-header">
     <div class="cart-header-inner">
-      <a class="hui-back-pill cart-header-back" href="store.html" aria-label="ショッピングを続ける">← ショッピングを続ける</a>
-      <h1 class="cart-header-title"><span class="hui-eyebrow">SHOPPING BAG<span id="cartCount"></span></span>ショッピングバッグ</h1>
-      <span aria-hidden="true"></span>
+      <h1 class="cart-header-title">ショッピングバッグ<span class="hui-title-count" id="cartCount"></span></h1>
     </div>
   </div>
 
@@ -432,6 +430,7 @@
       <button type="button" class="checkout-btn" id="checkoutBtn" onclick="location.href='checkout.html'">
         お会計へ進む
       </button>
+      <a class="hui-continue-link" href="store.html">ショッピングを続ける</a>
       <div class="summary-notes">
         <p>お届け予定：ご注文から最短翌々日</p>
         <p>通常送料：550円（税込）</p>
