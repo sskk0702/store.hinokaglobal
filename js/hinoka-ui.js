@@ -340,7 +340,7 @@ function variantLabel(e) {
   return parts.join(' ／ ');
 }
 
-/* ── Apple式モーション: 画像 blur-up + 購入バー収縮 ── */
+/* ── Apple式モーション: 画像 blur-up ── */
 function initMotion() {
   try {
     document.querySelectorAll('img').forEach(function (img) {
@@ -353,31 +353,6 @@ function initMotion() {
         img.addEventListener('error', function () { img.classList.add('hui-loaded'); }, { once: true });
       }
     });
-    var bar = document.querySelector('.sticky-buy-bar');
-    if (bar && !bar.dataset.huiScroll) {
-      bar.dataset.huiScroll = '1';
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!reduce) {
-        var lastY = window.scrollY, ticking = false, settleTimer = null;
-        var show = function () { bar.classList.remove('hui-compact', 'hui-tucked'); };
-        window.addEventListener('scroll', function () {
-          if (ticking) return; ticking = true;
-          requestAnimationFrame(function () {
-            var y = window.scrollY, dy = y - lastY;
-            var maxY = document.documentElement.scrollHeight - window.innerHeight;
-            var atEdge = y <= 240 || y >= maxY - 160;
-            if (atEdge || dy < -6) show();
-            else if (dy > 30 && y > 300) { bar.classList.add('hui-tucked'); bar.classList.remove('hui-compact'); }
-            else if (dy > 6 && y > 240) { bar.classList.add('hui-compact'); bar.classList.remove('hui-tucked'); }
-            lastY = y; ticking = false;
-            /* 止まったら完全表示に戻る（浮いて戻ってくる） */
-            clearTimeout(settleTimer);
-            settleTimer = setTimeout(show, 260);
-          });
-        }, { passive: true });
-        bar.addEventListener('touchstart', show, { passive: true });
-      }
-    }
   } catch (e) {}
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMotion);

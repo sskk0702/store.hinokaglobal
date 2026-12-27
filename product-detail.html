@@ -360,14 +360,13 @@
     .review-dist-fill{height:100%;background:#c9a96e;border-radius:99px}
     .verified-badge{display:inline-block;font-size:10px;letter-spacing:.06em;color:#2e7d32;border:1px solid #b9d8bc;background:#eef7ee;border-radius:999px;padding:2px 9px}
     .review-form-toggle{padding:11px 26px;background:#fff;color:#0d1526;border:1px solid #0d1526;border-radius:999px;font-size:12px;letter-spacing:.12em;cursor:pointer;font-family:inherit}
-    /* モバイル粘性購入バー */
+    /* モバイル購入カプセル（ページ流内） */
     .sticky-buy-bar{display:none}
     @media (max-width:768px){
       .related-section{padding:4px 16px 36px}
       .related-card{flex-basis:148px}
-      /* 浮栏避让留白放在藏蓝页脚内，避免 body 米色 padding 在页脚后形成整宽底带 */
-      .store-footer{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
-      .sticky-buy-bar{display:flex;position:fixed;left:50%;transform:translateX(-50%);width:min(86vw,380px);bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:950;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(250,246,238,.78);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 54px rgba(13,21,38,.30),0 6px 18px rgba(13,21,38,.16)}
+      /* 購入カプセルはページ流内: 固定せずスクロールと一緒に移動する */
+      .sticky-buy-bar{display:flex;position:static;width:min(100%,380px);margin:2px auto 20px;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(250,246,238,.78);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 54px rgba(13,21,38,.30),0 6px 18px rgba(13,21,38,.16)}
       .sticky-buy-price{flex:0 1 auto;min-width:0}
       .sticky-buy-price .sbp-main{font-size:16px;font-weight:700;color:#0d1526;white-space:nowrap}
       .sticky-buy-price .sbp-sub{font-size:10px;color:#8a8175;white-space:nowrap}
@@ -375,14 +374,13 @@
       .sticky-add{background:#0d1526;color:#f3e9d2;border:1px solid #0d1526}
       .sticky-buy{background:#fff;color:#0d1526;border:1.5px solid #0d1526}
       .sticky-buy-bar button:disabled{background:#eee;color:#aaa;border-color:#ddd;cursor:not-allowed}
-      .hinoka-back-top{margin-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
-      /* スマホは下部 sticky バーと重複するためページ内購入ボタンを隠す
-         （入荷通知ボタンは sticky に無いため残す） */
+      /* スマホは購入カプセルと重複するためページ内購入ボタンを隠す
+         （入荷通知ボタンはカプセルに無いため残す） */
       .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227navglass1">
-  <script src="js/hinoka-ui.js?v=20261227float3"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227flowbuy1">
+  <script src="js/hinoka-ui.js?v=20261227flowbuy1"></script>
 </head>
 <body>
 
@@ -459,6 +457,15 @@
 
       <p id="qtyMsg" role="alert" style="display:none;color:#9c2b1b;font-size:12px;line-height:1.8;margin:-8px 0 12px;"></p>
       <div class="delivery-note" id="deliveryNote" style="display:none;"></div>
+      <!-- モバイル購入カプセル: ページ流内（固定しない・スクロールと一緒に移動） -->
+      <div class="sticky-buy-bar" id="stickyBuyBar">
+        <div class="sticky-buy-price">
+          <div class="sbp-main" id="stickyPrice">—</div>
+          <div class="sbp-sub" id="stickyPriceSub"></div>
+        </div>
+        <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
+        <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
+      </div>
       <button type="button" class="add-to-cart-btn" id="addToCartBtn" disabled>読み込み中…</button>
       <button type="button" class="buy-now-btn" id="buyNowBtn" disabled>今すぐ買う</button>
       <button type="button" class="restock-btn" id="restockBtn" style="display:none;">入荷通知を受け取る</button>
@@ -566,16 +573,6 @@
     <button type="button" class="lightbox-btn lightbox-prev" id="lightboxPrev" aria-label="前の画像"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 2 4 7 9 12"/></svg></button>
     <button type="button" class="lightbox-btn lightbox-next" id="lightboxNext" aria-label="次の画像"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 2 10 7 5 12"/></svg></button>
     <span class="lightbox-count" id="lightboxCount"></span>
-  </div>
-
-  <!-- モバイル粘性購入バー -->
-  <div class="sticky-buy-bar" id="stickyBuyBar">
-    <div class="sticky-buy-price">
-      <div class="sbp-main" id="stickyPrice">—</div>
-      <div class="sbp-sub" id="stickyPriceSub"></div>
-    </div>
-    <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
-    <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
   </div>
 
   <!-- カートサイドバー -->
