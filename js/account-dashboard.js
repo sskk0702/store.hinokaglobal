@@ -738,6 +738,20 @@
     if (loading) { btn.dataset.originalText = btn.textContent; btn.textContent = '処理中...'; btn.disabled = true; }
     else { btn.textContent = btn.dataset.originalText || btn.textContent; btn.disabled = false; }
   }
+  // Promise にタイムアウトを付ける。Firebase Auth は Safari プライベート
+  // ブラウズ等で IndexedDB アクセスが返らず、setPersistence/signIn が
+  // 永遠に settle しないことがある（ボタンが「処理中...」のまま固まる）。
+  function withTimeout(promise, ms, code) {
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise(function (_, reject) {
+        setTimeout(function () {
+          var e = new Error(code || 'timeout'); e.code = code || 'hinoka/timeout';
+          reject(e);
+        }, ms);
+      })
+    ]);
+  }
   function isValidEmail(v) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()) && String(v).length <= 254;
   }
@@ -824,6 +838,7 @@
       'auth/expired-action-code':        'リンクの有効期限が切れております。恐れ入りますが、再度お手続きください。',
       'auth/invalid-action-code':        'リンクが無効です。最新のメールに記載のリンクよりお手続きください。',
       'auth/quota-exceeded':             '送信回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
+      'hinoka/timeout':                 '通信がタイムアウトしました。接続環境をご確認のうえ、再度お試しください。プライベートブラウズではログインできない場合がありますので、通常のタブでもお試しください。',
       'auth/internal-error':             '処理中にエラーが発生しました。恐れ入りますが、時間をおいて再度お試しください。'
     })[code] || '処理中にエラーが発生しました。恐れ入りますが、時間をおいて再度お試しください。解決しない場合はカスタマーサービス（info@hinokaglobal.com）までお問い合わせください。';
   }
@@ -3030,7 +3045,7 @@
       createUserDoc(result.user, { provider: 'google' });
     }).catch(function (err) {
       if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
-      showError('login-error', authError(err.code));
+      showError('login-error', authError(err && err.code));
     }).finally(function () {
       btns.forEach(function (b) { b.disabled = false; });
     });
@@ -3176,7 +3191,7 @@
     if (_registering) return; // 登録処理中は確認メール送信後に signOut される
     _currentUid = user.uid;
     if (checkExpiry()) return;
-    user.reload().then(function () {
+    withTimeout(user.reload(), 8000).then(function () {
       var u = auth.currentUser || user;
       // メール未確認ユーザーはブロック（Google ログインは確認済み扱い）
       if (!isExternallyVerifiedUser(u) && !u.emailVerified) {
@@ -3204,7 +3219,7 @@
   function _showAccountUI(user) {
     function done() { _renderAccountUI(user); loadRemoteOrders(user.uid); }
     if (typeof firebase !== 'undefined' && firebase.firestore) {
-      firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
+      withTimeout(firebase.firestore().collection('users').doc(user.uid).get(), 8000).then(function(doc) {
         var data = doc.exists ? doc.data() : {};
         state.b2bData = data;
         state.b2bEligible = data.accountType === 'b2b' || data.b2bStatus === 'approved';
@@ -3423,13 +3438,20 @@
     if (loginBtn && loginBtn.disabled) return;
     setLoading('loginBtn', true);
     // Sign out any stale session before fresh login
-    var preSignOut = auth.currentUser ? logout() : Promise.resolve(); // flush後に切替
+    var preSignOut = auth.currentUser
+      ? withTimeout(logout(), 5000).catch(function () {})
+      : Promise.resolve(); // flush後に切替
     preSignOut.then(function() {
       var persistence = remember
         ? firebase.auth.Auth.Persistence.LOCAL
         : firebase.auth.Auth.Persistence.SESSION;
-      return auth.setPersistence(persistence)
-        .then(function () { return auth.signInWithEmailAndPassword(email, pass); })
+      // setPersistence が返らない環境（プライベートブラウズ等）でも
+      // ログイン自体は続行する。5秒で打ち切って signIn へ進む。
+      return withTimeout(auth.setPersistence(persistence), 5000)
+        .catch(function () {})
+        .then(function () {
+          return withTimeout(auth.signInWithEmailAndPassword(email, pass), 15000);
+        })
         .then(function (cred) {
           var now = Date.now().toString();
           var uid = cred && cred.user && cred.user.uid;
@@ -3537,7 +3559,7 @@
     if (_registering || (registerBtn && registerBtn.disabled)) return;
     setLoading('registerBtn', true);
     _registering = true;
-    auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
+    withTimeout(auth.createUserWithEmailAndPassword(email, pass), 20000).then(function (cred) {
       var user = cred.user;
       var displayName = isB2B ? contact : (last + ' ' + first);
       var extra = isB2B
@@ -3582,7 +3604,7 @@
                   err.code === 'auth/credential-already-in-use')) {
         showDuplicateAccountGuide(email, isB2B);
       } else {
-        showError('reg-error', authError(err.code));
+        showError('reg-error', authError(err && err.code));
       }
     }).finally(function () { _registering = false; setLoading('registerBtn', false); });
   }
@@ -3600,7 +3622,7 @@
       document.getElementById('resetFormArea').style.display = 'none';
       showSuccess('reset-success', 'ご登録のメールアドレスである場合、パスワード再設定メールを送信いたします。メール内のリンクよりお手続きください。届かない場合は、迷惑メールフォルダもご確認ください。');
     }
-    auth.sendPasswordResetEmail(email).then(done).catch(function (err) {
+    withTimeout(auth.sendPasswordResetEmail(email), 15000).then(done).catch(function (err) {
       // 登録有無を外部から判別できないよう、未登録の場合も同じ案内にする。
       if (err && err.code === 'auth/user-not-found') { done(); return; }
       showError('reset-error', authError(err && err.code));
