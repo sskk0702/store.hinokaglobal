@@ -457,7 +457,7 @@
     body .product-info .delivery-note .dn-date{font-weight:700;color:#232a3d}
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228loginbtn1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228bagbadge1">
   <script src="js/hinoka-ui.js?v=20261228acctfine1"></script>
 </head>
 <body>
@@ -664,7 +664,7 @@
   <div class="cart-sidebar-overlay" id="cartSidebarOverlay"></div>
   <aside class="cart-sidebar" id="cartSidebar">
     <div class="cart-sidebar-header">
-      <span class="hui-bag-title" role="img" aria-label="ショッピングバッグ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="hui-title-count" id="cartSidebarCount"></span></span>
+      <span class="hui-bag-title" role="img" aria-label="ショッピングバッグ"><span class="hui-title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="hui-title-badge" id="cartSidebarCount"></span></span></span>
       <button type="button" class="cart-sidebar-close" id="cartSidebarClose" aria-label="ショッピングバッグを閉じる">&times;</button>
     </div>
     <div class="cart-sidebar-items" id="cartSidebarItems"></div>
@@ -1529,7 +1529,7 @@
       const container = document.getElementById('cartSidebarItems');
       container.innerHTML = '';
       let subtotal = 0;
-      var _sc=document.getElementById('cartSidebarCount'); if(_sc){var _q=items.reduce(function(s,i){return s+(Number(i.qty)||0)},0); _sc.textContent=_q?_q+'点':'';}
+      var _sc=document.getElementById('cartSidebarCount'); if(_sc){var _q=items.reduce(function(s,i){return s+(Number(i.qty)||0)},0); _sc.textContent=_q?String(_q):'';}
 
       if (items.length === 0) {
         container.innerHTML = '<div class="cart-sidebar-empty"><div class="cart-sidebar-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div><p>ショッピングバッグに<br>商品はございません。</p></div>';

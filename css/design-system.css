@@ -2860,3 +2860,14 @@ body .hui-bag-title svg{display:block;flex:0 0 auto}
 body .hui-bag-title .hui-title-count{margin-left:0;line-height:1;align-self:center}
 body .cart-sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 body .cart-sidebar-header .hui-bag-title{justify-content:flex-start}
+
+/* アイコン中央+右上バッジ (2026-12-28 bagbadge1) Apple式 */
+body .hui-bag-title{display:inline-flex!important;align-items:center;justify-content:center;line-height:1;text-indent:0}
+body .hui-title-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+body .hui-title-badge{position:absolute;top:-7px;right:-10px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#c9a96e,#b8943f);color:#fff;font-size:10px;font-weight:700;line-height:18px;text-align:center;letter-spacing:0;box-shadow:0 2px 6px rgba(184,148,63,.35);pointer-events:none}
+body .hui-title-badge:empty{display:none}
+body .cart-sidebar-header{position:relative;justify-content:center}
+body .cart-sidebar-header .hui-bag-title{justify-content:center;margin:0 auto}
+body .cart-sidebar-header .cart-sidebar-close{position:absolute;right:14px;top:50%;transform:translateY(-50%)}
+body .cart-sidebar-header .cart-sidebar-close:hover{transform:translateY(-50%)}
+body .cart-sidebar-header .cart-sidebar-close:active{transform:translateY(-50%) scale(.9)}

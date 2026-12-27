@@ -129,7 +129,7 @@
       .wishlist-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228loginbtn1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228bagbadge1">
   <style>
     /* ページタイトル：小さい中央タイトル＋金ラインのみ */
     body .page-header{padding:22px 24px 8px;background:transparent;border-bottom:none;text-align:center}
@@ -141,7 +141,7 @@
 <body>
 
   <div class="page-header hui-page-head">
-    <h1 class="page-title hui-bag-title" aria-label="ウィッシュリスト"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></h1>
+    <h1 class="page-title hui-bag-title" aria-label="ウィッシュリスト"><span class="hui-title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg><span class="hui-title-badge" id="wishlistCount"></span></span></h1>
   </div>
 
   <section class="wishlist-section">
@@ -247,6 +247,8 @@
       grid.innerHTML = '';
 
       const known = entries().filter(e => PRODUCT_MAP[e.id]);
+      const wishCountEl = document.getElementById('wishlistCount');
+      if (wishCountEl) wishCountEl.textContent = known.length ? String(known.length) : '';
       document.querySelector('.wishlist-section').classList.toggle('is-empty', known.length === 0);
       if (known.length === 0) {
         grid.innerHTML = `

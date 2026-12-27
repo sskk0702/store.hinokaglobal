@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228loginbtn1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228bagbadge1">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -402,7 +402,7 @@
   <!-- ── ページヘッダー ── -->
   <div class="cart-header">
     <div class="cart-header-inner">
-      <h1 class="cart-header-title hui-bag-title" aria-label="ショッピングバッグ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="hui-title-count" id="cartCount"></span></h1>
+      <h1 class="cart-header-title hui-bag-title" aria-label="ショッピングバッグ"><span class="hui-title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="hui-title-badge" id="cartCount"></span></span></h1>
     </div>
   </div>
 
@@ -572,7 +572,7 @@
 
       const countEl = document.getElementById('cartCount');
       const totalQty = items.reduce((sum, i) => sum + (i.qty || 1), 0);
-      if (countEl) countEl.textContent = totalQty ? totalQty + '点' : '';
+      if (countEl) countEl.textContent = totalQty ? String(totalQty) : '';
 
       if (items.length === 0) {
         container.innerHTML = `
