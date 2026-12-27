@@ -391,9 +391,53 @@
       .sticky-buy-bar{transition:opacity .2s ease;transform:translate(-50%,0)}
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
+
+    /* ── 詳細ページ Apple風コンパクト化 (20261227detailapple1) ── */
+    body .product-info .product-name{font-size:20px;font-weight:650;letter-spacing:.01em;line-height:1.4;margin-bottom:6px;color:#232a3d}
+    body .product-code{font-size:10px;letter-spacing:.08em;color:#a39a8a;margin-bottom:4px}
+    body .title-review-summary{font-size:11px;margin:0 0 10px}
+    body .title-review-summary .trs-stars{font-size:12px}
+    body .product-info .product-price{font-size:24px;font-weight:750;letter-spacing:.01em;color:#141b2e;margin-bottom:2px}
+    body .price-meta{font-size:11px;color:#98907f;line-height:1.6;margin:0 0 8px}
+    body .b2b-price-note{font-size:11.5px;line-height:1.55;color:#6f5a2e;background:linear-gradient(160deg,rgba(255,252,245,.72),rgba(250,243,228,.5));border:1px solid rgba(201,169,110,.35);border-radius:12px;padding:7px 11px;margin:0 0 7px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    body .points-note{font-size:11.5px;color:#4a7a52;margin:0 0 4px;line-height:1.55}
+    body .product-shipping-note{font-size:11px;color:#98907f;margin:0 0 12px;line-height:1.55}
+    body .product-info-top{justify-content:flex-start;gap:8px;margin-bottom:2px}
+    body .wish-btn,body .share-btn{width:36px!important;height:36px;border-radius:50%!important;border:1px solid rgba(13,21,38,.08)!important;background:rgba(255,255,255,.55)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:inline-flex;align-items:center;justify-content:center;padding:0!important;margin:0!important;box-shadow:0 2px 8px rgba(13,21,38,.05)}
+    body .wish-btn svg{width:17px;height:17px}
+    body .share-btn svg{width:16px;height:16px}
+    body .divider{margin:14px 0}
+    body .stock-moq-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+    body .stock-moq-row:empty{display:none}
+    body .stock-info{font-size:11px;font-weight:650;padding:3px 10px;border-radius:999px;margin:0}
+    body .moq-note{font-size:11px;color:#8a7a5c;margin:0;padding:0;background:none;border:none;letter-spacing:.02em}
+    body .option-label{font-size:12px;font-weight:650;letter-spacing:.04em;color:#3c4459;margin-bottom:8px}
+    body .color-options{gap:8px;margin-bottom:18px;align-items:flex-start}
+    body #colorOptions>div{margin-right:4px!important;gap:3px!important}
+    body .color-dot{width:34px;height:34px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85),0 1px 4px rgba(13,21,38,.12)}
+    body .color-dot.selected{outline:none;box-shadow:0 0 0 2px #fdf8f2,0 0 0 3.5px #c9a96e}
+    body .size-options{gap:7px;margin-bottom:18px}
+    body .size-btn{min-width:46px;min-height:38px;padding:7px 14px;font-size:12.5px;border-radius:999px}
+    body .qty-stepper{width:auto}
+    body .product-desc{font-size:13px;line-height:1.85;margin-bottom:18px}
+    body .accordion-header{min-height:48px;padding:12px 2px;font-size:13.5px;font-weight:650;letter-spacing:.03em;color:#232a3d}
+    body .accordion-icon{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.6);border:1px solid rgba(13,21,38,.08);font-size:15px;line-height:1;color:#8a6420;transition:transform .35s cubic-bezier(.32,1.3,.38,1),background .25s}
+    body .accordion-item.open .accordion-icon{transform:rotate(45deg);background:rgba(201,169,110,.16)}
+    body .accordion-body{font-size:12.5px;line-height:1.8;color:#5c6474}
+    body .accordion-item.open .accordion-body{padding-bottom:14px}
+    body .spec-table{border-collapse:separate;border-spacing:0 5px;font-size:12px;margin-bottom:6px}
+    body .spec-table th{background:rgba(255,255,255,.55);border:1px solid rgba(201,169,110,.22);border-right:none;border-radius:10px 0 0 10px;padding:7px 11px;font-weight:600;color:#6b7280;width:34%}
+    body .spec-table td{background:rgba(255,255,255,.38);border:1px solid rgba(201,169,110,.22);border-left:none;border-radius:0 10px 10px 0;padding:7px 11px;color:#333a4a}
+    body .size-chart th{background:#232a3d;padding:7px 9px}
+    body .size-chart td{padding:7px 9px;background:rgba(255,255,255,.4)}
+    body .reviews-section h2,body .related-section h2{font-family:'Noto Sans JP',sans-serif!important;font-size:17px!important;font-weight:700!important;letter-spacing:.02em!important;color:#232a3d;margin:24px 0 12px}
+    body #reviewAvgStars{font-size:19px!important}
+    body #reviewAvgScore{font-family:'Noto Sans JP',sans-serif!important;font-size:26px!important;font-weight:700}
+    body .review-form-toggle{padding:9px 20px;font-size:12px;letter-spacing:.04em;background:rgba(255,255,255,.6);border:1px solid rgba(13,21,38,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227navlabel1">
-  <script src="js/hinoka-ui.js?v=20261227navlabel1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227detailapple1">
+  <script src="js/hinoka-ui.js?v=20261227detailapple1"></script>
 </head>
 <body>
 
@@ -447,8 +491,7 @@
 
       <hr class="divider">
 
-      <div id="stockInfo"></div>
-      <div id="moqInfo"></div>
+      <div class="stock-moq-row"><div id="stockInfo"></div><div id="moqInfo"></div></div>
 
       <div id="colorBlock">
         <p class="option-label">カラー</p>
@@ -669,7 +712,7 @@
   </footer>
 
   <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227navlabel1"></script>
+  <script src="js/nav.js?v=20261227detailapple1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -889,11 +932,11 @@
       }
       const subtotal = p * qty;
       const meta = [];
-      meta.push('税抜 ' + yen(Math.floor(p/1.1)) + '（税込価格）');
+      meta.push('税抜 ' + yen(Math.floor(p/1.1)));
       const pack = packCount();
       if (pack && pack.n > 1) meta.push('1' + pack.unit + 'あたり約 ' + yen(p/pack.n) + '（税込）');
-      if (qty > 1) meta.push(qty + '点の商品小計 ' + yen(subtotal) + '（税込）');
-      if (metaEl) metaEl.textContent = meta.join('　／　');
+      if (qty > 1) meta.push(qty + '点小計 ' + yen(subtotal) + '（税込）');
+      if (metaEl) metaEl.textContent = meta.join('　・　');
       let pointsBase = subtotal;
       if (viewer.isB2B) {
         const disc = Math.round(subtotal * viewer.tier.discount / 100);
@@ -903,8 +946,7 @@
         origEl.textContent = yen(p); origEl.style.display = '';
         badgeEl.textContent = '法人 ' + viewer.tier.name + ' ' + viewer.tier.discount + '%OFF';
         badgeEl.style.display = '';
-        noteEl.innerHTML = '法人会員価格を表示しております。' + qty + '点の法人価格小計は <strong>' +
-          yen(b2bSubtotal) + '（税込）</strong>です。※法人割引はご注文全体の商品小計に対して計算いたしますため、単価表示は概算です。';
+        noteEl.innerHTML = '法人価格小計 <strong>' + yen(b2bSubtotal) + '（税込）</strong>　<span style="font-size:10.5px;color:#98907f">※単価は概算（割引は注文小計に適用）</span>';
         noteEl.style.display = '';
         if (stickyOrig) { stickyOrig.textContent = yen(subtotal); stickyOrig.style.display = ''; }
         if (stickyPrice) stickyPrice.textContent = yen(b2bSubtotal);
@@ -913,8 +955,7 @@
         priceEl.textContent = yen(p) + '（税込）';
         origEl.style.display = 'none'; badgeEl.style.display = 'none';
         const stdDisc = Math.round(subtotal * B2B_TIERS[0].discount / 100);
-        noteEl.innerHTML = '法人会員なら <strong>' + yen((subtotal-stdDisc)/qty) + '（税込）／点〜</strong>（STANDARD 5%OFF〜）。' +
-          '<a href="b2b.html">法人向けサービスのご案内</a>';
+        noteEl.innerHTML = '法人会員なら <strong>' + yen((subtotal-stdDisc)/qty) + '／点〜</strong>（5%OFF〜）　<a href="b2b.html">法人向けのご案内</a>';
         noteEl.style.display = '';
         if (stickyOrig) stickyOrig.style.display = 'none';
         if (stickyPrice) stickyPrice.textContent = yen(subtotal);
@@ -923,9 +964,8 @@
       const rate = viewer.isB2B ? 0.01 : viewer.rank.rate;
       const pts = Math.floor(pointsBase * rate);
       if (pts > 0) {
-        ptsEl.textContent = 'オンライン決済で ' + pts.toLocaleString() + 'pt 付与予定（' +
-          (viewer.isB2B ? '法人会員 1%' : viewer.rank.name + ' ' + Math.round(rate*100) + '%') +
-          '・送料/割引分を除く実支払商品額が対象、クーポン・ポイント利用時は変動いたします）';
+        ptsEl.textContent = pts.toLocaleString() + 'pt 付与予定（' + (viewer.isB2B ? '法人会員 1%' : viewer.rank.name + ' ' + Math.round(rate*100) + '%') + '）';
+        ptsEl.title = 'オンライン決済が対象。送料・割引分を除く実支払商品額に対して付与し、クーポン・ポイント利用時は変動いたします。';
         ptsEl.style.display = '';
       } else ptsEl.style.display = 'none';
       renderStickyMeta(pts, yen(viewer.isB2B ? Math.round((subtotal-Math.round(subtotal*viewer.tier.discount/100))/qty) : p) + '／点');
