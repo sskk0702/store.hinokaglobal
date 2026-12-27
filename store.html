@@ -26,8 +26,11 @@
     /* ── Hero luxe (2026-12-27: 全画面スクロール写真＋CTA) ──
        雰囲気写真をゆっくりクロスフェード＋Ken Burns で流し、
        藏藍グラデーションと金色の光で高級感を出す。文案・CTAは常時固定。 */
+    /* 首屏占满一整屏：公告条与 header 都是 fixed 叠在 hero 之上，
+       hero 本身 100svh 才能让信任条不露头（减去 bar 高度反而会露）。 */
     .hero-home{position:relative;overflow:hidden;color:#f7f2e7;isolation:isolate;
-      min-height:min(88svh,840px);display:flex;align-items:center;
+      min-height:100vh;min-height:100svh;box-sizing:border-box;
+      display:flex;align-items:center;
       background:linear-gradient(160deg,#101b31 0%,#0d1526 55%,#070d18 100%)}
     .hero-slides{position:absolute;inset:0;z-index:-2}
     .hero-slide{position:absolute;inset:0;background-size:cover;background-position:center;
@@ -43,7 +46,8 @@
       background:linear-gradient(90deg,transparent,rgba(201,169,110,.8),transparent)}
     .hero-copy{max-width:680px}
     .hero-inner{position:relative;z-index:2;width:100%;max-width:1240px;margin:0 auto;
-      padding:calc(132px + var(--hinoka-announce-h,0px)) 48px 96px;
+      box-sizing:border-box;
+      padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 40px) 48px 80px;
       display:block}
     .hero-eyebrow{display:flex;align-items:center;gap:14px;font-size:11px;letter-spacing:.34em;color:#e8d5a8;margin:0 0 20px}
     .hero-eyebrow::before{content:'';width:38px;height:1px;background:linear-gradient(90deg,transparent,#c9a96e)}
@@ -97,17 +101,17 @@
       background:linear-gradient(180deg,#c9a96e,transparent);animation:heroScroll 2.4s ease-in-out infinite}
     @keyframes heroScroll{0%,100%{opacity:.35}50%{opacity:1}}
     @media(max-width:860px){
-      .hero-home{min-height:82svh;align-items:flex-end}
+      .hero-home{align-items:center}
       .hero-inner{
-        padding:calc(118px + var(--hinoka-announce-h,0px)) 20px 84px;gap:0}
+        padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 28px) 20px 76px;gap:0}
       .hero-home h1{font-size:29px}
-      .hero-en{font-size:13px}
-      .hero-sub{font-size:12.5px;line-height:1.95}
-      .hero-cta{margin-top:28px}
+      .hero-en{font-size:13px;margin-top:14px}
+      .hero-sub{font-size:12.5px;line-height:1.95;margin-top:16px}
+      .hero-cta{margin-top:26px}
       .hero-cta a{flex:1 1 0;padding:14px 8px;min-height:52px}
       .hero-side{display:none}
       .hero-frame{inset:10px}
-      .hero-cats{gap:10px 22px;margin-top:34px}
+      .hero-cats{gap:10px 22px;margin-top:30px}
       .hero-cats a{font-size:12px;letter-spacing:.16em}
       .hero-scroll{display:none}
       .hero-dots{bottom:14px}
@@ -120,17 +124,27 @@
 
     /* ── Trust strip ── */
     .trust-strip{background:#fdfaf3;border-bottom:1px solid #ece3d2}
-    .trust-inner{max-width:1240px;margin:0 auto;padding:22px 48px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-    .trust-cell{display:flex;gap:12px;align-items:flex-start}
-    .trust-cell svg{flex:none;width:26px;height:26px;fill:none;stroke:#a8843f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
-    .trust-cell strong{display:block;font-size:13px;letter-spacing:.05em;color:#0d1526;margin-bottom:3px}
-    .trust-cell span{font-size:11.5px;line-height:1.7;color:#6b6252}
-    @media(max-width:860px){.trust-inner{grid-template-columns:1fr 1fr;padding:18px 20px;gap:16px 14px}}
+    .trust-inner{max-width:1240px;margin:0 auto;padding:14px 48px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+    .trust-cell{display:flex;gap:10px;align-items:center}
+    .trust-cell svg{flex:none;width:22px;height:22px;fill:none;stroke:#a8843f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+    .trust-cell strong{display:block;font-size:12.5px;letter-spacing:.05em;color:#0d1526;margin-bottom:1px}
+    .trust-cell span{font-size:11px;line-height:1.55;color:#6b6252}
+    @media(max-width:860px){.trust-inner{grid-template-columns:1fr 1fr;padding:12px 16px;gap:10px 12px}}
 
-    /* ── Sections ── */
-    .section-featured{padding:64px 48px 8px;max-width:1240px;margin:0 auto}
-    .section-title{font-family:'Noto Serif JP',serif;font-size:26px;font-weight:500;letter-spacing:.18em;text-align:center;margin:0 0 10px;color:#0d1526}
-    .section-lead{text-align:center;font-size:12px;letter-spacing:.1em;color:#8a8175;margin:0 0 36px}
+    /* ── Sections ──
+       标题奢华小标式：英文金色小字＋日文衬线适中字号＋短金线，无副标题。
+       选择器加 .section-head 提高优先级，压过 design-system.css 的大标题规则。 */
+    .section-featured{padding:52px 48px 0;max-width:1240px;margin:0 auto}
+    .section-head{text-align:center;margin:0 0 28px}
+    .section-head .section-eyebrow{margin:0 0 8px;font-family:'Cormorant Garamond',serif;
+      font-size:11px;font-weight:600;letter-spacing:.42em;text-indent:.42em;
+      text-transform:uppercase;color:#a8843f}
+    .section-featured .section-head .section-title,
+    .section-products .section-head .section-title{
+      font-family:'Noto Serif JP',serif;font-size:22px;font-weight:500;
+      letter-spacing:.1em;text-indent:.1em;text-align:center;margin:0;color:#0d1526}
+    .section-head .section-rule{display:block;width:36px;height:1px;margin:14px auto 0;
+      background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
     .category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
     .category-card{display:block;text-decoration:none;min-width:0;position:relative;overflow:hidden;cursor:pointer;aspect-ratio:4/3;border-radius:16px;background:#fdfaf3;border:1px solid #ece3d2}
     .category-card img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
@@ -140,37 +154,41 @@
     .category-card-label h3{font-family:'Noto Serif JP',serif;font-size:19px;font-weight:500;letter-spacing:.12em;margin:0}
     .category-card-label span{display:block;margin-top:4px;font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.85)}
     @media(max-width:768px){
-      .section-featured{padding:40px 16px 4px}
-      .section-title{font-size:21px;margin-bottom:6px}
-      .section-lead{margin-bottom:24px}
+      .section-featured{padding:36px 16px 0}
+      .section-head{margin-bottom:20px}
+      .section-featured .section-head .section-title,
+      .section-products .section-head .section-title{font-size:19px}
+      .section-head .section-rule{margin-top:11px}
       .category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
       .category-card-label{padding:28px 14px 12px}
       .category-card-label h3{font-size:16px}
     }
 
     /* ── Products + tabs ── */
-    .section-products{padding:56px 48px 72px;max-width:1240px;margin:0 auto}
-    .home-tabs{display:flex;justify-content:center;gap:8px;margin:0 0 32px;flex-wrap:wrap}
+    .section-products{padding:48px 48px 56px;max-width:1240px;margin:0 auto}
+    .home-tabs{display:flex;justify-content:center;gap:8px;margin:0 0 24px;flex-wrap:wrap}
     .home-tabs button{min-height:44px;padding:10px 26px;border-radius:999px;border:1px solid #ddd2bd;background:transparent;font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.12em;color:#5c5344;cursor:pointer;transition:.2s}
     .home-tabs button[aria-selected="true"]{background:#0d1526;border-color:#0d1526;color:#e8d5a8}
     .store-products-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
     .store-products-empty{grid-column:1/-1;text-align:center;padding:36px 16px;font-size:13px;color:#6b6252;letter-spacing:.05em}
-    .store-products-more{text-align:center;margin-top:40px}
+    .store-products-more{text-align:center;margin-top:28px}
     .store-products-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:14px 48px;border:1px solid #0d1526;border-radius:999px;color:#0d1526;font-size:12px;font-weight:600;letter-spacing:.18em;text-decoration:none;transition:.2s}
     .store-products-more a:hover{background:#0d1526;color:#e8d5a8}
     @media(max-width:1024px){.store-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:768px){
-      .section-products{padding:40px 16px 52px}
+      .section-products{padding:36px 16px 44px}
+      .home-tabs{margin-bottom:18px}
+      .store-products-more{margin-top:22px}
       .store-products-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
       .home-tabs button{padding:10px 20px}
     }
 
     /* ── B2B banner + whole box ── */
-    .b2b-banner{max-width:1240px;margin:0 auto 72px;padding:0 48px}
-    .b2b-banner-inner{border-radius:20px;padding:44px 48px;color:#f7f2e7;background:radial-gradient(720px 320px at 50% -120px,rgba(201,169,110,.25),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18);border:1px solid rgba(201,169,110,.45)}
-    .b2b-banner h2{font-family:'Noto Serif JP',serif;font-size:24px;font-weight:500;letter-spacing:.14em;text-align:center;margin:0 0 14px}
-    .b2b-banner .b2b-lead{text-align:center;font-size:13px;line-height:2;color:rgba(247,242,231,.88);margin:0 auto 28px;max-width:720px}
-    .b2b-points{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:30px}
+    .b2b-banner{max-width:1240px;margin:0 auto 56px;padding:0 48px}
+    .b2b-banner-inner{border-radius:20px;padding:36px 40px;color:#f7f2e7;background:radial-gradient(720px 320px at 50% -120px,rgba(201,169,110,.25),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18);border:1px solid rgba(201,169,110,.45)}
+    .b2b-banner h2{font-family:'Noto Serif JP',serif;font-size:22px;font-weight:500;letter-spacing:.12em;text-align:center;margin:0 0 10px}
+    .b2b-banner .b2b-lead{text-align:center;font-size:13px;line-height:1.9;color:rgba(247,242,231,.88);margin:0 auto 22px;max-width:720px}
+    .b2b-points{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
     .b2b-point{border:1px solid rgba(201,169,110,.35);border-radius:14px;padding:18px;text-align:center}
     .b2b-point strong{display:block;font-size:15px;letter-spacing:.08em;color:#e8d5a8;margin-bottom:6px}
     .b2b-point span{font-size:11.5px;line-height:1.8;color:rgba(247,242,231,.8)}
@@ -178,14 +196,14 @@
     .b2b-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:13px 34px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.14em;text-decoration:none}
     .b2b-cta .cta-main{background:linear-gradient(160deg,#e3c98d,#c9a96e);color:#0d1526}
     .b2b-cta .cta-sub{border:1px solid rgba(247,242,231,.55);color:#f7f2e7}
-    .b2b-note{text-align:center;font-size:11px;color:rgba(247,242,231,.6);margin:20px 0 0;line-height:1.8}
-    .wholebox-wrap{margin-top:36px}
-    .wholebox-wrap h3{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.14em;text-align:center;margin:0 0 6px;color:#0d1526}
-    .wholebox-wrap .wb-lead{text-align:center;font-size:11.5px;color:#8a8175;letter-spacing:.06em;margin:0 0 22px}
+    .b2b-note{text-align:center;font-size:11px;color:rgba(247,242,231,.6);margin:16px 0 0;line-height:1.8}
+    .wholebox-wrap{margin-top:32px}
+    .wholebox-wrap h3{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.12em;text-align:center;margin:0 0 6px;color:#0d1526}
+    .wholebox-wrap .wb-lead{text-align:center;font-size:11.5px;color:#8a8175;letter-spacing:.06em;margin:0 0 18px}
     .wholebox-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
     @media(max-width:860px){
-      .b2b-banner{padding:0 16px;margin-bottom:52px}
-      .b2b-banner-inner{padding:34px 20px}
+      .b2b-banner{padding:0 16px;margin-bottom:44px}
+      .b2b-banner-inner{padding:28px 18px}
       .b2b-points{grid-template-columns:1fr;gap:10px}
       .b2b-cta a{flex:1 1 0;padding:13px 8px}
       .wholebox-grid{grid-template-columns:1fr;gap:12px}
@@ -258,8 +276,11 @@
 
   <!-- Featured Categories -->
   <section class="section-featured">
-    <h2 class="section-title">コレクション</h2>
-    <p class="section-lead">カテゴリから探す</p>
+    <div class="section-head">
+      <p class="section-eyebrow">Collection</p>
+      <h2 class="section-title">コレクション</h2>
+      <span class="section-rule" aria-hidden="true"></span>
+    </div>
     <div class="category-grid">
       <a class="category-card" href="product-list.html?category=for-business" aria-label="ビジネス向け商品の一覧を見る">
         <img class="contain" src="assets/images/b039_1.jpg" alt="ビジネス向け商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-business.jpg'">
@@ -295,8 +316,11 @@
   <!-- おすすめ商品（静的商品にFirestore商品をマージして表示。
        Firestore読み込み失敗時は静的商品のみ表示） -->
   <section class="section-products" id="storeProductsSection" style="display:none;">
-    <h2 class="section-title" id="homeProductsTitle">おすすめ商品</h2>
-    <p class="section-lead">厳選アイテムをご紹介します</p>
+    <div class="section-head">
+      <p class="section-eyebrow" id="homeProductsEyebrow">Recommended</p>
+      <h2 class="section-title" id="homeProductsTitle">おすすめ商品</h2>
+      <span class="section-rule" aria-hidden="true"></span>
+    </div>
     <div class="home-tabs" role="tablist" aria-label="商品の並び替え">
       <button type="button" role="tab" data-home-tab="recommend" aria-selected="true">おすすめ</button>
       <button type="button" role="tab" data-home-tab="new" aria-selected="false">新着</button>
@@ -486,6 +510,10 @@
           if (title) title.textContent =
             currentTab === 'new' ? '新着商品' :
             currentTab === 'popular' ? '人気商品' : 'おすすめ商品';
+          var eyebrow = document.getElementById('homeProductsEyebrow');
+          if (eyebrow) eyebrow.textContent =
+            currentTab === 'new' ? 'New Arrivals' :
+            currentTab === 'popular' ? 'Popular' : 'Recommended';
           renderStoreProducts();
         });
       });
