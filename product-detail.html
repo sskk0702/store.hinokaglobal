@@ -365,8 +365,8 @@
     @media (max-width:768px){
       .related-section{padding:4px 16px 36px}
       .related-card{flex-basis:148px}
-      body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
-      .sticky-buy-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:950;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(250,246,238,.97);border-top:1px solid #e4d7bd;box-shadow:0 -6px 20px rgba(13,21,38,.12)}
+      body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+      .sticky-buy-bar{display:flex;position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:950;align-items:center;gap:10px;padding:10px 12px;border-radius:28px;background:rgba(250,246,238,.9);border:1px solid rgba(201,169,110,.4);box-shadow:0 16px 44px rgba(13,21,38,.22)}
       .sticky-buy-price{flex:0 1 auto;min-width:0}
       .sticky-buy-price .sbp-main{font-size:16px;font-weight:700;color:#0d1526;white-space:nowrap}
       .sticky-buy-price .sbp-sub{font-size:10px;color:#8a8175;white-space:nowrap}
@@ -374,13 +374,13 @@
       .sticky-add{background:#0d1526;color:#f3e9d2;border:1px solid #0d1526}
       .sticky-buy{background:#fff;color:#0d1526;border:1.5px solid #0d1526}
       .sticky-buy-bar button:disabled{background:#eee;color:#aaa;border-color:#ddd;cursor:not-allowed}
-      .hinoka-back-top{margin-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+      .hinoka-back-top{margin-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
       /* スマホは下部 sticky バーと重複するためページ内購入ボタンを隠す
          （入荷通知ボタンは sticky に無いため残す） */
       .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227apple2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227float1">
   <script src="js/hinoka-ui.js?v=20261227apple2"></script>
 </head>
 <body>
