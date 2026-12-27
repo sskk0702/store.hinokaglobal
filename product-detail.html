@@ -392,7 +392,7 @@
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
 
-    /* ── 詳細ページ Apple風コンパクト化 (20261227detailapple1) ── */
+    /* ── 詳細ページ Apple風コンパクト化 (20261227detailopt1) ── */
     body .product-info .product-name{font-size:20px;font-weight:650;letter-spacing:.01em;line-height:1.4;margin-bottom:6px;color:#232a3d}
     body .product-code{font-size:10px;letter-spacing:.08em;color:#a39a8a;margin-bottom:4px}
     body .title-review-summary{font-size:11px;margin:0 0 10px}
@@ -434,10 +434,31 @@
     body #reviewAvgStars{font-size:19px!important}
     body #reviewAvgScore{font-family:'Noto Sans JP',sans-serif!important;font-size:26px!important;font-weight:700}
     body .review-form-toggle{padding:9px 20px;font-size:12px;letter-spacing:.04em;background:rgba(255,255,255,.6);border:1px solid rgba(13,21,38,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+    /* ── 规格区并排コンパクト化 (20261227detailopt1) ── */
+    body .product-info #colorBlock,body .product-info #sizeBlock{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+    body .product-info #colorBlock>.option-label,body .product-info #sizeBlock>.option-label{flex:none;width:42px;margin:0;padding-top:7px;font-size:11.5px}
+    body .product-info #sizeBlock>.option-label{padding-top:9px}
+    body .product-info .color-options{flex:1;gap:6px;margin-bottom:0;flex-wrap:wrap}
+    body .product-info #colorOptions>div{margin-right:2px!important;gap:2px!important}
+    body .product-info .color-dot{width:30px;height:30px}
+    body .product-info .size-options{flex:1;gap:6px;margin-bottom:0}
+    body .product-info .size-btn{min-width:42px;min-height:34px;padding:5px 12px;font-size:12.5px}
+    body .product-info .option-single{display:flex;align-items:center;gap:12px;margin-bottom:0;font-size:12.5px;color:#3c4459}
+    body .product-info .option-single .option-label{flex:none;width:42px;margin:0;font-size:11.5px}
+    body .product-info .qty-row{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+    body .product-info .qty-row>.option-label{flex:none;width:42px;margin:0;font-size:11.5px}
+    body .product-info .qty-stepper{height:36px;border-radius:999px}
+    body .product-info .qty-stepper button{width:36px!important;min-width:36px;height:36px!important;min-height:36px;font-size:16px}
+    body .product-info .qty-stepper input{width:46px;height:36px;min-height:36px;font-size:14px;font-weight:650}
+    body .product-info .qty-subtotal{font-size:11.5px;color:#8a8175;letter-spacing:.02em;white-space:nowrap}
+    body .product-info .qty-subtotal strong{font-size:13px;color:#232a3d;font-weight:700}
+    body .product-info .delivery-note{font-size:11.5px;line-height:1.65;color:#4a5265;margin:2px 0 14px;padding:8px 11px;background:linear-gradient(160deg,rgba(255,252,245,.66),rgba(250,243,228,.42));border:1px solid rgba(201,169,110,.3);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    body .product-info .delivery-note .dn-date{font-weight:700;color:#232a3d}
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227detailapple1">
-  <script src="js/hinoka-ui.js?v=20261227detailapple1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227detailopt1">
+  <script src="js/hinoka-ui.js?v=20261227detailopt1"></script>
 </head>
 <body>
 
@@ -502,13 +523,14 @@
         <div class="size-options" id="sizeOptions"></div>
       </div>
 
-      <div style="margin-bottom:20px;">
+      <div class="qty-row">
         <p class="option-label"><label for="qtyInput">数量</label></p>
         <div class="qty-stepper">
           <button type="button" id="qtyDecBtn" aria-label="数量を減らす">−</button>
           <input type="number" id="qtyInput" value="1" min="1" step="1" inputmode="numeric" aria-describedby="qtyMsg" data-no-stepper>
           <button type="button" id="qtyIncBtn" aria-label="数量を増やす">+</button>
         </div>
+        <span class="qty-subtotal" id="qtySubtotal"></span>
       </div>
 
       <p id="qtyMsg" role="alert" style="display:none;color:#9c2b1b;font-size:12px;line-height:1.8;margin:-8px 0 12px;"></p>
@@ -712,7 +734,7 @@
   </footer>
 
   <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227detailapple1"></script>
+  <script src="js/nav.js?v=20261227detailopt1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -889,7 +911,7 @@
       // 具体日は2〜4営業日後の範囲で表示し、当日出荷は約束しない。
       el.innerHTML = 'お届け予定：<span class="dn-date">' + fmtDate(businessDayAfter(2)) +
         '〜' + fmtDate(businessDayAfter(4)) + '</span>頃' +
-        '<br><span style="font-size:11px;color:#8a8175;">ご注文確認後、翌営業日に出荷予定です。銀行振込の場合はご入金確認後の発送となります。地域・天候等により前後する場合がございます。</span>';
+        '<br><span style="font-size:10.5px;color:#98907f;">ご注文確認後、翌営業日に出荷予定です。銀行振込の場合はご入金確認後の発送となります。地域・天候等により前後する場合がございます。</span>';
       el.style.display = '';
     }
     // 浮现胶囊上行信息: 规格・数量のみ（积分・在庫は表示しない）
@@ -917,7 +939,7 @@
       const stickyPrice = document.getElementById('stickyPrice');
       const stickyOrig = document.getElementById('stickyPriceOrig');
       const stickySub = document.getElementById('stickyPriceSub');
-      if (product.madeToOrder) { renderStickyMeta(0); renderDeliveryNote(); syncStickyBar(); return; }
+      if (product.madeToOrder) { const qs0=document.getElementById('qtySubtotal'); if(qs0) qs0.textContent=''; renderStickyMeta(0); renderDeliveryNote(); syncStickyBar(); return; }
       const p = Number(currentPrice) || 0;
       const qty = currentQty();
       if (!(p > 0)) {
@@ -927,6 +949,7 @@
         if (stickyPrice) stickyPrice.textContent = '—';
         if (stickyOrig) stickyOrig.style.display = 'none';
         if (stickySub) stickySub.textContent = '';
+        const qs1=document.getElementById('qtySubtotal'); if(qs1) qs1.textContent='';
         renderStickyMeta(0);
         renderDeliveryNote(); syncStickyBar(); return;
       }
@@ -968,6 +991,8 @@
         ptsEl.title = 'オンライン決済が対象。送料・割引分を除く実支払商品額に対して付与し、クーポン・ポイント利用時は変動いたします。';
         ptsEl.style.display = '';
       } else ptsEl.style.display = 'none';
+      const qsEl=document.getElementById('qtySubtotal');
+      if (qsEl) qsEl.innerHTML = '小計 <strong>' + yen(pointsBase) + '</strong>（税込）';
       renderStickyMeta(pts, yen(viewer.isB2B ? Math.round((subtotal-Math.round(subtotal*viewer.tier.discount/100))/qty) : p) + '／点');
       renderDeliveryNote();
       syncStickyBar();
