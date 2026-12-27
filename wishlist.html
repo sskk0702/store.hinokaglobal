@@ -129,14 +129,14 @@
       .wishlist-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227compact2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227bagpage1">
   <style>
     /* ページタイトル：小さい中央タイトル＋金ラインのみ */
     body .page-header{padding:22px 24px 8px;background:transparent;border-bottom:none;text-align:center}
     body .page-title{font-size:17px}
     @media(max-width:768px){body .page-header{padding:16px 12px 2px!important}body .page-title{font-size:15px!important}}
   </style>
-  <script src="js/hinoka-ui.js?v=20261227compact2"></script>
+  <script src="js/hinoka-ui.js?v=20261227bagpage1"></script>
 </head>
 <body>
 
@@ -274,7 +274,7 @@
           <div class="product-image-wrapper">
             <img class="main-img" src="${escHtml(img1)}" alt="${escHtml(p.name)}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
             ${p.madeToOrder ? '<div class="soldout-overlay"><span>受注生産</span></div>' : (!(p.stock > 0) ? '<div class="soldout-overlay"><span>在庫なし</span></div>' : '')}
-            <button type="button" class="remove-wish" title="削除" aria-label="${escHtml(p.name)}${spec ? '（' + escHtml(spec) + '）' : ''}をウィッシュリストから削除">×</button>
+            <button type="button" class="remove-wish hui-trash-btn" title="削除" aria-label="${escHtml(p.name)}${spec ? '（' + escHtml(spec) + '）' : ''}をウィッシュリストから削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>
           </div>
           <p class="product-name"><a href="${detailUrl(id, entry)}" style="color:inherit;">${escHtml(p.name)}</a></p>
           ${spec ? `<p style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0 4px;">${escHtml(spec)}</p>` : ''}

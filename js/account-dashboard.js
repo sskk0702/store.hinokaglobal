@@ -2165,7 +2165,7 @@
 
   function wishlistCard(p, idx) {
     return '<article class="product-card" style="position:relative;">' +
-      '<button type="button" data-wishlist-remove="' + idx + '" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.88);border:none;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.12);" title="削除">×</button>' +
+      '<button type="button" class="hui-trash-btn" data-wishlist-remove="' + idx + '" style="position:absolute;top:8px;right:8px;z-index:2;" title="削除" aria-label="お気に入りから削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>' +
       '<div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div>' +
       '<div class="product-body"><p class="product-name">' + esc(p.name) + '</p>' +
       (p.spec ? '<div style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0;">' + esc(p.spec) + '</div>' : '') +
@@ -2312,7 +2312,8 @@
     var total = items.reduce(function (s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
     var cartRows = items.length ? items.map(function (item, idx) {
       var detailUrl = 'product-detail.html?id=' + esc(item.id || '');
-      return '<div style="display:grid;grid-template-columns:100px 1fr;gap:16px;padding:18px;margin-bottom:12px;background:linear-gradient(145deg,#fdf8f3,#f0e6d6);border:1px solid rgba(201,169,110,.22);border-radius:14px;box-shadow:0 4px 16px rgba(139,111,71,.1),inset 0 1px 0 rgba(255,255,255,.9);">' +
+      return '<div style="position:relative;display:grid;grid-template-columns:72px 1fr;gap:14px;padding:14px 44px 14px 14px;margin-bottom:10px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.6);border-radius:18px;box-shadow:0 6px 18px rgba(7,13,24,.06),inset 0 1px 0 rgba(255,255,255,.65);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);">' +
+        '<button type="button" class="hui-trash-btn" data-cart-del="' + idx + '" title="削除" aria-label="' + esc(item.name) + 'をショッピングバッグから削除" style="position:absolute;top:10px;right:10px;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>' +
         '<a href="' + detailUrl + '" style="display:block;border-radius:8px;overflow:hidden;">' +
           '<img src="' + esc(item.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;">' +
         '</a>' +
@@ -2322,10 +2323,10 @@
             '<div style="font-size:11px;color:#a08060;margin-bottom:10px;">' + esc([item.color, item.size].filter(Boolean).join(' / ')) + '</div>' +
           '</div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;">' +
-            '<div style="display:flex;align-items:center;gap:6px;">' +
-              '<button style="width:28px;height:28px;border-radius:50%;background:rgba(139,111,71,.1);border:none;cursor:pointer;font-size:16px;color:#8b6f47;font-weight:600;display:flex;align-items:center;justify-content:center;" data-cart-dec="' + idx + '">−</button>' +
-              '<span style="font-size:14px;min-width:24px;text-align:center;font-weight:600;color:#3d2c1e;">' + Number(item.qty || 1) + '</span>' +
-              '<button style="width:28px;height:28px;border-radius:50%;background:rgba(139,111,71,.1);border:none;cursor:pointer;font-size:16px;color:#8b6f47;font-weight:600;display:flex;align-items:center;justify-content:center;" data-cart-inc="' + idx + '">+</button>' +
+            '<div class="qty-control">' +
+              '<button type="button" class="qty-btn" data-cart-dec="' + idx + '" aria-label="数量を減らす">−</button>' +
+              '<span class="qty-num" style="display:grid;place-items:center;">' + Number(item.qty || 1) + '</span>' +
+              '<button type="button" class="qty-btn" data-cart-inc="' + idx + '" aria-label="数量を増やす">+</button>' +
             '</div>' +
             '<div style="font-size:14px;font-weight:600;color:#6b4f2e;">' + yen(item.price * Number(item.qty || 1)) + '</div>' +
           '</div>' +
@@ -2333,7 +2334,7 @@
       '</div>';
     }).join('') : '';
     var checkoutBtn = items.length
-      ? '<button type="button" id="cartToCheckoutBtn" style="margin-top:12px;width:100%;padding:16px;background:linear-gradient(135deg,#8b6f47,#c9a96e);color:#fff;border:none;border-radius:12px;font-size:14px;letter-spacing:.12em;cursor:pointer;box-shadow:0 6px 20px rgba(139,111,71,.35);font-family:inherit;transition:transform .2s,box-shadow .2s;">お会計へ進む &nbsp;—&nbsp; ' + yen(total) + '</button>'
+      ? '<button type="button" id="cartToCheckoutBtn" style="margin-top:12px;width:100%;padding:16px;background:linear-gradient(135deg,rgba(244,233,210,.95),rgba(226,205,164,.95));color:#0d1526;border:1px solid rgba(201,169,110,.55);border-radius:999px;font-weight:700;font-size:14px;letter-spacing:.12em;cursor:pointer;box-shadow:0 6px 20px rgba(139,111,71,.35);font-family:inherit;transition:transform .2s,box-shadow .2s;">お会計へ進む &nbsp;—&nbsp; ' + yen(total) + '</button>'
       : '';
     document.getElementById('view-cart').innerHTML =
       head(biHead('SHOPPING BAG', 'ショッピングバッグ'), '現在のバッグ内容を確認・編集できます。', '<a class="view-action-link" href="store.html">買い物を続ける</a>') +
@@ -2344,6 +2345,9 @@
     }
     document.querySelectorAll('[data-cart-inc]').forEach(function (b) {
       b.addEventListener('click', function () { var cart = getCartItems(); cart[+b.dataset.cartInc].qty = Number(cart[+b.dataset.cartInc].qty || 1) + 1; setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
+    });
+    document.querySelectorAll('[data-cart-del]').forEach(function (b) {
+      b.addEventListener('click', function () { var cart = getCartItems(); var removed = cart[+b.dataset.cartDel]; cart.splice(+b.dataset.cartDel, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); showToast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました'); });
     });
     document.querySelectorAll('[data-cart-dec]').forEach(function (b) {
       b.addEventListener('click', function () { var i = +b.dataset.cartDec; var cart = getCartItems(); if (cart[i].qty > 1) cart[i].qty--; else cart.splice(i, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
@@ -2357,7 +2361,7 @@
     var list = getAddresses();
     document.getElementById('view-addresses').innerHTML = head(biHead('ADDRESS', 'お届け先住所'), '最大20件までお届け先住所を登録できます。', '<button class="add-action-btn" id="addAddressBtn" type="button">＋ 住所を追加</button>') +
       '<div class="address-list">' + (list.length ? list.map(function (a) {
-        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc([a.companyName || a.company, a.name].filter(Boolean).join('　')) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#b05a4a;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(176,90,74,.35);transition:color .2s;" data-delete-address="' + esc(a.id) + '" type="button">削除</button></div></article>';
+        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc([a.companyName || a.company, a.name].filter(Boolean).join('　')) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button class="hui-trash-btn" style="margin-left:auto;" title="削除" aria-label="お届け先住所を削除" data-delete-address="' + esc(a.id) + '" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button></div></article>';
       }).join('') : empty('お届け先住所が登録されていません。<br>「住所を追加」ボタンから登録できます。')) + '</div>';
     document.getElementById('addAddressBtn').addEventListener('click', function () { openAddressModal(); });
     document.querySelectorAll('[data-edit-address]').forEach(function (b) { b.addEventListener('click', function () { openAddressModal(b.dataset.editAddress); }); });
@@ -2632,7 +2636,7 @@
       ? ' msg-unread" style="border-left:3px solid #8b6f47;background:#fff;'
       : ' msg-read" style="border-left:3px solid transparent;background:var(--soft);opacity:0.85;';
     return '<article class="message-row' + unreadStyle + 'cursor:pointer;position:relative;" data-msg-id="' + esc(m.id) + '">' +
-      '<button data-msg-del="' + esc(m.id) + '" title="削除" style="position:absolute;top:8px;right:8px;background:none;border:none;font-size:15px;color:#bbb;cursor:pointer;line-height:1;padding:2px 4px;z-index:2;" type="button">×</button>' +
+      '<button class="hui-trash-btn" data-msg-del="' + esc(m.id) + '" title="削除" aria-label="メッセージを削除" style="position:absolute;top:8px;right:8px;z-index:2;" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>' +
       '<div class="message-top" style="padding-right:24px;">' +
       '<div class="message-title">' + icon + esc(cleanTitle(m.title)) + '</div>' +
       (m.unread ? '<span class="unread-tag">未読</span>' : '') +

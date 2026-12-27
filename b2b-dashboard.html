@@ -22,7 +22,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261225mobile2">
-  <link rel="stylesheet" href="css/design-system.css?v=20261227compact2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227bagpage1">
   <style>
 :root{--gold:#c9a96e;--gold-dark:#8a6420;--gold-light:#e6d5b3;--ivory:#faf6ee;--dark:#0d1526;--muted:#8a8175;--border:#ece5d8}
 body{padding-top:var(--nav-height);background:#faf6ee!important;font-family:'Noto Sans JP',sans-serif;color:var(--dark)}
@@ -1364,7 +1364,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
           html += '</div></div>';
           html += '<div style="display:flex;gap:8px;flex-shrink:0;">' +
             '<button class="addr-edit-btn" data-addr-id="' + esc(addr.id) + '" style="background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--muted);font-family:inherit;">編集</button>' +
-            '<button class="addr-del-btn" data-addr-id="' + esc(addr.id) + '" style="background:none;border:1px solid #ddd;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--muted);font-family:inherit;">削除</button></div>';
+            '<button class="addr-del-btn hui-trash-btn" data-addr-id="' + esc(addr.id) + '" title="削除" aria-label="配送先を削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button></div>';
           html += '</div>';
         });
       }
