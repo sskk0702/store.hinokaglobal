@@ -248,15 +248,9 @@ actionHtml = '<a class="pc-action pc-action-sub" href="account.html#service">お
 actionHtml = restockDone[p.id]
 ? '<button type="button" class="pc-action pc-action-sub" disabled>入荷通知を登録済みです</button>'
 : '<button type="button" class="pc-action pc-action-sub" data-action="restock" data-id="' + esc(p.id) + '">入荷通知を受け取る</button>';
-} else if (!(info.price > 0)) {
-actionHtml = '<a class="pc-action pc-action-sub" href="' + detailUrl + '">詳細を見る</a>';
-} else if (variantCount(p).multi) {
-actionHtml = '<a class="pc-action" href="' + detailUrl + '">カラー・サイズを選ぶ</a>';
-} else if (Number(p.stock) < info.qty) {
-actionHtml = '<a class="pc-action pc-action-sub" href="' + detailUrl + '">詳細を見る</a>';
 } else {
-actionHtml = '<button type="button" class="pc-action" data-action="quick-add" data-id="' + esc(p.id) + '">' +
-(info.qty > 1? info.qty + '点（最低注文数量）を': '') + 'バッグに入れる</button>';
+// 全商品統一：カードボタンは詳細ページへ（直接加购しない。数量・规格は詳細で選ぶ）
+actionHtml = '<a class="pc-action" href="' + detailUrl + '">詳細を見る<span class="pc-action-arrow" aria-hidden="true">›</span></a>';
 }
 
 var colorOpts = colorOptionsOf(p);
@@ -315,37 +309,6 @@ var el = card && card.querySelector('.pc-action-msg');
 if (el) el.textContent = text || '';
 }
 
-// クイック追加：単一規格商品を最低注文数量でバッグへ（詳細ページと同一のカート形式・在庫検証）
-function quickAdd(p, card, btn) {
-var qty = Math.max(1, Number(p.moq) || 1);
-var items = [];
-try { var v = JSON.parse(localStorage.getItem('hinoka_cart') || '[]'); if (Array.isArray(v)) items = v;} catch (e) {}
-var inCart = items.filter(function (i) { return i.id === p.id;})
-.reduce(function (s, i) { return s + (Number(i.qty) || 0);}, 0);
-if (typeof p.stock === 'number' && inCart + qty > p.stock) {
-setMsg(card, '在庫が不足しております。在庫は' + p.stock + '点です（バッグ内：' + inCart + '点）。');
-return;
-}
-var color = p.colorOptions? p.colorOptions[0].hex: (p.colors? p.colors[0]: '');
-var colorName = p.colorOptions? p.colorOptions[0].name: color;
-var size = p.sizes? p.sizes[0]: '';
-var exist = items.find(function (i) { return i.id === p.id && i.color === color && i.size === size;});
-if (exist) { exist.qty = (Number(exist.qty) || 0) + qty; exist.moq = qty; exist.price = p.price; exist.name = p.name;}
-else {
-items.push({ id: p.id, name: p.name, price: p.price, color: color, colorName: colorName,
-size: size, img: colorImageOf(p, (p.colorOptions || [])[0]) || (p.images && p.images[0]) || '', qty: qty, moq: qty});
-}
-if (window.HinokaMode) window.HinokaMode.saveCart(items);
-else { try { localStorage.setItem('hinoka_cart', JSON.stringify(items));} catch (e) {}}
-window.dispatchEvent(new Event('cartUpdated'));
-var orig = btn.textContent;
-btn.disabled = true;
-btn.textContent = 'バッグに追加しました';
-setMsg(card, 'ショッピングバッグに' + qty + '点追加いたしました。');
-showToast('ショッピングバッグに追加しました', { action: { label: 'バッグを見る', href: 'cart.html' }, duration: 3200 });
-setTimeout(function () { btn.disabled = false; btn.textContent = orig;}, 2200);
-}
-
 // 入荷通知登録（詳細ページと同一保存先 users/{uid}/restock_notifications）
 function registerRestock(p, card, btn) {
 var user = (typeof firebase!== 'undefined' && firebase.auth)? firebase.auth().currentUser: null;
@@ -373,7 +336,7 @@ setMsg(card, '登録できませんでした。時間をおいて再度お試し
 });
 }
 
-// カード内ボタン（お気に入り／クイック追加／入荷通知）の委譲処理。
+// カード内ボタン（お気に入り／入荷通知）の委譲処理。
 // 各ページのグリッド要素に対して一度だけ呼ぶ。
 function bindGrid(grid) {
 if (!grid || grid._hinokaCardBound) return;
@@ -448,10 +411,6 @@ act.href = 'product-detail.html?id=' + encodeURIComponent(cp.id) +
 '&color=' + encodeURIComponent(co.hex || co.name || '');
 }
 }
-} else if (action === 'quick-add') {
-e.stopPropagation();
-var p = findProduct(id);
-if (p) quickAdd(p, card, btn);
 } else if (action === 'restock') {
 e.stopPropagation();
 var rp = findProduct(id);
@@ -577,8 +536,8 @@ style.textContent = [
 '.pc-badges.moq-badge,.pc-badges.featured-badge{margin-top:0}',
 '.pc-action-msg{font-size:11px;color:#6f675c;line-height:1.6;margin:6px 0 0;min-height:0}',
 '.pc-action-msg:empty{display:none}',
-'.pc-action{display:flex;align-items:center;justify-content:center;width:100%;min-height:36px;margin-top:auto;padding:6px 10px;border-radius:999px;background:linear-gradient(160deg,#1c2947,#0d1526);color:#f3e9d2;border:1px solid rgba(201,169,110,.35);box-shadow:0 4px 12px rgba(13,21,38,.16);font-family:inherit;font-size:11px;font-weight:550;letter-spacing:.06em;text-align:center;text-decoration:none;cursor:pointer;transition:.18s;box-sizing:border-box}.pc-action:active{transform:scale(.97)}',
-'.pc-action:hover:not(:disabled){background:#1a2745}',
+'.pc-action{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:36px;margin-top:auto;padding:6px 10px;border-radius:999px;background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.9));color:#2c3852;border:1px solid rgba(201,169,110,.55);box-shadow:0 3px 10px rgba(168,132,63,.14),inset 0 1px 0 rgba(255,255,255,.85);font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.08em;white-space:nowrap;text-align:center;text-decoration:none;cursor:pointer;transition:.18s;box-sizing:border-box}.pc-action:active{transform:scale(.97)}.pc-action-arrow{font-size:14px;line-height:1;color:#a8843f;font-weight:400}',
+'.pc-action:hover:not(:disabled){background:linear-gradient(160deg,rgba(243,230,201,.98),rgba(222,198,150,.95));border-color:rgba(168,132,63,.7)}',
 '.pc-action:disabled{opacity:.55;cursor:default}',
 '.pc-action-sub{background:rgba(255,255,255,.55);backdrop-filter:blur(8px);color:#5c5344;border-color:rgba(221,210,189,.9);box-shadow:none}',
 '.pc-action-sub:hover:not(:disabled){background:#fffdf9;border-color:#c9a96e;color:#0d1526}',
