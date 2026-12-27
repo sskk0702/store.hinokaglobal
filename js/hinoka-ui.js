@@ -95,18 +95,43 @@ function injectStyles() {
     '.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}',
     '.hui-dialog-btns .hui-ok{font-weight:700;color:#8a6420}',
     '.hui-dialog-btns .hui-danger{font-weight:700;color:#b3261e}',
-    /* menu 模式（账号）：浅色毛玻璃不变，Safari 菜单式布局+弹性生长动画 */
+    /* menu 模式（账号）：浅色毛玻璃不变，Safari 菜单式 morph——
+       从触发按钮的小胶囊形状展开为菜单，关闭反向收缩回按钮 */
     '.hui-backdrop.hui-menu-wrap{background:rgba(7,13,24,.14);backdrop-filter:blur(3px) saturate(1.15);-webkit-backdrop-filter:blur(3px) saturate(1.15)}',
-    '.hui-sheet.hui-sheet-menu{border-radius:24px;min-width:196px;padding:6px;transform:scale(.55) translateY(-10px);',
-    'transition:transform .48s cubic-bezier(.34,1.45,.4,1),opacity .22s ease;box-shadow:0 24px 56px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.75)}',
-    '.hui-backdrop.hui-open .hui-sheet-menu{transform:scale(1) translateY(0)}',
+    '.hui-backdrop.hui-menu-wrap.hui-closing{transition-duration:.26s}',
+    '.hui-sheet.hui-sheet-menu{border-radius:999px;min-width:196px;padding:6px;opacity:0;',
+    'transform:scaleX(.3) scaleY(.12) translateY(-8px);',
+    'box-shadow:0 24px 56px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.75)}',
+    '.hui-backdrop.hui-open .hui-sheet-menu{opacity:1;border-radius:24px;transform:scale(1) translateY(0);',
+    'animation:huiMenuMorph .38s cubic-bezier(.3,1.25,.35,1) backwards}',
+    /* scaleX 先到位、scaleY 后展开（不同步），圆角从胶囊过渡到菜单 */
+    '@keyframes huiMenuMorph{0%{opacity:0;border-radius:999px;transform:scaleX(.3) scaleY(.12) translateY(-8px)}',
+    '30%{opacity:1}55%{border-radius:36px;transform:scaleX(1.02) scaleY(.7) translateY(0)}',
+    '80%{transform:scaleX(.995) scaleY(1.03)}100%{opacity:1;border-radius:24px;transform:scale(1) translateY(0)}}',
+    '.hui-backdrop.hui-closing .hui-sheet-menu{animation:huiMenuShrink .26s cubic-bezier(.5,0,.8,.4) forwards}',
+    '@keyframes huiMenuShrink{0%{opacity:1;border-radius:24px;transform:scale(1) translateY(0)}',
+    '45%{opacity:1;border-radius:40px;transform:scaleX(.92) scaleY(.55) translateY(-4px)}',
+    '100%{opacity:0;border-radius:999px;transform:scaleX(.3) scaleY(.12) translateY(-8px)}}',
     '.hui-sheet-menu .hui-options{max-height:min(60vh,340px)}',
-    '.hui-sheet-menu .hui-option{min-height:48px;padding:8px 14px;gap:14px;font-size:14.5px;border-top:none;border-radius:16px}',
+    '.hui-sheet-menu .hui-option{min-height:48px;padding:8px 14px;gap:14px;font-size:14.5px;border-top:none;border-radius:16px;opacity:0}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option{opacity:1;animation:huiMenuRowIn .32s cubic-bezier(.3,1.2,.35,1) backwards}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(1){animation-delay:.05s}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(2){animation-delay:.09s}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(3){animation-delay:.13s}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(4){animation-delay:.17s}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(5){animation-delay:.21s}',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(n+6){animation-delay:.25s}',
+    '@keyframes huiMenuRowIn{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:none}}',
+    '.hui-backdrop.hui-closing .hui-sheet-menu .hui-option{animation:none;opacity:0;transition:opacity .12s ease}',
     '.hui-sheet-menu .hui-option:active{background:rgba(201,169,110,.2);transform:scale(.98)}',
     '.hui-sheet-menu .hui-option .hui-opt-icon{width:22px;height:22px}',
     '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:22px;height:22px;stroke-width:1.6}',
     '.hui-sheet-menu .hui-check{display:none}',
-    '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}}'
+    '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}',
+    '.hui-backdrop.hui-open .hui-sheet-menu,.hui-backdrop.hui-closing .hui-sheet-menu,',
+    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option{animation:none}',
+    '.hui-sheet.hui-sheet-menu{border-radius:24px;transform:none;transition:opacity .15s ease}',
+    '.hui-sheet-menu .hui-option{opacity:1}}'
   ].join('');
   (document.head || document.documentElement).appendChild(s);
 }
@@ -114,7 +139,7 @@ function injectStyles() {
 var CHECK_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 6.5 4.8 9 10 3"/></svg>';
 var HEART_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
 
-function openBackdrop(extraClass) {
+function openBackdrop(extraClass, closeMs) {
   injectStyles();
   var prevFocus = document.activeElement;
   var bd = document.createElement('div');
@@ -129,13 +154,14 @@ function openBackdrop(extraClass) {
   function close() {
     if (closed) return;
     closed = true;
+    bd.classList.add('hui-closing');
     bd.classList.remove('hui-open');
     document.removeEventListener('keydown', onKey, true);
     setTimeout(function () {
       bd.remove();
       document.body.style.overflow = prevOverflow;
       if (prevFocus && prevFocus.focus) { try { prevFocus.focus({ preventScroll: true }); } catch (e) {} }
-    }, 380);
+    }, closeMs || 380);
   }
   function onKey(e) {
     if (e.key === 'Escape') { e.stopPropagation(); close(); if (bd._onDismiss) bd._onDismiss(); }
@@ -152,7 +178,8 @@ function sheet(opts) {
   var options = opts.options || [];
   var anchor = opts.anchor || document.activeElement;
   var menu = opts.variant === 'menu';
-  var ctx = openBackdrop(menu ? 'hui-pop-wrap hui-menu-wrap' : 'hui-pop-wrap');
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ctx = openBackdrop(menu ? 'hui-pop-wrap hui-menu-wrap' : 'hui-pop-wrap', menu ? (reduced ? 160 : 270) : 380);
   var html = '<div class="hui-sheet' + (menu ? ' hui-sheet-menu' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(opts.title || '選択') + '">' +
     (opts.title ? '<div class="hui-sheet-title">' + esc(opts.title) + '</div>' : '') +
     '<div class="hui-options" role="listbox">' +
@@ -194,11 +221,17 @@ function sheet(opts) {
   window.addEventListener('resize', place);
   var origClose = ctx.close;
   ctx.close = function () { window.removeEventListener('resize', place); origClose(); };
+  var picked = false;
   ctx.el.querySelectorAll('.hui-option').forEach(function (btn) {
     btn.addEventListener('click', function () {
+      if (picked) return;
+      picked = true;
       var o = options[Number(btn.getAttribute('data-hui-idx'))];
       ctx.close();
-      if (opts.onPick) opts.onPick(o.value, o);
+      if (!opts.onPick) return;
+      // menu 模式先走完收缩回按钮的动画再跳转，避免页面切换打断 morph
+      if (menu && !reduced) setTimeout(function () { opts.onPick(o.value, o); }, 240);
+      else opts.onPick(o.value, o);
     });
   });
   var cancelBtn = ctx.el.querySelector('.hui-cancel');
