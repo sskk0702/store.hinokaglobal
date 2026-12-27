@@ -85,8 +85,8 @@
 
       <div class="menu-section-label">サービス</div>
       <div class="menu-service-links">
-        <a href="account.html" aria-label="マイアカウント" title="マイアカウント">${ICONS.account}</a>
-        <a href="cart.html" aria-label="ショッピングバッグ" title="ショッピングバッグ">${ICONS.bag}<span class="drawer-badge" id="drawerCartBadge">0</span></a>
+        <a href="account.html">${ICONS.account}マイアカウント</a>
+        <a href="cart.html">${ICONS.bag}ショッピングバッグ<span class="drawer-badge" id="drawerCartBadge">0</span></a>
         <a href="b2b.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>法人会員について</a>
         <a id="navB2BApplyLink" href="account.html#register-b2b" class="menu-service-sub">法人会員のお申し込み（審査制）</a>
         <a href="help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>ヘルプ・よくある質問</a>

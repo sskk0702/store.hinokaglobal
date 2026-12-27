@@ -218,28 +218,32 @@
     }
 
     /* ── B2B banner + whole box ── */
-    .b2b-banner{max-width:1240px;margin:0 auto 56px;padding:0 48px}
-    .b2b-banner-inner{border-radius:20px;padding:36px 40px;color:#f7f2e7;background:radial-gradient(720px 320px at 50% -120px,rgba(201,169,110,.25),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18);border:1px solid rgba(201,169,110,.45)}
-    .b2b-banner h2{font-family:'Noto Serif JP',serif;font-size:22px;font-weight:500;letter-spacing:.12em;text-align:center;margin:0 0 10px}
-    .b2b-banner .b2b-lead{text-align:center;font-size:13px;line-height:1.9;color:rgba(247,242,231,.88);margin:0 auto 22px;max-width:720px}
-    .b2b-points{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
-    .b2b-point{border:1px solid rgba(201,169,110,.35);border-radius:14px;padding:18px;text-align:center}
-    .b2b-point strong{display:block;font-size:15px;letter-spacing:.08em;color:#e8d5a8;margin-bottom:6px}
-    .b2b-point span{font-size:11.5px;line-height:1.8;color:rgba(247,242,231,.8)}
-    .b2b-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:14px}
-    .b2b-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:13px 34px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.14em;text-decoration:none}
+    .b2b-banner{max-width:1240px;margin:0 auto 44px;padding:0 48px}
+    .b2b-banner-inner{border-radius:22px;padding:28px 36px;color:#f7f2e7;background:radial-gradient(720px 320px at 50% -120px,rgba(201,169,110,.25),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18);border:1px solid rgba(201,169,110,.45)}
+    .b2b-banner h2{font-family:'Noto Serif JP',serif;font-size:20px;font-weight:500;letter-spacing:.1em;text-align:center;margin:0 0 8px}
+    .b2b-banner .b2b-lead{text-align:center;font-size:12px;line-height:1.75;color:rgba(247,242,231,.85);margin:0 auto 16px;max-width:640px}
+    .b2b-points{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+    .b2b-point{border:1px solid rgba(201,169,110,.3);border-radius:16px;padding:14px 10px;text-align:center;background:rgba(247,242,231,.04);backdrop-filter:blur(8px)}.b2b-point svg{width:18px;height:18px;fill:none;stroke:#e8d5a8;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+    .b2b-point strong{display:block;font-size:13px;letter-spacing:.04em;color:#e8d5a8;margin-bottom:4px;white-space:nowrap}
+    .b2b-point span{font-size:10.5px;line-height:1.6;color:rgba(247,242,231,.75)}
+    .b2b-cta{display:flex;justify-content:center;flex-wrap:nowrap;gap:10px}
+    .b2b-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 26px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.08em;text-decoration:none;white-space:nowrap;transition:transform .15s}.b2b-cta a:active{transform:scale(.97)}
     .b2b-cta .cta-main{background:linear-gradient(160deg,#e3c98d,#c9a96e);color:#0d1526}
     .b2b-cta .cta-sub{border:1px solid rgba(247,242,231,.55);color:#f7f2e7}
-    .b2b-note{text-align:center;font-size:11px;color:rgba(247,242,231,.6);margin:16px 0 0;line-height:1.8}
+    .b2b-note{text-align:center;font-size:10px;color:rgba(247,242,231,.55);margin:12px 0 0;line-height:1.7}
     .wholebox-wrap{margin-top:32px}
     .wholebox-wrap h3{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.12em;text-align:center;margin:0 0 6px;color:#0d1526}
     .wholebox-wrap .wb-lead{text-align:center;font-size:11.5px;color:#8a8175;letter-spacing:.06em;margin:0 0 18px}
     .wholebox-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
     @media(max-width:860px){
-      .b2b-banner{padding:0 16px;margin-bottom:44px}
-      .b2b-banner-inner{padding:28px 18px}
-      .b2b-points{grid-template-columns:1fr;gap:10px}
-      .b2b-cta a{flex:1 1 0;padding:13px 8px}
+      .b2b-banner{padding:0 14px;margin-bottom:36px}
+      .b2b-banner-inner{padding:22px 14px}
+      .b2b-banner h2{font-size:18px}
+      .b2b-points{grid-template-columns:repeat(3,1fr);gap:7px}
+      .b2b-point{padding:11px 5px;border-radius:13px}
+      .b2b-point strong{font-size:11px;letter-spacing:0}
+      .b2b-point span{font-size:9px;line-height:1.55}
+      .b2b-cta a{flex:1 1 0;padding:10px 4px;font-size:11.5px;letter-spacing:.04em}
       .wholebox-grid{grid-template-columns:1fr;gap:12px}
     }
   </style>
@@ -376,9 +380,9 @@
       <h2>法人会員サービス</h2>
       <p class="b2b-lead">法人会員様には、ランクに応じた法人価格と請求書払いをご利用いただけます。登録・年会費は無料です。</p>
       <div class="b2b-points">
-        <div class="b2b-point"><strong>法人価格 5〜15%OFF</strong><span>STANDARD 5%／GOLD 10%／PLATINUM 15%</span></div>
-        <div class="b2b-point"><strong>請求書払い</strong><span>月末締め翌月末払い</span></div>
-        <div class="b2b-point"><strong>お見積もり発行</strong><span>複数商品・数量のご相談に対応</span></div>
+        <div class="b2b-point"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><strong>法人価格 5〜15%OFF</strong><span>STANDARD 5%<br>GOLD 10%／PLATINUM 15%</span></div>
+        <div class="b2b-point"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><strong>請求書払い</strong><span>月末締め翌月末払い</span></div>
+        <div class="b2b-point"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/></svg><strong>お見積もり発行</strong><span>複数商品・数量<br>ご相談に対応</span></div>
       </div>
       <div class="b2b-cta">
         <a class="cta-main" href="account.html#register-b2b">法人会員のお申し込み</a>
@@ -401,7 +405,7 @@
           <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
           <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3-201号<br>
           電話：<a href="tel:+81671669902">06-7166-9902</a><br>
-          メール：<a href="/cdn-cgi/l/email-protection#50393e363f1038393e3f3b31373c3f32313c7e333f3d"><span class="__cf_email__" data-cfemail="cda4a3aba28da5a4a3a2a6acaaa1a2afaca1e3aea2a0">[email&#160;protected]</span></a></div>
+          メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
         </div>
         <nav class="footer-col" aria-label="ショップ">
           <h4>ショップ</h4>
@@ -429,7 +433,7 @@
           <a href="help.html">ヘルプ・よくある質問</a>
           <a href="legal.html#shipping">配送について</a>
           <a href="legal.html#return">返品ポリシー</a>
-          <a href="/cdn-cgi/l/email-protection#a8c1c6cec7e8c0c1c6c7c3c9cfc4c7cac9c486cbc7c5">お問い合わせ</a>
+          <a href="mailto:info@hinokaglobal.com">お問い合わせ</a>
         </nav>
         <nav class="footer-col" aria-label="会社情報">
           <h4>会社情報</h4>
@@ -448,8 +452,8 @@
     </div>
   </footer>
 
-  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227navlabel1"></script>
+  <script src="js/hinoka-mode.js?v=20261227wish1"></script>
+  <script src="js/nav.js?v=20261227navtext1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
