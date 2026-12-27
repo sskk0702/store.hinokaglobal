@@ -392,7 +392,7 @@
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227capsule3">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227bag1">
   <script src="js/hinoka-ui.js?v=20261227capsule3"></script>
 </head>
 <body>
@@ -1466,7 +1466,7 @@
       let subtotal = 0;
 
       if (items.length === 0) {
-        container.innerHTML = '<p style="text-align:center;color:var(--gray-dark);padding:40px 0;font-size:12px;">ショッピングバッグに商品はございません。</p>';
+        container.innerHTML = '<div class="cart-sidebar-empty"><div class="cart-sidebar-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div><p>ショッピングバッグに<br>商品はございません。</p></div>';
       } else {
         items.forEach((item, idx) => {
           const allProds = window.HINOKA_PRODUCTS || [];
@@ -1498,10 +1498,10 @@
                 <button type="button" class="sidebar-qty-btn" data-action="dec" data-idx="${idx}" aria-label="${escHtml(item.name)}の数量を減らす">−</button>
                 <input class="sidebar-qty-num" type="text" value="${Number(item.qty) || 1}" readonly aria-label="${escHtml(item.name)}の数量">
                 <button type="button" class="sidebar-qty-btn" data-action="inc" data-idx="${idx}" aria-label="${escHtml(item.name)}の数量を増やす">+</button>
-                <button type="button" class="sidebar-delete-btn" data-idx="${idx}" aria-label="${escHtml(item.name)}をショッピングバッグから削除">削除</button>
               </div>
               <div class="cart-sidebar-item-price">¥${lineTotal.toLocaleString()}</div>
-            </div>`;
+            </div>
+            <button type="button" class="sidebar-delete-btn" data-idx="${idx}" aria-label="${escHtml(item.name)}をショッピングバッグから削除" title="削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>`;
           container.appendChild(el);
         });
 
@@ -1526,11 +1526,33 @@
         container.querySelectorAll('.sidebar-delete-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             const cart = readCartSafe();
+            const removed = cart[parseInt(btn.dataset.idx)];
             cart.splice(parseInt(btn.dataset.idx), 1);
             if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(cart); else localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
             renderSidebar();
+            if (window.HinokaUI) HinokaUI.toast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました');
           });
+        });
+        // 左スワイプで削除
+        container.querySelectorAll('.cart-sidebar-item').forEach((card, idx) => {
+          let startX = null;
+          card.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+          card.addEventListener('touchmove', e => {
+            if (startX === null) return;
+            const dx = e.touches[0].clientX - startX;
+            if (dx < 0) { card.style.transform = 'translateX(' + Math.max(dx, -90) + 'px)'; card.style.opacity = String(1 + dx / 220); }
+          }, { passive: true });
+          card.addEventListener('touchend', e => {
+            if (startX === null) return;
+            const dx = e.changedTouches[0].clientX - startX;
+            startX = null;
+            if (dx < -70) {
+              const del = card.querySelector('.sidebar-delete-btn');
+              if (del) { del.click(); return; }
+            }
+            card.style.transform = ''; card.style.opacity = '';
+          }, { passive: true });
         });
       }
 
