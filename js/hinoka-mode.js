@@ -107,6 +107,11 @@
     // 未分键のウィッシュリスト／閲覧履歴はゲストのもの。ログイン時に
     // 次のアカウントへ引き継がず、ログアウト後も残さない。
     ['hinoka_wishlist', 'hinoka_browsing_history', 'hinoka_cart_guest'].forEach(function (k) {
+      // ゲスト印のあるお気に入りはログイン合算待ちのため消さない
+      // （firebase-sync がアカウントへ移して印と旧キーを消す）
+      if (k === 'hinoka_wishlist') {
+        try { if (localStorage.getItem('hinoka_wishlist_guest') === '1') return; } catch (e) {}
+      }
       try { localStorage.removeItem(k); } catch (e) {}
     });
     window.dispatchEvent(new Event('wishlistUpdated'));

@@ -206,13 +206,13 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261223guestttl"></script>
+  <script src="js/hinoka-mode.js?v=20261227wish1"></script>
   <script src="js/nav.js?v=20261227home1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261223cartiso"></script>
+  <script src="js/firebase-sync.js?v=20261227wish1"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,8 +220,9 @@
     const PRODUCT_MAP = {};
     (window.HINOKA_PRODUCTS || []).forEach(p => { PRODUCT_MAP[p.id] = p; });
 
-    function getWishlist() { try { const v = JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-    function saveWishlist(l) { localStorage.setItem('hinoka_wishlist', JSON.stringify(l)); window.dispatchEvent(new Event('wishlistUpdated')); }
+    function wishKey() { try { return window.hinokaScopedKey ? window.hinokaScopedKey('hinoka_wishlist') : null; } catch (e) { return null; } }
+    function getWishlist() { try { const k = wishKey(); const raw = (k && localStorage.getItem(k) !== null) ? localStorage.getItem(k) : localStorage.getItem('hinoka_wishlist'); const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function saveWishlist(l) { const k = wishKey(); try { if (k) localStorage.setItem(k, JSON.stringify(l)); else { localStorage.setItem('hinoka_wishlist', JSON.stringify(l)); localStorage.setItem('hinoka_wishlist_guest', '1'); } } catch (e) {} window.dispatchEvent(new Event('wishlistUpdated')); }
 
     function render() {
       const grid     = document.getElementById('wishlistGrid');
@@ -299,6 +300,8 @@
     }
 
     render();
+    // ログイン合算・Firestore 同期の到着後に再描画する
+    window.addEventListener('wishlistUpdated', render);
   })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>

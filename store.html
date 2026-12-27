@@ -29,7 +29,7 @@
     /* 首屏占满一整屏：公告条与 header 都是 fixed 叠在 hero 之上，
        hero 本身 100svh 才能让信任条不露头（减去 bar 高度反而会露）。 */
     .hero-home{position:relative;overflow:hidden;color:#f7f2e7;isolation:isolate;
-      min-height:100vh;min-height:100svh;box-sizing:border-box;
+      min-height:100vh;min-height:100svh;min-height:100dvh;box-sizing:border-box;
       display:flex;align-items:center;
       background:linear-gradient(160deg,#101b31 0%,#0d1526 55%,#070d18 100%)}
     .hero-slides{position:absolute;inset:0;z-index:-2}
@@ -119,27 +119,31 @@
       background:linear-gradient(180deg,#c9a96e,transparent);animation:heroScroll 2.4s ease-in-out infinite}
     @keyframes heroScroll{0%,100%{opacity:.35}50%{opacity:1}}
     @media(max-width:860px){
+      /* スマホ hero 再設計: 水印は品類グリッドと競合するため非表示、
+         文案に呼吸を持たせつつ 100dvh 内に収めて信任条を露頭させない */
       .hero-home{align-items:center}
       .hero-inner{
-        padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 20px) 20px 64px;gap:0}
-      .hero-home h1{font-size:31px;line-height:1.48}
-      .hero-en{font-size:13px;margin-top:14px}
-      .hero-sub{font-size:12.5px;line-height:1.95;margin-top:16px}
-      .hero-cta{margin-top:26px}
-      .hero-cta .cta-main{width:min(82%,320px);justify-content:center;
-        padding:13px 24px;min-height:50px;font-size:13px}
-      .hero-b2b-link{margin-top:8px}
+        padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 12px) 24px 52px;gap:0}
+      .hero-eyebrow{font-size:10px;margin-bottom:14px}
+      .hero-home h1{font-size:29px;line-height:1.5}
+      .hero-en{font-size:12px;margin-top:12px;letter-spacing:.3em}
+      .hero-sub{font-size:12px;line-height:1.9;margin-top:14px}
+      .hero-cta{margin-top:22px}
+      .hero-cta .cta-main{width:min(76%,300px);justify-content:center;
+        padding:12px 22px;min-height:48px;font-size:12.5px}
+      .hero-b2b-link{margin-top:4px;min-height:40px}
       .hero-side{display:none}
       .hero-frame{inset:10px}
-      .hero-watermark{font-size:34vw;bottom:9%}
-      .hero-cats{margin-top:28px}
-      .hero-cats a{padding:14px 8px 2px 0}
+      .hero-watermark{display:none}
+      .hero-cats{margin-top:20px}
+      .hero-cats a{padding:12px 8px 2px 0}
       .hero-cats a+a{padding-left:12px}
-      .hero-cats .cat-no{font-size:11px;margin-bottom:5px}
-      .hero-cats .cat-en{font-size:9px;letter-spacing:.22em}
-      .hero-cats .cat-ja{font-size:13.5px;letter-spacing:.08em}
+      .hero-cats .cat-no{font-size:11px;margin-bottom:4px}
+      .hero-cats .cat-en{font-size:9px;letter-spacing:.22em;margin-bottom:3px}
+      .hero-cats .cat-ja{font-size:13px;letter-spacing:.06em}
       .hero-scroll{display:none}
-      .hero-dots{bottom:14px}
+      .hero-dots{bottom:8px}
+      .hero-dots button{width:36px;height:36px}
     }
     @media(prefers-reduced-motion:reduce){
       .hero-slide{transition:none}
@@ -196,6 +200,13 @@
     .home-tabs button[aria-selected="true"]{background:#0d1526;border-color:#0d1526;color:#e8d5a8}
     .store-products-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
     .store-products-empty{grid-column:1/-1;text-align:center;padding:36px 16px;font-size:13px;color:#6b6252;letter-spacing:.05em}
+    .store-viewall-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+      min-height:100%;padding:28px 16px;border-radius:16px;text-decoration:none;text-align:center;
+      color:#e8d5a8;border:1px solid rgba(201,169,110,.5);
+      background:radial-gradient(420px 220px at 50% -60px,rgba(201,169,110,.28),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18)}
+    .store-viewall-card .va-en{font-family:'Cormorant Garamond',serif;font-size:11px;letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;color:rgba(232,213,168,.85)}
+    .store-viewall-card .va-ja{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.14em;color:#f7f2e7}
+    .store-viewall-card .va-arrow{font-size:18px;color:#c9a96e}
     .store-products-more{text-align:center;margin-top:28px}
     .store-products-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:14px 48px;border:1px solid #0d1526;border-radius:999px;color:#0d1526;font-size:12px;font-weight:600;letter-spacing:.18em;text-decoration:none;transition:.2s}
     .store-products-more a:hover{background:#0d1526;color:#e8d5a8}
@@ -234,7 +245,7 @@
       .wholebox-grid{grid-template-columns:1fr;gap:12px}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227hero2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227mobilefix1">
 </head>
 <body class="nav-dark-hero">
 
@@ -437,16 +448,16 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261223guestttl"></script>
+  <script src="js/hinoka-mode.js?v=20261227wish1"></script>
   <script src="js/nav.js?v=20261227home1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261223cartiso"></script>
+  <script src="js/firebase-sync.js?v=20261227wish1"></script>
   <script src="js/firestore-products.js?v=20261227home1"></script>
   <script src="js/public-content.js?v=20261227consumer1"></script>
-  <script src="js/product-card.js?v=20261227hero2"></script>
+  <script src="js/product-card.js?v=20261227wish1"></script>
   <script>
     // ── ホーム商品（おすすめ白名單／新着／人気タブ＋法人まとめ買い） ──
     // 設防: 占位画像・整箱商品はおすすめ/新着/人気に入れない。
@@ -509,6 +520,17 @@
               isNew: typeof p.createdAtMs === 'number' && p.createdAtMs >= cutoff
             }));
           });
+          // 孤格防止: 在售の実商品が7件のみのため、奇数/4列で余る場合は
+          // 「すべての商品を見る」カードでグリッドを補完する（全タブ共通）
+          if (items.length % 2 === 1 || items.length % 4 === 3) {
+            var va = document.createElement('a');
+            va.className = 'store-viewall-card';
+            va.href = 'product-list.html';
+            va.innerHTML = '<span class="va-en">View All</span>' +
+              '<span class="va-ja">すべての商品を見る</span>' +
+              '<span class="va-arrow" aria-hidden="true">\u2192</span>';
+            grid.appendChild(va);
+          }
         }
         renderWholeBox();
       }

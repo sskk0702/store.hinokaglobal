@@ -435,6 +435,17 @@
     try { lastUid = localStorage.getItem(LAST_UID_KEY); } catch (e) {}
     var ownerUid = lastUid || currentUid;
     TARGETS.forEach(function (t) {
+      // ゲストとして明示的にお気に入り追加した分（ゲスト印あり）は、
+      // ログインした本人アカウントへ合算する（前回ユーザーの有無を問わない）。
+      if (t.key === 'hinoka_wishlist') {
+        var guestWish = false;
+        try { guestWish = localStorage.getItem('hinoka_wishlist_guest') === '1'; } catch (e) {}
+        if (guestWish) {
+          migrateLegacyTarget(t, currentUid);
+          try { localStorage.removeItem('hinoka_wishlist_guest'); } catch (e) {}
+          return;
+        }
+      }
       // ウィッシュリスト／閲覧履歴の旧・無uidキーはゲストのもの。
       // 前回ユーザーが特定できない場合は次のアカウントへ引き継がず破棄する。
       if (!lastUid && (t.key === 'hinoka_wishlist' || t.key === 'hinoka_browsing_history')) {
@@ -610,6 +621,7 @@
       try { localStorage.removeItem(scopedKey(base, uid)); } catch (e) {}
       try { localStorage.removeItem(base); } catch (e) {}
     });
+    try { localStorage.removeItem('hinoka_wishlist_guest'); } catch (e) {}
     // 統一カートと旧・分離カートも残さない
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     try { localStorage.removeItem('hinoka_cart_owner'); } catch (e) {}

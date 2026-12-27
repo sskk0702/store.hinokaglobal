@@ -116,13 +116,54 @@ var sizes = p.sizes? p.sizes.length: 1;
 return { colors: colors, sizes: sizes, multi: colors > 1 || sizes > 1 ||!!p.priceBySize};
 }
 
+// お気に入り保存先: ログイン中は uid 分離キー（Firestore 同期対象）、
+// ゲストは旧キー 'hinoka_wishlist' ＋ゲスト印。ログイン時に
+// firebase-sync がゲスト分をアカウントへ合算して印を消す。
+function wishlistKey() {
+try { return window.hinokaScopedKey ? window.hinokaScopedKey('hinoka_wishlist') : null; }
+catch (e) { return null; }
+}
 function getWishlist() {
-try { var v = JSON.parse(localStorage.getItem('hinoka_wishlist') || '[]'); return Array.isArray(v)? v: [];}
-catch (e) { return [];}
+try {
+var k = wishlistKey();
+var raw = (k && localStorage.getItem(k) !== null) ? localStorage.getItem(k)
+: localStorage.getItem('hinoka_wishlist');
+var v = JSON.parse(raw || '[]'); return Array.isArray(v)? v: [];
+} catch (e) { return [];}
 }
 function saveWishlist(list) {
-try { localStorage.setItem('hinoka_wishlist', JSON.stringify(list));} catch (e) {}
+try {
+var k = wishlistKey();
+if (k) localStorage.setItem(k, JSON.stringify(list));
+else {
+localStorage.setItem('hinoka_wishlist', JSON.stringify(list));
+localStorage.setItem('hinoka_wishlist_guest', '1');
+}
+} catch (e) {}
 window.dispatchEvent(new Event('wishlistUpdated'));
+}
+function showToast(msg) {
+var t = document.getElementById('hinokaToast');
+if (!t) {
+t = document.createElement('div');
+t.id = 'hinokaToast';
+t.setAttribute('role', 'status');
+t.style.cssText = 'position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));' +
+'transform:translate(-50%,12px);z-index:2100;max-width:min(92vw,420px);padding:12px 18px;' +
+'border-radius:999px;background:rgba(13,21,38,.94);color:#f3e9d2;font-size:12px;' +
+'letter-spacing:.05em;line-height:1.6;text-align:center;' +
+'box-shadow:0 10px 28px rgba(13,21,38,.3);opacity:0;pointer-events:none;' +
+'transition:opacity .25s,transform .25s';
+document.body.appendChild(t);
+}
+t.textContent = msg;
+requestAnimationFrame(function () {
+t.style.opacity = '1'; t.style.transform = 'translate(-50%,0)';
+});
+clearTimeout(t._h);
+t._h = setTimeout(function () {
+t.style.opacity = '0'; t.style.transform = 'translate(-50%,12px)';
+}, 2600);
 }
 
 function starsHtml(avg) {
@@ -339,6 +380,10 @@ saveWishlist(list);
 var now = list.indexOf(id)!== -1;
 btn.classList.toggle('active', now);
 btn.setAttribute('aria-pressed', String(now));
+showToast(now
+? (wishlistKey() ? 'お気に入りに追加しました'
+: 'お気に入りに追加しました（この端末に保存。ログインするとアカウントに同期されます）')
+: 'お気に入りから削除しました');
 } else if (action === 'color') {
 e.stopPropagation();
 var cp = findProduct(id);

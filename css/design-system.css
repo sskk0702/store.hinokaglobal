@@ -514,11 +514,18 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
   background: var(--ds-surface-2); box-shadow: var(--ds-shadow-xs);
 }
 .gallery-arrow {
-  width: 44px; height: 44px; border-radius: 999px;
-  background: rgba(255,255,255,.94); box-shadow: var(--ds-shadow-sm); color: var(--ds-ink);
+  width: 44px; height: 44px; border-radius: 999px; border: none;
+  background: transparent; box-shadow: none; color: var(--ds-ink);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
-.gallery-arrow:hover { background: #fff; box-shadow: var(--ds-shadow-md); }
+.gallery-arrow svg {
+  width: 30px; height: 30px; padding: 8px; box-sizing: border-box; border-radius: 50%;
+  background: rgba(255,255,255,.45); border: 1px solid rgba(13,21,38,.08);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(13,21,38,.10); transition: background .2s;
+}
+.gallery-arrow:hover { background: transparent; box-shadow: none; }
+.gallery-arrow:hover svg { background: rgba(255,255,255,.75); }
 .gallery-thumbs img {
   border-radius: var(--ds-r-md); border: 1px solid var(--ds-line); cursor: pointer;
   transition: border-color .2s var(--ds-ease), opacity .2s var(--ds-ease);
