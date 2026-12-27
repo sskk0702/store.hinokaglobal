@@ -365,7 +365,8 @@
     @media (max-width:768px){
       .related-section{padding:4px 16px 36px}
       .related-card{flex-basis:148px}
-      body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+      /* 浮栏避让留白放在藏蓝页脚内，避免 body 米色 padding 在页脚后形成整宽底带 */
+      .store-footer{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
       .sticky-buy-bar{display:flex;position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:950;align-items:center;gap:10px;padding:10px 12px;border-radius:28px;background:rgba(250,246,238,.9);border:1px solid rgba(201,169,110,.4);box-shadow:0 16px 44px rgba(13,21,38,.22)}
       .sticky-buy-price{flex:0 1 auto;min-width:0}
       .sticky-buy-price .sbp-main{font-size:16px;font-weight:700;color:#0d1526;white-space:nowrap}
@@ -380,7 +381,7 @@
       .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227float1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227float2">
   <script src="js/hinoka-ui.js?v=20261227apple2"></script>
 </head>
 <body>
