@@ -2346,3 +2346,71 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
   #main-nav .nav-action-label{
     white-space:nowrap;font-size:8px;letter-spacing:0;line-height:1.15;text-align:center}
 }
+
+/* ── Apple式懸浮ガラスパネル＋小さい戻るリンク (2026-12-27) ──
+   左ナビ: 整高贴边ドロワー → 四辺留白の懸浮毛玻璃パネル。
+   遮罩は軽いぼかしのみ。開閉は弹簧滑入+缩放。 */
+.menu-overlay{
+  background:rgba(7,13,24,.14);
+  backdrop-filter:blur(3px) saturate(1.1);
+  -webkit-backdrop-filter:blur(3px) saturate(1.1);
+  transition:opacity .3s ease;
+}
+.side-menu{
+  top:12px;left:12px;bottom:12px;
+  width:min(320px,calc(100vw - 56px));height:auto;
+  border-radius:26px;
+  background:rgba(250,246,238,.82);
+  backdrop-filter:blur(28px) saturate(1.6);
+  -webkit-backdrop-filter:blur(28px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:0 28px 70px rgba(7,13,24,.30),inset 0 1px 0 rgba(255,255,255,.7);
+  opacity:0;pointer-events:none;
+  transform:translateX(calc(-100% - 24px)) scale(.97);
+  transform-origin:left center;
+  transition:transform .46s cubic-bezier(.32,1.16,.38,1),opacity .26s ease;
+}
+.side-menu.open{
+  opacity:1;pointer-events:auto;
+  transform:translateX(0) scale(1);
+}
+.side-menu-header{padding:22px 22px 14px;border-bottom:1px solid rgba(201,169,110,.30)}
+.side-menu .close-menu-btn{
+  top:16px;right:16px;width:32px;height:32px;border-radius:50%;
+  display:grid;place-items:center;font-size:16px;
+  background:rgba(13,21,38,.06);border:1px solid rgba(13,21,38,.05);
+  transition:background .2s;
+}
+.side-menu .close-menu-btn:hover{background:rgba(201,169,110,.20)}
+.side-menu .menu-section-label{padding:16px 22px 4px}
+.side-menu .menu-quick{padding:8px 10px 2px}
+.side-menu .menu-quick a{min-height:44px;padding:10px 12px;border-radius:14px;font-size:14px}
+.side-menu .menu-category{border-bottom:1px solid rgba(201,169,110,.18);margin:0 10px}
+.side-menu .menu-category-header{padding:13px 12px;font-size:12.5px;letter-spacing:.08em;border-radius:14px}
+.side-menu .menu-subcategory{background:transparent}
+.side-menu .menu-subcategory a{padding:10px 12px 10px 26px;font-size:12.5px;border-bottom:none;border-radius:10px}
+.side-menu .menu-subcategory a:hover{padding-left:30px;background:rgba(201,169,110,.10)}
+.side-menu .menu-service-links{padding:2px 10px 6px}
+.side-menu .menu-service-links a{min-height:44px;padding:10px 12px;border-radius:14px;font-size:13.5px}
+.side-menu .menu-footer-deco{padding:16px 22px 20px}
+#sideMenu a.nav-current{position:relative}
+#sideMenu a.nav-current::before{
+  content:'';position:absolute;left:2px;top:50%;transform:translateY(-50%);
+  width:3px;height:16px;border-radius:99px;
+  background:linear-gradient(180deg,#d8bc82,#b8943f);
+}
+@media (prefers-reduced-motion:reduce){.side-menu{transition-duration:.01s}}
+
+/* 「トップページに戻る」大药丸 → 英文小字懸浮カプセル */
+body .list-back{margin-top:28px}
+body .list-back a{
+  min-height:34px;padding:0 16px;border-radius:999px;
+  background:rgba(250,246,238,.72);
+  backdrop-filter:blur(16px) saturate(1.5);
+  -webkit-backdrop-filter:blur(16px) saturate(1.5);
+  border:1px solid rgba(201,169,110,.45);
+  box-shadow:0 8px 22px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.7);
+  color:#8a6420;font-size:10px;font-weight:600;
+  letter-spacing:.24em;text-indent:.24em;
+}
+body .list-back a:hover{color:#0d1526;border-color:#c9a96e;background:rgba(255,253,249,.9)}

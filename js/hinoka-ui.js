@@ -1,8 +1,9 @@
 /**
  * js/hinoka-ui.js — Apple 官网式科技感 UI（全站共用）
- * - HinokaUI.sheet({title, options:[{value,label,sub}], value, onPick})
- *   底部毛玻璃 action sheet：弹簧滑入、抓手、选项大字距、选中金色勾、
- *   独立取消卡。遮罩点击 / Esc / 取消均可关闭，关闭后焦点回触发元素。
+ * - HinokaUI.sheet({title, options:[{value,label,sub}], value, onPick, anchor})
+ *   锚定触发按钮的紧凑毛玻璃 popover（宽约264px、行高44px），
+ *   弹簧缩放淡入、transform-origin 朝向触发点，空间不足自动翻转。
+ *   轻遮罩点击 / Esc / 小字取消均可关闭，关闭后焦点回触发元素。
  * - HinokaUI.toast(msg, {icon, action:{label,href}, duration})
  *   顶部毛玻璃胶囊，滑入滑出。
  * - HinokaUI.confirm({title, message, okText, cancelText, danger}) -> Promise<boolean>
@@ -29,41 +30,37 @@ function injectStyles() {
   var s = document.createElement('style');
   s.id = 'hinokaUiStyles';
   s.textContent = [
-    '.hui-backdrop{position:fixed;inset:0;z-index:3000;background:rgba(7,13,24,.38);',
-    'backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2);',
+    '.hui-backdrop{position:fixed;inset:0;z-index:3000;background:rgba(7,13,24,.16);',
+    'backdrop-filter:blur(3px) saturate(1.1);-webkit-backdrop-filter:blur(3px) saturate(1.1);',
     'opacity:0;transition:opacity .32s ease;display:flex;flex-direction:column;justify-content:flex-end;',
     'align-items:center;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box}',
+    '.hui-backdrop.hui-pop-wrap{display:block;padding:0;background:rgba(7,13,24,.08);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}',
     '.hui-backdrop.hui-open{opacity:1}',
-    '.hui-sheet{width:100%;max-width:520px;box-sizing:border-box;border-radius:26px;overflow:hidden;',
+    '.hui-sheet{position:fixed;width:264px;max-width:calc(100vw - 24px);box-sizing:border-box;border-radius:20px;overflow:hidden;',
     'background:rgba(250,246,238,.82);backdrop-filter:blur(28px) saturate(1.6);',
     '-webkit-backdrop-filter:blur(28px) saturate(1.6);',
     'border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 60px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.7);',
-    'transform:translateY(110%);transition:transform .48s cubic-bezier(.32,1.18,.38,1)}',
-    '.hui-backdrop.hui-open .hui-sheet{transform:translateY(0)}',
-    '.hui-grabber{width:38px;height:5px;border-radius:99px;background:rgba(13,21,38,.22);margin:9px auto 2px}',
-    '.hui-sheet-title{padding:10px 22px 12px;text-align:center;font-size:12px;font-weight:600;',
-    'letter-spacing:.22em;text-indent:.22em;color:#8a7a5c;text-transform:uppercase}',
-    '.hui-options{max-height:min(52vh,420px);overflow-y:auto;-webkit-overflow-scrolling:touch}',
+    'opacity:0;transform:scale(.86) translateY(-4px);transition:transform .34s cubic-bezier(.32,1.3,.38,1),opacity .2s ease}',
+    '.hui-backdrop.hui-open .hui-sheet{opacity:1;transform:scale(1) translateY(0)}',
+    '.hui-sheet-title{padding:11px 16px 7px;font-size:10.5px;font-weight:600;',
+    'letter-spacing:.22em;color:#8a7a5c;text-transform:uppercase}',
+    '.hui-options{max-height:min(46vh,320px);overflow-y:auto;-webkit-overflow-scrolling:touch}',
     '.hui-option{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;',
-    'min-height:56px;padding:12px 22px;background:transparent;border:none;border-top:1px solid rgba(13,21,38,.07);',
-    'font-family:inherit;font-size:16px;letter-spacing:.06em;color:#0d1526;text-align:left;cursor:pointer;',
+    'min-height:44px;padding:9px 16px;background:transparent;border:none;border-top:1px solid rgba(13,21,38,.06);',
+    'font-family:inherit;font-size:14px;letter-spacing:.04em;color:#0d1526;text-align:left;cursor:pointer;',
     'transition:background .15s}',
     '.hui-option:active{background:rgba(201,169,110,.16)}',
     '.hui-option .hui-opt-label{flex:1;min-width:0}',
     '.hui-option .hui-opt-sub{display:block;font-size:11.5px;letter-spacing:.04em;color:#8a8175;margin-top:2px}',
-    '.hui-option .hui-check{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;',
+    '.hui-option .hui-check{flex:none;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;',
     'color:#fff;background:linear-gradient(180deg,#d8bc82,#b8943f);opacity:0;transform:scale(.6);',
     'transition:opacity .2s,transform .3s cubic-bezier(.32,1.4,.38,1)}',
     '.hui-option[aria-checked="true"]{font-weight:600}',
     '.hui-option[aria-checked="true"] .hui-check{opacity:1;transform:scale(1)}',
-    '.hui-cancel{width:100%;max-width:520px;box-sizing:border-box;margin-top:10px;min-height:56px;',
-    'border-radius:26px;border:1px solid rgba(255,255,255,.65);cursor:pointer;font-family:inherit;',
-    'font-size:16px;font-weight:600;letter-spacing:.14em;text-indent:.14em;color:#0d1526;',
-    'background:rgba(255,253,249,.92);backdrop-filter:blur(28px) saturate(1.6);',
-    '-webkit-backdrop-filter:blur(28px) saturate(1.6);box-shadow:0 18px 44px rgba(7,13,24,.26);',
-    'transform:translateY(160%);transition:transform .48s cubic-bezier(.32,1.18,.38,1)}',
-    '.hui-backdrop.hui-open .hui-cancel{transform:translateY(0)}',
-    '.hui-cancel:active{background:rgba(240,231,214,.95)}',
+    '.hui-cancel{display:block;width:100%;box-sizing:border-box;min-height:40px;background:transparent;',
+    'border:none;border-top:1px solid rgba(13,21,38,.08);cursor:pointer;font-family:inherit;',
+    'font-size:12.5px;font-weight:500;letter-spacing:.12em;text-indent:.12em;color:#8a8175;transition:background .15s}',
+    '.hui-cancel:active{background:rgba(201,169,110,.14)}',
     /* toast：顶部毛玻璃胶囊 */
     '.hui-toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));z-index:3100;',
     'transform:translate(-50%,-140%);max-width:min(92vw,440px);box-sizing:border-box;',
@@ -80,18 +77,18 @@ function injectStyles() {
     '.hui-toast a{color:#e8d5a8;font-weight:600;text-decoration:none;white-space:nowrap}',
     /* confirm/alert：iOS 式居中弹窗 */
     '.hui-dialog-wrap{justify-content:center;padding:20px}',
-    '.hui-dialog{width:100%;max-width:340px;box-sizing:border-box;border-radius:28px;overflow:hidden;text-align:center;',
+    '.hui-dialog{width:100%;max-width:300px;box-sizing:border-box;border-radius:28px;overflow:hidden;text-align:center;',
     'background:rgba(250,246,238,.86);backdrop-filter:blur(30px) saturate(1.7);',
     '-webkit-backdrop-filter:blur(30px) saturate(1.7);',
     'border:1px solid rgba(255,255,255,.7);box-shadow:0 28px 70px rgba(7,13,24,.36),inset 0 1px 0 rgba(255,255,255,.75);',
     'transform:scale(1.12);opacity:0;transition:transform .38s cubic-bezier(.32,1.25,.38,1),opacity .28s}',
     '.hui-backdrop.hui-open .hui-dialog{transform:scale(1);opacity:1}',
-    '.hui-dialog-body{padding:26px 24px 20px}',
+    '.hui-dialog-body{padding:22px 20px 16px}',
     '.hui-dialog-title{font-size:16px;font-weight:600;letter-spacing:.06em;color:#0d1526;margin:0 0 8px;line-height:1.6}',
     '.hui-dialog-msg{font-size:13px;letter-spacing:.03em;color:#5c5344;line-height:1.85;margin:0;white-space:pre-line}',
     '.hui-dialog-btns{display:flex;border-top:1px solid rgba(13,21,38,.09)}',
-    '.hui-dialog-btns button{flex:1;min-height:54px;background:transparent;border:none;cursor:pointer;',
-    'font-family:inherit;font-size:15px;letter-spacing:.1em;color:#0d1526;transition:background .15s}',
+    '.hui-dialog-btns button{flex:1;min-height:48px;background:transparent;border:none;cursor:pointer;',
+    'font-family:inherit;font-size:14px;letter-spacing:.08em;color:#0d1526;transition:background .15s}',
     '.hui-dialog-btns button+button{border-left:1px solid rgba(13,21,38,.09)}',
     '.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}',
     '.hui-dialog-btns .hui-ok{font-weight:700;color:#8a6420}',
@@ -140,9 +137,9 @@ function openBackdrop(extraClass) {
 function sheet(opts) {
   opts = opts || {};
   var options = opts.options || [];
-  var ctx = openBackdrop('');
+  var anchor = opts.anchor || document.activeElement;
+  var ctx = openBackdrop('hui-pop-wrap');
   var html = '<div class="hui-sheet" role="dialog" aria-modal="true" aria-label="' + esc(opts.title || '選択') + '">' +
-    '<div class="hui-grabber" aria-hidden="true"></div>' +
     (opts.title ? '<div class="hui-sheet-title">' + esc(opts.title) + '</div>' : '') +
     '<div class="hui-options" role="listbox">' +
     options.map(function (o, i) {
@@ -152,9 +149,37 @@ function sheet(opts) {
         (o.sub ? '<span class="hui-opt-sub">' + esc(o.sub) + '</span>' : '') +
         '</span><span class="hui-check" aria-hidden="true">' + CHECK_SVG + '</span></button>';
     }).join('') +
-    '</div></div>' +
-    '<button type="button" class="hui-cancel">' + esc(opts.cancelText || 'キャンセル') + '</button>';
+    '</div>' +
+    '<button type="button" class="hui-cancel">' + esc(opts.cancelText || 'キャンセル') + '</button></div>';
   ctx.el.innerHTML = html;
+  var pop = ctx.el.querySelector('.hui-sheet');
+  // 触发按钮附近に配置。上下どちらに開くかは空きスペースで自動判定し、
+  // transform-origin を触发点側に向けて「ボタンから生える」動きにする。
+  function place() {
+    var vw = window.innerWidth, vh = window.innerHeight, gap = 8, margin = 12;
+    var r = (anchor && anchor.getBoundingClientRect) ? anchor.getBoundingClientRect() : null;
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var left, top, originX, originY;
+    if (r && (r.width || r.height)) {
+      left = Math.min(Math.max(r.left, margin), vw - w - margin);
+      originX = Math.min(Math.max(r.left + r.width / 2 - left, 24), w - 24) + 'px';
+      var below = vh - r.bottom - gap - margin;
+      var above = r.top - gap - margin;
+      if (h <= below || below >= above) { top = r.bottom + gap; originY = '0%'; }
+      else { top = r.top - gap - h; originY = '100%'; }
+    } else {
+      left = (vw - w) / 2; top = Math.max(margin, (vh - h) / 2);
+      originX = '50%'; originY = '50%';
+    }
+    top = Math.min(Math.max(top, margin), Math.max(margin, vh - h - margin));
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    pop.style.transformOrigin = originX + ' ' + originY;
+  }
+  place();
+  window.addEventListener('resize', place);
+  var origClose = ctx.close;
+  ctx.close = function () { window.removeEventListener('resize', place); origClose(); };
   ctx.el.querySelectorAll('.hui-option').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var o = options[Number(btn.getAttribute('data-hui-idx'))];
