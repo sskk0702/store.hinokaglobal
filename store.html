@@ -63,19 +63,22 @@
       color:rgba(232,213,168,.92);text-transform:uppercase}
     .hero-sub{margin:22px 0 0;font-size:14px;font-weight:300;letter-spacing:.06em;line-height:2;
       color:rgba(247,242,231,.94);text-shadow:0 1px 12px rgba(0,0,0,.5)}
-    .hero-cta{margin-top:38px}
-    .hero-cta .cta-main{display:inline-flex;align-items:center;gap:16px;min-height:60px;
-      padding:17px 44px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.16em;
+    .hero-cta{margin-top:34px}
+    .hero-cta .cta-main{display:inline-flex;align-items:center;gap:12px;min-height:50px;
+      padding:13px 34px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.14em;
       text-decoration:none;transition:.25s;
-      background:linear-gradient(160deg,#ecd9a4,#c9a96e);color:#0d1526;border:1px solid #e3c98d;
-      box-shadow:0 16px 38px rgba(201,169,110,.38)}
-    .hero-cta .cta-main::after{content:'\2192';font-size:16px;letter-spacing:0;transition:transform .25s}
-    .hero-cta .cta-main:hover{filter:brightness(1.07);transform:translateY(-1px)}
+      background:linear-gradient(160deg,rgba(236,217,164,.96),rgba(201,169,110,.92));
+      color:#0d1526;border:1px solid rgba(227,201,141,.9);
+      box-shadow:0 10px 26px rgba(201,169,110,.26)}
+    .hero-cta .cta-main::after{content:'\2192';font-size:14px;letter-spacing:0;transition:transform .25s}
+    .hero-cta .cta-main:hover{filter:brightness(1.06);transform:translateY(-1px)}
     .hero-cta .cta-main:hover::after{transform:translateX(4px)}
-    .hero-b2b-link{display:inline-block;margin-top:18px;font-size:12px;letter-spacing:.12em;
-      color:rgba(247,242,231,.72);text-decoration:none;
-      border-bottom:1px solid rgba(201,169,110,.45);padding-bottom:3px;transition:.25s}
-    .hero-b2b-link:hover{color:#e8d5a8;border-bottom-color:#e8d5a8}
+    .hero-b2b-link{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;
+      padding:0 2px;font-size:12px;letter-spacing:.12em;
+      color:rgba(247,242,231,.78);
+      text-decoration:underline;text-decoration-color:rgba(201,169,110,.5);
+      text-underline-offset:5px;transition:.25s}
+    .hero-b2b-link:hover{color:#e8d5a8;text-decoration-color:#e8d5a8}
     /* 内嵌香槟金细线框＋四角菱形（呼应单据/页脚语言） */
     .hero-frame{position:absolute;inset:18px;z-index:1;pointer-events:none;
       border:1px solid rgba(201,169,110,.42)}
@@ -122,9 +125,10 @@
       .hero-home h1{font-size:31px;line-height:1.48}
       .hero-en{font-size:13px;margin-top:14px}
       .hero-sub{font-size:12.5px;line-height:1.95;margin-top:16px}
-      .hero-cta{margin-top:28px}
-      .hero-cta .cta-main{width:100%;justify-content:center;padding:16px 20px;min-height:56px}
-      .hero-b2b-link{margin-top:14px}
+      .hero-cta{margin-top:26px}
+      .hero-cta .cta-main{width:min(82%,320px);justify-content:center;
+        padding:13px 24px;min-height:50px;font-size:13px}
+      .hero-b2b-link{margin-top:8px}
       .hero-side{display:none}
       .hero-frame{inset:10px}
       .hero-watermark{font-size:34vw;bottom:9%}
