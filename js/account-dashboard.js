@@ -3082,7 +3082,8 @@
     var failed = params.get('lineError');
     if (!code && !failed) return;
     if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      var keepRd = params.get('redirect');
+      window.history.replaceState(null, '', window.location.pathname + (keepRd ? '?redirect=' + encodeURIComponent(keepRd) : '') + window.location.hash);
     }
     if (failed || !code) {
       // 診断用: 失敗段階（authorize/state/callback）を文末に表示する
@@ -3669,6 +3670,11 @@
   auth.onAuthStateChanged(function (user) {
     if (user) {
       _currentUid = user.uid;
+      // ?redirect=checkout.html 等（同一サイトの相対ページのみ）ログイン後に戻る
+      try {
+        var rd = new URLSearchParams(window.location.search).get('redirect');
+        if (rd && /^[a-z0-9-]+\.html(\?[a-z0-9=&_-]*)?$/i.test(rd)) { window.location.replace(rd); return; }
+      } catch (e) {}
       showAccount(user);
     } else {
       // ログアウト: 本人の分離キーを全削除してからログイン画面へ。

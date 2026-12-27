@@ -2851,3 +2851,12 @@ body .b2b-submit:active,body .auth-btn:active,body .pa-login-btn:active,body .bt
 /* 電話桁数ヒント */
 .hinoka-phone-hint{display:none;font-size:10.5px;line-height:1.6;color:#b3261e;margin-top:4px}
 input[type="tel"][aria-invalid="true"]{border-color:rgba(179,38,30,.55)!important}
+
+/* アイコン+文字タイトル整列 (2026-12-28 loginbtn1)
+   根源: body .cart-header-title{display:block} が .hui-bag-title の inline-flex を上書きし、
+   svg がインライン基線配置で件数とずれて見えた */
+body .hui-bag-title{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;line-height:1;text-indent:0}
+body .hui-bag-title svg{display:block;flex:0 0 auto}
+body .hui-bag-title .hui-title-count{margin-left:0;line-height:1;align-self:center}
+body .cart-sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+body .cart-sidebar-header .hui-bag-title{justify-content:flex-start}

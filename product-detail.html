@@ -457,7 +457,7 @@
     body .product-info .delivery-note .dn-date{font-weight:700;color:#232a3d}
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227bagadd2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228loginbtn1">
   <script src="js/hinoka-ui.js?v=20261228acctfine1"></script>
 </head>
 <body>
@@ -2042,7 +2042,7 @@
       if (submitBtn) {
         submitBtn.addEventListener('click', async () => {
           if (submitBtn.disabled) return;
-          if (!isLoggedIn()) { HinokaUI.alert('レビューを投稿するにはログインが必要です。'); return; }
+          if (!isLoggedIn()) { HinokaUI.confirm({message:'レビューを投稿するにはログインが必要です。',okText:'ログインする',cancelText:'キャンセル'}).then(function(ok){ if(ok) location.href='account.html?redirect=' + encodeURIComponent(location.pathname.split('/').pop() + location.search); }); return; }
           if (purchaseState !== 'yes') { HinokaUI.alert('この商品のご購入履歴がないため、レビューを投稿できません。'); return; }
           if (ownReviewExists) { HinokaUI.alert('この商品のレビューは投稿済みです。'); return; }
           if (!selectedRating) { HinokaUI.alert('評価（星の数）をお選びください。'); return; }

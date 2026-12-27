@@ -560,7 +560,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261223navsym">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228loginbtn1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1466,6 +1466,7 @@
                  複数商品も可。ログイン必須。オンライン決済（Stripe）の唯一の入口。 -->
             <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">オンライン決済へ進む</button>
             <p class="stripe-pay-note" id="stripeCartNote" role="alert" aria-live="assertive">上記のお届け先と送料を含む合計金額で決済ページへ進みます。決済ページでは、事前入力されたお届け先のご確認とカード情報のご入力のみで完了いたします。決済にはログインが必要です。</p>
+            <a id="stripeLoginBtn" href="account.html?redirect=checkout.html" style="display:none;margin-top:10px;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.85),rgba(226,205,164,.7));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -2319,6 +2320,13 @@
       if (!el) return;
       el.textContent = msg || '';
       el.style.color = isError ? '#9c2b1b' : '#2e7d32';
+      if (isError && msg && msg.indexOf('ログインが必要') !== -1) {
+        var a = document.createElement('a');
+        a.href = 'account.html?redirect=checkout.html';
+        a.textContent = 'ログインする';
+        a.style.cssText = 'display:inline-block;margin-left:10px;padding:5px 16px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.75));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12px;font-weight:600;text-decoration:none;vertical-align:middle;';
+        el.appendChild(a);
+      }
     }
     function setPointsMsg(msg, isError) {
       var el = document.getElementById('pointsMsg');
@@ -2942,7 +2950,7 @@
           ov.id = 'discountLoginOverlay';
           ov.style.cssText = 'position:absolute;inset:0;background:rgba(253,248,240,0.82);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:2px;z-index:5;text-align:center;padding:20px;';
           ov.innerHTML = '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイントのご利用には、ログインが必要です。</p>'
-            + '<a href="account.html" style="margin-top:6px;display:inline-block;padding:10px 28px;background:linear-gradient(135deg,#2a1c0e,#1a1208);color:#e8d5a8;font-size:11px;letter-spacing:0.18em;border-radius:2px;text-decoration:none;">ログインする</a>';
+            + '<a href="account.html?redirect=checkout.html" style="margin-top:6px;display:inline-block;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.75));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>';
           section.appendChild(ov);
         } else {
           document.getElementById('discountLoginOverlay').style.display = 'flex';
@@ -3461,6 +3469,8 @@
     function setNote(msg, isError, scroll) {
       if (!note) return;
       note.textContent = msg;
+      var loginBtn = document.getElementById('stripeLoginBtn');
+      if (loginBtn) loginBtn.style.display = (isError && msg.indexOf('ログインが必要') !== -1) ? 'inline-block' : 'none';
       note.classList.toggle('error', !!isError);
       if (isError && scroll !== false) {
         note.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -3507,7 +3517,7 @@
         if (!user) {
           btn.disabled = false;
           if (typeof renderSummary === 'function') renderSummary();
-          setNote('オンライン決済にはログインが必要です。アカウントページからログインしてください。', true);
+          setNote('オンライン決済にはログインが必要です。ログイン後、このページに戻ってお手続きいただけます。', true);
           return;
         }
         var cart = readCart();
