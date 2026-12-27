@@ -41,9 +41,9 @@
     </div>
     <div class="nav-center"><a href="store.html" class="nav-logo">HINOKA</a><span class="nav-b2b-badge" id="navB2BBadge" style="display:none;">法人</span></div>
     <div class="nav-right nav-actions">
-      <button class="nav-icon-btn" id="navSearchBtn" aria-label="商品を検索">${ICONS.search}</button>
-      <a class="nav-icon-btn" id="navAccountBtn" href="account.html" aria-label="マイアカウント" aria-haspopup="menu">${ICONS.account}</a>
-      <a class="nav-icon-btn nav-cart-btn" href="cart.html" aria-label="ショッピングバッグ">${ICONS.bag}<span class="cart-badge" id="navCartBadge">0</span></a>
+      <button class="nav-icon-btn" id="navSearchBtn" aria-label="商品を検索">${ICONS.search}<span class="nav-action-label">検索</span></button>
+      <a class="nav-icon-btn" id="navAccountBtn" href="account.html" aria-label="マイアカウント" aria-haspopup="menu">${ICONS.account}<span class="nav-action-label">アカウント</span></a>
+      <a class="nav-icon-btn nav-cart-btn" href="cart.html" aria-label="ショッピングバッグ">${ICONS.bag}<span class="nav-action-label">バッグ</span><span class="cart-badge" id="navCartBadge">0</span></a>
     </div>
   </nav>
 
