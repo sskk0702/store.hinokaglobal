@@ -31,8 +31,8 @@
     .b2b-hero h1{font-family:"Noto Serif JP",serif;font-weight:600;font-size:clamp(24px,5vw,34px);letter-spacing:.08em;margin:10px 0 0;color:#f7f2e7}
     .b2b-hero .gold-line{width:36px;height:1px;margin:12px auto;background:linear-gradient(90deg,transparent,#c9a96e,transparent)}
     .b2b-hero p{font-size:12.5px;line-height:1.85;letter-spacing:.03em;color:rgba(244,238,225,.80);margin:0 auto 20px;max-width:520px}
-    .b2b-ctas{display:flex;justify-content:center;gap:10px;flex-wrap:nowrap}
-    .b2b-cta{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 24px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;white-space:nowrap;transition:transform .15s,box-shadow .2s,background .2s;-webkit-tap-highlight-color:transparent}
+    .b2b-ctas{display:flex;justify-content:center;gap:10px;flex-wrap:nowrap;width:100%;max-width:430px;margin:0 auto;box-sizing:border-box}
+    .b2b-cta{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 18px;flex:1 1 0;min-width:0;box-sizing:border-box;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;white-space:nowrap;transition:transform .15s,box-shadow .2s,background .2s;-webkit-tap-highlight-color:transparent}
     .b2b-cta:active{transform:scale(.97)}
     .b2b-cta.primary{background:linear-gradient(135deg,rgba(244,233,210,.96),rgba(226,205,164,.96));color:#0d1526;box-shadow:0 6px 18px rgba(201,169,110,.22)}
     .b2b-cta.ghost{border:1px solid rgba(201,169,110,.55);color:#e8d5a8;background:rgba(255,255,255,.04);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -80,16 +80,16 @@
     .faq summary::after{content:"+";display:grid;place-items:center;width:26px;height:26px;flex:0 0 auto;border-radius:50%;border:1px solid rgba(201,169,110,.5);background:rgba(250,246,236,.85);color:#8a6420;font-size:15px;font-weight:300;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
     .faq details[open] summary::after{transform:rotate(45deg)}
     .faq .a{font-size:12px;line-height:1.9;color:#5c554b;padding:0 0 14px}
-    .quote-box{background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(250,246,236,.6));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(231,221,200,.9);border-radius:20px;padding:26px;box-shadow:0 6px 20px rgba(58,45,20,.06)}
-    .quote-intro{font-size:12px;line-height:1.9;color:#5c554b;margin:0 0 18px}
-    .form-grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-    .form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+    .quote-box{background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(250,246,236,.6));backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border:1px solid rgba(231,221,200,.9);border-radius:20px;padding:18px;box-shadow:0 6px 20px rgba(58,45,20,.06)}
+    .quote-intro{font-size:11.5px;line-height:1.75;color:#5c554b;margin:0 0 14px}
+    .form-grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+    .form-group{display:flex;flex-direction:column;gap:4px;margin-bottom:2px;position:relative}
     .form-group.full{grid-column:1/-1}
-    .form-group label{font-size:10.5px;font-weight:600;letter-spacing:.10em;color:#8a8175}
-    .form-group label .req{color:#b08d4f;margin-left:4px}
-    .form-group input,.form-group textarea{box-sizing:border-box;width:100%;border:1px solid rgba(221,211,194,.9);border-radius:12px;background:rgba(255,255,255,.65);padding:11px 12px;font-size:16px;color:#2c3852;outline:none;transition:border-color .2s,box-shadow .2s;font-family:inherit}
+    .form-group label{font-size:10px;font-weight:600;letter-spacing:.08em;color:#8a8175}
+    .form-group label .req{display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;background:rgba(201,169,110,.18);color:#b08d4f;margin-left:4px;font-size:9px;vertical-align:1px}
+    .form-group input,.form-group textarea{box-sizing:border-box;width:100%;height:44px;border:1px solid rgba(221,211,194,.9);border-radius:13px;background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:0 13px;font-size:15px;color:#2c3852;outline:none;transition:border-color .2s,box-shadow .2s;font-family:inherit}
     .form-group input:focus,.form-group textarea:focus{border-color:#c9a96e;box-shadow:0 0 0 3px rgba(201,169,110,.16)}
-    .form-group textarea{resize:vertical;min-height:84px}
+    .form-group textarea{resize:vertical;height:auto;min-height:72px;padding:11px 13px}
     .b2b-submit{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 32px;border:0;border-radius:999px;background:linear-gradient(135deg,rgba(244,233,210,.96),rgba(226,205,164,.96));color:#0d1526;font-size:12.5px;font-weight:700;letter-spacing:.08em;cursor:pointer;box-shadow:0 6px 18px rgba(201,169,110,.22);transition:transform .15s}
     .b2b-submit:active{transform:scale(.97)}
     .b2b-submit:disabled{opacity:.5;cursor:not-allowed}
@@ -98,9 +98,23 @@
     .contact-band h2{font-size:19px;font-weight:700;letter-spacing:.05em;margin:0 0 8px;color:#f7f2e7}
     .contact-band p{font-size:12px;line-height:1.9;color:rgba(244,238,225,.8);margin:0 0 18px}
     @media(max-width:900px){.benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.cats{grid-template-columns:1fr}}
-    @media(max-width:640px){.b2b-hero{padding:36px 16px 34px}.b2b-hero p{font-size:12px}.b2b-cta{height:44px;padding:0 16px;font-size:12px;flex:1 1 0;max-width:210px}.b2b-wrap{padding:34px 14px 48px}.b2b-sec{margin-bottom:36px}.tiers{grid-template-columns:minmax(0,1fr)}.benefits{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.benefit{padding:16px 12px}.flow{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.step{padding:16px 12px}.form-grid-2{grid-template-columns:minmax(0,1fr)}.quote-box{padding:20px 16px}.contact-band{padding:28px 16px}.sec-head h2{font-size:17px}}
+    @media(max-width:640px){.b2b-hero{padding:36px 16px 34px}.b2b-hero p{font-size:12px}.b2b-cta{height:42px;padding:0 10px;font-size:11.5px;flex:1 1 0;min-width:0}.b2b-wrap{padding:34px 14px 48px}.b2b-sec{margin-bottom:36px}.tiers{grid-template-columns:minmax(0,1fr)}.benefits{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.benefit{padding:16px 12px}.flow{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.step{padding:16px 12px}.form-grid-2{grid-template-columns:minmax(0,1fr)}.quote-box{padding:16px 14px}.contact-band{padding:28px 16px}.sec-head h2{font-size:17px}}
+
+    .quote-combo{position:relative}
+    .quote-combo input{padding-right:40px}
+    .quote-combo-btn{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid rgba(201,169,110,.45);background:rgba(250,246,238,.85);color:#8a6420;font-size:12px;cursor:pointer;display:grid;place-items:center;transition:transform .3s cubic-bezier(.32,1.3,.38,1),background .2s}
+    .quote-combo-btn:active{transform:translateY(-50%) scale(.92)}
+    .quote-combo.open .quote-combo-btn{transform:translateY(-50%) rotate(180deg)}
+    .quote-combo-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;max-height:264px;overflow-y:auto;-webkit-overflow-scrolling:touch;border-radius:17px;padding:6px;background:rgba(250,246,238,.88);backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 54px rgba(7,13,24,.24),inset 0 1px 0 rgba(255,255,255,.7);transform-origin:top center;animation:quoteComboIn .32s cubic-bezier(.32,1.16,.38,1)}
+    @keyframes quoteComboIn{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+    .quote-combo-item{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:7px 9px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left;font-family:inherit;transition:background .15s}
+    .quote-combo-item:hover,.quote-combo-item.active{background:rgba(201,169,110,.16)}
+    .quote-combo-item img{width:36px;height:36px;flex:0 0 auto;border-radius:9px;object-fit:cover;background:#f3ead9}
+    .quote-combo-item .qc-name{font-size:12.5px;font-weight:600;color:#2c3852;line-height:1.45}
+    .quote-combo-item .qc-code{font-size:10.5px;color:#8a8175;letter-spacing:.04em}
+    .quote-combo-empty{padding:12px;font-size:11.5px;color:#8a8175;text-align:center}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227b2bapple1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227fiveopt1">
   <script src="js/hinoka-ui.js?v=20261227acctpop1"></script>
 </head>
 <body>
@@ -171,10 +185,10 @@
     <section class="b2b-sec">
       <div class="sec-head"><div class="eyebrow">How to Apply</div><h2>お申し込みの流れ</h2><div class="gold-line"></div></div>
       <div class="flow">
-        <div class="step"><div class="num">01</div><h3>法人会員登録</h3><p>会社情報と法人番号をご入力のうえ、審査書類をアップロードしてください。</p></div>
-        <div class="step"><div class="num">02</div><h3>審査（1〜3営業日）</h3><p>登記簿謄本（履歴事項全部証明書）または印鑑証明書（発行から3ヶ月以内）を確認いたします。</p></div>
-        <div class="step"><div class="num">03</div><h3>結果をメールでご連絡</h3><p>審査結果はご登録のメールアドレスへお送りいたします。</p></div>
-        <div class="step"><div class="num">04</div><h3>法人価格でご注文</h3><p>承認後、法人価格と請求書払いが自動で有効になります。</p></div>
+        <div class="step"><div class="num">1</div><h3>法人会員登録</h3><p>会社情報と法人番号をご入力のうえ、審査書類をアップロードしてください。</p></div>
+        <div class="step"><div class="num">2</div><h3>審査（1〜3営業日）</h3><p>登記簿謄本（履歴事項全部証明書）または印鑑証明書（発行から3ヶ月以内）を確認いたします。</p></div>
+        <div class="step"><div class="num">3</div><h3>結果をメールでご連絡</h3><p>審査結果はご登録のメールアドレスへお送りいたします。</p></div>
+        <div class="step"><div class="num">4</div><h3>法人価格でご注文</h3><p>承認後、法人価格と請求書払いが自動で有効になります。</p></div>
       </div>
       <p class="tier-note">※ 審査中も、個人会員として通常価格でご購入いただけます。<br>
       ※ すでに個人会員のお客様は、マイアカウントの「法人会員」からお申し込みいただけます。</p>
@@ -193,7 +207,7 @@
     <section class="b2b-sec" id="quote-section">
       <div class="sec-head"><div class="eyebrow">Request a Quote</div><h2>お見積もり依頼</h2><div class="gold-line"></div></div>
       <div class="quote-box">
-        <p class="quote-intro">法人会員登録前でもご依頼いただけます。商品名（または商品コード）と希望数量をご入力ください。内容を確認のうえ、メールにてお見積書をお送りいたします。</p>
+        <p class="quote-intro">登録前でもご依頼いただけます。商品を選ぶか入力し、希望数量をお知らせください。メールにてお見積書をお送りします。</p>
         <form id="quote-form" onsubmit="handleQuote(event)" aria-describedby="quoteFormStatus">
           <div class="form-grid-2">
             <div class="form-group">
@@ -214,7 +228,7 @@
             </div>
             <div class="form-group full">
               <label for="quote-product">商品名 / 商品コード<span class="req">*</span></label>
-              <input type="text" id="quote-product" name="product" placeholder="例：耐切創手袋 Level5 / B031" required>
+              <div class="quote-combo"><input type="text" id="quote-product" name="product" placeholder="商品名・コードで検索／選択" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="quoteProductList" required><button type="button" class="quote-combo-btn" id="quoteProductBtn" aria-label="商品リストを開く">▾</button><div class="quote-combo-list" id="quoteProductList" role="listbox" hidden></div></div>
             </div>
             <div class="form-group">
               <label for="quote-qty">希望数量<span class="req">*</span></label>
@@ -316,7 +330,13 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261223guestttl"></script>
-  <script src="js/nav.js?v=20261227b2bapple1"></script>
+  <script src="js/nav.js?v=20261227fiveopt1"></script>
+  <script src="js/products.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-sync.js?v=20261227apple1"></script>
+  <script src="js/firestore-products.js?v=20261227home1"></script>
   <script>
     // ════════════════════════════════════════════
     //  Formspree 送信設定（見積もり依頼専用）
@@ -391,6 +411,40 @@
     (function () {
       const dateInput = document.getElementById('quote-delivery-date');
       if (dateInput) dateInput.min = new Date().toISOString().slice(0, 10);
+    })();
+
+    (function(){
+      var input=document.getElementById('quote-product'),btn=document.getElementById('quoteProductBtn'),list=document.getElementById('quoteProductList');
+      if(!input||!list) return;
+      var wrap=input.closest('.quote-combo');
+      function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+      function catalog(){return (window.HINOKA_PRODUCTS||[]).filter(function(p){return p&&p.id&&p.name})}
+      function matches(q){
+        q=(q||'').trim().toLowerCase();
+        var all=catalog();
+        if(!q) return all;
+        return all.filter(function(p){return p.name.toLowerCase().indexOf(q)>-1||String(p.id).toLowerCase().indexOf(q)>-1});
+      }
+      function render(){
+        var items=matches(input.value.indexOf(' / ')>-1?'':input.value);
+        list.innerHTML=items.length?items.map(function(p){
+          var img=(p.images&&p.images[0])||'';
+          return '<button type="button" class="quote-combo-item" role="option" data-v="'+esc(p.name+' / '+p.id)+'">'+(img?'<img src="'+esc(img)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'')+'<span><span class="qc-name">'+esc(p.name)+'</span><br><span class="qc-code">'+esc(p.id)+'</span></span></button>';
+        }).join(''):'<div class="quote-combo-empty">該当する商品がありません。そのまま手入力でご依頼いただけます。</div>';
+      }
+      function open(){render();list.hidden=false;wrap.classList.add('open');input.setAttribute('aria-expanded','true')}
+      function close(){list.hidden=true;wrap.classList.remove('open');input.setAttribute('aria-expanded','false')}
+      input.addEventListener('focus',open);
+      input.addEventListener('input',open);
+      btn.addEventListener('click',function(){list.hidden? (input.focus(),open()) : close()});
+      list.addEventListener('click',function(e){
+        var it=e.target.closest('.quote-combo-item');if(!it)return;
+        input.value=it.getAttribute('data-v');close();input.focus();
+      });
+      document.addEventListener('click',function(e){if(!wrap.contains(e.target))close()});
+      input.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+      window.addEventListener('hinokaProductsUpdated',function(){if(!list.hidden)render()});
+      window.__quoteCombo={matches:matches,catalog:catalog};
     })();
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
