@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228titlecenter1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228cartsimplify1">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -394,18 +394,13 @@
 .cart-empty a.cart-empty-chip:visited{color:#7d7466}
 .cart-empty a.cart-empty-chip:hover{color:#8a6420;border-color:#d9c9a3;background:#fff}
 @media(max-width:900px){.cart-empty{padding:26px 16px 30px}.cart-empty-illustration{width:80px;height:80px}.cart-empty-illustration svg{width:52px;height:52px}.cart-empty-title{font-size:15px}.cart-empty-actions{flex-direction:column;align-items:center}.cart-empty a.cart-empty-primary,.cart-empty a.cart-empty-secondary{width:min(100%,300px)}}
+.cart-page{padding-top:14px}@media(max-width:900px){.cart-page{padding-top:12px}}
 </style>
   <script src="js/hinoka-ui.js?v=20261228acctfine1"></script>
 </head>
 <body>
 
-  <!-- ── ページヘッダー ── -->
-  <div class="cart-header">
-    <div class="cart-header-inner">
-      <h1 class="cart-header-title hui-bag-title" aria-label="ショッピングバッグ"><span class="hui-title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="hui-title-badge" id="cartCount"></span></span></h1>
-    </div>
-  </div>
-
+  <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;">ショッピングバッグ</h1>
   <div class="cart-page">
     <!-- 左：商品リスト -->
     <div>
@@ -646,7 +641,6 @@
             <p class="cart-item-meta">
               ${item.color ? `<span aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${escHtml(item.color)};vertical-align:middle;margin-right:4px;border:1px solid rgba(0,0,0,0.12)"></span>${item.colorName && item.colorName !== item.color ? escHtml(item.colorName) : ''}` : ''}
               ${item.size  ? `　サイズ：${escHtml(item.size)}` : ''}
-              ${itemMoq > 1 ? `<br><span style="color:#b08948;font-size:10px;">最低注文数量：${itemMoq}点</span>` : ''}
               ${pd && pd.madeToOrder ? '<br><span style="color:#9c2b1b;font-size:11px;">受注生産のため、カートではご注文いただけません。</span>' : (pdStock !== null && !(pdStock > 0) ? '<br><span style="color:#9c2b1b;font-size:11px;">在庫がございません。削除してください。</span>' : (pdStock !== null && Number(item.qty) > pdStock ? `<br><span style="color:#9c2b1b;font-size:11px;">在庫は${pdStock}点です。数量をご調整ください。</span>` : ''))}
             </p>
             <div class="cart-item-bottom">
@@ -678,7 +672,7 @@
           } else if (Number(items[i].qty) > minQty) {
             items[i].qty = Number(items[i].qty) - 1;
           } else {
-            HinokaUI.alert(`当該商品の最低注文数量は${minQty}点です。${minQty}点未満には設定できません。`);
+            HinokaUI.toast(`最低注文数量は${minQty}点です`);
             return;
           }
           saveCart(items);

@@ -1582,7 +1582,7 @@
               cart[i].qty = (Number(cart[i].qty) || minQty) + 1;
             }
             else if (Number(cart[i].qty) > minQty) cart[i].qty = Number(cart[i].qty) - 1;
-            else { HinokaUI.alert(`当該商品の最低注文数量は${minQty}点です。`); return; }
+            else { HinokaUI.toast(`最低注文数量は${minQty}点です`); return; }
             if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(cart); else localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
             renderSidebar();

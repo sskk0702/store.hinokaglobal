@@ -2365,7 +2365,7 @@
       b.addEventListener('click', function () { var cart = getCartItems(); var removed = cart[+b.dataset.cartDel]; cart.splice(+b.dataset.cartDel, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); showToast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました'); });
     });
     document.querySelectorAll('[data-cart-dec]').forEach(function (b) {
-      b.addEventListener('click', function () { var i = +b.dataset.cartDec; var cart = getCartItems(); if (cart[i].qty > 1) cart[i].qty--; else cart.splice(i, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
+      b.addEventListener('click', function () { var i = +b.dataset.cartDec; var cart = getCartItems(); var moq = Math.max(1, Number(cart[i].moq) || 1); if (cart[i].qty > moq) cart[i].qty--; else if (moq > 1) { showToast('最低注文数量は' + moq + '点です'); return; } else cart.splice(i, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
     });
   }
 
