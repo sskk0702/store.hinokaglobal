@@ -95,6 +95,17 @@ function injectStyles() {
     '.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}',
     '.hui-dialog-btns .hui-ok{font-weight:700;color:#8a6420}',
     '.hui-dialog-btns .hui-danger{font-weight:700;color:#b3261e}',
+    /* menu 模式（账号）：浅色毛玻璃不变，Safari 菜单式布局+弹性生长动画 */
+    '.hui-backdrop.hui-menu-wrap{background:rgba(7,13,24,.14);backdrop-filter:blur(3px) saturate(1.15);-webkit-backdrop-filter:blur(3px) saturate(1.15)}',
+    '.hui-sheet.hui-sheet-menu{border-radius:24px;min-width:196px;padding:6px;transform:scale(.55) translateY(-10px);',
+    'transition:transform .48s cubic-bezier(.34,1.45,.4,1),opacity .22s ease;box-shadow:0 24px 56px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.75)}',
+    '.hui-backdrop.hui-open .hui-sheet-menu{transform:scale(1) translateY(0)}',
+    '.hui-sheet-menu .hui-options{max-height:min(60vh,340px)}',
+    '.hui-sheet-menu .hui-option{min-height:48px;padding:8px 14px;gap:14px;font-size:14.5px;border-top:none;border-radius:16px}',
+    '.hui-sheet-menu .hui-option:active{background:rgba(201,169,110,.2);transform:scale(.98)}',
+    '.hui-sheet-menu .hui-option .hui-opt-icon{width:22px;height:22px}',
+    '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:22px;height:22px;stroke-width:1.6}',
+    '.hui-sheet-menu .hui-check{display:none}',
     '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}}'
   ].join('');
   (document.head || document.documentElement).appendChild(s);
@@ -140,8 +151,9 @@ function sheet(opts) {
   opts = opts || {};
   var options = opts.options || [];
   var anchor = opts.anchor || document.activeElement;
-  var ctx = openBackdrop('hui-pop-wrap');
-  var html = '<div class="hui-sheet" role="dialog" aria-modal="true" aria-label="' + esc(opts.title || '選択') + '">' +
+  var menu = opts.variant === 'menu';
+  var ctx = openBackdrop(menu ? 'hui-pop-wrap hui-menu-wrap' : 'hui-pop-wrap');
+  var html = '<div class="hui-sheet' + (menu ? ' hui-sheet-menu' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(opts.title || '選択') + '">' +
     (opts.title ? '<div class="hui-sheet-title">' + esc(opts.title) + '</div>' : '') +
     '<div class="hui-options" role="listbox">' +
     options.map(function (o, i) {
@@ -152,7 +164,7 @@ function sheet(opts) {
         '</span><span class="hui-check" aria-hidden="true">' + CHECK_SVG + '</span></button>';
     }).join('') +
     '</div>' +
-    '<button type="button" class="hui-cancel">' + esc(opts.cancelText || 'キャンセル') + '</button></div>';
+    (menu ? '' : '<button type="button" class="hui-cancel">' + esc(opts.cancelText || 'キャンセル') + '</button>') + '</div>';
   ctx.el.innerHTML = html;
   var pop = ctx.el.querySelector('.hui-sheet');
   // 触发按钮附近に配置。上下どちらに開くかは空きスペースで自動判定し、
@@ -189,7 +201,8 @@ function sheet(opts) {
       if (opts.onPick) opts.onPick(o.value, o);
     });
   });
-  ctx.el.querySelector('.hui-cancel').addEventListener('click', function () {
+  var cancelBtn = ctx.el.querySelector('.hui-cancel');
+  if (cancelBtn) cancelBtn.addEventListener('click', function () {
     ctx.close();
     if (opts.onCancel) opts.onCancel();
   });

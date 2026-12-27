@@ -245,6 +245,7 @@
       e.preventDefault();
       closeAll(); closeSearch();
       window.HinokaUI.sheet({
+        variant: 'menu',
         title: '',
         anchor: accountBtn,
         value: '',
@@ -253,7 +254,7 @@
           { value: 'account.html#orders', label: '注文履歴', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>' },
           { value: 'wishlist.html', label: 'お気に入り', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>' },
           { value: 'cart.html', label: 'ショッピングバッグ', icon: ICONS.bag },
-          { value: 'account.html#login', label: 'ログイン・新規登録' }
+          { value: 'account.html#login', label: 'ログイン・新規登録', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>' }
         ],
         onPick: function (v) { location.href = v; }
       });
