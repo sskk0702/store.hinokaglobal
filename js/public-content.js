@@ -50,6 +50,8 @@
       '.hinoka-announcement strong{color:#e8d5a8;margin-right:10px;letter-spacing:.08em;white-space:nowrap}' +
       '.hinoka-announcement a{color:#fff;font-weight:700;text-decoration:underline;' +
       'text-underline-offset:3px;margin-left:12px;white-space:nowrap}' +
+      '.hinoka-announcement a.hinoka-announcement-sub{font-weight:400;font-size:.92em;' +
+      'color:rgba(247,242,231,.72);text-decoration-color:rgba(201,169,110,.6)}' +
       '.hinoka-announcement-close{position:absolute;right:4px;top:50%;transform:translateY(-50%);' +
       'width:44px;height:44px;border:none;background:transparent;color:#f7f2e7;' +
       'font-size:20px;cursor:pointer;font-family:inherit}' +
@@ -85,16 +87,17 @@
     syncAnnouncementOffset(host);
   }
 
-  // 公告が無い間の常駐バー（法人会員・送料の案内）。公告が公開されればそちらを優先。
+  // 公告が無い間の常駐バー（個人客向け：ポイント・送料が主、法人案内は弱いリンク）。
+  // 公告が公開されればそちらを優先。
   function renderStaticAnnouncement(host) {
     var dismissKey = 'hinoka_announcement_static_dismissed';
     try { if (sessionStorage.getItem(dismissKey)) { hideAnnouncement(host); return; } } catch (e) {}
     ensureAnnouncementStyle();
     host.hidden = false;
     host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
-      '<strong>法人会員募集中</strong>' +
-      '<span>法人価格 最大15%OFF・請求書払い対応。送料は全国550円（北海道・沖縄・離島は1,500円）。</span>' +
-      '<a href="b2b.html">法人向けサービスを見る</a>' +
+      '<strong>ポイント最大5%還元</strong>' +
+      '<span>会員ランクに応じて付与。送料は全国550円（北海道・沖縄・離島は1,500円）。</span>' +
+      '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a>' +
       '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
     watchAnnouncementOffset(host);
     host.querySelector('.hinoka-announcement-close').addEventListener('click', function () {

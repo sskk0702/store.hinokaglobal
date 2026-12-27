@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HINOKA | 公式オンラインストア</title>
-  <meta name="description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
+  <meta name="description" content="株式会社HINOKAの公式オンラインストア。毎日の暮らしに寄り添う日用品、ペット用品、仕事の道具を国内外から厳選。ポイント最大5%還元、送料は全国550円。法人向けサービスもご利用いただけます。">
   <link rel="canonical" href="https://store.hinokaglobal.com/store.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="HINOKA">
   <meta property="og:title" content="HINOKA | 公式オンラインストア">
-  <meta property="og:description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
+  <meta property="og:description" content="株式会社HINOKAの公式オンラインストア。毎日の暮らしに寄り添う日用品、ペット用品、仕事の道具を国内外から厳選。ポイント最大5%還元、送料は全国550円。法人向けサービスもご利用いただけます。">
   <meta property="og:url" content="https://store.hinokaglobal.com/store.html">
   <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/b031_1.jpg">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="HINOKA | 公式オンラインストア">
-  <meta name="twitter:description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
+  <meta name="twitter:description" content="株式会社HINOKAの公式オンラインストア。毎日の暮らしに寄り添う日用品、ペット用品、仕事の道具を国内外から厳選。ポイント最大5%還元、送料は全国550円。法人向けサービスもご利用いただけます。">
   <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/b031_1.jpg">
   <meta name="theme-color" content="#1a1710">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -44,28 +44,38 @@
         linear-gradient(180deg,rgba(7,13,24,.55) 0%,rgba(7,13,24,0) 30%,rgba(7,13,24,0) 62%,rgba(7,13,24,.78) 100%)}
     .hero-home::after{content:'';position:absolute;inset:auto 0 0;height:1px;z-index:2;
       background:linear-gradient(90deg,transparent,rgba(201,169,110,.8),transparent)}
-    .hero-copy{max-width:680px}
+    .hero-copy{max-width:780px}
     .hero-inner{position:relative;z-index:2;width:100%;max-width:1240px;margin:0 auto;
       box-sizing:border-box;
       padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 40px) 48px 80px;
       display:block}
     .hero-eyebrow{display:flex;align-items:center;gap:14px;font-size:11px;letter-spacing:.34em;color:#e8d5a8;margin:0 0 20px}
     .hero-eyebrow::before{content:'';width:38px;height:1px;background:linear-gradient(90deg,transparent,#c9a96e)}
-    .hero-home h1{font-family:'Noto Serif JP',serif;font-size:clamp(30px,4.4vw,50px);font-weight:500;
-      letter-spacing:.07em;line-height:1.55;margin:0;text-shadow:0 2px 24px rgba(0,0,0,.45)}
+    .hero-home h1{font-family:'Noto Serif JP',serif;font-size:clamp(36px,5.4vw,66px);font-weight:500;
+      letter-spacing:.06em;line-height:1.42;margin:0;text-shadow:0 2px 28px rgba(0,0,0,.5)}
+    .hero-home h1 .hero-accent{color:#e8d5a8}
+    /* 編集式の巨大アウトライン文字（背景の署名） */
+    .hero-watermark{position:absolute;z-index:0;right:-1%;bottom:2%;pointer-events:none;
+      font-family:'Cormorant Garamond',serif;font-size:clamp(120px,19vw,280px);font-weight:500;
+      letter-spacing:.08em;line-height:1;color:transparent;
+      -webkit-text-stroke:1px rgba(232,213,168,.16)}
     .hero-en{margin:18px 0 0;font-family:'Cormorant Garamond',serif;font-size:16px;letter-spacing:.36em;
       color:rgba(232,213,168,.92);text-transform:uppercase}
     .hero-sub{margin:22px 0 0;font-size:14px;font-weight:300;letter-spacing:.06em;line-height:2;
       color:rgba(247,242,231,.94);text-shadow:0 1px 12px rgba(0,0,0,.5)}
-    .hero-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px}
-    .hero-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:15px 36px;
-      border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.14em;text-decoration:none;transition:.25s}
-    .hero-cta .cta-main{background:linear-gradient(160deg,#ecd9a4,#c9a96e);color:#0d1526;border:1px solid #e3c98d;
-      box-shadow:0 14px 34px rgba(201,169,110,.35)}
+    .hero-cta{margin-top:38px}
+    .hero-cta .cta-main{display:inline-flex;align-items:center;gap:16px;min-height:60px;
+      padding:17px 44px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.16em;
+      text-decoration:none;transition:.25s;
+      background:linear-gradient(160deg,#ecd9a4,#c9a96e);color:#0d1526;border:1px solid #e3c98d;
+      box-shadow:0 16px 38px rgba(201,169,110,.38)}
+    .hero-cta .cta-main::after{content:'\2192';font-size:16px;letter-spacing:0;transition:transform .25s}
     .hero-cta .cta-main:hover{filter:brightness(1.07);transform:translateY(-1px)}
-    .hero-cta .cta-sub{background:rgba(7,13,24,.32);color:#f7f2e7;border:1px solid rgba(247,242,231,.6);
-      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-    .hero-cta .cta-sub:hover{border-color:#c9a96e;color:#e8d5a8}
+    .hero-cta .cta-main:hover::after{transform:translateX(4px)}
+    .hero-b2b-link{display:inline-block;margin-top:18px;font-size:12px;letter-spacing:.12em;
+      color:rgba(247,242,231,.72);text-decoration:none;
+      border-bottom:1px solid rgba(201,169,110,.45);padding-bottom:3px;transition:.25s}
+    .hero-b2b-link:hover{color:#e8d5a8;border-bottom-color:#e8d5a8}
     /* 内嵌香槟金细线框＋四角菱形（呼应单据/页脚语言） */
     .hero-frame{position:absolute;inset:18px;z-index:1;pointer-events:none;
       border:1px solid rgba(201,169,110,.42)}
@@ -80,13 +90,18 @@
     .hero-side{position:absolute;z-index:2;right:52px;top:50%;transform:translateY(-50%);
       writing-mode:vertical-rl;font-family:'Cormorant Garamond',serif;font-size:12px;
       letter-spacing:.5em;color:rgba(232,213,168,.8);text-transform:uppercase;pointer-events:none}
-    .hero-cats{display:flex;flex-wrap:wrap;gap:12px 34px;margin-top:44px}
-    .hero-cats a{color:rgba(247,242,231,.92);text-decoration:none;font-size:13px;
-      letter-spacing:.22em;padding-bottom:7px;
-      border-bottom:1px solid rgba(201,169,110,.75);transition:.25s}
-    .hero-cats a:hover{color:#e8d5a8;border-bottom-color:#e8d5a8}
-    .hero-cats a span{font-family:'Cormorant Garamond',serif;font-size:10px;
-      letter-spacing:.3em;color:rgba(232,213,168,.75);margin-right:10px;text-transform:uppercase}
+    .hero-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+      max-width:660px;margin-top:52px;border-top:1px solid rgba(201,169,110,.5)}
+    .hero-cats a{color:rgba(247,242,231,.95);text-decoration:none;padding:18px 18px 4px 0;
+      transition:.25s}
+    .hero-cats a+a{padding-left:22px;border-left:1px solid rgba(201,169,110,.28)}
+    .hero-cats a:hover{color:#e8d5a8}
+    .hero-cats .cat-no{display:block;font-family:'Cormorant Garamond',serif;font-size:13px;
+      letter-spacing:.34em;color:#c9a96e;margin-bottom:7px}
+    .hero-cats .cat-en{display:block;font-family:'Cormorant Garamond',serif;font-size:11px;
+      letter-spacing:.32em;color:rgba(232,213,168,.8);text-transform:uppercase;margin-bottom:5px}
+    .hero-cats .cat-ja{display:block;font-family:'Noto Serif JP',serif;font-size:17px;
+      font-weight:500;letter-spacing:.14em}
     .hero-dots{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:22px;
       display:flex;gap:2px}
     .hero-dots button{width:44px;height:44px;padding:0;border:none;background:transparent;cursor:pointer;
@@ -103,16 +118,22 @@
     @media(max-width:860px){
       .hero-home{align-items:center}
       .hero-inner{
-        padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 28px) 20px 76px;gap:0}
-      .hero-home h1{font-size:29px}
+        padding:calc(var(--nav-height,60px) + var(--hinoka-announce-h,0px) + 20px) 20px 64px;gap:0}
+      .hero-home h1{font-size:31px;line-height:1.48}
       .hero-en{font-size:13px;margin-top:14px}
       .hero-sub{font-size:12.5px;line-height:1.95;margin-top:16px}
-      .hero-cta{margin-top:26px}
-      .hero-cta a{flex:1 1 0;padding:14px 8px;min-height:52px}
+      .hero-cta{margin-top:28px}
+      .hero-cta .cta-main{width:100%;justify-content:center;padding:16px 20px;min-height:56px}
+      .hero-b2b-link{margin-top:14px}
       .hero-side{display:none}
       .hero-frame{inset:10px}
-      .hero-cats{gap:10px 22px;margin-top:30px}
-      .hero-cats a{font-size:12px;letter-spacing:.16em}
+      .hero-watermark{font-size:34vw;bottom:9%}
+      .hero-cats{margin-top:28px}
+      .hero-cats a{padding:14px 8px 2px 0}
+      .hero-cats a+a{padding-left:12px}
+      .hero-cats .cat-no{font-size:11px;margin-bottom:5px}
+      .hero-cats .cat-en{font-size:9px;letter-spacing:.22em}
+      .hero-cats .cat-ja{font-size:13.5px;letter-spacing:.08em}
       .hero-scroll{display:none}
       .hero-dots{bottom:14px}
     }
@@ -220,26 +241,27 @@
   <!-- ヒーロー：全画面スクロール写真（雰囲気）＋文案・CTA固定 -->
   <section class="hero-home" id="heroHome" aria-label="メインビジュアル">
     <div class="hero-slides" aria-hidden="true">
-      <div class="hero-slide is-active" style="background-image:url('assets/images/cat-pet.jpg')"></div>
+      <div class="hero-slide is-active" style="background-image:url('assets/images/cat-daily.jpg')"></div>
+      <div class="hero-slide" style="background-image:url('assets/images/cat-pet.jpg')"></div>
       <div class="hero-slide" style="background-image:url('assets/images/cat-business.jpg')"></div>
-      <div class="hero-slide" style="background-image:url('assets/images/cat-daily.jpg')"></div>
     </div>
     <div class="hero-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span class="hero-watermark" aria-hidden="true">HINOKA</span>
     <span class="hero-side" aria-hidden="true">Est. 2026 — Osaka, Japan</span>
     <div class="hero-inner">
       <div class="hero-copy">
-        <p class="hero-eyebrow">HINOKA OFFICIAL STORE</p>
-        <h1>世界の良いものを、もっと身近に。</h1>
-        <p class="hero-en">Quality Beyond Borders.</p>
-        <p class="hero-sub">国内外から厳選した作業用品・日用品・ペット用品を、<br>品質と実用性にこだわってお届けします。</p>
+        <p class="hero-eyebrow">FOR LIFE, PET &amp; WORK</p>
+        <h1>毎日の暮らしに、<br><span class="hero-accent">世界の良いもの</span>を。</h1>
+        <p class="hero-en">Quality for Everyday Life.</p>
+        <p class="hero-sub">日用品からペット用品、仕事の道具まで。<br>国内外から厳選した「本当に使える」アイテムを、<br>品質と実用性にこだわってお届けします。</p>
         <div class="hero-cta">
-          <a class="cta-main" href="product-list.html">商品を見る</a>
-          <a class="cta-sub" href="b2b.html">法人向けサービス</a>
+          <a class="cta-main" href="product-list.html">ショッピングを始める</a>
         </div>
+        <a class="hero-b2b-link" href="b2b.html">法人のお客様はこちら</a>
         <nav class="hero-cats" aria-label="カテゴリ">
-          <a href="product-list.html?category=for-business"><span>Work</span>作業用品</a>
-          <a href="product-list.html?category=for-life"><span>Life</span>日用品</a>
-          <a href="product-list.html?category=pet"><span>Pet</span>ペット用品</a>
+          <a href="product-list.html?category=for-life"><span class="cat-no">01</span><span class="cat-en">Life</span><span class="cat-ja">日用品</span></a>
+          <a href="product-list.html?category=pet"><span class="cat-no">02</span><span class="cat-en">Pet</span><span class="cat-ja">ペット用品</span></a>
+          <a href="product-list.html?category=for-business"><span class="cat-no">03</span><span class="cat-en">Work</span><span class="cat-ja">作業用品</span></a>
         </nav>
       </div>
 
@@ -419,7 +441,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261223cartiso"></script>
   <script src="js/firestore-products.js?v=20261227home1"></script>
-  <script src="js/public-content.js?v=20261227hero2"></script>
+  <script src="js/public-content.js?v=20261227consumer1"></script>
   <script src="js/product-card.js?v=20261227hero2"></script>
   <script>
     // ── ホーム商品（おすすめ白名單／新着／人気タブ＋法人まとめ買い） ──
