@@ -172,8 +172,8 @@ var wholeBoxHtml = wholeBox
 var sellLineHtml = '';
 if (compact && info.price > 0 &&!soldOut) {
 var sellParts = [];
-if (!viewer.isB2B) sellParts.push('法人会員 ' + B2B_TIERS[0].discount + '%OFF');
-else sellParts.push('法人 ' + viewer.tier.name + ' ' + viewer.tier.discount + '%OFF');
+if (!viewer.isB2B) sellParts.push('法人' + B2B_TIERS[0].discount + '%OFF');
+else sellParts.push('法人' + viewer.tier.discount + '%OFF');
 sellParts.push('ポイント' + Math.round(info.rate * 100) + '%');
 sellLineHtml = '<p class="pc-sell-line">' + esc(sellParts.join('・')) + '</p>';
 }
@@ -504,11 +504,11 @@ style.textContent = [
 '.pc-action-wrap{margin-top:10px;display:flex;flex-direction:column;flex:1}',
 '.pc-wholebox{font-size:11px;font-weight:600;color:#8a6420;margin:0 0 2px;letter-spacing:.03em;white-space:nowrap}',
 '.pc-compact{padding:12px 12px 14px}',
-'.pc-compact .product-image-wrapper{background:#fdfaf3;margin-bottom:10px}',
+'.pc-compact .product-image-wrapper{background:#fdfaf3;border-color:transparent;margin-bottom:10px}',
 '.pc-compact .product-name{min-height:2.9em;margin-bottom:2px}',
-'.pc-sell-line{font-size:11px;color:#8a6420;margin:0 0 2px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}',
-'.pc-compact .pc-badges{min-height:22px;margin:4px 0 10px;flex-wrap:nowrap;overflow:hidden}',
-'@media(max-width:768px){.pc-price-main{font-size:16px}.pc-action{min-height:44px;font-size:11px;padding:8px 6px}.pc-compact .pc-price-main{font-size:17px}}'
+'.pc-sell-line{font-size:11px;color:#8a6420;margin:0 0 2px;letter-spacing:.01em;white-space:normal;overflow-wrap:break-word;min-height:16px}',
+'.pc-compact .pc-badges{min-height:22px;margin:4px 0 10px;flex-wrap:wrap;overflow:visible}',
+'@media(max-width:768px){.pc-price-main{font-size:16px}.pc-action{min-height:44px;font-size:11px;padding:8px 6px}.pc-compact .pc-price-main{font-size:17px}.pc-compact{padding:10px 10px 12px}.pc-sell-line{font-size:10.5px}.pc-compact .stock-badge,.pc-compact .moq-badge,.pc-compact .featured-badge{font-size:9.5px;padding:2px 7px;letter-spacing:0}}'
 ].join('\n');
 document.head.appendChild(style);
 }

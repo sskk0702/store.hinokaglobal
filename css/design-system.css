@@ -2328,3 +2328,14 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
   #main-nav .nav-icon-btn svg{width:19px;height:19px}
   #main-nav .nav-action-label{display:block;font-size:8.5px;font-weight:600;letter-spacing:.08em;line-height:1.2}
 }
+
+/* ── モバイルナビ小字ラベル折返し修正 (2026-12-27) ──
+   「アカウント」5文字が44px幅に収まらず2行に折れていた。
+   左右4ボタンとも46px幅に統一して対称を保ち、ラベルは折返し禁止。 */
+@media (max-width:640px){
+  #main-nav{padding:0 6px}
+  #main-nav .hamburger-btn,#main-nav .nav-icon-btn{
+    width:46px;height:48px;min-width:46px;min-height:48px}
+  #main-nav .nav-action-label{
+    white-space:nowrap;font-size:8px;letter-spacing:0;line-height:1.15;text-align:center}
+}
