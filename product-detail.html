@@ -377,10 +377,22 @@
       /* スマホは購入カプセルと重複するためページ内購入ボタンを隠す
          （入荷通知ボタンはカプセルに無いため残す） */
       .add-to-cart-btn,.buy-now-btn{display:none!important}
+      /* 浮現カプセル: スクロール中は隠れ、止まった時だけ浮かび上がる（常駐固定バーではない） */
+      .float-buy-bar{display:flex;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:120;width:min(86vw,380px);align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(250,246,238,.78);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 54px rgba(13,21,38,.30),0 6px 18px rgba(13,21,38,.16);opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,26px) scale(.94);transition:opacity .32s ease,transform .45s cubic-bezier(.34,1.45,.64,1),visibility 0s linear .45s}
+      .float-buy-bar.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0) scale(1);transition:opacity .3s ease,transform .5s cubic-bezier(.34,1.56,.64,1),visibility 0s}
+      .float-buy-bar .sticky-buy-price{padding-left:10px}
+      .float-buy-bar button{flex:1;min-width:0;min-height:42px;font-size:11.5px;padding:0 6px;letter-spacing:.1em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap}
+      .float-buy-bar button:disabled{background:#eee;color:#aaa;border-color:#ddd;cursor:not-allowed}
+    }
+    .float-buy-bar{display:none}
+    @media (max-width:768px){.float-buy-bar{display:flex}}
+    @media (prefers-reduced-motion:reduce){
+      .float-buy-bar{transform:translate(-50%,0);transition:opacity .2s ease,visibility 0s linear .2s}
+      .float-buy-bar.is-visible{transform:translate(-50%,0);transition:opacity .2s ease,visibility 0s}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227flowbuy1">
-  <script src="js/hinoka-ui.js?v=20261227flowbuy1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227floatappear1">
+  <script src="js/hinoka-ui.js?v=20261227floatappear1"></script>
 </head>
 <body>
 
@@ -465,6 +477,15 @@
         </div>
         <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
         <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
+      </div>
+      <!-- 浮現カプセル: スクロール停止時のみ浮かぶ（流内カプセルが見えている間は出ない） -->
+      <div class="float-buy-bar" id="floatBuyBar" aria-hidden="true">
+        <div class="sticky-buy-price">
+          <div class="sbp-main" id="floatPrice">—</div>
+          <div class="sbp-sub" id="floatPriceSub"></div>
+        </div>
+        <button type="button" class="sticky-add" id="floatAddBtn" disabled>バッグに入れる</button>
+        <button type="button" class="sticky-buy" id="floatBuyBtn" disabled>今すぐ買う</button>
       </div>
       <button type="button" class="add-to-cart-btn" id="addToCartBtn" disabled>読み込み中…</button>
       <button type="button" class="buy-now-btn" id="buyNowBtn" disabled>今すぐ買う</button>
@@ -903,6 +924,16 @@
         sBuy.disabled = buy.disabled;
         sBuy.style.display = buy.style.display;
       }
+      const fAdd = document.getElementById('floatAddBtn');
+      const fBuy = document.getElementById('floatBuyBtn');
+      const fPrice = document.getElementById('floatPrice');
+      const fSub = document.getElementById('floatPriceSub');
+      const sPrice = document.getElementById('stickyPrice');
+      const sSub = document.getElementById('stickyPriceSub');
+      if (fPrice && sPrice) fPrice.textContent = sPrice.textContent;
+      if (fSub && sSub) fSub.textContent = sSub.textContent;
+      if (fAdd) { fAdd.disabled = sAdd.disabled; fAdd.textContent = sAdd.textContent; }
+      if (fBuy && sBuy) { fBuy.disabled = sBuy.disabled; fBuy.style.display = sBuy.style.display; }
     }
     function updatePriceDisplay(p) {
       currentPrice = p;
@@ -1592,9 +1623,15 @@
         if (addCurrentToCart()) openCartSidebar();
       });
       document.getElementById('stickyBuyBtn').addEventListener('click', buyNow);
+      document.getElementById('floatAddBtn').addEventListener('click', () => {
+        if (addCurrentToCart()) openCartSidebar();
+      });
+      document.getElementById('floatBuyBtn').addEventListener('click', buyNow);
     } else {
       document.getElementById('stickyAddBtn').addEventListener('click', () => { location.href = 'account.html#service'; });
+      document.getElementById('floatAddBtn').addEventListener('click', () => { location.href = 'account.html#service'; });
       const sb = document.getElementById('stickyBuyBtn'); if (sb) sb.style.display = 'none';
+      const fb = document.getElementById('floatBuyBtn'); if (fb) fb.style.display = 'none';
     }
 
     // ── 入荷通知（在庫なし時・ログイン会員） ──
@@ -2007,5 +2044,44 @@
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
   <script src="js/back-to-top.js?v=20261225top2"></script>
+
+  <script>
+  /* 浮現カプセル状態機: スクロール中は隠れる／停止350msで浮現／流内カプセル可視中は抑制 */
+  (function(){
+    var bar = document.getElementById('floatBuyBar');
+    var flow = document.getElementById('stickyBuyBar');
+    if (!bar || !flow) return;
+    var mq = window.matchMedia('(max-width: 768px)');
+    var flowVisible = true;   // 初期は抑制（IO確定まで出さない）
+    var hasScrolled = false;  // ページトップ初期表示では浮現しない
+    var timer = null;
+    function hide(){
+      bar.classList.remove('is-visible');
+      bar.setAttribute('aria-hidden','true');
+    }
+    function maybeShow(){
+      if (!mq.matches || !hasScrolled || flowVisible) { hide(); return; }
+      if (window.scrollY < 80) { hide(); return; }
+      bar.classList.add('is-visible');
+      bar.setAttribute('aria-hidden','false');
+    }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function(entries){
+        flowVisible = entries[0].isIntersecting;
+        if (flowVisible) { clearTimeout(timer); hide(); }
+      }, { threshold: 0.15 }).observe(flow);
+    } else {
+      flowVisible = false;
+    }
+    window.addEventListener('scroll', function(){
+      hasScrolled = true;
+      hide();                       // スクロール中は即座に消える
+      clearTimeout(timer);
+      timer = setTimeout(maybeShow, 350);  // 止まって350msで浮現
+    }, { passive: true });
+    window.addEventListener('resize', function(){ clearTimeout(timer); hide(); }, { passive: true });
+    bar.addEventListener('pointerdown', function(){ clearTimeout(timer); }, { passive: true });
+  })();
+  </script>
 </body>
 </html>
