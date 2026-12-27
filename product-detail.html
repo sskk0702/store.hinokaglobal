@@ -368,9 +368,9 @@
       /* 浮现胶囊 v2: 两行信息+双按钮统一毛玻璃语言。
          主按钮香槟金渐变(第一动作), 次按钮透明金边(同语言、弱一级),
          不再一黑一白割裂; 上行价格(折扣时原价划线+折后价)+规格/数量, 背景高度透明。 */
-      .sticky-buy-bar{display:flex;flex-direction:row;align-items:center;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(88vw,352px);z-index:950;gap:7px;padding:7px 8px;background:linear-gradient(160deg,rgba(252,248,240,.24),rgba(250,246,238,.18));border:1px solid rgba(255,255,255,.45);border-radius:999px;box-shadow:0 10px 28px rgba(13,21,38,.14),inset 0 1px 0 rgba(255,255,255,.5);backdrop-filter:blur(30px) saturate(1.5);-webkit-backdrop-filter:blur(30px) saturate(1.5);opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.96);transition:opacity .38s ease,transform .5s cubic-bezier(.22,1.36,.36,1)}
+      .sticky-buy-bar{display:flex;flex-direction:row;align-items:center;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(88vw,352px);z-index:950;gap:7px;padding:7px 8px;background:linear-gradient(160deg,rgba(252,248,240,.15),rgba(250,246,238,.10));border:1px solid rgba(255,255,255,.55);border-radius:999px;box-shadow:0 10px 28px rgba(13,21,38,.14),inset 0 1px 0 rgba(255,255,255,.5);backdrop-filter:blur(12px) saturate(1.25);-webkit-backdrop-filter:blur(12px) saturate(1.25);opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.96);transition:opacity .38s ease,transform .5s cubic-bezier(.22,1.36,.36,1)}
       .sticky-buy-bar.is-shown{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
-      .sticky-buy-info{flex:none;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 2px 0 6px;min-width:0;max-width:104px}
+      .sticky-buy-info{flex:none;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 2px 0 6px;min-width:0;max-width:118px}
       .sticky-buy-price{display:flex;align-items:baseline;gap:4px;min-width:0}
       .sticky-buy-price .sbp-orig{font-size:9px;font-weight:600;color:rgba(90,80,65,.9);text-decoration:line-through;white-space:nowrap;line-height:1.1}
       .sticky-buy-price .sbp-main{font-size:14px;text-shadow:0 1px 5px rgba(255,255,255,.7);font-weight:800;color:#0d1526;white-space:nowrap;line-height:1.1;letter-spacing:.01em}
@@ -379,8 +379,8 @@
       .sticky-buy-actions{flex:1;display:flex;gap:6px;min-width:0}
       .sticky-buy-bar button{flex:1;min-height:40px;font-size:10.5px;font-weight:700;letter-spacing:.04em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap;padding:0 4px;text-shadow:0 1px 4px rgba(255,255,255,.5);transition:transform .18s ease,box-shadow .18s ease}
       .sticky-buy-bar button:active{transform:scale(.97)}
-      .sticky-add{background:linear-gradient(180deg,rgba(244,233,210,.55),rgba(226,205,164,.45));color:#0d1526;border:1px solid rgba(184,148,63,.4);box-shadow:0 4px 12px rgba(184,148,63,.16),inset 0 1px 0 rgba(255,255,255,.55)}
-      .sticky-buy{background:rgba(255,255,255,.08);color:#0d1526;border:1px solid rgba(184,148,63,.45)}
+      .sticky-add{background:linear-gradient(180deg,rgba(244,233,210,.34),rgba(226,205,164,.26));color:#0d1526;border:1px solid rgba(160,124,48,.55);box-shadow:0 4px 12px rgba(184,148,63,.16),inset 0 1px 0 rgba(255,255,255,.55)}
+      .sticky-buy{background:rgba(255,255,255,.04);color:#0d1526;border:1px solid rgba(160,124,48,.55)}
       .sticky-buy-bar button:disabled{background:rgba(238,238,238,.35);color:#999;border-color:rgba(221,221,221,.4);cursor:not-allowed}
       .hinoka-back-top{margin-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
       /* スマホは浮現カプセルと重複するためページ内購入ボタンを隠す
@@ -392,8 +392,8 @@
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227capsule2">
-  <script src="js/hinoka-ui.js?v=20261227capsule2"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227capsule3">
+  <script src="js/hinoka-ui.js?v=20261227capsule3"></script>
 </head>
 <body>
 
@@ -850,10 +850,11 @@
       el.style.display = '';
     }
     // 浮现胶囊上行信息: 规格・数量のみ（积分・在庫は表示しない）
-    function renderStickyMeta(pts){
+    function renderStickyMeta(pts, unitText){
       const el = document.getElementById('stickyMeta');
       if (!el) return;
       const parts = [];
+      if (unitText) parts.push(unitText);
       const colorRadio = document.querySelector('#colorOptions [role="radio"][aria-checked="true"]');
       const colorName = colorRadio ? (colorRadio.getAttribute('aria-label')||'').replace(/^カラー：/,'') : '';
       if (colorName && !/^#/.test(colorName)) parts.push(colorName);
@@ -905,9 +906,9 @@
         noteEl.innerHTML = '法人会員価格を表示しております。' + qty + '点の法人価格小計は <strong>' +
           yen(b2bSubtotal) + '（税込）</strong>です。※法人割引はご注文全体の商品小計に対して計算いたしますため、単価表示は概算です。';
         noteEl.style.display = '';
-        if (stickyOrig) { stickyOrig.textContent = yen(p); stickyOrig.style.display = ''; }
-        if (stickyPrice) stickyPrice.textContent = yen(b2bSubtotal/qty);
-        if (stickySub) stickySub.textContent = '法人価格（税込）／点';
+        if (stickyOrig) { stickyOrig.textContent = yen(subtotal); stickyOrig.style.display = ''; }
+        if (stickyPrice) stickyPrice.textContent = yen(b2bSubtotal);
+        if (stickySub) stickySub.textContent = '法人価格（税込）小計';
       } else {
         priceEl.textContent = yen(p) + '（税込）';
         origEl.style.display = 'none'; badgeEl.style.display = 'none';
@@ -916,8 +917,8 @@
           '<a href="b2b.html">法人向けサービスのご案内</a>';
         noteEl.style.display = '';
         if (stickyOrig) stickyOrig.style.display = 'none';
-        if (stickyPrice) stickyPrice.textContent = yen(p);
-        if (stickySub) stickySub.textContent = '税込／点';
+        if (stickyPrice) stickyPrice.textContent = yen(subtotal);
+        if (stickySub) stickySub.textContent = '税込小計';
       }
       const rate = viewer.isB2B ? 0.01 : viewer.rank.rate;
       const pts = Math.floor(pointsBase * rate);
@@ -927,7 +928,7 @@
           '・送料/割引分を除く実支払商品額が対象、クーポン・ポイント利用時は変動いたします）';
         ptsEl.style.display = '';
       } else ptsEl.style.display = 'none';
-      renderStickyMeta(pts);
+      renderStickyMeta(pts, yen(viewer.isB2B ? Math.round((subtotal-Math.round(subtotal*viewer.tier.discount/100))/qty) : p) + '／点');
       renderDeliveryNote();
       syncStickyBar();
     }
