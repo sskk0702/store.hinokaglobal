@@ -250,7 +250,7 @@ actionHtml = restockDone[p.id]
 : '<button type="button" class="pc-action pc-action-sub" data-action="restock" data-id="' + esc(p.id) + '">入荷通知を受け取る</button>';
 } else {
 // 全商品統一：カードボタンは詳細ページへ（直接加购しない。数量・规格は詳細で選ぶ）
-actionHtml = '<a class="pc-action" href="' + detailUrl + '">購入する</a>';
+actionHtml = '<a class="pc-action" href="' + detailUrl + '">バッグに追加</a>';
 }
 
 var colorOpts = colorOptionsOf(p);
