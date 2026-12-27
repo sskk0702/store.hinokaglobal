@@ -215,10 +215,18 @@
   window.addEventListener('pageshow', updateBadges);
 
   window.showCartToast = function () {
-    var t = document.getElementById('cartToast');
-    t.innerHTML = 'ショッピングバッグに追加しました。 <a href="cart.html">バッグを見る</a> または <a href="checkout.html">お会計へ</a>';
-    t.classList.add('show');
-    setTimeout(function () { t.classList.remove('show'); }, 5000);
+    if (window.HinokaUI) {
+      HinokaUI.toast('ショッピングバッグに追加しました', {
+        action: { label: 'バッグを見る', href: 'cart.html' }, duration: 3600
+      });
+    } else {
+      var t = document.getElementById('cartToast');
+      if (t) {
+        t.innerHTML = 'ショッピングバッグに追加しました。 <a href="cart.html">バッグを見る</a>';
+        t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 5000);
+      }
+    }
     updateBadges();
   };
 

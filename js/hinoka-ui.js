@@ -1,0 +1,336 @@
+/**
+ * js/hinoka-ui.js — Apple 官网式科技感 UI（全站共用）
+ * - HinokaUI.sheet({title, options:[{value,label,sub}], value, onPick})
+ *   底部毛玻璃 action sheet：弹簧滑入、抓手、选项大字距、选中金色勾、
+ *   独立取消卡。遮罩点击 / Esc / 取消均可关闭，关闭后焦点回触发元素。
+ * - HinokaUI.toast(msg, {icon, action:{label,href}, duration})
+ *   顶部毛玻璃胶囊，滑入滑出。
+ * - HinokaUI.confirm({title, message, okText, cancelText, danger}) -> Promise<boolean>
+ *   HinokaUI.alert(message, title) -> Promise<void>
+ *   iOS 式居中毛玻璃弹窗。
+ * - HinokaUI.wishlist：お気に入り规格核心。
+ *   条目格式 {id, color, colorName, size, img}；旧数据为纯 id 字符串，
+ *   视为默认规格（color/size 为空）兼容读取。
+ *   保存先与既有规则一致：登录中 uid 分离键、游客旧键+游客印，
+ *   登录合并由 firebase-sync.js 负责。
+ */
+(function () {
+'use strict';
+if (window.HinokaUI) return;
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function injectStyles() {
+  if (document.getElementById('hinokaUiStyles')) return;
+  var s = document.createElement('style');
+  s.id = 'hinokaUiStyles';
+  s.textContent = [
+    '.hui-backdrop{position:fixed;inset:0;z-index:3000;background:rgba(7,13,24,.38);',
+    'backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2);',
+    'opacity:0;transition:opacity .32s ease;display:flex;flex-direction:column;justify-content:flex-end;',
+    'align-items:center;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box}',
+    '.hui-backdrop.hui-open{opacity:1}',
+    '.hui-sheet{width:100%;max-width:520px;box-sizing:border-box;border-radius:26px;overflow:hidden;',
+    'background:rgba(250,246,238,.82);backdrop-filter:blur(28px) saturate(1.6);',
+    '-webkit-backdrop-filter:blur(28px) saturate(1.6);',
+    'border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 60px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.7);',
+    'transform:translateY(110%);transition:transform .48s cubic-bezier(.32,1.18,.38,1)}',
+    '.hui-backdrop.hui-open .hui-sheet{transform:translateY(0)}',
+    '.hui-grabber{width:38px;height:5px;border-radius:99px;background:rgba(13,21,38,.22);margin:9px auto 2px}',
+    '.hui-sheet-title{padding:10px 22px 12px;text-align:center;font-size:12px;font-weight:600;',
+    'letter-spacing:.22em;text-indent:.22em;color:#8a7a5c;text-transform:uppercase}',
+    '.hui-options{max-height:min(52vh,420px);overflow-y:auto;-webkit-overflow-scrolling:touch}',
+    '.hui-option{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;',
+    'min-height:56px;padding:12px 22px;background:transparent;border:none;border-top:1px solid rgba(13,21,38,.07);',
+    'font-family:inherit;font-size:16px;letter-spacing:.06em;color:#0d1526;text-align:left;cursor:pointer;',
+    'transition:background .15s}',
+    '.hui-option:active{background:rgba(201,169,110,.16)}',
+    '.hui-option .hui-opt-label{flex:1;min-width:0}',
+    '.hui-option .hui-opt-sub{display:block;font-size:11.5px;letter-spacing:.04em;color:#8a8175;margin-top:2px}',
+    '.hui-option .hui-check{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;',
+    'color:#fff;background:linear-gradient(180deg,#d8bc82,#b8943f);opacity:0;transform:scale(.6);',
+    'transition:opacity .2s,transform .3s cubic-bezier(.32,1.4,.38,1)}',
+    '.hui-option[aria-checked="true"]{font-weight:600}',
+    '.hui-option[aria-checked="true"] .hui-check{opacity:1;transform:scale(1)}',
+    '.hui-cancel{width:100%;max-width:520px;box-sizing:border-box;margin-top:10px;min-height:56px;',
+    'border-radius:26px;border:1px solid rgba(255,255,255,.65);cursor:pointer;font-family:inherit;',
+    'font-size:16px;font-weight:600;letter-spacing:.14em;text-indent:.14em;color:#0d1526;',
+    'background:rgba(255,253,249,.92);backdrop-filter:blur(28px) saturate(1.6);',
+    '-webkit-backdrop-filter:blur(28px) saturate(1.6);box-shadow:0 18px 44px rgba(7,13,24,.26);',
+    'transform:translateY(160%);transition:transform .48s cubic-bezier(.32,1.18,.38,1)}',
+    '.hui-backdrop.hui-open .hui-cancel{transform:translateY(0)}',
+    '.hui-cancel:active{background:rgba(240,231,214,.95)}',
+    /* toast：顶部毛玻璃胶囊 */
+    '.hui-toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));z-index:3100;',
+    'transform:translate(-50%,-140%);max-width:min(92vw,440px);box-sizing:border-box;',
+    'display:flex;align-items:center;gap:10px;padding:11px 18px 11px 14px;border-radius:999px;',
+    'background:rgba(13,21,38,.78);backdrop-filter:blur(22px) saturate(1.6);',
+    '-webkit-backdrop-filter:blur(22px) saturate(1.6);',
+    'border:1px solid rgba(232,213,168,.35);box-shadow:0 16px 40px rgba(7,13,24,.34);',
+    'color:#f7f2e7;font-size:12.5px;letter-spacing:.04em;line-height:1.55;',
+    'transition:transform .5s cubic-bezier(.32,1.18,.38,1);pointer-events:none}',
+    '.hui-toast.hui-show{transform:translate(-50%,0);pointer-events:auto}',
+    '.hui-toast-icon{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;',
+    'background:linear-gradient(180deg,#d8bc82,#b8943f);color:#0d1526}',
+    '.hui-toast-icon.heart{background:rgba(255,255,255,.14);color:#ff8f87;border:1px solid rgba(255,143,135,.4)}',
+    '.hui-toast a{color:#e8d5a8;font-weight:600;text-decoration:none;white-space:nowrap}',
+    /* confirm/alert：iOS 式居中弹窗 */
+    '.hui-dialog-wrap{justify-content:center;padding:20px}',
+    '.hui-dialog{width:100%;max-width:340px;box-sizing:border-box;border-radius:28px;overflow:hidden;text-align:center;',
+    'background:rgba(250,246,238,.86);backdrop-filter:blur(30px) saturate(1.7);',
+    '-webkit-backdrop-filter:blur(30px) saturate(1.7);',
+    'border:1px solid rgba(255,255,255,.7);box-shadow:0 28px 70px rgba(7,13,24,.36),inset 0 1px 0 rgba(255,255,255,.75);',
+    'transform:scale(1.12);opacity:0;transition:transform .38s cubic-bezier(.32,1.25,.38,1),opacity .28s}',
+    '.hui-backdrop.hui-open .hui-dialog{transform:scale(1);opacity:1}',
+    '.hui-dialog-body{padding:26px 24px 20px}',
+    '.hui-dialog-title{font-size:16px;font-weight:600;letter-spacing:.06em;color:#0d1526;margin:0 0 8px;line-height:1.6}',
+    '.hui-dialog-msg{font-size:13px;letter-spacing:.03em;color:#5c5344;line-height:1.85;margin:0;white-space:pre-line}',
+    '.hui-dialog-btns{display:flex;border-top:1px solid rgba(13,21,38,.09)}',
+    '.hui-dialog-btns button{flex:1;min-height:54px;background:transparent;border:none;cursor:pointer;',
+    'font-family:inherit;font-size:15px;letter-spacing:.1em;color:#0d1526;transition:background .15s}',
+    '.hui-dialog-btns button+button{border-left:1px solid rgba(13,21,38,.09)}',
+    '.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}',
+    '.hui-dialog-btns .hui-ok{font-weight:700;color:#8a6420}',
+    '.hui-dialog-btns .hui-danger{font-weight:700;color:#b3261e}',
+    '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}}'
+  ].join('');
+  (document.head || document.documentElement).appendChild(s);
+}
+
+var CHECK_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 6.5 4.8 9 10 3"/></svg>';
+var HEART_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+
+function openBackdrop(extraClass) {
+  injectStyles();
+  var prevFocus = document.activeElement;
+  var bd = document.createElement('div');
+  bd.className = 'hui-backdrop' + (extraClass ? ' ' + extraClass : '');
+  document.body.appendChild(bd);
+  var prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () { bd.classList.add('hui-open'); });
+  });
+  var closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    bd.classList.remove('hui-open');
+    document.removeEventListener('keydown', onKey, true);
+    setTimeout(function () {
+      bd.remove();
+      document.body.style.overflow = prevOverflow;
+      if (prevFocus && prevFocus.focus) { try { prevFocus.focus({ preventScroll: true }); } catch (e) {} }
+    }, 380);
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); if (bd._onDismiss) bd._onDismiss(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+  bd.addEventListener('click', function (e) {
+    if (e.target === bd) { close(); if (bd._onDismiss) bd._onDismiss(); }
+  });
+  return { el: bd, close: close };
+}
+
+function sheet(opts) {
+  opts = opts || {};
+  var options = opts.options || [];
+  var ctx = openBackdrop('');
+  var html = '<div class="hui-sheet" role="dialog" aria-modal="true" aria-label="' + esc(opts.title || '選択') + '">' +
+    '<div class="hui-grabber" aria-hidden="true"></div>' +
+    (opts.title ? '<div class="hui-sheet-title">' + esc(opts.title) + '</div>' : '') +
+    '<div class="hui-options" role="listbox">' +
+    options.map(function (o, i) {
+      var on = String(o.value) === String(opts.value);
+      return '<button type="button" class="hui-option" role="option" data-hui-idx="' + i +
+        '" aria-checked="' + on + '"><span class="hui-opt-label">' + esc(o.label) +
+        (o.sub ? '<span class="hui-opt-sub">' + esc(o.sub) + '</span>' : '') +
+        '</span><span class="hui-check" aria-hidden="true">' + CHECK_SVG + '</span></button>';
+    }).join('') +
+    '</div></div>' +
+    '<button type="button" class="hui-cancel">' + esc(opts.cancelText || 'キャンセル') + '</button>';
+  ctx.el.innerHTML = html;
+  ctx.el.querySelectorAll('.hui-option').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var o = options[Number(btn.getAttribute('data-hui-idx'))];
+      ctx.close();
+      if (opts.onPick) opts.onPick(o.value, o);
+    });
+  });
+  ctx.el.querySelector('.hui-cancel').addEventListener('click', function () {
+    ctx.close();
+    if (opts.onCancel) opts.onCancel();
+  });
+  var first = ctx.el.querySelector('.hui-option[aria-checked="true"]') || ctx.el.querySelector('.hui-option');
+  if (first) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  return ctx;
+}
+
+var toastTimer = null;
+function toast(msg, opts) {
+  opts = opts || {};
+  injectStyles();
+  var t = document.getElementById('hinokaUiToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'hinokaUiToast';
+    t.className = 'hui-toast';
+    t.setAttribute('role', 'status');
+    t.setAttribute('aria-live', 'polite');
+    document.body.appendChild(t);
+  }
+  var icon = opts.icon === 'heart'
+    ? '<span class="hui-toast-icon heart" aria-hidden="true">' + HEART_SVG + '</span>'
+    : '<span class="hui-toast-icon" aria-hidden="true">' + CHECK_SVG + '</span>';
+  t.innerHTML = icon + '<span>' + esc(msg) + '</span>' +
+    (opts.action ? '<a href="' + esc(opts.action.href) + '">' + esc(opts.action.label) + '</a>' : '');
+  t.classList.remove('hui-show');
+  // 連続表示でも滑入アニメーションを再生する
+  void t.offsetWidth;
+  requestAnimationFrame(function () { t.classList.add('hui-show'); });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('hui-show'); }, opts.duration || 2800);
+}
+
+function dialog(opts) {
+  return new Promise(function (resolve) {
+    var ctx = openBackdrop('hui-dialog-wrap');
+    var settled = false;
+    function done(v) { if (!settled) { settled = true; ctx.close(); resolve(v); } }
+    ctx.el._onDismiss = function () { done(false); };
+    ctx.el.innerHTML =
+      '<div class="hui-dialog" role="alertdialog" aria-modal="true" aria-label="' + esc(opts.title || '確認') + '">' +
+      '<div class="hui-dialog-body">' +
+      (opts.title ? '<p class="hui-dialog-title">' + esc(opts.title) + '</p>' : '') +
+      (opts.message ? '<p class="hui-dialog-msg">' + esc(opts.message) + '</p>' : '') +
+      '</div><div class="hui-dialog-btns">' +
+      (opts.single ? '' : '<button type="button" class="hui-cancel-btn">' + esc(opts.cancelText || 'キャンセル') + '</button>') +
+      '<button type="button" class="' + (opts.danger ? 'hui-danger' : 'hui-ok') + '">' + esc(opts.okText || 'OK') + '</button>' +
+      '</div></div>';
+    var ok = ctx.el.querySelector('.hui-ok, .hui-danger');
+    var cancel = ctx.el.querySelector('.hui-cancel-btn');
+    ok.addEventListener('click', function () { done(true); });
+    if (cancel) cancel.addEventListener('click', function () { done(false); });
+    setTimeout(function () { try { (cancel || ok).focus({ preventScroll: true }); } catch (e) {} }, 60);
+  });
+}
+
+function confirmDialog(opts) {
+  if (typeof opts === 'string') opts = { message: opts };
+  return dialog(opts || {});
+}
+function alertDialog(message, title) {
+  return dialog({ title: title || '', message: message, single: true, okText: 'OK' });
+}
+
+/* ── お気に入り（规格付き） ─────────────────────────────── */
+function wishKey() {
+  try { return window.hinokaScopedKey ? window.hinokaScopedKey('hinoka_wishlist') : null; }
+  catch (e) { return null; }
+}
+function normalizeEntry(e) {
+  if (e == null) return null;
+  if (typeof e !== 'object') return { id: String(e), color: '', colorName: '', size: '', img: '' };
+  if (e.id == null) return null;
+  return {
+    id: String(e.id),
+    color: e.color || '',
+    colorName: e.colorName || '',
+    size: e.size || '',
+    img: e.img || ''
+  };
+}
+function entryKey(e) {
+  var n = normalizeEntry(e);
+  return n ? n.id + '|' + (n.color || n.colorName || '') + '|' + (n.size || '') : '';
+}
+function getWishlist() {
+  try {
+    var k = wishKey();
+    var raw = (k && localStorage.getItem(k) !== null) ? localStorage.getItem(k)
+      : localStorage.getItem('hinoka_wishlist');
+    var v = JSON.parse(raw || '[]');
+    if (!Array.isArray(v)) return [];
+    return v.map(normalizeEntry).filter(Boolean);
+  } catch (e) { return []; }
+}
+function saveWishlist(list) {
+  var clean = (list || []).map(normalizeEntry).filter(Boolean);
+  try {
+    var k = wishKey();
+    if (k) localStorage.setItem(k, JSON.stringify(clean));
+    else {
+      localStorage.setItem('hinoka_wishlist', JSON.stringify(clean));
+      localStorage.setItem('hinoka_wishlist_guest', '1');
+    }
+  } catch (e) {}
+  window.dispatchEvent(new Event('wishlistUpdated'));
+  return clean;
+}
+// variant 指定時はその规格（旧・无规格条目は默认规格として一致扱い）、
+// 未指定時は商品のいずれかの规格。
+function hasWish(id, variant) {
+  var list = getWishlist();
+  if (!variant) return list.some(function (e) { return e.id === String(id); });
+  var want = entryKey({ id: id, color: variant.color, colorName: variant.colorName, size: variant.size });
+  return list.some(function (e) {
+    if (e.id !== String(id)) return false;
+    if (!e.color && !e.colorName && !e.size) return !!variant.isDefault;
+    return entryKey(e) === want;
+  });
+}
+// 规格単位でトグル。戻り値 true=追加 / false=削除。
+function toggleWish(id, variant) {
+  variant = variant || {};
+  var list = getWishlist();
+  var want = entryKey({ id: id, color: variant.color, colorName: variant.colorName, size: variant.size });
+  var idx = list.findIndex(function (e) {
+    if (e.id !== String(id)) return false;
+    if (!e.color && !e.colorName && !e.size) return !!variant.isDefault;
+    return entryKey(e) === want;
+  });
+  if (idx >= 0) { list.splice(idx, 1); saveWishlist(list); return false; }
+  list.push({
+    id: String(id), color: variant.color || '', colorName: variant.colorName || '',
+    size: variant.size || '', img: variant.img || ''
+  });
+  saveWishlist(list);
+  return true;
+}
+function removeWishEntry(entry) {
+  var want = entryKey(entry);
+  saveWishlist(getWishlist().filter(function (e) { return entryKey(e) !== want; }));
+}
+function variantLabel(e) {
+  var n = normalizeEntry(e);
+  if (!n) return '';
+  var parts = [];
+  if (n.colorName || n.color) parts.push(n.colorName || n.color);
+  if (n.size) parts.push(n.size);
+  return parts.join(' ／ ');
+}
+
+window.HinokaUI = {
+  sheet: sheet,
+  toast: toast,
+  confirm: confirmDialog,
+  alert: alertDialog,
+  wishlist: {
+    get: getWishlist,
+    save: saveWishlist,
+    has: hasWish,
+    toggle: toggleWish,
+    removeEntry: removeWishEntry,
+    normalize: normalizeEntry,
+    entryKey: entryKey,
+    variantLabel: variantLabel,
+    isGuest: function () { return !wishKey(); }
+  }
+};
+window.hinokaToast = toast;
+})();

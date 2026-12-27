@@ -124,12 +124,22 @@ try { return window.hinokaScopedKey ? window.hinokaScopedKey('hinoka_wishlist') 
 catch (e) { return null; }
 }
 function getWishlist() {
+if (window.HinokaUI) return HinokaUI.wishlist.get();
 try {
 var k = wishlistKey();
 var raw = (k && localStorage.getItem(k) !== null) ? localStorage.getItem(k)
 : localStorage.getItem('hinoka_wishlist');
 var v = JSON.parse(raw || '[]'); return Array.isArray(v)? v: [];
 } catch (e) { return [];}
+}
+function defaultVariantOf(p) {
+var co = colorOptionsOf(p)[0] || {};
+return {
+color: co.hex || '', colorName: co.name || '',
+size: (p.sizes && p.sizes[0]) || '',
+img: colorImageOf(p, co) || (p.images && p.images[0]) || '',
+isDefault: true
+};
 }
 function saveWishlist(list) {
 try {
@@ -142,7 +152,8 @@ localStorage.setItem('hinoka_wishlist_guest', '1');
 } catch (e) {}
 window.dispatchEvent(new Event('wishlistUpdated'));
 }
-function showToast(msg) {
+function showToast(msg, opts) {
+if (window.HinokaUI) { HinokaUI.toast(msg, opts || {}); return; }
 var t = document.getElementById('hinokaToast');
 if (!t) {
 t = document.createElement('div');
@@ -181,7 +192,7 @@ function createCard(p, opts) {
 opts = opts || {};
 var info = priceInfo(p);
 var soldOut = isSoldOut(p);
-var wished = getWishlist().indexOf(p.id)!== -1;
+var wished = window.HinokaUI ? HinokaUI.wishlist.has(p.id) : getWishlist().some(function (e) { return (e.id || e) === p.id; });
 var img1 = (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg';
 var img2 = (p.images && p.images[1]) || p.subImg || null;
 if (img2 === img1) img2 = null; // 単一画像は二重ダウンロードしない
@@ -330,6 +341,7 @@ var orig = btn.textContent;
 btn.disabled = true;
 btn.textContent = 'バッグに追加しました';
 setMsg(card, 'ショッピングバッグに' + qty + '点追加いたしました。');
+showToast('ショッピングバッグに追加しました', { action: { label: 'バッグを見る', href: 'cart.html' }, duration: 3200 });
 setTimeout(function () { btn.disabled = false; btn.textContent = orig;}, 2200);
 }
 
@@ -373,17 +385,37 @@ var id = btn.getAttribute('data-id');
 var card = btn.closest('.product-card');
 if (action === 'wish') {
 e.stopPropagation();
+var wp = findProduct(id);
+var variant = wp ? defaultVariantOf(wp) : { isDefault: true };
+if (card && card.dataset.wishColor) {
+variant.color = card.dataset.wishColor;
+variant.colorName = card.dataset.wishColorName || '';
+variant.img = card.dataset.wishImg || variant.img;
+variant.isDefault = false;
+}
+var now;
+if (window.HinokaUI) {
+if (HinokaUI.wishlist.has(id) && !HinokaUI.wishlist.has(id, variant)) {
+// 別规格だけ收藏中：カードのハートは全规格まとめて解除
+HinokaUI.wishlist.save(HinokaUI.wishlist.get().filter(function (en) { return en.id !== String(id); }));
+now = false;
+} else {
+now = HinokaUI.wishlist.toggle(id, variant);
+}
+} else {
 var list = getWishlist();
-var idx = list.indexOf(id);
+var idx = list.findIndex(function (en) { return (en.id || en) === id; });
 if (idx === -1) list.push(id); else list.splice(idx, 1);
 saveWishlist(list);
-var now = list.indexOf(id)!== -1;
+now = idx === -1;
+}
 btn.classList.toggle('active', now);
 btn.setAttribute('aria-pressed', String(now));
+var specLabel = window.HinokaUI ? HinokaUI.wishlist.variantLabel(variant) : '';
 showToast(now
-? (wishlistKey() ? 'お気に入りに追加しました'
-: 'お気に入りに追加しました（この端末に保存。ログインするとアカウントに同期されます）')
-: 'お気に入りから削除しました');
+? ('お気に入りに追加しました' + (specLabel ? '（' + specLabel + '）' : '') +
+(wishlistKey() ? '' : '。この端末に保存され、ログインすると同期されます'))
+: 'お気に入りから削除しました', { icon: 'heart' });
 } else if (action === 'color') {
 e.stopPropagation();
 var cp = findProduct(id);
@@ -403,6 +435,9 @@ var subImg = card.querySelector('.sub-img');
 if (main) main.src = mapped;
 if (subImg) subImg.style.display = 'none'; // hover第二画像で上書きしない
 }
+card.dataset.wishColor = co.hex || '';
+card.dataset.wishColorName = co.name || '';
+card.dataset.wishImg = mapped || '';
 var link = card.querySelector('.pc-detail-link');
 if (link) link.href = 'product-detail.html?id=' + encodeURIComponent(cp.id) +
 '&color=' + encodeURIComponent(co.hex || co.name || '');

@@ -129,13 +129,14 @@
       .wishlist-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227hero2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227apple1">
   <style>
     /* ページタイトル：小さい中央タイトル＋金ラインのみ */
     body .page-header{padding:22px 24px 8px;background:transparent;border-bottom:none;text-align:center}
     body .page-title{font-size:17px}
     @media(max-width:768px){body .page-header{padding:16px 12px 2px!important}body .page-title{font-size:15px!important}}
   </style>
+  <script src="js/hinoka-ui.js?v=20261227apple1"></script>
 </head>
 <body>
 
@@ -207,12 +208,12 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227home1"></script>
+  <script src="js/nav.js?v=20261227apple1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261227wish1"></script>
+  <script src="js/firebase-sync.js?v=20261227apple1"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -224,12 +225,29 @@
     function getWishlist() { try { const k = wishKey(); const raw = (k && localStorage.getItem(k) !== null) ? localStorage.getItem(k) : localStorage.getItem('hinoka_wishlist'); const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     function saveWishlist(l) { const k = wishKey(); try { if (k) localStorage.setItem(k, JSON.stringify(l)); else { localStorage.setItem('hinoka_wishlist', JSON.stringify(l)); localStorage.setItem('hinoka_wishlist_guest', '1'); } } catch (e) {} window.dispatchEvent(new Event('wishlistUpdated')); }
 
+    function entries() {
+      return window.HinokaUI ? HinokaUI.wishlist.get()
+        : getWishlist().map(x => ({ id: String(x.id || x), color: x.color || '', colorName: x.colorName || '', size: x.size || '', img: x.img || '' }));
+    }
+    function variantImg(p, e) {
+      if (e.img) return e.img;
+      const co = (p.colorOptions || []).find(c => c.hex === e.color || (e.colorName && c.name === e.colorName));
+      if (co) {
+        const mapped = co.img || co.image || (typeof co.imgIndex === 'number' && p.images && p.images[co.imgIndex]);
+        if (mapped) return mapped;
+      }
+      return (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg';
+    }
+    function detailUrl(id, e) {
+      return 'product-detail.html?id=' + encodeURIComponent(id) +
+        (e.color || e.colorName ? '&color=' + encodeURIComponent(e.color || e.colorName) : '');
+    }
+
     function render() {
       const grid     = document.getElementById('wishlistGrid');
-      const wishlist = getWishlist();
       grid.innerHTML = '';
 
-      const known = wishlist.filter(id => PRODUCT_MAP[id]);
+      const known = entries().filter(e => PRODUCT_MAP[e.id]);
       document.querySelector('.wishlist-section').classList.toggle('is-empty', known.length === 0);
       if (known.length === 0) {
         grid.innerHTML = `
@@ -242,59 +260,66 @@
         return;
       }
 
-      known.forEach(id => {
+      known.forEach(entry => {
+        const id = entry.id;
         const p = PRODUCT_MAP[id];
-        if (!p) return;
-        const img1 = p.images ? p.images[0] : (p.mainImg || 'assets/images/placeholder.jpg');
-        const img2 = p.images ? (p.images[1] || p.images[0]) : (p.subImg || img1);
+        const img1 = variantImg(p, entry);
+        const spec = window.HinokaUI ? HinokaUI.wishlist.variantLabel(entry) : '';
         const card = document.createElement('div');
         card.className = 'product-card';
         const soldOut = !(p.stock > 0) || !(p.price > 0) || !!p.madeToOrder;
+        const unitPrice = (p.priceBySize && entry.size && p.priceBySize[entry.size] !== undefined)
+          ? p.priceBySize[entry.size] : p.price;
         card.innerHTML = `
           <div class="product-image-wrapper">
             <img class="main-img" src="${escHtml(img1)}" alt="${escHtml(p.name)}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
-            <img class="sub-img"  src="${escHtml(img2)}" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
             ${p.madeToOrder ? '<div class="soldout-overlay"><span>受注生産</span></div>' : (!(p.stock > 0) ? '<div class="soldout-overlay"><span>在庫なし</span></div>' : '')}
-            <button type="button" class="remove-wish" data-id="${escHtml(id)}" title="削除" aria-label="${escHtml(p.name)}をウィッシュリストから削除">×</button>
+            <button type="button" class="remove-wish" title="削除" aria-label="${escHtml(p.name)}${spec ? '（' + escHtml(spec) + '）' : ''}をウィッシュリストから削除">×</button>
           </div>
-          <p class="product-name"><a href="product-detail.html?id=${encodeURIComponent(id)}" style="color:inherit;">${escHtml(p.name)}</a></p>
-          <p class="product-price">${p.price > 0 ? '¥' + Number(p.price).toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
+          <p class="product-name"><a href="${detailUrl(id, entry)}" style="color:inherit;">${escHtml(p.name)}</a></p>
+          ${spec ? `<p style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0 4px;">${escHtml(spec)}</p>` : ''}
+          <p class="product-price">${unitPrice > 0 ? '¥' + Number(unitPrice).toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
           ${p.moq && p.moq > 1 ? `<p style="font-size:11px;color:#8a6a30;margin-bottom:8px;">最低注文数量：${Number(p.moq)}点</p>` : ''}
-          <button type="button" class="add-wish-cart" data-id="${escHtml(id)}" ${soldOut ? 'disabled aria-disabled="true"' : ''}>${p.madeToOrder ? '受注生産（お問い合わせください）' : (soldOut ? '在庫なし' : 'カートに入れる')}</button>
+          <button type="button" class="add-wish-cart" ${soldOut ? 'disabled aria-disabled="true"' : ''}>${p.madeToOrder ? '受注生産（お問い合わせください）' : (soldOut ? '在庫なし' : 'バッグに入れる')}</button>
         `;
 
         card.querySelector('.remove-wish').addEventListener('click', e => {
           e.stopPropagation();
-          const list = getWishlist();
-          const idx  = list.indexOf(id);
-          if (idx !== -1) list.splice(idx, 1);
-          saveWishlist(list);
+          if (window.HinokaUI) HinokaUI.wishlist.removeEntry(entry);
+          else saveWishlist(getWishlist().filter(x => (x.id || x) !== id));
+          if (window.HinokaUI) HinokaUI.toast('お気に入りから削除しました', { icon: 'heart' });
           render();
         });
 
         card.querySelector('.add-wish-cart').addEventListener('click', e => {
           e.stopPropagation();
-          if (soldOut) { alert('申し訳ございません。当該商品は現在ご注文いただけません。'); return; }
-          if ((p.sizes && p.sizes.length > 1) || p.priceBySize) { location.href = 'product-detail.html?id=' + encodeURIComponent(id); return; }
+          if (soldOut) { HinokaUI.alert('申し訳ございません。当該商品は現在ご注文いただけません。'); return; }
+          // 规格未定（サイズ未選択の多サイズ商品）は詳細ページで選んでもらう
+          if (!entry.size && ((p.sizes && p.sizes.length > 1) || p.priceBySize)) { location.href = detailUrl(id, entry); return; }
           const moq = Math.max(1, Number(p.moq) || 1);
-          const _ck = 'hinoka_cart'; // 統一カート（個人／法人共通）
+          const color = entry.color || (p.colorOptions ? p.colorOptions[0].hex : (p.colors ? p.colors[0] : ''));
+          const colorName = entry.colorName || (p.colorOptions ? p.colorOptions[0].name : color);
+          const size = entry.size || (p.sizes ? p.sizes[0] : '');
+          const _ck = 'hinoka_cart';
           let items = [];
           try { items = JSON.parse(localStorage.getItem(_ck) || '[]'); if (!Array.isArray(items)) items = []; } catch (err) { items = []; }
           const inCart = items.filter(i => i.id === id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
           if (inCart + moq > p.stock) {
-            alert('在庫が不足しております。当該商品の在庫は' + p.stock + '点です。カート内の数量をご確認ください。');
+            HinokaUI.alert('在庫が不足しております。当該商品の在庫は' + p.stock + '点です。カート内の数量をご確認ください。');
             return;
           }
-          const found = items.find(i => i.id === id && !i.color && !i.size);
-          if (found) { found.qty = (Number(found.qty) || 0) + moq; found.moq = moq; } else {
-            items.push({ id, name: p.name, price: p.price, img: img1, qty: moq, moq, color:'', size:'' });
+          const found = items.find(i => i.id === id && (i.color || '') === color && (i.size || '') === size);
+          if (found) { found.qty = (Number(found.qty) || 0) + moq; found.moq = moq; found.price = unitPrice; found.name = p.name; found.img = img1; }
+          else {
+            items.push({ id, name: p.name, price: unitPrice, img: img1, qty: moq, moq, color, colorName, size });
           }
           if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(items); else localStorage.setItem(_ck, JSON.stringify(items));
           window.dispatchEvent(new Event('cartUpdated'));
           if (typeof window.showCartToast === 'function') window.showCartToast();
+          else if (window.HinokaUI) HinokaUI.toast('ショッピングバッグに追加しました', { action: { label: 'バッグを見る', href: 'cart.html' } });
         });
 
-        card.addEventListener('click', () => { location.href = 'product-detail.html?id=' + encodeURIComponent(id); });
+        card.addEventListener('click', () => { location.href = detailUrl(id, entry); });
         grid.appendChild(card);
       });
     }

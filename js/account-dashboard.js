@@ -580,14 +580,26 @@
   }
 
   function getWishlistProducts() {
-    var ids = getLS('hinoka_wishlist', []);
+    var raw = getLS('hinoka_wishlist', []);
+    var entries = (Array.isArray(raw) ? raw : []).map(function (e) {
+      return window.HinokaUI ? HinokaUI.wishlist.normalize(e)
+        : { id: String(e.id || e), color: e.color || '', colorName: e.colorName || '', size: e.size || '', img: e.img || '' };
+    }).filter(Boolean);
     var products = window.HINOKA_PRODUCTS || [];
-    if (ids.length && products.length) {
-      return ids.map(function (id) { return products.find(function (p) { return p.id === id; }); }).filter(Boolean).map(function (p) {
-        return { id: p.id, name: p.name, price: p.price, oldPrice: p.oldPrice || null, img: (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg', stock: '在庫あり' };
-      });
-    }
-    return [];
+    if (!entries.length || !products.length) return [];
+    return entries.map(function (e) {
+      var p = products.find(function (x) { return x.id === e.id; });
+      if (!p) return null;
+      var co = (p.colorOptions || []).find(function (c) { return c.hex === e.color || (e.colorName && c.name === e.colorName); });
+      var mapped = co && (co.img || co.image || (typeof co.imgIndex === 'number' && p.images && p.images[co.imgIndex]));
+      var price = (p.priceBySize && e.size && p.priceBySize[e.size] !== undefined) ? p.priceBySize[e.size] : p.price;
+      return {
+        id: p.id, name: p.name, price: price, oldPrice: p.oldPrice || null,
+        img: e.img || mapped || (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg',
+        stock: '在庫あり', entry: e,
+        spec: window.HinokaUI ? HinokaUI.wishlist.variantLabel(e) : ''
+      };
+    }).filter(Boolean);
   }
 
   // 統一カート: 会員種別によらず 'hinoka_cart' のみを使う
@@ -637,11 +649,20 @@
   //  UI ヘルパー
   // ══════════════════════════════════
   function showToast(text) {
+    if (window.HinokaUI) { HinokaUI.toast(text); return; }
     var el = document.getElementById('toast');
     el.textContent = text;
     el.classList.add('show');
     clearTimeout(showToast._timer);
     showToast._timer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function uiConfirm(message, opts) {
+    opts = opts || {};
+    if (window.HinokaUI) return HinokaUI.confirm({
+      title: opts.title || '確認', message: message,
+      okText: opts.okText || 'OK', cancelText: 'キャンセル', danger: !!opts.danger
+    });
+    return Promise.resolve(confirm(message));
   }
   function showError(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
   function showSuccess(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
@@ -1186,12 +1207,12 @@
       b.addEventListener('click', function () { notifyBankTransfer(b.dataset.bankNotify, b); });
     });
   }
-  function notifyBankTransfer(orderId, btn) {
+  async function notifyBankTransfer(orderId, btn) {
     var order = getOrders().find(function (o) { return String(o.id) === String(orderId); });
     if (!order) return;
-    if (!confirm('銀行振込の手続きは完了していますか？\n\n注文番号：' + order.id +
-        '\nお振込金額：' + yen(order.total) +
-        '\n\n「OK」を押すと、店舗へ振込完了のご連絡を送信します。入金確認が完了しましたら、メールでお知らせいたします。')) return;
+    if (!await uiConfirm('注文番号：' + order.id + '\nお振込金額：' + yen(order.total) +
+        '\n\n店舗へ振込完了のご連絡を送信します。入金確認が完了しましたら、メールでお知らせいたします。',
+        { title: '銀行振込の手続きは完了していますか？', okText: '送信する' })) return;
     if (!window.firebase || !firebase.functions) {
       showToast('通知を送信できませんでした。時間をおいて再度お試しください。');
       return;
@@ -1378,7 +1399,7 @@
     Promise.race([flush, timeout]).then(function () { location.href = url; });
   }
 
-  function handleOrderAction(action, orderId, btn) {
+  async function handleOrderAction(action, orderId, btn) {
     var orders = getOrders();
     var order  = orders.find(function (o) { return o.id === orderId; });
     if (!order && action !== 'delete-order') return;
@@ -1401,7 +1422,7 @@
       gotoAfterCartSync('checkout.html');
 
     } else if (action === 'cancel-order') {
-      if (!confirm('注文をキャンセルしますか？\nキャンセル後は元に戻せません。')) return;
+      if (!await uiConfirm('キャンセル後は元に戻せません。', { title: '注文をキャンセルしますか？', okText: 'キャンセルする', danger: true })) return;
       var stored = getLS('hinoka_orders', []);
       stored.forEach(function (o) {
         if ((o.ref || o.id) === orderId) { o.status = 'cancel'; o.statusText = 'キャンセル'; o.cancelDate = new Date().toLocaleString('ja-JP'); }
@@ -1443,7 +1464,7 @@
         showToast('発送催促はすでに受け付けています。店舗へ通知済みです。');
         return;
       }
-      if (!confirm('店舗へ発送を急ぐよう通知しますか？')) return;
+      if (!await uiConfirm('', { title: '店舗へ発送を急ぐよう通知しますか？', okText: '通知する' })) return;
       if (btn) { btn.disabled = true; btn.textContent = '送信中…'; }
       firebase.app().functions('asia-northeast1')
         .httpsCallable('requestExpeditedShipping')({
@@ -1481,7 +1502,7 @@
       }
 
     } else if (action === 'delete-order') {
-      if (!confirm('この注文を履歴から削除しますか？')) return;
+      if (!await uiConfirm('', { title: 'この注文を履歴から削除しますか？', okText: '削除する', danger: true })) return;
       setLS('hinoka_orders', getLS('hinoka_orders', []).filter(function (o) { return (o.ref || o.id) !== orderId; }));
       window.dispatchEvent(new Event('orderUpdated'));
       renderOrders();
@@ -2142,25 +2163,26 @@
     return '<article class="product-card"><div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div><div class="product-body"><p class="product-name">' + esc(p.name) + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div></div></article>';
   }
 
-  function wishlistCard(p) {
+  function wishlistCard(p, idx) {
     return '<article class="product-card" style="position:relative;">' +
-      '<button type="button" data-wishlist-remove="' + esc(p.id) + '" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.88);border:none;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.12);" title="削除">×</button>' +
+      '<button type="button" data-wishlist-remove="' + idx + '" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.88);border:none;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.12);" title="削除">×</button>' +
       '<div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div>' +
       '<div class="product-body"><p class="product-name">' + esc(p.name) + '</p>' +
+      (p.spec ? '<div style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0;">' + esc(p.spec) + '</div>' : '') +
       '<div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div>' +
       '<div class="stock">' + esc(p.stock || '在庫あり') + '</div>' +
-      '<div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div>' +
+      '<div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart" data-wish-idx="' + idx + '">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div>' +
       '</div></article>';
   }
 
   function renderWishlist() {
     var list = getWishlistProducts();
-    document.getElementById('view-wishlist').innerHTML = head(biHead('WISHLIST', 'お気に入り'), 'お気に入り商品を確認し、ショッピングバッグに追加できます。', '<a class="view-action-link" href="store.html">商品を見る</a>') + '<div class="product-grid">' + (list.length ? list.map(wishlistCard).join('') : empty('お気に入り商品はありません。')) + '</div>';
+    document.getElementById('view-wishlist').innerHTML = head(biHead('WISHLIST', 'お気に入り'), 'お気に入り商品を確認し、ショッピングバッグに追加できます。', '<a class="view-action-link" href="store.html">商品を見る</a>') + '<div class="product-grid">' + (list.length ? list.map(function (p, i) { return wishlistCard(p, i); }).join('') : empty('お気に入り商品はありません。')) + '</div>';
     document.querySelectorAll('[data-wishlist-remove]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var id  = btn.dataset.wishlistRemove;
-        var ids = getLS('hinoka_wishlist', []).filter(function (x) { return x !== id; });
-        setLS('hinoka_wishlist', ids);
+        var item = list[Number(btn.dataset.wishlistRemove)];
+        if (item && item.entry && window.HinokaUI) HinokaUI.wishlist.removeEntry(item.entry);
+        else if (item) setLS('hinoka_wishlist', getLS('hinoka_wishlist', []).filter(function (x) { return (x.id || x) !== item.id; }));
         window.dispatchEvent(new Event('wishlistUpdated'));
         renderWishlist();
         showToast('お気に入りから削除しました');
@@ -2233,19 +2255,21 @@
           return;
         }
         var p = masterProduct(id);
-        // 仕様選択が必要／マスターに無い／受注品／在庫なし／価格未定は
-        // デフォルトで入れず詳細ページへ（そこでカラー・サイズを選ぶ）。
-        if (!p || productNeedsVariant(p) || p.madeToOrder ||
+        var wishItem = btn.dataset.wishIdx != null ? getWishlistProducts()[Number(btn.dataset.wishIdx)] : null;
+        var wishEntry = wishItem && wishItem.entry;
+        // 收藏规格が決まっていればそのままバッグへ。规格未定の多规格商品は詳細へ。
+        if (!p || (productNeedsVariant(p) && !(wishEntry && wishEntry.size)) || p.madeToOrder ||
             !(Number(p.price) > 0) ||
             (typeof p.stock === 'number' && !(p.stock > 0))) {
           if (id) location.href = 'product-detail.html?id=' + encodeURIComponent(id);
           return;
         }
         var moq = Math.max(1, Number(p.moq) || 1);
-        var color = (p.colorOptions && p.colorOptions[0] && p.colorOptions[0].hex) ||
+        var color = (wishEntry && wishEntry.color) || (p.colorOptions && p.colorOptions[0] && p.colorOptions[0].hex) ||
                     (p.colors && p.colors[0]) || '';
-        var colorName = (p.colorOptions && p.colorOptions[0] && p.colorOptions[0].name) || color;
-        var size = (p.sizes && p.sizes[0]) || '';
+        var colorName = (wishEntry && wishEntry.colorName) || (p.colorOptions && p.colorOptions[0] && p.colorOptions[0].name) || color;
+        var size = (wishEntry && wishEntry.size) || (p.sizes && p.sizes[0]) || '';
+        var unitPrice = (p.priceBySize && size && p.priceBySize[size] !== undefined) ? p.priceBySize[size] : p.price;
         var items = getCartItems();
         var inCart = items.filter(function (i) { return i.id === id; })
           .reduce(function (sum, i) { return sum + (Number(i.qty) || 0); }, 0);
@@ -2258,10 +2282,10 @@
         });
         if (found) {
           found.qty = (Number(found.qty) || 0) + moq;
-          found.moq = moq; found.price = p.price; found.name = p.name;
+          found.moq = moq; found.price = unitPrice; found.name = p.name; if (wishItem) found.img = wishItem.img;
         } else {
-          items.push({ id: id, name: p.name, price: p.price,
-            img: (function(){ var co=(p.colorOptions||[])[0]; return (co&&(co.img||co.image||(typeof co.imgIndex==='number'&&p.images&&p.images[co.imgIndex])))||(p.images&&p.images[0])||p.mainImg||'assets/images/placeholder.jpg'; })(),
+          items.push({ id: id, name: p.name, price: unitPrice,
+            img: (wishItem && wishItem.img) || (function(){ var co=(p.colorOptions||[])[0]; return (co&&(co.img||co.image||(typeof co.imgIndex==='number'&&p.images&&p.images[co.imgIndex])))||(p.images&&p.images[0])||p.mainImg||'assets/images/placeholder.jpg'; })(),
             qty: moq, color: color, colorName: colorName, size: size, moq: moq });
         }
         setCartItems(items);
@@ -2438,9 +2462,9 @@
     renderAddresses();
   }
 
-  function deleteAddress(id) {
+  async function deleteAddress(id) {
     var target = getAddresses().find(function (a) { return a.id === id; });
-    if (!confirm('このお届け先住所を削除しますか？' + (target ? '\n' + (target.name || '') + '／〒' + (target.zip || '') + ' ' + (target.pref || '') + (target.city || '') : ''))) return;
+    if (!await uiConfirm(target ? (target.name || '') + '／〒' + (target.zip || '') + ' ' + (target.pref || '') + (target.city || '') : '', { title: 'このお届け先住所を削除しますか？', okText: '削除する', danger: true })) return;
     var list = getAddresses().filter(function (a) { return a.id !== id; });
     if (list.length && !list.some(function (a) { return a.isDefault; })) list[0].isDefault = true;
     setLS('hinoka_addresses', list);
@@ -2522,7 +2546,7 @@
 
       // 5星未満の場合は確認
       if (selectedRating < 5) {
-        if (!confirm('★' + selectedRating + 'の評価で投稿します。\nよろしいですか？')) return;
+        if (!await uiConfirm('', { title: '★' + selectedRating + 'の評価で投稿します。よろしいですか？', okText: '投稿する' })) return;
       }
 
       var isFirstSubmission = r.status === 'pending';
@@ -2846,8 +2870,8 @@
       '</div>';
 
     var settingsLogoutBtn = document.getElementById('settingsLogoutBtn');
-    if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', function () {
-      if (confirm('ログアウトしますか？')) logout();
+    if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', async function () {
+      if (await uiConfirm('', { title: 'ログアウトしますか？', okText: 'ログアウト', danger: true })) logout();
     });
     var resendVerifyBtnEl = document.getElementById('resendVerifyBtn');
     if (resendVerifyBtnEl) resendVerifyBtnEl.addEventListener('click', function () {
@@ -2860,10 +2884,10 @@
         .catch(function (err) { showToast(authError(err && err.code)); })
         .finally(function () { btn.disabled = false; });
     });
-    document.getElementById('changePwBtn').addEventListener('click', function () {
+    document.getElementById('changePwBtn').addEventListener('click', async function () {
       var btn = this;
       if (!user.email || btn.disabled) return;
-      if (!confirm('パスワード再設定メールを送信します。送信後はセキュリティのためログアウトし、再設定後に再度ログインしていただきます。よろしいですか？')) return;
+      if (!await uiConfirm('送信後はセキュリティのためログアウトし、再設定後に再度ログインしていただきます。', { title: 'パスワード再設定メールを送信しますか？', okText: '送信する' })) return;
       btn.disabled = true;
       auth.sendPasswordResetEmail(user.email).then(function () {
         showToast('パスワード変更メールを送信しました。変更後は全デバイスで再ログインが必要です。');

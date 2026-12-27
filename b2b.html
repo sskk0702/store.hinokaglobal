@@ -100,6 +100,7 @@
     @media(max-width:640px){.b2b-hero{padding:48px 18px 44px}.b2b-wrap{padding:44px 16px 56px}.tiers{grid-template-columns:minmax(0,1fr)}.benefits{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.step::after{display:none}.form-grid-2{grid-template-columns:minmax(0,1fr)}.faq details{padding:0 16px}.sec-head h2{font-size:23px}.quote-box{padding:26px 20px}.b2b-cta{width:100%}.contact-band{padding:32px 20px}}
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261227hero2">
+  <script src="js/hinoka-ui.js?v=20261227apple1"></script>
 </head>
 <body>
 
@@ -343,13 +344,13 @@
         });
 
         if (res.ok) {
-          alert('お見積もり依頼を受け付けいたしました。\n\n内容を確認のうえ、メールにてお見積書をお送りいたします。');
+          HinokaUI.alert('お見積もり依頼を受け付けいたしました。\n\n内容を確認のうえ、メールにてお見積書をお送りいたします。');
           form.reset();
         } else {
-          alert('送信に失敗いたしました。\n\nお手数ですが、info@hinokaglobal.com まで直接ご連絡ください。');
+          HinokaUI.alert('送信に失敗いたしました。\n\nお手数ですが、info@hinokaglobal.com まで直接ご連絡ください。');
         }
       } catch (err) {
-        alert('通信エラーが発生いたしました。\n\nお手数ですが、info@hinokaglobal.com まで直接ご連絡ください。');
+        HinokaUI.alert('通信エラーが発生いたしました。\n\nお手数ですが、info@hinokaglobal.com まで直接ご連絡ください。');
         console.error(err);
       } finally {
         if (btn) {

@@ -200,16 +200,14 @@
     .home-tabs button[aria-selected="true"]{background:#0d1526;border-color:#0d1526;color:#e8d5a8}
     .store-products-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
     .store-products-empty{grid-column:1/-1;text-align:center;padding:36px 16px;font-size:13px;color:#6b6252;letter-spacing:.05em}
-    .store-viewall-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-      min-height:100%;padding:28px 16px;border-radius:16px;text-decoration:none;text-align:center;
+    .store-viewall-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;
+      margin-top:18px;padding:20px 28px;border-radius:16px;text-decoration:none;
       color:#e8d5a8;border:1px solid rgba(201,169,110,.5);
-      background:radial-gradient(420px 220px at 50% -60px,rgba(201,169,110,.28),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18)}
-    .store-viewall-card .va-en{font-family:'Cormorant Garamond',serif;font-size:11px;letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;color:rgba(232,213,168,.85)}
-    .store-viewall-card .va-ja{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.14em;color:#f7f2e7}
-    .store-viewall-card .va-arrow{font-size:18px;color:#c9a96e}
-    .store-products-more{text-align:center;margin-top:28px}
-    .store-products-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:14px 48px;border:1px solid #0d1526;border-radius:999px;color:#0d1526;font-size:12px;font-weight:600;letter-spacing:.18em;text-decoration:none;transition:.2s}
-    .store-products-more a:hover{background:#0d1526;color:#e8d5a8}
+      background:radial-gradient(560px 160px at 18% -60px,rgba(201,169,110,.26),rgba(201,169,110,0) 65%),linear-gradient(90deg,#0d1526,#101d38)}
+    .store-viewall-banner .va-en{font-family:'Cormorant Garamond',serif;font-size:10.5px;letter-spacing:.4em;text-transform:uppercase;color:rgba(232,213,168,.8);display:block;margin-bottom:4px}
+    .store-viewall-banner .va-ja{font-family:'Noto Serif JP',serif;font-size:16px;font-weight:500;letter-spacing:.14em;color:#f7f2e7}
+    .store-viewall-banner .va-arrow{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid rgba(201,169,110,.55);display:grid;place-items:center;font-size:16px;color:#e8d5a8}
+    @media(max-width:768px){.store-viewall-banner{padding:16px 20px;margin-top:14px}.store-viewall-banner .va-ja{font-size:14.5px}}
     @media(max-width:1024px){.store-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:768px){
       .section-products{padding:36px 16px 44px}
@@ -245,7 +243,8 @@
       .wholebox-grid{grid-template-columns:1fr;gap:12px}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227mobilefix1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227apple1">
+  <script src="js/hinoka-ui.js?v=20261227apple1"></script>
 </head>
 <body class="nav-dark-hero">
 
@@ -364,9 +363,10 @@
       <button type="button" role="tab" data-home-tab="popular" aria-selected="false">人気</button>
     </div>
     <div class="store-products-grid" id="storeProductsGrid" aria-live="polite"></div>
-    <div class="store-products-more">
-      <a href="product-list.html">すべての商品を見る</a>
-    </div>
+    <a class="store-viewall-banner" id="storeViewAllBanner" href="product-list.html">
+      <span><span class="va-en">View All</span><span class="va-ja">すべての商品を見る</span></span>
+      <span class="va-arrow" aria-hidden="true">→</span>
+    </a>
   </section>
 
 
@@ -449,15 +449,15 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227home1"></script>
+  <script src="js/nav.js?v=20261227apple1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261227wish1"></script>
+  <script src="js/firebase-sync.js?v=20261227apple1"></script>
   <script src="js/firestore-products.js?v=20261227home1"></script>
   <script src="js/public-content.js?v=20261227consumer1"></script>
-  <script src="js/product-card.js?v=20261227wish1"></script>
+  <script src="js/product-card.js?v=20261227apple1"></script>
   <script>
     // ── ホーム商品（おすすめ白名單／新着／人気タブ＋法人まとめ買い） ──
     // 設防: 占位画像・整箱商品はおすすめ/新着/人気に入れない。
@@ -511,6 +511,8 @@
         if (!items.length && currentTab !== 'new') { section.style.display = 'none'; return; }
         section.style.display = '';
         if (!items.length) {
+          var emptyBanner = document.getElementById('storeViewAllBanner');
+          if (emptyBanner) emptyBanner.style.display = 'none';
           grid.innerHTML = '<p class="store-products-empty">新着商品は近日公開予定です。おすすめタブから厳選アイテムをご覧ください。</p>';
         } else {
           var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -520,17 +522,9 @@
               isNew: typeof p.createdAtMs === 'number' && p.createdAtMs >= cutoff
             }));
           });
-          // 孤格防止: 在售の実商品が7件のみのため、奇数/4列で余る場合は
-          // 「すべての商品を見る」カードでグリッドを補完する（全タブ共通）
-          if (items.length % 2 === 1 || items.length % 4 === 3) {
-            var va = document.createElement('a');
-            va.className = 'store-viewall-card';
-            va.href = 'product-list.html';
-            va.innerHTML = '<span class="va-en">View All</span>' +
-              '<span class="va-ja">すべての商品を見る</span>' +
-              '<span class="va-arrow" aria-hidden="true">\u2192</span>';
-            grid.appendChild(va);
-          }
+          // VIEW ALL はグリッド下の横幅バナー（静的要素）。空タブでは隠す。
+          var banner = document.getElementById('storeViewAllBanner');
+          if (banner) banner.style.display = items.length ? '' : 'none';
         }
         renderWholeBox();
       }

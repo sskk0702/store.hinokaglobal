@@ -382,7 +382,9 @@
       var keyOf = function (item) {
         if (item && typeof item === 'object') {
           var id = item.ref || item.id;
-          return id != null ? 'id:' + id : 'json:' + JSON.stringify(item);
+          // お気に入り规格条目（color/size 付き）は规格単位で区別する
+          return id != null ? 'id:' + id + '|' + (item.color || item.colorName || '') + '|' + (item.size || '')
+            : 'json:' + JSON.stringify(item);
         }
         return 'prim:' + String(item);
       };

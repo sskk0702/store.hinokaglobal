@@ -126,7 +126,7 @@
       stroke: var(--black); fill: none; stroke-width: 1.5;
       transition: fill 0.2s;
     }
-    .wish-btn.active svg { fill: var(--black); }
+    .wish-btn.active svg { fill: #b3261e; stroke: #b3261e; }
 
     .product-name {
       font-family: 'Noto Sans JP', sans-serif;
@@ -346,10 +346,10 @@
     .lightbox{position:fixed;inset:0;z-index:2000;background:rgba(7,13,24,.96);display:none;align-items:center;justify-content:center}
     .lightbox.open{display:flex}
     .lightbox img{max-width:94vw;max-height:86vh;object-fit:contain}
-    .lightbox-btn{position:absolute;background:rgba(255,255,255,.1);border:1px solid rgba(201,169,110,.6);color:#f3e9d2;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:18px;display:grid;place-items:center}
-    .lightbox-close{top:calc(14px + env(safe-area-inset-top,0px));right:16px}
-    .lightbox-prev{left:14px;top:50%;transform:translateY(-50%)}
-    .lightbox-next{right:14px;top:50%;transform:translateY(-50%)}
+    .lightbox-btn{position:absolute;background:radial-gradient(circle,rgba(255,255,255,.16) 0 13px,rgba(255,255,255,0) 14px);border:none;color:rgba(243,233,210,.92);width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:15px;display:grid;place-items:center;backdrop-filter:none;-webkit-backdrop-filter:none}
+    .lightbox-close{top:calc(8px + env(safe-area-inset-top,0px));right:8px;font-size:14px}
+    .lightbox-prev{left:2px;top:50%;transform:translateY(-50%)}
+    .lightbox-next{right:2px;top:50%;transform:translateY(-50%)}
     .lightbox-count{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:#e8d5a8;font-size:12px;letter-spacing:.2em}
     /* 関連・最近見た商品 */
     .related-section{width:100%;max-width:1200px;margin:0 auto;padding:8px 48px 48px}
@@ -385,10 +385,11 @@
       .hinoka-back-top{margin-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
       /* スマホは下部 sticky バーと重複するためページ内購入ボタンを隠す
          （入荷通知ボタンは sticky に無いため残す） */
-      .add-to-cart-btn,.buy-now-btn{display:none}
+      .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227mobilefix1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227apple1">
+  <script src="js/hinoka-ui.js?v=20261227apple1"></script>
 </head>
 <body>
 
@@ -658,12 +659,12 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227home1"></script>
+  <script src="js/nav.js?v=20261227apple1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261227wish1"></script>
+  <script src="js/firebase-sync.js?v=20261227apple1"></script>
   <script src="js/firestore-products.js?v=20261227home1"></script>
   <script src="js/public-content.js?v=20261227hero2"></script>
   <script>
@@ -1286,6 +1287,7 @@
         wrap.appendChild(dot); wrap.appendChild(label);
         const selectColor = () => {
           selectedColor = co.hex; selectedColorName = co.name;
+          window.dispatchEvent(new Event('hinokaVariantChanged'));
           colorContainer.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
           colorContainer.querySelectorAll('[role="radio"]').forEach(r => r.setAttribute('aria-checked', 'false'));
           wrap.setAttribute('aria-checked', 'true');
@@ -1308,7 +1310,8 @@
         dot.setAttribute('aria-checked', String(c === selectedColor));
         dot.setAttribute('aria-label', 'カラー：' + c);
         const selectDot = () => {
-          selectedColor = c;
+          selectedColor = c; selectedColorName = '';
+          window.dispatchEvent(new Event('hinokaVariantChanged'));
           colorContainer.querySelectorAll('.color-dot').forEach(d => { d.classList.remove('selected'); d.setAttribute('aria-checked', 'false'); });
           dot.classList.add('selected'); dot.setAttribute('aria-checked', 'true');
         };
@@ -1347,6 +1350,7 @@
       btn.className = 'size-btn'; btn.textContent = s;
       btn.addEventListener('click', () => {
         selectedSize = s;
+        window.dispatchEvent(new Event('hinokaVariantChanged'));
         sizeContainer.querySelectorAll('.size-btn').forEach(b => { b.classList.remove('selected'); b.setAttribute('aria-pressed', 'false'); });
         btn.classList.add('selected'); btn.setAttribute('aria-pressed', 'true');
         const qm = document.getElementById('qtyMsg'); if (qm) qm.style.display = 'none';
@@ -1377,20 +1381,48 @@
     function wishToast(msg) { let t = document.getElementById('hinokaToast'); if (!t) { t = document.createElement('div'); t.id = 'hinokaToast'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);z-index:2100;max-width:min(92vw,420px);padding:12px 18px;border-radius:999px;background:rgba(13,21,38,.94);color:#f3e9d2;font-size:12px;letter-spacing:.05em;line-height:1.6;text-align:center;box-shadow:0 10px 28px rgba(13,21,38,.3);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s'; document.body.appendChild(t); } t.textContent = msg; requestAnimationFrame(() => { t.style.opacity = '1'; t.style.transform = 'translate(-50%,0)'; }); clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translate(-50%,12px)'; }, 2600); }
 
     const wishBtn = document.getElementById('wishBtn');
-    function syncWishBtn() { const on = getWishlist().includes(id); wishBtn.classList.toggle('active', on); wishBtn.setAttribute('aria-pressed', String(on)); wishBtn.setAttribute('aria-label', on ? 'ウィッシュリストから削除' : 'ウィッシュリストに追加'); }
+    // 当前選択中のカラー・サイズ规格で收藏する。旧・无规格条目は默认规格として扱う。
+    function currentVariant() {
+      const firstColor = product.colorOptions ? product.colorOptions[0].hex : (product.colors ? product.colors[0] : '');
+      const firstSize = (product.sizes && product.sizes[0]) || '';
+      return {
+        color: selectedColor || '', colorName: selectedColorName || '',
+        size: selectedSize || firstSize,
+        img: selectedColorImage() || (product.images && product.images[0]) || '',
+        isDefault: (selectedColor || '') === (firstColor || '') &&
+          (selectedSize || firstSize) === firstSize
+      };
+    }
+    function syncWishBtn() {
+      const on = window.HinokaUI ? HinokaUI.wishlist.has(id, currentVariant())
+        : getWishlist().some(e => (e.id || e) === id);
+      wishBtn.classList.toggle('active', on);
+      wishBtn.setAttribute('aria-pressed', String(on));
+      wishBtn.setAttribute('aria-label', on ? 'ウィッシュリストから削除' : 'ウィッシュリストに追加');
+    }
     syncWishBtn();
     window.addEventListener('wishlistUpdated', syncWishBtn);
+    window.addEventListener('hinokaVariantChanged', syncWishBtn);
 
     wishBtn.addEventListener('click', () => {
-      const list = getWishlist();
-      const idx  = list.indexOf(id);
-      const added = idx === -1;
-      if (added) list.push(id); else list.splice(idx, 1);
-      saveWishlist(list);
+      const variant = currentVariant();
+      let added;
+      if (window.HinokaUI) {
+        added = HinokaUI.wishlist.toggle(id, variant);
+      } else {
+        const list = getWishlist();
+        const idx  = list.findIndex(e => (e.id || e) === id);
+        added = idx === -1;
+        if (added) list.push(id); else list.splice(idx, 1);
+        saveWishlist(list);
+      }
       syncWishBtn();
-      wishToast(added
-        ? (wishKey() ? 'お気に入りに追加しました' : 'お気に入りに追加しました（この端末に保存。ログインするとアカウントに同期されます）')
-        : 'お気に入りから削除しました');
+      const spec = window.HinokaUI ? HinokaUI.wishlist.variantLabel(variant) : '';
+      const msg = added
+        ? ('お気に入りに追加しました' + (spec ? '（' + spec + '）' : '') +
+           (wishKey() ? '' : '。この端末に保存され、ログインすると同期されます'))
+        : 'お気に入りから削除しました';
+      if (window.HinokaUI) HinokaUI.toast(msg, { icon: 'heart' }); else wishToast(msg);
     });
 
     // ── カートサイドバー ──
@@ -1448,11 +1480,11 @@
             const pd = (window.HINOKA_PRODUCTS || []).find(p => p.id === cart[i].id);
             const minQty = Math.max(1, Number(cart[i].moq || (pd && pd.moq)) || 1);
             if (btn.dataset.action === 'inc') {
-              if (pd && typeof pd.stock === 'number' && Number(cart[i].qty) + 1 > pd.stock) { alert('在庫が不足しております。当該商品の在庫は' + pd.stock + '点です。'); return; }
+              if (pd && typeof pd.stock === 'number' && Number(cart[i].qty) + 1 > pd.stock) { HinokaUI.alert('在庫が不足しております。当該商品の在庫は' + pd.stock + '点です。'); return; }
               cart[i].qty = (Number(cart[i].qty) || minQty) + 1;
             }
             else if (Number(cart[i].qty) > minQty) cart[i].qty = Number(cart[i].qty) - 1;
-            else { alert(`当該商品の最低注文数量は${minQty}点です。`); return; }
+            else { HinokaUI.alert(`当該商品の最低注文数量は${minQty}点です。`); return; }
             if (typeof HinokaMode !== 'undefined') HinokaMode.saveCart(cart); else localStorage.setItem(_ck(), JSON.stringify(cart));
             window.dispatchEvent(new Event('cartUpdated'));
             renderSidebar();
@@ -1720,9 +1752,9 @@
             shareBtn.title = 'コピーいたしました';
             shareBtn.querySelector('svg').setAttribute('stroke','#c9a96e');
             setTimeout(() => { shareBtn.title = orig; shareBtn.querySelector('svg').setAttribute('stroke','#555'); }, 2000);
-          }).catch(() => { alert('URLをコピーできませんでした。アドレスバーのURLをご利用ください。'); });
+          }).catch(() => { HinokaUI.alert('URLをコピーできませんでした。アドレスバーのURLをご利用ください。'); });
         } else {
-          alert('URLをコピーできませんでした。アドレスバーのURLをご利用ください。');
+          HinokaUI.alert('URLをコピーできませんでした。アドレスバーのURLをご利用ください。');
         }
       });
     }
@@ -1908,10 +1940,10 @@
       if (submitBtn) {
         submitBtn.addEventListener('click', async () => {
           if (submitBtn.disabled) return;
-          if (!isLoggedIn()) { alert('レビューを投稿するにはログインが必要です。'); return; }
-          if (purchaseState !== 'yes') { alert('この商品のご購入履歴がないため、レビューを投稿できません。'); return; }
-          if (ownReviewExists) { alert('この商品のレビューは投稿済みです。'); return; }
-          if (!selectedRating) { alert('評価（星の数）をお選びください。'); return; }
+          if (!isLoggedIn()) { HinokaUI.alert('レビューを投稿するにはログインが必要です。'); return; }
+          if (purchaseState !== 'yes') { HinokaUI.alert('この商品のご購入履歴がないため、レビューを投稿できません。'); return; }
+          if (ownReviewExists) { HinokaUI.alert('この商品のレビューは投稿済みです。'); return; }
+          if (!selectedRating) { HinokaUI.alert('評価（星の数）をお選びください。'); return; }
           const text = (document.getElementById('reviewText').value || '').trim();
           submitBtn.disabled = true;
           try {
@@ -1933,7 +1965,7 @@
             }
             renderReviewForm();
           } catch (e) {
-            alert('レビューを投稿できませんでした。時間をおいて再度お試しください。');
+            HinokaUI.alert('レビューを投稿できませんでした。時間をおいて再度お試しください。');
           } finally {
             submitBtn.disabled = false;
           }

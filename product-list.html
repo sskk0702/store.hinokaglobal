@@ -242,7 +242,7 @@
       .products-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 10px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227mobilefix1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227apple1">
   <style id="featured-warm">
     body{background:#faf6ee}
     /* ページタイトル：小さい中央タイトル＋金ラインのみ（左右アイコン・説明文なし） */
@@ -307,7 +307,8 @@
     .list-count strong{color:#0d1526;font-size:13px}
     .filter-group{display:inline-flex;align-items:center;gap:6px}
     .filter-group[hidden]{display:none!important}
-    .filter-select{height:30px;padding:0 26px 0 10px;border:1px solid #e3d9c6;border-radius:999px;background:#fffdf9;font-family:inherit;font-size:11px;letter-spacing:.04em;color:#5c5344;cursor:pointer}
+    .filter-select{display:none!important}
+    .filter-pill{cursor:pointer;font-family:inherit}
     .filter-clear{height:30px;padding:0 14px;border:1px solid #e3d9c6;border-radius:999px;background:transparent;font-family:inherit;font-size:11px;letter-spacing:.06em;color:#8a6420;cursor:pointer}
     .filter-clear:hover{border-color:#c9a96e;color:#0d1526}
     .list-shipping-note{width:100%;max-width:1280px;margin:-14px auto 20px;font-size:11px;letter-spacing:.05em;color:#a89c88}
@@ -319,19 +320,22 @@
       .subcat-tabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:2px 12px 6px;margin-top:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       .subcat-tabs::-webkit-scrollbar{display:none}
       .subcat-tab{flex:none;white-space:nowrap;min-height:34px;padding:7px 14px;font-size:11.5px}
-      .sort-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 auto 14px}
+      .sort-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 auto 12px}
       .sort-bar .sort-bar-label{display:none}
-      .sort-trigger{height:34px;min-height:34px;padding:0 12px;font-size:11.5px}
+      .sort-trigger,.filter-pill{height:32px;min-height:32px;padding:0 11px;font-size:11px;white-space:nowrap}
       .sort-option{min-height:40px;padding:8px 12px;font-size:12px}
-      .list-count{font-size:11px;margin-left:auto}
+      .list-count{font-size:10.5px;margin-left:auto;color:#a89c88}
+      .list-count strong{font-size:11.5px}
       #categoryFilterWrap[hidden]{display:none!important}
-      .filter-select{height:34px;font-size:11.5px;padding:0 24px 0 10px;max-width:132px}
-      .soldout-toggle{margin-left:0;min-height:34px;padding:2px 0;font-size:11.5px}
-      .filter-clear{height:34px;font-size:11.5px}
+      .filter-select{display:none!important}
+      .soldout-toggle{margin-left:0;min-height:32px;padding:0;font-size:11px;gap:6px}
+      .soldout-toggle-count{font-size:10px}
+      .filter-clear{height:32px;font-size:11px;padding:0 12px}
       .list-shipping-note{display:none}
       .products-section{padding-top:6px}
     }
 </style>
+  <script src="js/hinoka-ui.js?v=20261227apple1"></script>
 </head>
 <body>
 
@@ -365,8 +369,10 @@
       </div>
       <span class="list-count" id="listCount" aria-live="polite"></span>
       <span class="filter-group" id="categoryFilterWrap" hidden>
-        <label class="sort-bar-label" for="categoryFilter">カテゴリー</label>
-        <select id="categoryFilter" class="filter-select" aria-label="カテゴリーで絞り込む">
+        <button type="button" class="sort-trigger filter-pill" id="categoryFilterBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="カテゴリーで絞り込む">
+          <span id="categoryFilterLabel">すべてのカテゴリー</span><span class="sort-caret" aria-hidden="true"></span>
+        </button>
+        <select id="categoryFilter" class="filter-select" aria-label="カテゴリーで絞り込む" hidden tabindex="-1" aria-hidden="true">
           <option value="">すべてのカテゴリー</option>
           <option value="for-business">ビジネス向け</option>
           <option value="for-life">日用品</option>
@@ -374,8 +380,10 @@
         </select>
       </span>
       <span class="filter-group">
-        <label class="sort-bar-label" for="priceFilter">価格帯</label>
-        <select id="priceFilter" class="filter-select" aria-label="価格帯で絞り込む">
+        <button type="button" class="sort-trigger filter-pill" id="priceFilterBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="価格帯で絞り込む">
+          <span id="priceFilterLabel">すべての価格</span><span class="sort-caret" aria-hidden="true"></span>
+        </button>
+        <select id="priceFilter" class="filter-select" aria-label="価格帯で絞り込む" hidden tabindex="-1" aria-hidden="true">
           <option value="">すべての価格</option>
           <option value="0-1000">¥1,000まで</option>
           <option value="1000-3000">¥1,000〜¥3,000</option>
@@ -457,15 +465,15 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227home1"></script>
+  <script src="js/nav.js?v=20261227apple1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-sync.js?v=20261227wish1"></script>
+  <script src="js/firebase-sync.js?v=20261227apple1"></script>
   <script src="js/firestore-products.js?v=20261227home1"></script>
   <script src="js/public-content.js?v=20261227hero2"></script>
-  <script src="js/product-card.js?v=20261227wish1"></script>
+  <script src="js/product-card.js?v=20261227apple1"></script>
   <script>
   (function () {
     var Card = window.HinokaProductCard;
@@ -777,6 +785,10 @@
     function syncFilterControls() {
       categoryFilter.value = state.categoryFilter || '';
       priceFilter.value = state.priceFilter || '';
+      var pl = document.getElementById('priceFilterLabel');
+      if (pl) pl.textContent = priceFilter.options[priceFilter.selectedIndex].textContent;
+      var cl = document.getElementById('categoryFilterLabel');
+      if (cl) cl.textContent = categoryFilter.options[categoryFilter.selectedIndex].textContent;
       inStockToggle.checked = !!state.inStockOnly;
       document.querySelectorAll('.sort-option').forEach(function (o) {
         var on = o.getAttribute('data-sort') === state.sort;
@@ -804,11 +816,36 @@
     var sortTrigger = document.getElementById('sortTrigger');
     var sortMenu    = document.getElementById('sortMenu');
     var sortLabel   = document.getElementById('sortLabel');
+    // Apple 式ボトムシートで選択（排序・価格・カテゴリー共通）
+    function openSelectSheet(title, selectEl, currentValue, onPick) {
+      if (!window.HinokaUI) return false;
+      var options = Array.prototype.map.call(selectEl.options, function (o) {
+        return { value: o.value, label: o.textContent.trim() };
+      });
+      HinokaUI.sheet({ title: title, options: options, value: currentValue, onPick: onPick });
+      return true;
+    }
     sortTrigger.addEventListener('click', function (e) {
       e.stopPropagation();
-      sortMenu.classList.toggle('open');
-      sortTrigger.classList.toggle('open');
-      sortTrigger.setAttribute('aria-expanded', String(sortMenu.classList.contains('open')));
+      var options = Array.prototype.map.call(document.querySelectorAll('.sort-option'), function (o) {
+        return { value: o.getAttribute('data-sort'), label: o.textContent.trim() };
+      });
+      if (window.HinokaUI) {
+        sortTrigger.setAttribute('aria-expanded', 'true');
+        HinokaUI.sheet({
+          title: '並び替え', options: options, value: state.sort,
+          onPick: function (v) {
+            state.sort = v; state.displayCount = BATCH;
+            syncFilterControls(); saveState(); renderProducts();
+            sortTrigger.setAttribute('aria-expanded', 'false');
+          },
+          onCancel: function () { sortTrigger.setAttribute('aria-expanded', 'false'); }
+        });
+      } else {
+        sortMenu.classList.toggle('open');
+        sortTrigger.classList.toggle('open');
+        sortTrigger.setAttribute('aria-expanded', String(sortMenu.classList.contains('open')));
+      }
     });
     document.addEventListener('click', function () {
       sortMenu.classList.remove('open');
@@ -824,6 +861,20 @@
         sortMenu.classList.remove('open');
         sortTrigger.classList.remove('open');
         saveState(); renderProducts();
+      });
+    });
+    var priceBtn = document.getElementById('priceFilterBtn');
+    if (priceBtn) priceBtn.addEventListener('click', function () {
+      openSelectSheet('価格帯', priceFilter, state.priceFilter || '', function (v) {
+        state.priceFilter = v; state.displayCount = BATCH;
+        syncFilterControls(); saveState(); renderProducts();
+      });
+    });
+    var catBtn = document.getElementById('categoryFilterBtn');
+    if (catBtn) catBtn.addEventListener('click', function () {
+      openSelectSheet('カテゴリー', categoryFilter, state.categoryFilter || '', function (v) {
+        state.categoryFilter = v; state.displayCount = BATCH;
+        syncFilterControls(); saveState(); renderProducts();
       });
     });
 
