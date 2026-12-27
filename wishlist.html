@@ -129,14 +129,14 @@
       .wishlist-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227phone1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227bagadd2">
   <style>
     /* ページタイトル：小さい中央タイトル＋金ラインのみ */
     body .page-header{padding:22px 24px 8px;background:transparent;border-bottom:none;text-align:center}
     body .page-title{font-size:17px}
     @media(max-width:768px){body .page-header{padding:16px 12px 2px!important}body .page-title{font-size:15px!important}}
   </style>
-  <script src="js/hinoka-ui.js?v=20261227acctpop1"></script>
+  <script src="js/hinoka-ui.js?v=20261227bagadd2"></script>
 </head>
 <body>
 
@@ -207,7 +207,7 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227phone1"></script>
+  <script src="js/nav.js?v=20261227bagadd2"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -279,7 +279,7 @@
           ${spec ? `<p style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0 4px;">${escHtml(spec)}</p>` : ''}
           <p class="product-price">${unitPrice > 0 ? '¥' + Number(unitPrice).toLocaleString() + '（税込）' : '価格はお問い合わせください'}</p>
           ${p.moq && p.moq > 1 ? `<p style="font-size:11px;color:#8a6a30;margin-bottom:8px;">最低注文数量：${Number(p.moq)}点</p>` : ''}
-          <button type="button" class="add-wish-cart" ${soldOut ? 'disabled aria-disabled="true"' : ''}>${p.madeToOrder ? '受注生産（お問い合わせください）' : (soldOut ? '在庫なし' : 'バッグに入れる')}</button>
+          <button type="button" class="add-wish-cart" ${soldOut ? 'disabled aria-disabled="true"' : ''}>${p.madeToOrder ? '受注生産（お問い合わせください）' : (soldOut ? '在庫なし' : 'バッグに追加')}</button>
         `;
 
         card.querySelector('.remove-wish').addEventListener('click', e => {

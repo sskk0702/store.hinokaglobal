@@ -457,8 +457,8 @@
     body .product-info .delivery-note .dn-date{font-weight:700;color:#232a3d}
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227phone1">
-  <script src="js/hinoka-ui.js?v=20261227acctpop1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227bagadd2">
+  <script src="js/hinoka-ui.js?v=20261227bagadd2"></script>
 </head>
 <body>
 
@@ -655,7 +655,7 @@
       <div class="sticky-buy-meta" id="stickyMeta"></div>
     </div>
     <div class="sticky-buy-actions">
-      <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
+      <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに追加</button>
       <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
     </div>
   </div>
@@ -734,7 +734,7 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261227wish1"></script>
-  <script src="js/nav.js?v=20261227phone1"></script>
+  <script src="js/nav.js?v=20261227bagadd2"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1036,7 +1036,7 @@
     })();
     document.getElementById('productName').textContent  = product.name;
     const addBtnInit = document.getElementById('addToCartBtn');
-    addBtnInit.disabled = false; addBtnInit.textContent = 'バッグに入れる';
+    addBtnInit.disabled = false; addBtnInit.textContent = 'バッグに追加';
     updatePriceDisplay(product.price);
     document.getElementById('productDesc').textContent  = product.desc || '';
     document.getElementById('breadName').textContent    = product.name;
@@ -1153,7 +1153,7 @@
       } else if (!product.madeToOrder) {
         btn.disabled = false;
         btn.removeAttribute('aria-disabled');
-        btn.textContent = 'バッグに入れる';
+        btn.textContent = 'バッグに追加';
       }
       syncBuyState();
     }
@@ -1667,7 +1667,7 @@
     }
     renderPriceBlock(); /* 数量初期値(MOQ)反映後に胶囊信息も同期 */
 
-    // ── バッグに入れる（数量対応） ──
+    // ── バッグに追加（数量対応） ──
     function addCurrentToCart() {
       const moq = Math.max(1, Number(product.moq) || 1);
       if (!(currentPrice > 0)) { showQtyMsg('当該商品は価格が確定していないため、バッグへ追加できません。お問い合わせください。'); return false; }
