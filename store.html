@@ -153,12 +153,13 @@
 
     /* ── Trust strip ── */
     .trust-strip{background:#fdfaf3;border-bottom:1px solid #ece3d2}
-    .trust-inner{max-width:1240px;margin:0 auto;padding:14px 48px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-    .trust-cell{display:flex;gap:10px;align-items:center}
-    .trust-cell svg{flex:none;width:22px;height:22px;fill:none;stroke:#a8843f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-    .trust-cell strong{display:block;font-size:12.5px;letter-spacing:.05em;color:#0d1526;margin-bottom:1px}
-    .trust-cell span{font-size:11px;line-height:1.55;color:#6b6252}
-    @media(max-width:860px){.trust-inner{grid-template-columns:1fr 1fr;padding:12px 16px;gap:10px 12px}}
+    .trust-inner{max-width:1240px;margin:0 auto;padding:12px 48px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .trust-cell{display:flex;gap:9px;align-items:center;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.55);border:1px solid rgba(201,169,110,.28);backdrop-filter:blur(10px);min-width:0}
+    .trust-ico{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(201,169,110,.14);border:1px solid rgba(201,169,110,.35)}
+    .trust-cell svg{width:17px;height:17px;fill:none;stroke:#a8843f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+    .trust-cell strong{display:block;font-size:12px;letter-spacing:.03em;color:#0d1526;white-space:nowrap}
+    .trust-cell span{display:block;font-size:10px;line-height:1.5;color:#6b6252;white-space:nowrap}
+    @media(max-width:860px){.trust-inner{grid-template-columns:1fr 1fr;padding:10px 14px;gap:8px}.trust-cell{padding:8px 10px}.trust-cell strong{font-size:11.5px}.trust-cell span{font-size:9.5px}}
 
     /* ── Sections ──
        标题奢华小标式：英文金色小字＋日文衬线适中字号＋短金线，无副标题。
@@ -201,13 +202,13 @@
     .store-products-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
     .store-products-empty{grid-column:1/-1;text-align:center;padding:36px 16px;font-size:13px;color:#6b6252;letter-spacing:.05em}
     .store-viewall-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;
-      margin-top:18px;padding:20px 28px;border-radius:16px;text-decoration:none;
+      margin-top:16px;padding:0 22px;min-height:56px;border-radius:999px;text-decoration:none;
       color:#e8d5a8;border:1px solid rgba(201,169,110,.5);
       background:radial-gradient(560px 160px at 18% -60px,rgba(201,169,110,.26),rgba(201,169,110,0) 65%),linear-gradient(90deg,#0d1526,#101d38)}
-    .store-viewall-banner .va-en{font-family:'Cormorant Garamond',serif;font-size:10.5px;letter-spacing:.4em;text-transform:uppercase;color:rgba(232,213,168,.8);display:block;margin-bottom:4px}
-    .store-viewall-banner .va-ja{font-family:'Noto Serif JP',serif;font-size:16px;font-weight:500;letter-spacing:.14em;color:#f7f2e7}
-    .store-viewall-banner .va-arrow{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid rgba(201,169,110,.55);display:grid;place-items:center;font-size:16px;color:#e8d5a8}
-    @media(max-width:768px){.store-viewall-banner{padding:16px 20px;margin-top:14px}.store-viewall-banner .va-ja{font-size:14.5px}}
+    .store-viewall-banner .va-en{font-family:'Cormorant Garamond',serif;font-size:10px;letter-spacing:.34em;text-transform:uppercase;color:rgba(232,213,168,.8);margin-right:14px;white-space:nowrap}
+    .store-viewall-banner .va-ja{font-size:13.5px;font-weight:600;letter-spacing:.08em;color:#f7f2e7;white-space:nowrap}
+    .store-viewall-banner .va-arrow{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(201,169,110,.55);display:grid;place-items:center;font-size:16px;color:#e8d5a8}
+    @media(max-width:768px){.store-viewall-banner{padding:0 18px;margin-top:12px;min-height:52px}.store-viewall-banner .va-ja{font-size:13px}}
     @media(max-width:1024px){.store-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:768px){
       .section-products{padding:36px 16px 44px}
@@ -232,7 +233,7 @@
     .b2b-cta .cta-sub{border:1px solid rgba(247,242,231,.55);color:#f7f2e7}
     .b2b-note{text-align:center;font-size:10px;color:rgba(247,242,231,.55);margin:12px 0 0;line-height:1.7}
     .wholebox-wrap{margin-top:32px}
-    .wholebox-wrap h3{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.12em;text-align:center;margin:0 0 6px;color:#0d1526}
+    .wholebox-wrap h3{font-size:17px;font-weight:700;letter-spacing:.06em;text-align:center;margin:0 0 6px;color:#0d1526}
     .wholebox-wrap .wb-lead{text-align:center;font-size:11.5px;color:#8a8175;letter-spacing:.06em;margin:0 0 18px}
     .wholebox-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
     @media(max-width:860px){
@@ -244,11 +245,11 @@
       .b2b-point strong{font-size:11px;letter-spacing:0}
       .b2b-point span{font-size:9px;line-height:1.55}
       .b2b-cta a{flex:1 1 0;padding:10px 4px;font-size:11.5px;letter-spacing:.04em}
-      .wholebox-grid{grid-template-columns:1fr;gap:12px}
+      .wholebox-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227navlabel1">
-  <script src="js/hinoka-ui.js?v=20261227navlabel1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227home3opt1">
+  <script src="js/hinoka-ui.js?v=20261227home3opt1"></script>
 </head>
 <body class="nav-dark-hero">
 
@@ -295,21 +296,17 @@
   <!-- 信任条 -->
   <section class="trust-strip" aria-label="ご利用案内">
     <div class="trust-inner">
-      <div class="trust-cell">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
-        <div><strong>送料 全国550円</strong><span>北海道・沖縄・離島は1,500円（税込）</span></div>
+      <div class="trust-cell"><span class="trust-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></span>
+        <div><strong>送料 全国550円</strong><span>北海道・沖縄・離島 ¥1,500</span></div>
       </div>
-      <div class="trust-cell">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/></svg>
-        <div><strong>法人 請求書払い</strong><span>月末締め翌月末払い（審査制）</span></div>
+      <div class="trust-cell"><span class="trust-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/></svg></span>
+        <div><strong>法人 請求書払い</strong><span>月末締め翌月末払い</span></div>
       </div>
-      <div class="trust-cell">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-        <div><strong>ポイント最大5%</strong><span>会員ランクに応じて付与</span></div>
+      <div class="trust-cell"><span class="trust-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+        <div><strong>ポイント最大5%</strong><span>会員ランクに応じて</span></div>
       </div>
-      <div class="trust-cell">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-        <div><strong>返品・交換対応</strong><span>商品到着後7日以内にご連絡ください</span></div>
+      <div class="trust-cell"><span class="trust-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span>
+        <div><strong>返品・交換対応</strong><span>到着後7日以内</span></div>
       </div>
     </div>
   </section>
