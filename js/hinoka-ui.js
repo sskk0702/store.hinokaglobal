@@ -95,43 +95,27 @@ function injectStyles() {
     '.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}',
     '.hui-dialog-btns .hui-ok{font-weight:700;color:#8a6420}',
     '.hui-dialog-btns .hui-danger{font-weight:700;color:#b3261e}',
-    /* menu 模式（账号）：浅色毛玻璃不变，Safari 菜单式 morph——
-       从触发按钮的小胶囊形状展开为菜单，关闭反向收缩回按钮 */
-    '.hui-backdrop.hui-menu-wrap{background:rgba(7,13,24,.14);backdrop-filter:blur(3px) saturate(1.15);-webkit-backdrop-filter:blur(3px) saturate(1.15)}',
-    '.hui-backdrop.hui-menu-wrap.hui-closing{transition-duration:.26s}',
-    '.hui-sheet.hui-sheet-menu{border-radius:999px;min-width:196px;padding:6px;opacity:0;',
-    'transform:scaleX(.3) scaleY(.12) translateY(-8px);',
-    'box-shadow:0 24px 56px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.75)}',
-    '.hui-backdrop.hui-open .hui-sheet-menu{opacity:1;border-radius:24px;transform:scale(1) translateY(0);',
-    'animation:huiMenuMorph .38s cubic-bezier(.3,1.25,.35,1) backwards}',
-    /* scaleX 先到位、scaleY 后展开（不同步），圆角从胶囊过渡到菜单 */
-    '@keyframes huiMenuMorph{0%{opacity:0;border-radius:999px;transform:scaleX(.3) scaleY(.12) translateY(-8px)}',
-    '30%{opacity:1}55%{border-radius:36px;transform:scaleX(1.02) scaleY(.7) translateY(0)}',
-    '80%{transform:scaleX(.995) scaleY(1.03)}100%{opacity:1;border-radius:24px;transform:scale(1) translateY(0)}}',
-    '.hui-backdrop.hui-closing .hui-sheet-menu{animation:huiMenuShrink .26s cubic-bezier(.5,0,.8,.4) forwards}',
-    '@keyframes huiMenuShrink{0%{opacity:1;border-radius:24px;transform:scale(1) translateY(0)}',
-    '45%{opacity:1;border-radius:40px;transform:scaleX(.92) scaleY(.55) translateY(-4px)}',
-    '100%{opacity:0;border-radius:999px;transform:scaleX(.3) scaleY(.12) translateY(-8px)}}',
-    '.hui-sheet-menu .hui-options{max-height:min(60vh,340px)}',
-    '.hui-sheet-menu .hui-option{min-height:48px;padding:8px 14px;gap:14px;font-size:14.5px;border-top:none;border-radius:16px;opacity:0}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option{opacity:1;animation:huiMenuRowIn .32s cubic-bezier(.3,1.2,.35,1) backwards}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(1){animation-delay:.05s}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(2){animation-delay:.09s}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(3){animation-delay:.13s}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(4){animation-delay:.17s}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(5){animation-delay:.21s}',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option:nth-child(n+6){animation-delay:.25s}',
-    '@keyframes huiMenuRowIn{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:none}}',
-    '.hui-backdrop.hui-closing .hui-sheet-menu .hui-option{animation:none;opacity:0;transition:opacity .12s ease}',
-    '.hui-sheet-menu .hui-option:active{background:rgba(201,169,110,.2);transform:scale(.98)}',
-    '.hui-sheet-menu .hui-option .hui-opt-icon{width:22px;height:22px}',
-    '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:22px;height:22px;stroke-width:1.6}',
+    /* menu 模式（账号）：浅色毛玻璃不变。动画只用 transform+opacity（GPU 合成），
+       不做 scaleX/scaleY morph 与圆角动画，避免重绘卡顿 */
+    '.hui-backdrop.hui-menu-wrap{background:rgba(7,13,24,.12);backdrop-filter:blur(2px) saturate(1.1);-webkit-backdrop-filter:blur(2px) saturate(1.1);transition-duration:.28s}',
+    '.hui-backdrop.hui-menu-wrap.hui-closing{transition-duration:.2s}',
+    '.hui-sheet.hui-sheet-menu{border-radius:22px;min-width:188px;max-width:min(252px,calc(100vw - 24px));padding:5px;opacity:0;',
+    'transform:scale(.92) translateY(-6px);will-change:transform,opacity;',
+    'transition:transform .28s cubic-bezier(.3,1.25,.35,1),opacity .18s ease;',
+    'box-shadow:0 20px 48px rgba(7,13,24,.28),inset 0 1px 0 rgba(255,255,255,.75)}',
+    '.hui-backdrop.hui-open .hui-sheet-menu{opacity:1;transform:scale(1) translateY(0)}',
+    '.hui-backdrop.hui-closing .hui-sheet-menu{opacity:0;transform:scale(.94) translateY(-4px);',
+    'transition:transform .2s cubic-bezier(.5,0,.8,.4),opacity .16s ease}',
+    '.hui-sheet-menu .hui-options{max-height:min(60vh,320px);overflow-x:hidden}',
+    '.hui-sheet-menu .hui-option{min-height:44px;padding:6px 12px;gap:11px;font-size:14px;line-height:1.35;border-top:none;border-radius:14px}',
+    '.hui-sheet-menu .hui-option .hui-opt-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.hui-sheet-menu .hui-option:active{background:rgba(201,169,110,.18)}',
+    '.hui-sheet-menu .hui-option .hui-opt-icon{width:20px;height:20px}',
+    '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:20px;height:20px;stroke-width:1.6}',
     '.hui-sheet-menu .hui-check{display:none}',
     '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}',
-    '.hui-backdrop.hui-open .hui-sheet-menu,.hui-backdrop.hui-closing .hui-sheet-menu,',
-    '.hui-backdrop.hui-open .hui-sheet-menu .hui-option{animation:none}',
-    '.hui-sheet.hui-sheet-menu{border-radius:24px;transform:none;transition:opacity .15s ease}',
-    '.hui-sheet-menu .hui-option{opacity:1}}'
+    '.hui-sheet.hui-sheet-menu{transform:none;transition:opacity .15s ease}}'
+
   ].join('');
   (document.head || document.documentElement).appendChild(s);
 }
@@ -179,7 +163,7 @@ function sheet(opts) {
   var anchor = opts.anchor || document.activeElement;
   var menu = opts.variant === 'menu';
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var ctx = openBackdrop(menu ? 'hui-pop-wrap hui-menu-wrap' : 'hui-pop-wrap', menu ? (reduced ? 160 : 270) : 380);
+  var ctx = openBackdrop(menu ? 'hui-pop-wrap hui-menu-wrap' : 'hui-pop-wrap', menu ? (reduced ? 160 : 210) : 380);
   var html = '<div class="hui-sheet' + (menu ? ' hui-sheet-menu' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(opts.title || '選択') + '">' +
     (opts.title ? '<div class="hui-sheet-title">' + esc(opts.title) + '</div>' : '') +
     '<div class="hui-options" role="listbox">' +
@@ -229,8 +213,8 @@ function sheet(opts) {
       var o = options[Number(btn.getAttribute('data-hui-idx'))];
       ctx.close();
       if (!opts.onPick) return;
-      // menu 模式先走完收缩回按钮的动画再跳转，避免页面切换打断 morph
-      if (menu && !reduced) setTimeout(function () { opts.onPick(o.value, o); }, 240);
+      // menu 模式先走完关闭动画再跳转
+      if (menu && !reduced) setTimeout(function () { opts.onPick(o.value, o); }, 190);
       else opts.onPick(o.value, o);
     });
   });
