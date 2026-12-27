@@ -2772,3 +2772,12 @@ body .list-back a.hui-continue-link{display:inline-block;min-height:0;padding:8p
  body .page-header-inner{padding:20px 12px 2px}
  body .help-main h1{font-size:18px}
 }
+
+/* タイトル中央・柔色 + iOS式スワイプ削除 (2026-12-27 title3) */
+body .cart-header-title,body .page-title,body .page-heading{color:#2c3852;text-align:center}
+body .hui-page-head,body .page-header,body .page-header-center{text-align:center}
+body .help-main h1{color:#2c3852;text-align:center}
+.hui-swipe-wrap{position:relative;overflow:hidden;border-radius:18px}
+.hui-swipe-del{position:absolute;top:0;right:0;bottom:0;width:76px;border:none;background:linear-gradient(180deg,#e5484d,#d92d20);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;letter-spacing:.08em;cursor:pointer;z-index:0}
+.hui-swipe-del svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.hui-swipe-wrap>.cart-item,.hui-swipe-wrap>.cart-sidebar-item{position:relative;z-index:1;transition:transform .28s cubic-bezier(.32,.72,.24,1);touch-action:pan-y}

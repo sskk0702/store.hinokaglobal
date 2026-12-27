@@ -392,8 +392,8 @@
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227bagpage1">
-  <script src="js/hinoka-ui.js?v=20261227capsule3"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227title3">
+  <script src="js/hinoka-ui.js?v=20261227title3"></script>
 </head>
 <body>
 
@@ -1534,25 +1534,11 @@
             if (window.HinokaUI) HinokaUI.toast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました');
           });
         });
-        // 左スワイプで削除
-        container.querySelectorAll('.cart-sidebar-item').forEach((card, idx) => {
-          let startX = null;
-          card.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
-          card.addEventListener('touchmove', e => {
-            if (startX === null) return;
-            const dx = e.touches[0].clientX - startX;
-            if (dx < 0) { card.style.transform = 'translateX(' + Math.max(dx, -90) + 'px)'; card.style.opacity = String(1 + dx / 220); }
-          }, { passive: true });
-          card.addEventListener('touchend', e => {
-            if (startX === null) return;
-            const dx = e.changedTouches[0].clientX - startX;
-            startX = null;
-            if (dx < -70) {
-              const del = card.querySelector('.sidebar-delete-btn');
-              if (del) { del.click(); return; }
-            }
-            card.style.transform = ''; card.style.opacity = '';
-          }, { passive: true });
+        // 左スワイプで削除ボタンを露出（タップで削除）
+        container.querySelectorAll('.cart-sidebar-item').forEach(card => {
+          if (window.HinokaUI) HinokaUI.attachSwipeReveal(card, () => {
+            const del = card.querySelector('.sidebar-delete-btn'); if (del) del.click();
+          });
         });
       }
 

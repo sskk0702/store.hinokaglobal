@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227title2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227title3">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -395,7 +395,7 @@
 .cart-empty a.cart-empty-chip:hover{color:#8a6420;border-color:#d9c9a3;background:#fff}
 @media(max-width:900px){.cart-empty{padding:26px 16px 30px}.cart-empty-illustration{width:80px;height:80px}.cart-empty-illustration svg{width:52px;height:52px}.cart-empty-title{font-size:15px}.cart-empty-actions{flex-direction:column;align-items:center}.cart-empty a.cart-empty-primary,.cart-empty a.cart-empty-secondary{width:min(100%,300px)}}
 </style>
-  <script src="js/hinoka-ui.js?v=20261227bagpage1"></script>
+  <script src="js/hinoka-ui.js?v=20261227title3"></script>
 </head>
 <body>
 
@@ -725,20 +725,9 @@
         });
       });
       container.querySelectorAll('.cart-item').forEach(card => {
-        let startX = null;
-        card.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
-        card.addEventListener('touchmove', e => {
-          if (startX === null) return;
-          const dx = e.touches[0].clientX - startX;
-          if (dx < 0) { card.style.transform = 'translateX(' + Math.max(dx, -90) + 'px)'; card.style.opacity = String(1 + dx / 220); }
-        }, { passive: true });
-        card.addEventListener('touchend', e => {
-          if (startX === null) return;
-          const dx = e.changedTouches[0].clientX - startX;
-          startX = null;
-          if (dx < -70) { const del = card.querySelector('.delete-btn'); if (del) { del.click(); return; } }
-          card.style.transform = ''; card.style.opacity = '';
-        }, { passive: true });
+        if (window.HinokaUI) HinokaUI.attachSwipeReveal(card, () => {
+          const del = card.querySelector('.delete-btn'); if (del) del.click();
+        });
       });
 
       updateSummary(subtotal);
