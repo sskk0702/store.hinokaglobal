@@ -2450,8 +2450,11 @@ body .lightbox-close{top:calc(8px + env(safe-area-inset-top,0px));right:8px;font
    ページ淡入 / 画像 blur-up。BACK TO TOP はさらに小さい胶囊。 */
 body .list-back a{min-height:28px;padding:0 12px;font-size:9px;letter-spacing:.22em;text-indent:.22em}
 
-/* ページ淡入 */
-@keyframes huiPageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ページ淡入。注意: body に transform アニメーションを付けると
+   body が containing block になり、子孫の position:fixed（購入カプセル/
+   toast/ナビ等）がビューポートではなくページ全体に対して配置される
+   （カプセルがページ最下部にしか出ない不具合の根源）。opacity のみにする。 */
+@keyframes huiPageIn{from{opacity:0}to{opacity:1}}
 body{animation:huiPageIn .45s ease both}
 
 /* 画像 blur-up（js/hinoka-ui.js が .hui-img/.hui-loaded を付ける） */
