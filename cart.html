@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228cartsummary1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228cartcont1">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -399,7 +399,11 @@
 <style id="cart-summary-fine">
 /* ご注文内容：小字・無衬線・精致层级 */
 .summary-header{padding:14px 22px 10px}
-.summary-title{font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.04em;color:#2c3852}
+.summary-title{font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.04em;color:#2c3852;text-align:center}
+body .cart-summary .hui-continue-link{display:flex;align-items:center;justify-content:center;gap:6px;width:fit-content;min-height:36px;margin:12px auto 6px;padding:0 18px;border-radius:999px;background:rgba(255,253,249,.55);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);border:1px solid rgba(201,169,110,.35);box-shadow:0 4px 14px rgba(139,111,71,.10);font-size:12px;font-weight:600;letter-spacing:.03em;color:#5c4a2a;text-decoration:none;transition:transform .15s ease,background .2s ease,box-shadow .2s ease}
+body .cart-summary .hui-continue-link svg{width:13px;height:13px;flex:none}
+body .cart-summary .hui-continue-link:hover{color:#8a6420;background:rgba(255,253,249,.85);text-decoration:none;box-shadow:0 6px 18px rgba(139,111,71,.14)}
+body .cart-summary .hui-continue-link:active{transform:scale(.96)}
 .summary-body{padding:6px 22px 0}
 .summary-row{font-size:12.5px;padding:6px 0;letter-spacing:.02em;color:#6b6257}
 .summary-row span:last-child{font-variant-numeric:tabular-nums;color:#3d4457}
@@ -442,7 +446,7 @@
       <button type="button" class="checkout-btn" id="checkoutBtn" onclick="location.href='checkout.html'">
         お会計へ進む
       </button>
-      <a class="hui-continue-link" href="store.html">ショッピングを続ける</a>
+      <a class="hui-continue-link" href="store.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>ショッピングを続ける</a>
       <div class="summary-notes">
         <p>お届け予定：ご注文確認後、翌営業日に出荷予定・2〜4営業日頃お届け（銀行振込はご入金確認後の発送）</p>
         <p>通常送料：550円（税込）</p>
