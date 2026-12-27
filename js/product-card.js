@@ -250,7 +250,7 @@ actionHtml = restockDone[p.id]
 : '<button type="button" class="pc-action pc-action-sub" data-action="restock" data-id="' + esc(p.id) + '">入荷通知を受け取る</button>';
 } else {
 // 全商品統一：カードボタンは詳細ページへ（直接加购しない。数量・规格は詳細で選ぶ）
-actionHtml = '<a class="pc-action" href="' + detailUrl + '">詳細を見る<span class="pc-action-arrow" aria-hidden="true">›</span></a>';
+actionHtml = '<a class="pc-action" href="' + detailUrl + '">購入する</a>';
 }
 
 var colorOpts = colorOptionsOf(p);
@@ -536,8 +536,8 @@ style.textContent = [
 '.pc-badges.moq-badge,.pc-badges.featured-badge{margin-top:0}',
 '.pc-action-msg{font-size:11px;color:#6f675c;line-height:1.6;margin:6px 0 0;min-height:0}',
 '.pc-action-msg:empty{display:none}',
-'.pc-action{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:36px;margin-top:auto;padding:6px 10px;border-radius:999px;background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.9));color:#2c3852;border:1px solid rgba(201,169,110,.55);box-shadow:0 3px 10px rgba(168,132,63,.14),inset 0 1px 0 rgba(255,255,255,.85);font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.08em;white-space:nowrap;text-align:center;text-decoration:none;cursor:pointer;transition:.18s;box-sizing:border-box}.pc-action:active{transform:scale(.97)}.pc-action-arrow{font-size:14px;line-height:1;color:#a8843f;font-weight:400}',
-'.pc-action:hover:not(:disabled){background:linear-gradient(160deg,rgba(243,230,201,.98),rgba(222,198,150,.95));border-color:rgba(168,132,63,.7)}',
+'.pc-action{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:36px;margin-top:auto;padding:6px 10px;border-radius:999px;background:linear-gradient(160deg,rgba(247,238,219,.45),rgba(231,211,172,.3));backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);color:#2c3852;border:1px solid rgba(201,169,110,.45);box-shadow:0 2px 8px rgba(168,132,63,.08),inset 0 1px 0 rgba(255,255,255,.6);font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.08em;white-space:nowrap;text-align:center;text-decoration:none;cursor:pointer;transition:.18s;box-sizing:border-box}.pc-action:active{transform:scale(.97)}.pc-action-arrow{font-size:14px;line-height:1;color:#a8843f;font-weight:400}',
+'.pc-action:hover:not(:disabled){background:linear-gradient(160deg,rgba(243,230,201,.58),rgba(222,198,150,.42));border-color:rgba(168,132,63,.55)}',
 '.pc-action:disabled{opacity:.55;cursor:default}',
 '.pc-action-sub{background:rgba(255,255,255,.55);backdrop-filter:blur(8px);color:#5c5344;border-color:rgba(221,210,189,.9);box-shadow:none}',
 '.pc-action-sub:hover:not(:disabled){background:#fffdf9;border-color:#c9a96e;color:#0d1526}',
