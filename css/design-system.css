@@ -2871,3 +2871,13 @@ body .cart-sidebar-header .hui-bag-title{justify-content:center;margin:0 auto}
 body .cart-sidebar-header .cart-sidebar-close{position:absolute;right:14px;top:50%;transform:translateY(-50%)}
 body .cart-sidebar-header .cart-sidebar-close:hover{transform:translateY(-50%)}
 body .cart-sidebar-header .cart-sidebar-close:active{transform:translateY(-50%) scale(.9)}
+
+/* 标题图标整行居中 (2026-12-28 titlecenter1)
+   根源: .hui-bag-title 是 inline-flex 收缩宽度, cart-header-inner 为 block 且无 text-align:center,
+   图标贴左; wishlist page-header 被 text-align:left 覆盖过, 一并强制居中 */
+body .cart-header-inner{display:flex;justify-content:center;text-align:center}
+body .cart-header-title.hui-bag-title{margin:0 auto}
+body .hui-page-head{text-align:center}
+body .hui-page-head .hui-bag-title{margin:0 auto}
+body .cart-sidebar-header{display:flex;justify-content:center;text-align:center}
+body .cart-sidebar-header .hui-bag-title{margin:0 auto}
