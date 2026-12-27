@@ -1,7 +1,7 @@
 /**
  * js/hinoka-ui.js — Apple 官网式科技感 UI（全站共用）
  * - HinokaUI.sheet({title, options:[{value,label,sub}], value, onPick, anchor})
- *   锚定触发按钮的小型毛玻璃 popover（宽224px、行高40px），
+ *   锚定触发按钮的小型毛玻璃 popover（宽202px、行高40px），
  *   弹簧缩放淡入、transform-origin 朝向触发点，空间不足自动翻转。
  *   轻遮罩点击 / Esc / 小字取消均可关闭，关闭后焦点回触发元素。
  * - HinokaUI.toast(msg, {icon, action:{label,href}, duration})
@@ -36,17 +36,17 @@ function injectStyles() {
     'align-items:center;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box}',
     '.hui-backdrop.hui-pop-wrap{display:block;padding:0;background:rgba(7,13,24,.08);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}',
     '.hui-backdrop.hui-open{opacity:1}',
-    '.hui-sheet{position:fixed;width:224px;max-width:calc(100vw - 24px);box-sizing:border-box;border-radius:17px;overflow:hidden;',
+    '.hui-sheet{position:fixed;width:202px;max-width:calc(100vw - 24px);box-sizing:border-box;border-radius:17px;overflow:hidden;',
     'background:rgba(250,246,238,.82);backdrop-filter:blur(28px) saturate(1.6);',
     '-webkit-backdrop-filter:blur(28px) saturate(1.6);',
     'border:1px solid rgba(255,255,255,.65);box-shadow:0 18px 44px rgba(7,13,24,.28),inset 0 1px 0 rgba(255,255,255,.7);',
     'opacity:0;transform:scale(.86) translateY(-4px);transition:transform .34s cubic-bezier(.32,1.3,.38,1),opacity .2s ease}',
     '.hui-backdrop.hui-open .hui-sheet{opacity:1;transform:scale(1) translateY(0)}',
-    '.hui-sheet-title{padding:9px 16px 5px;font-size:9.5px;font-weight:600;line-height:1.4;',
+    '.hui-sheet-title{padding:8px 14px 4px;font-size:9.5px;font-weight:600;line-height:1.4;',
     'letter-spacing:.22em;color:#8a7a5c;text-transform:uppercase}',
     '.hui-options{max-height:min(42vh,280px);overflow-y:auto;-webkit-overflow-scrolling:touch}',
     '.hui-option{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;',
-    'min-height:40px;padding:6px 16px;background:transparent;border:none;border-top:1px solid rgba(13,21,38,.06);',
+    'min-height:40px;padding:6px 14px;background:transparent;border:none;border-top:1px solid rgba(13,21,38,.06);',
     'font-family:inherit;font-size:13px;line-height:1.45;letter-spacing:.03em;color:#0d1526;text-align:left;cursor:pointer;',
     'transition:background .15s}',
     '.hui-option:active{background:rgba(201,169,110,.16)}',
@@ -63,7 +63,7 @@ function injectStyles() {
     '.hui-cancel:active{background:rgba(201,169,110,.14)}',
     /* toast：当前视口底部、购买胶囊上方，透明毛玻璃胶囊（与胶囊同语言） */
     '.hui-toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:3100;',
-    'transform:translate(-50%,140%);opacity:0;max-width:min(88vw,360px);box-sizing:border-box;',
+    'transform:translate(-50%,140%);opacity:0;max-width:min(86vw,320px);box-sizing:border-box;',
     'display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;',
     'background:rgba(250,246,238,.55);backdrop-filter:blur(22px) saturate(1.7);',
     '-webkit-backdrop-filter:blur(22px) saturate(1.6);',
@@ -77,13 +77,13 @@ function injectStyles() {
     '.hui-toast a{color:#8a6420;font-weight:700;text-decoration:none;white-space:nowrap}',
     /* confirm/alert：iOS 式居中弹窗 */
     '.hui-dialog-wrap{justify-content:center;padding:16px}',
-    '.hui-dialog{width:100%;max-width:264px;box-sizing:border-box;border-radius:22px;overflow:hidden;text-align:center;',
+    '.hui-dialog{width:100%;max-width:240px;box-sizing:border-box;border-radius:22px;overflow:hidden;text-align:center;',
     'background:rgba(250,246,238,.86);backdrop-filter:blur(30px) saturate(1.7);',
     '-webkit-backdrop-filter:blur(30px) saturate(1.7);',
     'border:1px solid rgba(255,255,255,.7);box-shadow:0 28px 70px rgba(7,13,24,.36),inset 0 1px 0 rgba(255,255,255,.75);',
     'transform:scale(1.12);opacity:0;transition:transform .38s cubic-bezier(.32,1.25,.38,1),opacity .28s}',
     '.hui-backdrop.hui-open .hui-dialog{transform:scale(1);opacity:1}',
-    '.hui-dialog-body{padding:18px 18px 13px}',
+    '.hui-dialog-body{padding:16px 15px 12px}',
     '.hui-dialog-title{font-size:15px;font-weight:600;letter-spacing:.05em;color:#0d1526;margin:0 0 6px;line-height:1.5}',
     '.hui-dialog-msg{font-size:12.5px;letter-spacing:.02em;color:#5c5344;line-height:1.7;margin:0;white-space:pre-line}',
     '.hui-dialog-btns{display:flex;border-top:1px solid rgba(13,21,38,.09)}',

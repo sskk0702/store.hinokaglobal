@@ -2358,7 +2358,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 }
 .side-menu{
   top:12px;left:12px;bottom:auto;
-  width:min(288px,76vw);
+  width:min(264px,72vw);
   height:fit-content;max-height:min(92dvh,calc(100dvh - 24px));
   display:flex;flex-direction:column;
   border-radius:22px;
@@ -2377,7 +2377,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
   transform:translateX(0) scale(1);
 }
 .side-menu-body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.side-menu-header{padding:14px 18px 10px;flex-shrink:0;border-bottom:1px solid rgba(201,169,110,.30)}
+.side-menu-header{padding:12px 15px 9px;flex-shrink:0;border-bottom:1px solid rgba(201,169,110,.30)}
 .side-menu .close-menu-btn{
   top:12px;right:12px;width:28px;height:28px;border-radius:50%;
   display:grid;place-items:center;font-size:16px;
@@ -2385,7 +2385,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
   transition:background .2s;
 }
 .side-menu .close-menu-btn:hover{background:rgba(201,169,110,.20)}
-.side-menu .menu-section-label{padding:10px 18px 2px;font-size:9.5px}
+.side-menu .menu-section-label{padding:9px 15px 2px;font-size:9.5px}
 .side-menu .menu-quick{padding:4px 8px 0}
 .side-menu .menu-quick a{min-height:38px;padding:6px 11px;border-radius:12px;font-size:13px;gap:8px}
 .side-menu .menu-category{border-bottom:1px solid rgba(201,169,110,.18);margin:0 8px}
@@ -2395,7 +2395,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 .side-menu .menu-subcategory a:hover{padding-left:27px;background:rgba(201,169,110,.10)}
 .side-menu .menu-service-links{padding:0 8px 3px}
 .side-menu .menu-service-links a{min-height:38px;padding:6px 11px;border-radius:12px;font-size:13px;gap:10px}
-.side-menu .menu-footer-deco{padding:10px 18px 13px}
+.side-menu .menu-footer-deco{padding:9px 15px 12px}
 .side-menu .side-menu-brand{font-size:16px;letter-spacing:.14em}
 .side-menu .side-menu-tagline{font-size:11px;margin-top:2px}
 .side-menu .menu-quick-en{font-size:11px}
@@ -2474,7 +2474,7 @@ body .search-modal{
   padding:calc(var(--nav-height,60px) + 12px) 12px 12px;box-sizing:border-box;
 }
 body .search-modal-inner{
-  width:min(440px,100%);max-width:100%;text-align:left;box-sizing:border-box;
+  width:min(400px,100%);max-width:100%;text-align:left;box-sizing:border-box;
   padding:18px 18px 16px;border-radius:22px;
   background:rgba(250,246,238,.84);
   backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6);

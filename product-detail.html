@@ -365,14 +365,22 @@
     @media (max-width:768px){
       .related-section{padding:4px 16px 36px}
       .related-card{flex-basis:148px}
-      .sticky-buy-bar{display:flex;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(82vw,360px);z-index:950;align-items:center;gap:7px;padding:7px 9px;background:rgba(250,246,238,.52);border:1px solid rgba(255,255,255,.65);border-radius:999px;box-shadow:0 14px 36px rgba(13,21,38,.22),inset 0 1px 0 rgba(255,255,255,.7);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.96);transition:opacity .38s ease,transform .5s cubic-bezier(.22,1.36,.36,1)}
+      /* 浮现胶囊 v2: 两行信息+双按钮统一毛玻璃语言。
+         主按钮香槟金渐变(第一动作), 次按钮透明金边(同语言、弱一级),
+         不再一黑一白割裂; 上行价格+规格/数量/积分, 客人不用滚回去确认。 */
+      .sticky-buy-bar{display:flex;flex-direction:column;position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(88vw,352px);z-index:950;gap:7px;padding:9px 10px 10px;background:linear-gradient(160deg,rgba(252,248,240,.58),rgba(250,246,238,.44));border:1px solid rgba(255,255,255,.7);border-radius:26px;box-shadow:0 16px 40px rgba(13,21,38,.24),inset 0 1px 0 rgba(255,255,255,.75);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.96);transition:opacity .38s ease,transform .5s cubic-bezier(.22,1.36,.36,1)}
       .sticky-buy-bar.is-shown{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
-      .sticky-buy-price{flex:0 1 auto;min-width:0;padding-left:6px}
-      .sticky-buy-price .sbp-main{font-size:13.5px;font-weight:700;color:#0d1526;white-space:nowrap;line-height:1.15}
-      .sticky-buy-price .sbp-sub{font-size:8.5px;color:rgba(90,80,65,.85);white-space:nowrap;line-height:1.15}
-      .sticky-buy-bar button{flex:1;min-height:39px;font-size:10.5px;letter-spacing:.05em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap;padding:0 6px}
-      .sticky-add{background:rgba(13,21,38,.88);color:#f3e9d2;border:1px solid rgba(13,21,38,.88)}
-      .sticky-buy{background:rgba(255,255,255,.72);color:#0d1526;border:1px solid rgba(13,21,38,.55)}
+      .sticky-buy-info{display:flex;align-items:baseline;gap:8px;padding:0 6px;min-width:0}
+      .sticky-buy-price{flex:none;display:flex;align-items:baseline;gap:5px}
+      .sticky-buy-price .sbp-main{font-size:15px;font-weight:700;color:#0d1526;white-space:nowrap;line-height:1.15;letter-spacing:.01em}
+      .sticky-buy-price .sbp-sub{font-size:8.5px;color:rgba(90,80,65,.9);white-space:nowrap;line-height:1.15}
+      .sticky-buy-meta{flex:1;min-width:0;font-size:9.5px;color:rgba(92,83,68,.95);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+      .sticky-buy-meta .sbm-pts{color:#8a6420;font-weight:700}
+      .sticky-buy-actions{display:flex;gap:7px}
+      .sticky-buy-bar button{flex:1;min-height:38px;font-size:11px;font-weight:600;letter-spacing:.06em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap;padding:0 6px;transition:transform .18s ease,box-shadow .18s ease}
+      .sticky-buy-bar button:active{transform:scale(.97)}
+      .sticky-add{background:linear-gradient(180deg,rgba(230,205,150,.95),rgba(196,158,92,.95));color:#0d1526;border:1px solid rgba(184,148,63,.55);box-shadow:0 6px 16px rgba(184,148,63,.35),inset 0 1px 0 rgba(255,255,255,.65)}
+      .sticky-buy{background:rgba(255,255,255,.34);color:#0d1526;border:1px solid rgba(184,148,63,.65);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
       .sticky-buy-bar button:disabled{background:rgba(238,238,238,.6);color:#aaa;border-color:rgba(221,221,221,.6);cursor:not-allowed}
       .hinoka-back-top{margin-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
       /* スマホは浮現カプセルと重複するためページ内購入ボタンを隠す
@@ -384,8 +392,8 @@
       .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227compact1">
-  <script src="js/hinoka-ui.js?v=20261227compact1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227compact2">
+  <script src="js/hinoka-ui.js?v=20261227compact2"></script>
 </head>
 <body>
 
@@ -573,12 +581,17 @@
 
   <!-- モバイル粘性購入バー -->
   <div class="sticky-buy-bar" id="stickyBuyBar">
-    <div class="sticky-buy-price">
-      <div class="sbp-main" id="stickyPrice">—</div>
-      <div class="sbp-sub" id="stickyPriceSub"></div>
+    <div class="sticky-buy-info">
+      <div class="sticky-buy-price">
+        <span class="sbp-main" id="stickyPrice">—</span>
+        <span class="sbp-sub" id="stickyPriceSub"></span>
+      </div>
+      <div class="sticky-buy-meta" id="stickyMeta"></div>
     </div>
-    <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
-    <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
+    <div class="sticky-buy-actions">
+      <button type="button" class="sticky-add" id="stickyAddBtn" disabled>バッグに入れる</button>
+      <button type="button" class="sticky-buy" id="stickyBuyBtn" disabled>今すぐ買う</button>
+    </div>
   </div>
 
   <!-- カートサイドバー -->
@@ -835,6 +848,24 @@
         '<br><span style="font-size:11px;color:#8a8175;">ご注文確認後、翌営業日に出荷予定です。銀行振込の場合はご入金確認後の発送となります。地域・天候等により前後する場合がございます。</span>';
       el.style.display = '';
     }
+    // 浮现胶囊上行信息: 规格・数量・积分・在庫（DOM 读取, 规格未渲染时为空, 变更事件后刷新）
+    function renderStickyMeta(pts){
+      const el = document.getElementById('stickyMeta');
+      if (!el) return;
+      const parts = [];
+      const colorRadio = document.querySelector('#colorOptions [role="radio"][aria-checked="true"]');
+      const colorName = colorRadio ? (colorRadio.getAttribute('aria-label')||'').replace(/^カラー：/,'') : '';
+      if (colorName && !/^#/.test(colorName)) parts.push(colorName);
+      const sizeBtn = document.querySelector('#sizeOptions .size-btn.selected');
+      if (sizeBtn) parts.push(sizeBtn.textContent.trim());
+      else if (product.sizes && product.sizes.length === 1) parts.push(product.sizes[0]);
+      const q = currentQty();
+      if (q > 1) parts.push(q + '点');
+      let html = parts.map(escHtml).join('・');
+      if (pts > 0) html += (html ? '　' : '') + '<span class="sbm-pts">+' + pts.toLocaleString() + 'pt</span>';
+      if (typeof product.stock === 'number' && product.stock > 0) html += (html ? '　' : '') + '在庫あり';
+      el.innerHTML = html;
+    }
     function renderPriceBlock(){
       const priceEl = document.getElementById('productPrice');
       const origEl = document.getElementById('priceOriginal');
@@ -844,7 +875,7 @@
       const ptsEl = document.getElementById('pointsNote');
       const stickyPrice = document.getElementById('stickyPrice');
       const stickySub = document.getElementById('stickyPriceSub');
-      if (product.madeToOrder) { renderDeliveryNote(); syncStickyBar(); return; }
+      if (product.madeToOrder) { renderStickyMeta(0); renderDeliveryNote(); syncStickyBar(); return; }
       const p = Number(currentPrice) || 0;
       const qty = currentQty();
       if (!(p > 0)) {
@@ -853,6 +884,7 @@
         if (metaEl) metaEl.textContent = '';
         if (stickyPrice) stickyPrice.textContent = '—';
         if (stickySub) stickySub.textContent = '';
+        renderStickyMeta(0);
         renderDeliveryNote(); syncStickyBar(); return;
       }
       const subtotal = p * qty;
@@ -894,6 +926,7 @@
           '・送料/割引分を除く実支払商品額が対象、クーポン・ポイント利用時は変動いたします）';
         ptsEl.style.display = '';
       } else ptsEl.style.display = 'none';
+      renderStickyMeta(pts);
       renderDeliveryNote();
       syncStickyBar();
     }
@@ -1398,6 +1431,8 @@
     }
     syncWishBtn();
     window.addEventListener('wishlistUpdated', syncWishBtn);
+    window.addEventListener('hinokaVariantChanged', function(){ setTimeout(renderPriceBlock, 0); });
+    renderPriceBlock();
     window.addEventListener('hinokaVariantChanged', syncWishBtn);
 
     wishBtn.addEventListener('click', () => {
@@ -1560,6 +1595,7 @@
       qtyDecBtn.addEventListener('click', () => setTimeout(renderPriceBlock, 0));
       qtyIncBtn.addEventListener('click', () => setTimeout(renderPriceBlock, 0));
     }
+    renderPriceBlock(); /* 数量初期値(MOQ)反映後に胶囊信息も同期 */
 
     // ── バッグに入れる（数量対応） ──
     function addCurrentToCart() {
