@@ -360,28 +360,32 @@
     .review-dist-fill{height:100%;background:#c9a96e;border-radius:99px}
     .verified-badge{display:inline-block;font-size:10px;letter-spacing:.06em;color:#2e7d32;border:1px solid #b9d8bc;background:#eef7ee;border-radius:999px;padding:2px 9px}
     .review-form-toggle{padding:11px 26px;background:#fff;color:#0d1526;border:1px solid #0d1526;border-radius:999px;font-size:12px;letter-spacing:.12em;cursor:pointer;font-family:inherit}
-    /* モバイル粘性購入バー */
+    /* モバイル浮現購入カプセル：スクロール停止時のみ浮現、スクロール中は消える */
     .sticky-buy-bar{display:none}
     @media (max-width:768px){
       .related-section{padding:4px 16px 36px}
       .related-card{flex-basis:148px}
-      body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
-      .sticky-buy-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:950;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(250,246,238,.97);border-top:1px solid #e4d7bd;box-shadow:0 -6px 20px rgba(13,21,38,.12)}
-      .sticky-buy-price{flex:0 1 auto;min-width:0}
-      .sticky-buy-price .sbp-main{font-size:16px;font-weight:700;color:#0d1526;white-space:nowrap}
-      .sticky-buy-price .sbp-sub{font-size:10px;color:#8a8175;white-space:nowrap}
-      .sticky-buy-bar button{flex:1;min-height:46px;font-size:12px;letter-spacing:.1em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap}
-      .sticky-add{background:#0d1526;color:#f3e9d2;border:1px solid #0d1526}
-      .sticky-buy{background:#fff;color:#0d1526;border:1.5px solid #0d1526}
-      .sticky-buy-bar button:disabled{background:#eee;color:#aaa;border-color:#ddd;cursor:not-allowed}
-      .hinoka-back-top{margin-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
-      /* スマホは下部 sticky バーと重複するためページ内購入ボタンを隠す
-         （入荷通知ボタンは sticky に無いため残す） */
+      .sticky-buy-bar{display:flex;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(82vw,360px);z-index:950;align-items:center;gap:7px;padding:7px 9px;background:rgba(250,246,238,.52);border:1px solid rgba(255,255,255,.65);border-radius:999px;box-shadow:0 14px 36px rgba(13,21,38,.22),inset 0 1px 0 rgba(255,255,255,.7);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.96);transition:opacity .38s ease,transform .5s cubic-bezier(.22,1.36,.36,1)}
+      .sticky-buy-bar.is-shown{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
+      .sticky-buy-price{flex:0 1 auto;min-width:0;padding-left:6px}
+      .sticky-buy-price .sbp-main{font-size:13.5px;font-weight:700;color:#0d1526;white-space:nowrap;line-height:1.15}
+      .sticky-buy-price .sbp-sub{font-size:8.5px;color:rgba(90,80,65,.85);white-space:nowrap;line-height:1.15}
+      .sticky-buy-bar button{flex:1;min-height:39px;font-size:10.5px;letter-spacing:.05em;cursor:pointer;font-family:inherit;border-radius:999px;white-space:nowrap;padding:0 6px}
+      .sticky-add{background:rgba(13,21,38,.88);color:#f3e9d2;border:1px solid rgba(13,21,38,.88)}
+      .sticky-buy{background:rgba(255,255,255,.72);color:#0d1526;border:1px solid rgba(13,21,38,.55)}
+      .sticky-buy-bar button:disabled{background:rgba(238,238,238,.6);color:#aaa;border-color:rgba(221,221,221,.6);cursor:not-allowed}
+      .hinoka-back-top{margin-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+      /* スマホは浮現カプセルと重複するためページ内購入ボタンを隠す
+         （入荷通知ボタンはカプセルに無いため残す） */
       .add-to-cart-btn,.buy-now-btn{display:none!important}
     }
+    @media (max-width:768px) and (prefers-reduced-motion:reduce){
+      .sticky-buy-bar{transition:opacity .2s ease;transform:translate(-50%,0)}
+      .sticky-buy-bar.is-shown{transform:translate(-50%,0)}
+    }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227restorebuy1">
-  <script src="js/hinoka-ui.js?v=20261227restorebuy1"></script>
+  <link rel="stylesheet" href="css/design-system.css?v=20261227floatshow1">
+  <script src="js/hinoka-ui.js?v=20261227floatshow1"></script>
 </head>
 <body>
 
@@ -2010,5 +2014,18 @@
   <script src="js/number-stepper.js?v=20261221d"></script>
   <script src="js/back-to-top.js?v=20261225top2"></script>
 
+  <script>
+  (function(){
+    var bar=document.getElementById('stickyBuyBar');
+    if(!bar) return;
+    var timer=null;
+    function show(){ bar.classList.add('is-shown'); }
+    function hide(){ bar.classList.remove('is-shown'); }
+    function schedule(){ clearTimeout(timer); timer=setTimeout(show,300); }
+    window.addEventListener('scroll',function(){ hide(); schedule(); },{passive:true});
+    window.addEventListener('touchmove',function(){ hide(); schedule(); },{passive:true});
+    schedule(); /* 初期表示：入場して静止したら浮現 */
+  })();
+  </script>
 </body>
 </html>
