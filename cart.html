@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228cartsimplify1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228cartsummary1">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -396,6 +396,22 @@
 @media(max-width:900px){.cart-empty{padding:26px 16px 30px}.cart-empty-illustration{width:80px;height:80px}.cart-empty-illustration svg{width:52px;height:52px}.cart-empty-title{font-size:15px}.cart-empty-actions{flex-direction:column;align-items:center}.cart-empty a.cart-empty-primary,.cart-empty a.cart-empty-secondary{width:min(100%,300px)}}
 .cart-page{padding-top:14px}@media(max-width:900px){.cart-page{padding-top:12px}}
 </style>
+<style id="cart-summary-fine">
+/* ご注文内容：小字・無衬線・精致层级 */
+.summary-header{padding:14px 22px 10px}
+.summary-title{font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.04em;color:#2c3852}
+.summary-body{padding:6px 22px 0}
+.summary-row{font-size:12.5px;padding:6px 0;letter-spacing:.02em;color:#6b6257}
+.summary-row span:last-child{font-variant-numeric:tabular-nums;color:#3d4457}
+.summary-row.points-row{color:#8a6420}
+.summary-row.points-row span:last-child{color:#8a6420;font-weight:600}
+.summary-total{padding:12px 22px;font-size:13.5px;font-weight:700;letter-spacing:.02em}
+.summary-total span:last-child{font-size:18px;font-weight:700}
+.summary-notes{padding:10px 22px 4px;font-size:10.5px;line-height:1.75}
+.cart-item-price-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.cart-item-unit{font-size:10.5px;color:#98907f;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cart-item-unit s{color:#b3a58d;margin-right:4px}
+</style>
   <script src="js/hinoka-ui.js?v=20261228acctfine1"></script>
 </head>
 <body>
@@ -416,6 +432,7 @@
         <div class="summary-row"><span>商品小計</span><span id="subtotal">¥0</span></div>
         <div class="summary-row"><span>送料</span><span id="shipping">¥550</span></div>
         <div class="summary-row"><span>消費税（10%・内税）</span><span id="tax">¥0</span></div>
+        <div class="summary-row points-row" id="pointsRow" style="display:none"><span id="pointsLabel">獲得予定ポイント</span><span id="pointsVal">0pt（予定）</span></div>
       </div>
       <div class="summary-total">
         <span>合計（税・送料込み）</span>
@@ -427,7 +444,7 @@
       </button>
       <a class="hui-continue-link" href="store.html">ショッピングを続ける</a>
       <div class="summary-notes">
-        <p>お届け予定：ご注文から最短翌々日</p>
+        <p>お届け予定：ご注文確認後、翌営業日に出荷予定・2〜4営業日頃お届け（銀行振込はご入金確認後の発送）</p>
         <p>通常送料：550円（税込）</p>
         <p>在庫状況により、お届け時期が変動する場合がございます。</p>
         <p>※北海道・沖縄・離島への送料は1,500円（税込）です。お会計画面で再計算いたします。</p>
@@ -516,6 +533,42 @@
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const SHIPPING_FEE = 550;
+    // 閲覧者（法人割引・ポイント率）— product-detail.html と同一基準
+    const viewer = { isB2B:false, b2bRate:0, pointRate:0.01, pointLabel:'MEMBER 1%' };
+    function yen(n){ return '¥' + Math.round(Number(n)||0).toLocaleString(); }
+    function unitPriceHtml(item){
+      const price = Number(item.price) || 0;
+      const qty = Math.max(1, Number(item.qty) || 1);
+      if (!(price > 0)) return '';
+      if (viewer.isB2B && viewer.b2bRate > 0) {
+        const line = price * qty;
+        const discUnit = Math.round((line - Math.round(line * viewer.b2bRate / 100)) / qty);
+        return '<span class="cart-item-unit"><s>' + yen(price) + '</s>' + yen(discUnit) + '／点</span>';
+      }
+      return '<span class="cart-item-unit">' + yen(price) + '／点</span>';
+    }
+    (function watchViewer(){
+      if (typeof firebase === 'undefined' || !firebase.auth) return;
+      firebase.auth().onAuthStateChanged(async function(user){
+        viewer.isB2B = false; viewer.b2bRate = 0; viewer.pointRate = 0.01; viewer.pointLabel = 'MEMBER 1%';
+        if (user && firebase.firestore) {
+          try {
+            const snap = await firebase.firestore().collection('users').doc(user.uid).get();
+            const d = snap.exists ? (snap.data() || {}) : {};
+            const spent = Math.max(0, Number(d.totalSpent) || 0);
+            if (d.accountType === 'b2b') {
+              viewer.isB2B = true;
+              viewer.b2bRate = spent >= 2000000 ? 15 : (spent >= 500000 ? 10 : 5);
+              viewer.pointRate = 0.01; viewer.pointLabel = '法人会員 1%';
+            } else {
+              const ranks = [[500000,0.05,'PLATINUM 5%'],[150000,0.03,'GOLD 3%'],[50000,0.02,'SILVER 2%'],[0,0.01,'MEMBER 1%']];
+              for (const r of ranks) { if (spent >= r[0]) { viewer.pointRate = r[1]; viewer.pointLabel = r[2]; break; } }
+            }
+          } catch(e) {}
+        }
+        render();
+      });
+    })();
 
     // 統一カート: 会員種別で分けず 'hinoka_cart' のみを使う
     function loadCart() {
@@ -649,7 +702,7 @@
                 <input class="qty-num" type="number" inputmode="numeric" step="1" value="${Number(item.qty) || itemMoq}" min="${itemMoq}" ${pdStock !== null && pdStock > 0 ? `max="${pdStock}"` : ''} data-index="${index}" data-moq="${itemMoq}" aria-label="${escHtml(item.name)}の数量">
                 <button type="button" class="qty-btn" data-action="inc" data-index="${index}" aria-label="${escHtml(item.name)}の数量を増やす">+</button>
               </div>
-              <span class="cart-item-price">¥${(Number(item.price) * Number(item.qty)).toLocaleString()}</span>
+              <span class="cart-item-price-wrap"><span class="cart-item-price">¥${(Number(item.price) * Number(item.qty)).toLocaleString()}</span>${unitPriceHtml(item)}</span>
             </div>
           </div>
         `;
@@ -724,60 +777,49 @@
 
     function updateSummary(subtotal) {
       // ★ 内税は送料込みで算出：税額 = (商品小計 + 送料) / 11（送料無料・空の場合は送料0）
-      const shipping = subtotal === 0 ? 0 : SHIPPING_FEE; // 商品なしは送料なし
+      const shipping = subtotal === 0 ? 0 : SHIPPING_FEE;
       const tax      = Math.round((subtotal + shipping) / 11);
 
-      // B2B discount
-      var b2bDiscount = 0;
-      var b2bDiscountRate = 0;
-      var isB2B = typeof HinokaMode !== 'undefined' && HinokaMode.isB2B();
-      if (isB2B && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
-        var discEl = document.getElementById('b2bDiscountRow');
+      // 法人会員割引（承認済み法人のみ・viewer は watchViewer で取得）
+      const b2bDiscount = (viewer.isB2B && viewer.b2bRate > 0)
+        ? Math.round(subtotal * viewer.b2bRate / 100) : 0;
+      let discEl = document.getElementById('b2bDiscountRow');
+      if (b2bDiscount > 0) {
         if (!discEl) {
-          var shipRow = document.getElementById('shipping').closest('.summary-row') || document.getElementById('shipping').parentElement;
-          if (shipRow) {
-            discEl = document.createElement('div');
-            discEl.className = shipRow.className;
-            discEl.id = 'b2bDiscountRow';
-            discEl.innerHTML = '<span>法人会員割引 <span id="b2bDiscountLabel"></span></span><span id="b2bDiscountVal"></span>';
-            shipRow.parentNode.insertBefore(discEl, shipRow.nextSibling);
-          }
+          const shipRow = document.getElementById('shipping').closest('.summary-row');
+          discEl = document.createElement('div');
+          discEl.className = 'summary-row';
+          discEl.id = 'b2bDiscountRow';
+          discEl.innerHTML = '<span>法人会員割引 <span id="b2bDiscountLabel"></span></span><span id="b2bDiscountVal"></span>';
+          shipRow.parentNode.insertBefore(discEl, shipRow.nextSibling);
         }
-        try {
-          var uid = firebase.auth().currentUser.uid;
-          firebase.firestore().collection('users').doc(uid).get().then(function(doc) {
-            if (!doc.exists) return;
-            var d = doc.data();
-            if (d.accountType !== 'b2b') return; // 法人承認済みのみ
-            var spent = d.totalSpent || 0;
-            // 等級は checkout.html / functions/index.js と同一
-            if (spent >= 2000000) b2bDiscountRate = 15;      // PLATINUM
-            else if (spent >= 500000) b2bDiscountRate = 10;  // GOLD
-            else b2bDiscountRate = 5;                        // STANDARD
-            b2bDiscount = Math.round(subtotal * b2bDiscountRate / 100);
-            var total = subtotal - b2bDiscount + shipping;
-            if (document.getElementById('b2bDiscountLabel')) {
-              document.getElementById('b2bDiscountLabel').textContent = '(' + b2bDiscountRate + '% OFF)';
-              document.getElementById('b2bDiscountVal').textContent = '-¥' + b2bDiscount.toLocaleString();
-              document.getElementById('b2bDiscountRow').style.display = '';
-            }
-            document.getElementById('total').textContent = '¥' + total.toLocaleString();
-          });
-        } catch(e) {}
+        discEl.style.display = '';
+        document.getElementById('b2bDiscountLabel').textContent = '(' + viewer.b2bRate + '% OFF)';
+        document.getElementById('b2bDiscountVal').textContent = '-¥' + b2bDiscount.toLocaleString();
+      } else if (discEl) {
+        discEl.style.display = 'none';
       }
 
-      const total    = subtotal + shipping;
-
-      document.getElementById('subtotal').textContent =
-        `¥${subtotal.toLocaleString()}`;
-      document.getElementById('tax').textContent =
-        `¥${tax.toLocaleString()}`;
+      const total = subtotal - b2bDiscount + shipping;
+      document.getElementById('subtotal').textContent = `¥${subtotal.toLocaleString()}`;
+      document.getElementById('tax').textContent = `¥${tax.toLocaleString()}`;
       document.getElementById('shipping').textContent =
         subtotal === 0 ? '−' : `¥${shipping.toLocaleString()}`;
-      document.getElementById('total').textContent =
-        `¥${total.toLocaleString()}`;
-    }
+      document.getElementById('total').textContent = `¥${total.toLocaleString()}`;
 
+      // 獲得予定ポイント：送料・割引を除く実支払商品額 × 付与率（法人1%／個人ランク／ゲスト1%）
+      const pointsRow = document.getElementById('pointsRow');
+      if (pointsRow) {
+        const pts = Math.floor(Math.max(0, subtotal - b2bDiscount) * viewer.pointRate);
+        if (subtotal > 0 && pts > 0) {
+          pointsRow.style.display = '';
+          document.getElementById('pointsLabel').textContent = '獲得予定ポイント（' + viewer.pointLabel + '）';
+          document.getElementById('pointsVal').textContent = pts.toLocaleString() + 'pt（予定）';
+        } else {
+          pointsRow.style.display = 'none';
+        }
+      }
+    }
 
     render();
     window.addEventListener('hinokaEligibilityChanged', render);
