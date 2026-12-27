@@ -290,7 +290,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261227popfit1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227swipefix1">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -395,7 +395,7 @@
 .cart-empty a.cart-empty-chip:hover{color:#8a6420;border-color:#d9c9a3;background:#fff}
 @media(max-width:900px){.cart-empty{padding:26px 16px 30px}.cart-empty-illustration{width:80px;height:80px}.cart-empty-illustration svg{width:52px;height:52px}.cart-empty-title{font-size:15px}.cart-empty-actions{flex-direction:column;align-items:center}.cart-empty a.cart-empty-primary,.cart-empty a.cart-empty-secondary{width:min(100%,300px)}}
 </style>
-  <script src="js/hinoka-ui.js?v=20261227popfit1"></script>
+  <script src="js/hinoka-ui.js?v=20261227swipefix1"></script>
 </head>
 <body>
 
@@ -658,7 +658,6 @@
               <span class="cart-item-price">¥${(Number(item.price) * Number(item.qty)).toLocaleString()}</span>
             </div>
           </div>
-          <button type="button" class="delete-btn hui-trash-btn" data-index="${index}" title="削除" aria-label="${escHtml(item.name)}をショッピングバッグから削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>
         `;
         container.appendChild(el);
       });
@@ -713,20 +712,15 @@
         });
       });
 
-      // 削除ボタン（ゴミ箱アイコン）+ 左スワイプ削除（抽屉と統一）
-      container.querySelectorAll('.delete-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+      // 左スワイプで削除ボタンを露出、タップで削除（ゴミ箱アイコンは重複のため撤去）
+      container.querySelectorAll('.cart-item').forEach((card, index) => {
+        if (window.HinokaUI) HinokaUI.attachSwipeReveal(card, () => {
           const items = loadCart();
-          const removed = items[parseInt(btn.dataset.index)];
-          items.splice(parseInt(btn.dataset.index), 1);
+          const removed = items[index];
+          items.splice(index, 1);
           saveCart(items);
           render();
-          if (window.HinokaUI) HinokaUI.toast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました');
-        });
-      });
-      container.querySelectorAll('.cart-item').forEach(card => {
-        if (window.HinokaUI) HinokaUI.attachSwipeReveal(card, () => {
-          const del = card.querySelector('.delete-btn'); if (del) del.click();
+          HinokaUI.toast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました');
         });
       });
 
