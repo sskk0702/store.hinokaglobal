@@ -160,6 +160,8 @@
       description: description,
       active: true,
       featured: data.featured === true,
+      homeFeatured: data.homeFeatured === true,
+      wholeBox: (data.wholeBox && Number(data.wholeBox.count) > 0) ? data.wholeBox : undefined,
       createdAtMs: toEpochMs(data.createdAt),
       _fromFirestore: true
     };
@@ -207,6 +209,8 @@
     }
 
     if (typeof data.featured === 'boolean') product.featured = data.featured;
+    if (typeof data.homeFeatured === 'boolean') product.homeFeatured = data.homeFeatured;
+    if (data.wholeBox && Number(data.wholeBox.count) > 0) product.wholeBox = data.wholeBox;
 
     var colorOptions = normalizeColorOptions(data.colorOptions);
     if (colorOptions) product.colorOptions = colorOptions;

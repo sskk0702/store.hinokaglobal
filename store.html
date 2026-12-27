@@ -11,207 +11,122 @@
   <meta property="og:title" content="HINOKA | 公式オンラインストア">
   <meta property="og:description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
   <meta property="og:url" content="https://store.hinokaglobal.com/store.html">
-  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta property="og:image" content="https://store.hinokaglobal.com/assets/images/b031_1.jpg">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="HINOKA | 公式オンラインストア">
   <meta name="twitter:description" content="株式会社HINOKAの公式オンラインストア。ビジネス向け商品、日用品、ペット用品、特集コレクションをご紹介しております。法人向けサービスもご利用いただけます。">
-  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/hero-1.jpg">
+  <meta name="twitter:image" content="https://store.hinokaglobal.com/assets/images/b031_1.jpg">
   <meta name="theme-color" content="#1a1710">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261225mobile2">
   <style>
-    /* ── Hero Slider ── */
-    .hero-slider {
-      position: relative;
-      width: 100%; max-width: 100%;
-      /* PC：画面いっぱい、スマホ：56vwの高さ */
-      height: 100vh;
-      overflow: hidden;
-      background: #111;
+    /* ── Hero (2026-12-27: 実商品ビジュアル＋CTA) ── */
+    .hero-home{position:relative;overflow:hidden;color:#f7f2e7;
+      background:radial-gradient(900px 480px at 85% -10%,rgba(201,169,110,.28),rgba(201,169,110,0) 60%),linear-gradient(160deg,#101b31 0%,#0d1526 55%,#070d18 100%)}
+    .hero-home::after{content:'';position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,rgba(201,169,110,.7),transparent)}
+    .hero-inner{max-width:1240px;margin:0 auto;padding:118px 48px 64px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+    .hero-eyebrow{font-size:11px;letter-spacing:.32em;color:#c9a96e;margin:0 0 18px}
+    .hero-home h1{font-family:'Noto Serif JP',serif;font-size:clamp(28px,4vw,44px);font-weight:500;letter-spacing:.06em;line-height:1.5;margin:0}
+    .hero-en{margin:16px 0 0;font-family:'Cormorant Garamond',serif;font-size:15px;letter-spacing:.34em;color:rgba(247,242,231,.75);text-transform:uppercase}
+    .hero-sub{margin:20px 0 0;font-size:14px;font-weight:300;letter-spacing:.06em;line-height:2;color:rgba(247,242,231,.88)}
+    .hero-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+    .hero-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:14px 34px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.14em;text-decoration:none;transition:.25s}
+    .hero-cta .cta-main{background:linear-gradient(160deg,#e3c98d,#c9a96e);color:#0d1526;border:1px solid #c9a96e}
+    .hero-cta .cta-main:hover{filter:brightness(1.07)}
+    .hero-cta .cta-sub{background:transparent;color:#f7f2e7;border:1px solid rgba(247,242,231,.55)}
+    .hero-cta .cta-sub:hover{border-color:#c9a96e;color:#e8d5a8}
+    .hero-visual{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .hero-visual figure{margin:0;border-radius:18px;overflow:hidden;border:1px solid rgba(201,169,110,.4);background:#fdfaf3;box-shadow:0 24px 48px rgba(0,0,0,.35)}
+    .hero-visual figure:first-child{transform:translateY(18px)}
+    .hero-visual img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;padding:14px;box-sizing:border-box}
+    .hero-visual figcaption{padding:10px 14px 12px;font-size:11px;letter-spacing:.08em;color:#5c5344;background:#fdfaf3;border-top:1px solid #f0e7d6}
+    @media(max-width:860px){
+      .hero-inner{grid-template-columns:1fr;padding:96px 20px 44px;gap:30px}
+      .hero-home h1{font-size:26px}
+      .hero-sub{font-size:12.5px;line-height:1.9}
+      .hero-cta a{flex:1 1 0;padding:14px 10px;min-height:50px}
+      .hero-visual{gap:12px}
+      .hero-visual figure:first-child{transform:none}
+      .hero-visual img{aspect-ratio:1/1;padding:10px}
     }
 
-    .slide {
-      position: absolute;
-      inset: 0;
-      background-size: cover;
-      background-position: center top;
-      opacity: 0;
-      transition: opacity 1.2s ease-in-out;
-    }
-    .slide.active { opacity: 1; }
-    /* JSが動かなくても1枚目は常時表示（首屏空白防止） */
-    .hero-slider .slide:first-child { opacity: 1; }
+    /* ── Trust strip ── */
+    .trust-strip{background:#fdfaf3;border-bottom:1px solid #ece3d2}
+    .trust-inner{max-width:1240px;margin:0 auto;padding:22px 48px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+    .trust-cell{display:flex;gap:12px;align-items:flex-start}
+    .trust-cell svg{flex:none;width:26px;height:26px;fill:none;stroke:#a8843f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
+    .trust-cell strong{display:block;font-size:13px;letter-spacing:.05em;color:#0d1526;margin-bottom:3px}
+    .trust-cell span{font-size:11.5px;line-height:1.7;color:#6b6252}
+    @media(max-width:860px){.trust-inner{grid-template-columns:1fr 1fr;padding:18px 20px;gap:16px 14px}}
 
-    .slide:nth-child(1) { background-image: url('assets/images/hero-1.jpg'); }
-    .slide:nth-child(2) { background-image: url('assets/images/hero-2.jpg'); }
-    .slide:nth-child(3) { background-image: url('assets/images/hero-3.jpg'); }
-    .slide:nth-child(4) { background-image: url('assets/images/hero-4.jpg'); }
-    .slide:nth-child(5) { background-image: url('assets/images/hero-5.jpg'); }
-
-    .slide::after {
-      content: '';
-      position: absolute; inset: 0;
-      background: rgba(0,0,0,0.15);
-    }
-
-    .slider-dots {
-      position: absolute;
-      bottom: 24px; left: 50%;
-      transform: translateX(-50%);
-      display: flex; gap: 8px; z-index: 10;
-    }
-    .dot {
-      width: 5px; height: 5px; border-radius: 50%;
-      background: rgba(255,255,255,0.4); cursor: pointer;
-      transition: background 0.3s, transform 0.3s;
-    }
-    .dot.active { background: #fff; transform: scale(1.4); }
-
-    .slide-caption {
-      position: absolute;
-      bottom: 60px; left: 40px;
-      z-index: 10; color: #fff;
-    }
-    .slide-caption h2 {
-      font-family: 'Noto Sans JP', sans-serif;
-      font-size: clamp(20px, 3.4vw, 40px);
-      font-weight: 500; letter-spacing: 0.1em; line-height: 1.4;
-      background: linear-gradient(120deg, #f5e2b8 0%, #d9b876 35%, #c9a96e 60%, #efd9a3 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      color: #d9b876;
-      text-shadow: 0 2px 12px rgba(0,0,0,0.35);
-      filter: drop-shadow(0 1px 6px rgba(0,0,0,0.4));
-    }
-    .slide-caption p {
-      margin-top: 10px; font-size: 10px;
-      letter-spacing: 0.25em; text-transform: uppercase; opacity: 0.75;
-    }
-    .caption-jp {
-      margin-top: 14px; font-size: 15px;
-      font-family: 'Noto Sans JP', sans-serif; font-weight: 300;
-      letter-spacing: 0.12em; opacity: 0.88; text-transform: none;
-    }
-    .caption-sub {
-      margin-top: 10px; font-size: 11px;
-      font-family: 'Noto Sans JP', sans-serif; font-weight: 300;
-      letter-spacing: 0.05em; opacity: 0.6; line-height: 1.9;
-      text-transform: none;
+    /* ── Sections ── */
+    .section-featured{padding:64px 48px 8px;max-width:1240px;margin:0 auto}
+    .section-title{font-family:'Noto Serif JP',serif;font-size:26px;font-weight:500;letter-spacing:.18em;text-align:center;margin:0 0 10px;color:#0d1526}
+    .section-lead{text-align:center;font-size:12px;letter-spacing:.1em;color:#8a8175;margin:0 0 36px}
+    .category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+    .category-card{display:block;text-decoration:none;min-width:0;position:relative;overflow:hidden;cursor:pointer;aspect-ratio:4/3;border-radius:16px;background:#fdfaf3;border:1px solid #ece3d2}
+    .category-card img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
+    .category-card img.contain{object-fit:contain;padding:16px;box-sizing:border-box}
+    .category-card:hover img{transform:scale(1.05)}
+    .category-card-label{position:absolute;bottom:0;left:0;right:0;padding:36px 20px 16px;background:linear-gradient(transparent,rgba(7,13,24,.72));color:#fff}
+    .category-card-label h3{font-family:'Noto Serif JP',serif;font-size:19px;font-weight:500;letter-spacing:.12em;margin:0}
+    .category-card-label span{display:block;margin-top:4px;font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.85)}
+    @media(max-width:768px){
+      .section-featured{padding:40px 16px 4px}
+      .section-title{font-size:21px;margin-bottom:6px}
+      .section-lead{margin-bottom:24px}
+      .category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .category-card-label{padding:28px 14px 12px}
+      .category-card-label h3{font-size:16px}
     }
 
-    /* ★ スマホ：スライダーの高さを調整 */
-    @media (max-width: 768px) {
-      .hero-slider {
-        height: 75vh; /* スマホは75%高さ */
-      }
-      .slide-caption {
-        bottom: 48px; left: 20px; right: 20px;
-      }
-      .slide-caption h2 { font-size: 22px; letter-spacing: 0.06em; line-height: 1.45; }
-      .caption-jp { font-size: 12px; margin-top: 10px; }
-      .caption-sub { font-size: 10px; margin-top: 8px; line-height: 1.8; }
-    }
-    @media (max-width: 480px) {
-      .hero-slider {
-        height: 65vh; /* 小さいスマホはさらに小さく */
-      }
-      .slide-caption h2 { font-size: 19px; }
+    /* ── Products + tabs ── */
+    .section-products{padding:56px 48px 72px;max-width:1240px;margin:0 auto}
+    .home-tabs{display:flex;justify-content:center;gap:8px;margin:0 0 32px;flex-wrap:wrap}
+    .home-tabs button{min-height:44px;padding:10px 26px;border-radius:999px;border:1px solid #ddd2bd;background:transparent;font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.12em;color:#5c5344;cursor:pointer;transition:.2s}
+    .home-tabs button[aria-selected="true"]{background:#0d1526;border-color:#0d1526;color:#e8d5a8}
+    .store-products-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
+    .store-products-empty{grid-column:1/-1;text-align:center;padding:36px 16px;font-size:13px;color:#6b6252;letter-spacing:.05em}
+    .store-products-more{text-align:center;margin-top:40px}
+    .store-products-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:14px 48px;border:1px solid #0d1526;border-radius:999px;color:#0d1526;font-size:12px;font-weight:600;letter-spacing:.18em;text-decoration:none;transition:.2s}
+    .store-products-more a:hover{background:#0d1526;color:#e8d5a8}
+    @media(max-width:1024px){.store-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:768px){
+      .section-products{padding:40px 16px 52px}
+      .store-products-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+      .home-tabs button{padding:10px 20px}
     }
 
-    /* ── Section: Featured Categories ── */
-    .section-featured {
-      padding: 80px 48px;
-    }
-
-    .section-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 28px;
-      font-weight: 400;
-      letter-spacing: 0.15em;
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .category-grid {
-      display: grid;
-      grid-template-columns: repeat(4,minmax(0,1fr));
-      gap: 16px;
-    }
-
-    .category-card {
-      display: block; text-decoration: none; min-width: 0;
-      position: relative;
-      overflow: hidden;
-      cursor: pointer;
-      aspect-ratio: 3/4;
-    }
-
-    .category-card img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.6s ease;
-    }
-
-    .category-card:hover img {
-      transform: scale(1.05);
-    }
-
-    .category-card-label {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 32px 24px 24px;
-      background: linear-gradient(transparent, rgba(0,0,0,0.55));
-      color: #fff;
-    }
-
-    .category-card-label h3 {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 22px;
-      font-weight: 400;
-      letter-spacing: 0.1em;
-    }
-
-    .category-card-label span {
-      font-size: 10px;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      opacity: 0.8;
-    }
-
-    @media (max-width: 768px) {
-      .category-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-      .section-featured { padding: 60px 24px; }
-      .slide-caption { left: 24px; bottom: 72px; }
-    }
-    @media (max-width: 480px) {
-      .category-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-    }
-
-    /* ── Section: おすすめ商品（静的商品＋Firestore商品マージ表示） ── */
-    .section-products { padding: 0 48px 80px; }
-    .store-products-grid {
-      display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 32px 24px;
-    }
-    .store-products-more { text-align: center; margin-top: 40px; }
-    .store-products-more a {
-      display: inline-block; padding: 14px 48px;
-      border: 1px solid var(--brand-dark); color: var(--brand-ink);
-      font-size: 11px; letter-spacing: 0.2em; text-decoration: none;
-    }
-    @media (max-width: 1024px) { .store-products-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
-    @media (max-width: 768px) {
-      .section-products { padding: 0 16px 56px; }
-      .store-products-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 10px; }
+    /* ── B2B banner + whole box ── */
+    .b2b-banner{max-width:1240px;margin:0 auto 72px;padding:0 48px}
+    .b2b-banner-inner{border-radius:20px;padding:44px 48px;color:#f7f2e7;background:radial-gradient(720px 320px at 50% -120px,rgba(201,169,110,.25),rgba(201,169,110,0) 65%),linear-gradient(180deg,#0d1526,#070d18);border:1px solid rgba(201,169,110,.45)}
+    .b2b-banner h2{font-family:'Noto Serif JP',serif;font-size:24px;font-weight:500;letter-spacing:.14em;text-align:center;margin:0 0 14px}
+    .b2b-banner .b2b-lead{text-align:center;font-size:13px;line-height:2;color:rgba(247,242,231,.88);margin:0 auto 28px;max-width:720px}
+    .b2b-points{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:30px}
+    .b2b-point{border:1px solid rgba(201,169,110,.35);border-radius:14px;padding:18px;text-align:center}
+    .b2b-point strong{display:block;font-size:15px;letter-spacing:.08em;color:#e8d5a8;margin-bottom:6px}
+    .b2b-point span{font-size:11.5px;line-height:1.8;color:rgba(247,242,231,.8)}
+    .b2b-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:14px}
+    .b2b-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:13px 34px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.14em;text-decoration:none}
+    .b2b-cta .cta-main{background:linear-gradient(160deg,#e3c98d,#c9a96e);color:#0d1526}
+    .b2b-cta .cta-sub{border:1px solid rgba(247,242,231,.55);color:#f7f2e7}
+    .b2b-note{text-align:center;font-size:11px;color:rgba(247,242,231,.6);margin:20px 0 0;line-height:1.8}
+    .wholebox-wrap{margin-top:36px}
+    .wholebox-wrap h3{font-family:'Noto Serif JP',serif;font-size:17px;font-weight:500;letter-spacing:.14em;text-align:center;margin:0 0 6px;color:#0d1526}
+    .wholebox-wrap .wb-lead{text-align:center;font-size:11.5px;color:#8a8175;letter-spacing:.06em;margin:0 0 22px}
+    .wholebox-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+    @media(max-width:860px){
+      .b2b-banner{padding:0 16px;margin-bottom:52px}
+      .b2b-banner-inner{padding:34px 20px}
+      .b2b-points{grid-template-columns:1fr;gap:10px}
+      .b2b-cta a{flex:1 1 0;padding:13px 8px}
+      .wholebox-grid{grid-template-columns:1fr;gap:12px}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261225footer4">
+  <link rel="stylesheet" href="css/design-system.css?v=20261227home1">
 </head>
 <body class="nav-dark-hero">
 
@@ -219,55 +134,85 @@
 
   <div data-announcement-bar hidden></div>
 
-  <!-- ヒーロースライダー -->
-  <section class="hero-slider" id="heroSlider" aria-label="メインビジュアル">
-    <div class="slide active"></div>
-    <div class="slide"></div>
-    <div class="slide"></div>
-    <div class="slide"></div>
-    <div class="slide"></div>
-
-    <!-- キャプション -->
-    <div class="slide-caption">
-      <h2>世界の良いものを、もっと身近に。</h2>
-      <p class="caption-jp">Quality Beyond Borders.</p>
-      <p class="caption-sub">国内外から厳選した商品を、<br>品質と実用性にこだわってお届けします。</p>
+  <!-- ヒーロー：実商品ビジュアル＋CTA -->
+  <section class="hero-home" aria-label="メインビジュアル">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="hero-eyebrow">HINOKA OFFICIAL STORE</p>
+        <h1>世界の良いものを、もっと身近に。</h1>
+        <p class="hero-en">Quality Beyond Borders.</p>
+        <p class="hero-sub">国内外から厳選した作業用品・日用品・ペット用品を、<br>品質と実用性にこだわってお届けします。</p>
+        <div class="hero-cta">
+          <a class="cta-main" href="product-list.html">商品を見る</a>
+          <a class="cta-sub" href="b2b.html">法人向けサービス</a>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <figure>
+          <img src="assets/images/b031_1.jpg" alt="" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-business.jpg'">
+          <figcaption>作業用品｜耐切創手袋 Level5</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/images/p009_1.jpg" alt="" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-pet.jpg'">
+          <figcaption>ペット用品｜犬用レインコート</figcaption>
+        </figure>
+      </div>
     </div>
+  </section>
 
-    <!-- ドットインジケーター -->
-    <div class="slider-dots" id="sliderDots"></div>
+  <!-- 信任条 -->
+  <section class="trust-strip" aria-label="ご利用案内">
+    <div class="trust-inner">
+      <div class="trust-cell">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+        <div><strong>送料 全国550円</strong><span>北海道・沖縄・離島は1,500円（税込）</span></div>
+      </div>
+      <div class="trust-cell">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/></svg>
+        <div><strong>法人 請求書払い</strong><span>月末締め翌月末払い（審査制）</span></div>
+      </div>
+      <div class="trust-cell">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        <div><strong>ポイント最大5%</strong><span>会員ランクに応じて付与</span></div>
+      </div>
+      <div class="trust-cell">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        <div><strong>返品・交換対応</strong><span>商品到着後7日以内にご連絡ください</span></div>
+      </div>
+    </div>
   </section>
 
   <!-- Featured Categories -->
   <section class="section-featured">
     <h2 class="section-title">コレクション</h2>
+    <p class="section-lead">カテゴリから探す</p>
     <div class="category-grid">
       <a class="category-card" href="product-list.html?category=for-business" aria-label="ビジネス向け商品の一覧を見る">
-        <img src="assets/images/cat-business.jpg" alt="ビジネス向け商品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-daily.jpg'">
+        <img class="contain" src="assets/images/b039_1.jpg" alt="ビジネス向け商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-business.jpg'">
         <div class="category-card-label">
-          <span>ビジネス向け</span>
-          <h3>ビジネスソリューション</h3>
+          <h3>ビジネス向け</h3>
+          <span>作業用品・工業用品</span>
         </div>
       </a>
-      <a class="category-card" href="product-list.html?category=for-life" aria-label="暮らしを豊かにする商品の一覧を見る">
-        <img src="assets/images/cat-daily.jpg" alt="日用品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+      <a class="category-card" href="product-list.html?category=for-life" aria-label="日用品の一覧を見る">
+        <img src="assets/images/cat-daily.jpg" alt="日用品" loading="lazy" decoding="async">
         <div class="category-card-label">
-          <span>日用品</span>
-          <h3>暮らしを豊かにする商品</h3>
+          <h3>日用品</h3>
+          <span>暮らしの必需品</span>
         </div>
       </a>
       <a class="category-card" href="product-list.html?category=pet" aria-label="ペット用品の一覧を見る">
-        <img src="assets/images/cat-pet.jpg" alt="ペット用品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+        <img src="assets/images/cat-pet.jpg" alt="ペット用品" loading="lazy" decoding="async">
         <div class="category-card-label">
-          <span>ペット用品</span>
           <h3>ペット用品</h3>
+          <span>犬・猫用品</span>
         </div>
       </a>
       <a class="category-card" href="product-list.html?category=featured" aria-label="特集商品の一覧を見る">
-        <img src="assets/images/cat-fashion.jpg" alt="特集商品" loading="eager" decoding="async" onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+        <img class="contain" src="assets/images/p031_1.jpg" alt="特集商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-pet.jpg'">
         <div class="category-card-label">
-          <span>特集コレクション</span>
           <h3>特集商品</h3>
+          <span>おすすめセレクション</span>
         </div>
       </a>
     </div>
@@ -276,10 +221,40 @@
   <!-- おすすめ商品（静的商品にFirestore商品をマージして表示。
        Firestore読み込み失敗時は静的商品のみ表示） -->
   <section class="section-products" id="storeProductsSection" style="display:none;">
-    <h2 class="section-title">おすすめ商品</h2>
+    <h2 class="section-title" id="homeProductsTitle">おすすめ商品</h2>
+    <p class="section-lead">厳選アイテムをご紹介します</p>
+    <div class="home-tabs" role="tablist" aria-label="商品の並び替え">
+      <button type="button" role="tab" data-home-tab="recommend" aria-selected="true">おすすめ</button>
+      <button type="button" role="tab" data-home-tab="new" aria-selected="false">新着</button>
+      <button type="button" role="tab" data-home-tab="popular" aria-selected="false">人気</button>
+    </div>
     <div class="store-products-grid" id="storeProductsGrid" aria-live="polite"></div>
     <div class="store-products-more">
       <a href="product-list.html">すべての商品を見る</a>
+    </div>
+  </section>
+
+
+  <!-- 法人向け横幅＋まとめ買い（整箱） -->
+  <section class="b2b-banner" aria-label="法人向けサービス">
+    <div class="b2b-banner-inner">
+      <h2>法人会員サービス</h2>
+      <p class="b2b-lead">法人会員様には、ランクに応じた法人価格と請求書払いをご利用いただけます。登録・年会費は無料です。</p>
+      <div class="b2b-points">
+        <div class="b2b-point"><strong>法人価格 5〜15%OFF</strong><span>STANDARD 5%／GOLD 10%／PLATINUM 15%</span></div>
+        <div class="b2b-point"><strong>請求書払い</strong><span>月末締め翌月末払い</span></div>
+        <div class="b2b-point"><strong>お見積もり発行</strong><span>複数商品・数量のご相談に対応</span></div>
+      </div>
+      <div class="b2b-cta">
+        <a class="cta-main" href="account.html#register-b2b">法人会員のお申し込み</a>
+        <a class="cta-sub" href="b2b.html">法人向けサービスを見る</a>
+      </div>
+      <p class="b2b-note">法人会員は法人番号をお持ちの法人様を対象とした審査制です。個人事業主様は個人会員としてご購入いただけます。</p>
+    </div>
+    <div class="wholebox-wrap" id="wholeBoxWrap" style="display:none;">
+      <h3>法人向けまとめ買い</h3>
+      <p class="wb-lead">1箱単位での販売商品です。単価は各カードに表示しています。</p>
+      <div class="wholebox-grid" id="wholeBoxGrid"></div>
     </div>
   </section>
 
@@ -289,7 +264,7 @@
         <div class="footer-brand">
           <a href="store.html" class="footer-brand-logo">HINOKA</a>
           <div class="footer-brand-sub">株式会社HINOKA（HINOKA Co., Ltd.）</div>
-          <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3号<br>
+          <div class="footer-contact">〒556-0014 大阪府大阪市浪速区大国2丁目12番3-201号<br>
           電話：<a href="tel:+81671669902">06-7166-9902</a><br>
           メール：<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a></div>
         </div>
@@ -339,85 +314,107 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261223guestttl"></script>
-  <script src="js/nav.js?v=20261221nav"></script>
+  <script src="js/nav.js?v=20261227home1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261223cartiso"></script>
-  <script src="js/firestore-products.js?v=20261226colorimg"></script>
-  <script src="js/public-content.js?v=20261221c"></script>
-  <script src="js/product-card.js?v=20261226card2"></script>
+  <script src="js/firestore-products.js?v=20261227home1"></script>
+  <script src="js/public-content.js?v=20261227home1"></script>
+  <script src="js/product-card.js?v=20261227home1"></script>
   <script>
-    // ── Hero Slider ──
-    (function () {
-      const slides = document.querySelectorAll('.slide');
-      const dotsContainer = document.getElementById('sliderDots');
-      let current = 0;
-      let timer;
-
-      // ドット生成
-      slides.forEach((_, i) => {
-        const dot = document.createElement('button');
-        dot.className = 'dot' + (i === 0 ? ' active' : '');
-        dot.type = 'button'; dot.setAttribute('aria-label', `メインビジュアル ${i + 1} を表示`); if (i === 0) dot.setAttribute('aria-current', 'true');
-        dot.addEventListener('click', () => goTo(i));
-        dotsContainer.appendChild(dot);
-      });
-
-      function goTo(index) {
-        slides[current].classList.remove('active');
-        dotsContainer.children[current].classList.remove('active');
-        dotsContainer.children[current].removeAttribute('aria-current');
-        current = index;
-        slides[current].classList.add('active');
-        dotsContainer.children[current].classList.add('active');
-        dotsContainer.children[current].setAttribute('aria-current', 'true');
-        resetTimer();
-      }
-
-      function next() {
-        goTo((current + 1) % slides.length);
-      }
-
-      function resetTimer() {
-        clearInterval(timer);
-        timer = setInterval(next, 5000);
-      }
-
-      resetTimer();
-    })();
-  </script>
-  <script>
-    // ── おすすめ商品（商品一覧と同一カードコンポーネント） ──
-    // おすすめ（featured）→在庫あり→人気の順に最大8件。
-    // Firestore読み込み失敗時は静的商品のみ表示。
+    // ── ホーム商品（おすすめ白名單／新着／人気タブ＋法人まとめ買い） ──
+    // 設防: 占位画像・整箱商品はおすすめ/新着/人気に入れない。
+    // 整箱は法人まとめ買い区のみに単価付きで表示する。
     (function () {
       var Card = window.HinokaProductCard;
       var grid = document.getElementById('storeProductsGrid');
+      var wbGrid = document.getElementById('wholeBoxGrid');
       if (grid && Card) Card.bindGrid(grid);
+      if (wbGrid && Card) Card.bindGrid(wbGrid);
+      var currentTab = 'recommend';
+      var HOME_ORDER = ['B031','B032','B039','B040','P009','P010','B029'];
+      function eligible(p) {
+        return p && p.price > 0 && !Card.isSoldOut(p) &&
+          !Card.isPlaceholderImage(p) && !Card.wholeBoxOf(p);
+      }
+      function pick(tab) {
+        var items = (window.HINOKA_PRODUCTS || []).filter(eligible);
+        if (tab === 'new') {
+          var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+          return items.filter(function (p) {
+            return typeof p.createdAtMs === 'number' && p.createdAtMs >= cutoff;
+          }).sort(function (a, b) { return b.createdAtMs - a.createdAtMs; }).slice(0, 8);
+        }
+        if (tab === 'popular') {
+          return items.slice().sort(function (a, b) {
+            return (Card.popularityScore(b) - Card.popularityScore(a)) ||
+              String(a.id).localeCompare(String(b.id));
+          }).slice(0, 8);
+        }
+        var byId = {};
+        items.forEach(function (p) { byId[p.id] = p; });
+        var picked = [];
+        HOME_ORDER.forEach(function (id) {
+          if (byId[id] && byId[id].homeFeatured) picked.push(byId[id]);
+        });
+        items.filter(function (p) { return p.homeFeatured && picked.indexOf(p) === -1; })
+          .forEach(function (p) { picked.push(p); });
+        if (picked.length < 4) {
+          items.filter(function (p) { return picked.indexOf(p) === -1; })
+            .slice(0, 8 - picked.length)
+            .forEach(function (p) { picked.push(p); });
+        }
+        return picked.slice(0, 8);
+      }
       function renderStoreProducts() {
         var section = document.getElementById('storeProductsSection');
         if (!section || !grid || !Card) return;
-        var items = (window.HINOKA_PRODUCTS || [])
-          .filter(function (p) { return p && p.price > 0 && !Card.isSoldOut(p); })
-          .sort(function (a, b) {
-            return ((b.featured ? 1 : 0) - (a.featured ? 1 : 0)) ||
-              (Card.popularityScore(b) - Card.popularityScore(a)) ||
-              ((b.createdAtMs || 0) - (a.createdAtMs || 0));
-          })
-          .slice(0, 8);
+        var items = pick(currentTab);
         grid.innerHTML = '';
-        if (!items.length) { section.style.display = 'none'; return; }
-        var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-        items.forEach(function (p, i) {
-          grid.appendChild(Card.createCard(p, {
-            index: i, eagerCount: 0,
-            isNew: typeof p.createdAtMs === 'number' && p.createdAtMs >= cutoff
-          }));
-        });
+        if (!items.length && currentTab !== 'new') { section.style.display = 'none'; return; }
         section.style.display = '';
+        if (!items.length) {
+          grid.innerHTML = '<p class="store-products-empty">新着商品は近日公開予定です。おすすめタブから厳選アイテムをご覧ください。</p>';
+        } else {
+          var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+          items.forEach(function (p, i) {
+            grid.appendChild(Card.createCard(p, {
+              index: i, eagerCount: 0, compact: true,
+              isNew: typeof p.createdAtMs === 'number' && p.createdAtMs >= cutoff
+            }));
+          });
+        }
+        renderWholeBox();
       }
+      function renderWholeBox() {
+        var wrap = document.getElementById('wholeBoxWrap');
+        if (!wrap || !wbGrid || !Card) return;
+        var boxes = (window.HINOKA_PRODUCTS || []).filter(function (p) {
+          return p && p.price > 0 && !Card.isSoldOut(p) &&
+            !Card.isPlaceholderImage(p) && Card.wholeBoxOf(p);
+        });
+        wbGrid.innerHTML = '';
+        if (!boxes.length) { wrap.style.display = 'none'; return; }
+        boxes.forEach(function (p, i) {
+          wbGrid.appendChild(Card.createCard(p, { index: i, eagerCount: 0, compact: true }));
+        });
+        wrap.style.display = '';
+      }
+      document.querySelectorAll('[data-home-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          currentTab = btn.getAttribute('data-home-tab');
+          document.querySelectorAll('[data-home-tab]').forEach(function (b) {
+            b.setAttribute('aria-selected', String(b === btn));
+          });
+          var title = document.getElementById('homeProductsTitle');
+          if (title) title.textContent =
+            currentTab === 'new' ? '新着商品' :
+            currentTab === 'popular' ? '人気商品' : 'おすすめ商品';
+          renderStoreProducts();
+        });
+      });
       renderStoreProducts();
       window.addEventListener('hinokaProductsUpdated', renderStoreProducts);
       window.addEventListener('hinokaCardDataUpdated', renderStoreProducts);

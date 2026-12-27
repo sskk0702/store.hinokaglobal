@@ -53,9 +53,27 @@
     document.head.appendChild(style);
   }
 
+  // 公告が無い間の常駐バー（法人会員・送料の案内）。公告が公開されればそちらを優先。
+  function renderStaticAnnouncement(host) {
+    var dismissKey = 'hinoka_announcement_static_dismissed';
+    try { if (sessionStorage.getItem(dismissKey)) { host.innerHTML=''; host.hidden=true; return; } } catch (e) {}
+    ensureAnnouncementStyle();
+    host.hidden = false;
+    host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
+      '<strong>法人会員募集中</strong>' +
+      '<span>法人価格 最大15%OFF・請求書払い対応。送料は全国550円（北海道・沖縄・離島は1,500円）。</span>' +
+      '<a href="b2b.html">法人向けサービスを見る</a>' +
+      '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
+    host.querySelector('.hinoka-announcement-close').addEventListener('click', function () {
+      try { sessionStorage.setItem(dismissKey, '1'); } catch (e) {}
+      host.innerHTML = ''; host.hidden = true;
+    });
+  }
+
   async function renderAnnouncementBar() {
     var host = document.querySelector('[data-announcement-bar]');
-    if (!host || !db()) return;
+    if (!host) return;
+    if (!db()) { renderStaticAnnouncement(host); return; }
     try {
       var snap = await db().collection('announcements')
         .where('published', '==', true).limit(50).get();
@@ -78,7 +96,7 @@
                (a._updatedObj ? a._updatedObj.getTime() : 0);
       });
       var item = items[0];
-      if (!item) { host.innerHTML = ''; host.hidden = true; return; }
+      if (!item) { renderStaticAnnouncement(host); return; }
       var dismissKey = 'hinoka_announcement_dismissed_' + item._id + '_' +
         (item._updatedObj ? item._updatedObj.getTime() : 0);
       try {
@@ -102,9 +120,8 @@
         host.hidden = true;
       });
     } catch (e) {
-      // 公告取得に失敗しても店舗表示を止めない
-      host.innerHTML = '';
-      host.hidden = true;
+      // 公告取得に失敗しても店舗表示を止めない（常駐バーに切替）
+      renderStaticAnnouncement(host);
     }
   }
 

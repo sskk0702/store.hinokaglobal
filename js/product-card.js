@@ -89,6 +89,16 @@ return '<span class="stock-badge stock-ok">在庫あり</span>';
 }
 
 function isSoldOut(p) { return!p.madeToOrder &&!(Number(p.stock) > 0);}
+// 実物写真が未登録の占位画像か（補実拍で画像が差し替われば自動で外れる）
+function isPlaceholderImage(p) {
+var imgs = (p && p.images && p.images.length) ? p.images : [(p && (p.mainImg || p.image)) || ''];
+return imgs.every(function (u) { return /(soldout|placeholder)/i.test(String(u || ''));});
+}
+function wholeBoxOf(p) {
+var w = p && p.wholeBox;
+if (w && Number(w.count) > 0) return { count: Number(w.count), unitPrice: Number(w.unitPrice) || Math.round((Number(p.price)||0) / Number(w.count))};
+return null;
+}
 // カラー対応画像URL（img優先、imgIndex互換）。対応が無ければ null。
 function colorImageOf(p, co) {
 if (!p || !co) return null;
@@ -155,11 +165,23 @@ if (info.price > 0) {
 metaParts.push('税抜 ' + yen(Math.floor(info.price / 1.1)));
 if (pack && pack.n > 1) metaParts.push('1' + pack.unit + 'あたり約 ' + yen(info.price / pack.n));
 }
-var pointsHtml = (info.price > 0 && info.points > 0 &&!soldOut)
+var compact = !!opts.compact;
+var wholeBox = wholeBoxOf(p);
+var wholeBoxHtml = wholeBox
+? '<p class="pc-wholebox">' + wholeBox.count + '個／箱・1個あたり ' + yen(wholeBox.unitPrice) + '</p>' : '';
+var sellLineHtml = '';
+if (compact && info.price > 0 &&!soldOut) {
+var sellParts = [];
+if (!viewer.isB2B) sellParts.push('法人会員 ' + B2B_TIERS[0].discount + '%OFF');
+else sellParts.push('法人 ' + viewer.tier.name + ' ' + viewer.tier.discount + '%OFF');
+sellParts.push('ポイント' + Math.round(info.rate * 100) + '%');
+sellLineHtml = '<p class="pc-sell-line">' + esc(sellParts.join('・')) + '</p>';
+}
+var pointsHtml = (!compact && info.price > 0 && info.points > 0 &&!soldOut)
 ? '<p class="pc-points">' + (info.qty > 1? info.qty + '点で ': '') + info.points.toLocaleString() + 'pt 付与予定（' +
 (viewer.isB2B? '法人会員 1%': viewer.rank.name + ' ' + Math.round(info.rate * 100) + '%') + '）</p>'
 : '';
-var b2bGuideHtml = (!viewer.isB2B && info.price > 0 && info.b2bGuideUnit)
+var b2bGuideHtml = (!compact && !viewer.isB2B && info.price > 0 && info.b2bGuideUnit)
 ? '<p class="pc-b2b-guide">法人会員なら ' + yen(info.b2bGuideUnit) + '（税込）／点〜</p>'
 : '';
 var reviewHtml = (agg && agg.count > 0)
@@ -186,7 +208,7 @@ actionHtml = '<button type="button" class="pc-action" data-action="quick-add" da
 }
 
 var colorOpts = colorOptionsOf(p);
-var colorsHtml = colorOpts.length > 1
+var colorsHtml = (!compact && colorOpts.length > 1)
 ? '<div class="pc-colors" role="group" aria-label="カラー">' + colorOpts.map(function (co, i) {
 var mapped = colorImageOf(p, co);
 return '<button type="button" class="pc-color-dot' + (i === 0? ' selected': '') +
@@ -198,7 +220,7 @@ return '<button type="button" class="pc-color-dot' + (i === 0? ' selected': '') 
 : '';
 
 var card = document.createElement('div');
-card.className = 'product-card';
+card.className = 'product-card' + (compact ? ' pc-compact' : '');
 card.innerHTML =
 '<div class="product-image-wrapper">' +
 '<img class="main-img" src="' + esc(img1) + '" alt="' + esc(p.name) + '" loading="' + (eager? 'eager': 'lazy') + '" decoding="async" onerror="this.onerror=null;this.src=\'assets/images/placeholder.jpg\'">' +
@@ -211,14 +233,14 @@ card.innerHTML =
 '</button>' +
 '</div>' +
 '<p class="product-name"><a class="pc-detail-link" href="' + detailUrl + '">' + esc(p.name) + '</a></p>' +
-'<p class="pc-code">商品コード：' + esc(p.id) + '</p>' +
+(compact ? '' : '<p class="pc-code">商品コード：' + esc(p.id) + '</p>') +
 colorsHtml +
 reviewHtml +
-priceHtml +
-(metaParts.length? '<p class="pc-price-meta">' + esc(metaParts.join('　／　')) + '</p>': '') +
+priceHtml + wholeBoxHtml +
+(compact ? sellLineHtml : (metaParts.length? '<p class="pc-price-meta">' + esc(metaParts.join('　／　')) + '</p>': '')) +
 pointsHtml + b2bGuideHtml +
 '<div class="pc-badges">' + stockBadge(p) +
-(p.moq && p.moq > 1? '<span class="moq-badge">最低注文数量：' + Number(p.moq) + '点</span>': '') +
+(p.moq && p.moq > 1? '<span class="moq-badge">' + (compact ? '最低' + Number(p.moq) + '点〜' : '最低注文数量：' + Number(p.moq) + '点') + '</span>': '') +
 (p.featured? '<span class="featured-badge">おすすめ</span>': '') +
 '</div>' +
 '<p class="pc-action-msg" role="status" aria-live="polite"></p>' +
@@ -450,14 +472,14 @@ style.textContent = [
 '.product-card .stock-critical,.product-card .stock-none{background:#f7f3ec;color:#8a8175;border:1px solid #e8dfd0}',
 '.product-card .moq-badge{border:1px solid #e3d3ae;color:#8a6a30;background:#fdf9ef}',
 '.product-card .featured-badge{background:#0d1526;color:#e8d5a8;border:1px solid #0d1526}',
-'.product-card.product-name{font-size:13.5px;font-weight:500;color:#232a3a;letter-spacing:.03em;margin:0 0 3px;line-height:1.55;min-height:3.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
-'.product-card.product-name a{color:inherit;text-decoration:none}',
-'.product-card.product-name a:hover{text-decoration:underline}',
+'.product-card .product-name{font-size:13.5px;font-weight:500;color:#232a3a;letter-spacing:.03em;margin:0 0 3px;line-height:1.55;min-height:3.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+'.product-card .product-name a{color:inherit;text-decoration:none}',
+'.product-card .product-name a:hover{text-decoration:underline}',
 '.pc-code{font-size:10px;letter-spacing:.06em;color:#a89c88;margin:0 0 4px}',
 '.pc-review{font-size:11px;margin:0 0 4px;display:flex;align-items:center;gap:5px}',
 '.pc-star-on{color:#c9a96e}.pc-star-off{color:#ddd2bd}',
 '.pc-review-num{color:#6b6252;letter-spacing:.03em}',
-'.product-card.product-price{margin:2px 0 3px;min-height:27px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px}',
+'.product-card .product-price{margin:2px 0 3px;min-height:27px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px}',
 '.pc-price-main{font-size:18px;font-weight:600;letter-spacing:.02em;color:#0d1526;font-variant-numeric:tabular-nums}',
 '.pc-price-tax{font-size:10.5px;color:#8a8175}',
 '.pc-price-orig{font-size:12px;color:#a89c88}',
@@ -480,7 +502,13 @@ style.textContent = [
 '.pc-action-sub{background:transparent;color:#5c5344;border-color:#ddd2bd}',
 '.pc-action-sub:hover:not(:disabled){background:#fffdf9;border-color:#c9a96e;color:#0d1526}',
 '.pc-action-wrap{margin-top:10px;display:flex;flex-direction:column;flex:1}',
-'@media(max-width:768px){.pc-price-main{font-size:16px}.pc-action{min-height:44px;font-size:11px;padding:8px 6px}}'
+'.pc-wholebox{font-size:11px;font-weight:600;color:#8a6420;margin:0 0 2px;letter-spacing:.03em;white-space:nowrap}',
+'.pc-compact{padding:12px 12px 14px}',
+'.pc-compact .product-image-wrapper{background:#fdfaf3;margin-bottom:10px}',
+'.pc-compact .product-name{min-height:2.9em;margin-bottom:2px}',
+'.pc-sell-line{font-size:11px;color:#8a6420;margin:0 0 2px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}',
+'.pc-compact .pc-badges{min-height:22px;margin:4px 0 10px;flex-wrap:nowrap;overflow:hidden}',
+'@media(max-width:768px){.pc-price-main{font-size:16px}.pc-action{min-height:44px;font-size:11px;padding:8px 6px}.pc-compact .pc-price-main{font-size:17px}}'
 ].join('\n');
 document.head.appendChild(style);
 }
@@ -504,6 +532,8 @@ bindGrid: bindGrid,
 priceInfo: priceInfo,
 normalizeText: normalizeText,
 isSoldOut: isSoldOut,
+isPlaceholderImage: isPlaceholderImage,
+wholeBoxOf: wholeBoxOf,
 popularityScore: popularityScore,
 ratingScore: ratingScore,
 colorImageOf: colorImageOf,

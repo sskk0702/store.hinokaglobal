@@ -182,7 +182,7 @@
      desc:'プロ仕様の巻き尺。ゆっくり戻る安全機構付き。',
      specs:'測定範囲：5.5m / テープ幅：19mm / 目盛：mm・cm / ケース：ABS樹脂'},
 
-        {id:'B029',name:'気動研削機（風研削ペン）',price:21970,
+        {id:'B029',name:'気動研削機（風研削ペン）',price:21970,homeFeatured:true,
      category:'industrial',parentCat:'for-business',
      images:['assets/images/b029_1.jpg','assets/images/b029_2.jpg','assets/images/b029_3.jpg','assets/images/b029_4.jpg','assets/images/b029_5.jpg','assets/images/b029_6.jpg'],
      colors:['#c0c0c0'],sizes:['FREE'],stock:50,moq:5,
@@ -205,7 +205,7 @@
      specs:'内容：棚番号プレート50枚・ラベルシール100枚・インデックスカード50枚・収納ボックス2個'},
 
     // ── For Business — Safety & Workwear / 作業用品・安全用品 ──
-    {id:'B031',name:'耐切創手袋 Level5（1双）',price:499,
+    {id:'B031',name:'耐切創手袋 Level5（1双）',price:499,homeFeatured:true,
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b031_1.jpg','assets/images/b031_2.jpg','assets/images/b031_3.jpg','assets/images/b031_4.jpg','assets/images/b031_5.jpg','assets/images/b031_6.jpg','assets/images/b031_7.jpg','assets/images/b031_8.jpg','assets/images/b031_9.jpg','assets/images/b031_10.jpg'],
      colorOptions:[
@@ -236,7 +236,7 @@
        ]
      }},
 
-    {id:'B032',name:'多機能ワークベルト',price:1399,
+    {id:'B032',name:'多機能ワークベルト',price:1399,homeFeatured:true,
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b032_1.jpg','assets/images/b032_2.jpg','assets/images/b032_3.jpg','assets/images/b032_4.jpg'],
      colorOptions:[
@@ -289,7 +289,7 @@
        ]
      }},
 
-    {id:'B039',name:'薄手作業服セット（上下）',price:6999,
+    {id:'B039',name:'薄手作業服セット（上下）',price:6999,homeFeatured:true,
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b039_1.jpg','assets/images/b039_2.jpg','assets/images/b039_3.jpg','assets/images/b039_4.jpg','assets/images/b039_5.jpg','assets/images/b039_6.jpg','assets/images/b039_7.jpg','assets/images/b039_8.jpg','assets/images/b039_9.jpg'],
      colorOptions:[
@@ -318,7 +318,7 @@
        ]
      }},
 
-    {id:'B040',name:'反射ベスト 高視認性',price:1499,
+    {id:'B040',name:'反射ベスト 高視認性',price:1499,homeFeatured:true,
      category:'safety-workwear',parentCat:'for-business',
      images:['assets/images/b040_1.jpg','assets/images/b040_2.jpg','assets/images/b040_3.jpg','assets/images/b040_4.jpg','assets/images/b040_5.jpg','assets/images/b040_6.jpg','assets/images/b040_7.jpg'],
      colorOptions:[
@@ -580,7 +580,7 @@
      desc:'低振動・静音設計の充電式爪グラインダー。犬猫両用・小中大型犬対応。',
      specs:'回転数：3段階（250/320/400rpm）/ 充電：USB / 動作時間：60min / 重量：120g'},
 
-        {id:'P009',name:'犬用レインコート（透明四脚防水）',price:3455,
+        {id:'P009',name:'犬用レインコート（透明四脚防水）',price:3455,homeFeatured:true,
      category:'dog',parentCat:'pet',
      images:['assets/images/p009_1.jpg','assets/images/p009_2.jpg','assets/images/p009_3.jpg','assets/images/p009_4.jpg','assets/images/p009_5.jpg'],
      colorOptions:[
@@ -613,7 +613,7 @@
      delivery:'通常3〜7営業日以内に発送',
      returns:'商品到着後7日以内、未使用品に限り返品可'},
 
-        {id:'P010',name:'ペット外出用 登機キャリーバッグ',price:15400,
+        {id:'P010',name:'ペット外出用 登機キャリーバッグ',price:15400,homeFeatured:true,
      category:'dog',parentCat:'pet',
      images:['assets/images/p010_1.jpg','assets/images/p010_2.jpg','assets/images/p010_3.jpg','assets/images/p010_4.jpg'],
      colorOptions:[
@@ -759,7 +759,7 @@
      specs:'最大計量：30kg / 精度：±10g / 表示：LCD / 電源：単4×2本 / 天板：ペット用滑り止め'},
 
     // ── Pet — Toys / おもちゃ ──
-        {id:'P031',name:'クリスマス コーデュロイ ロープトイ（3款）',price:186000,
+        {id:'P031',name:'クリスマス コーデュロイ ロープトイ（3款）',price:186000,wholeBox:{count:150,unitPrice:1240},
      category:'pet-toys',parentCat:'pet',
      images:['assets/images/p031_1.jpg','assets/images/p031_2.jpg','assets/images/p031_3.jpg','assets/images/p031_4.jpg','assets/images/p031_5.jpg'],
      colorOptions:[
@@ -786,7 +786,7 @@
      delivery:'通常3〜7営業日以内に発送',
      returns:'商品到着後7日以内、未使用品に限り返品可'},
 
-        {id:'P032',name:'コーデュロイ 腹ばい動物 ペットぬいぐるみ（3種）',price:119040,
+        {id:'P032',name:'コーデュロイ 腹ばい動物 ペットぬいぐるみ（3種）',price:119040,wholeBox:{count:96,unitPrice:1240},
      category:'pet-toys',parentCat:'pet',
      images:['assets/images/p032_1.jpg','assets/images/p032_2.jpg','assets/images/p032_3.jpg','assets/images/p032_4.jpg','assets/images/p032_5.jpg','assets/images/p032_6.jpg','assets/images/p032_7.jpg','assets/images/p032_8.jpg','assets/images/p032_9.jpg'],
      colorOptions:[
@@ -813,7 +813,7 @@
      delivery:'通常3〜7営業日以内に発送',
      returns:'商品到着後7日以内、未使用品に限り返品可'},
 
-        {id:'P033',name:'コーデュロイ インタラクティブ ぬいぐるみトイ（3種）',price:276000,
+        {id:'P033',name:'コーデュロイ インタラクティブ ぬいぐるみトイ（3種）',price:276000,wholeBox:{count:200,unitPrice:1380},
      category:'pet-toys',parentCat:'pet',
      images:['assets/images/p033_1.jpg','assets/images/p033_2.jpg','assets/images/p033_3.jpg','assets/images/p033_4.jpg','assets/images/p033_5.jpg'],
      colorOptions:[

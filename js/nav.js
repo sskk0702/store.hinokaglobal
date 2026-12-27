@@ -101,6 +101,17 @@
     <div class="search-modal-inner">
       <p class="search-modal-label">商品を検索</p>
       <input type="text" id="searchInput" placeholder="キーワードを入力">
+      <div class="search-hot" aria-label="人気の検索キーワード">
+        <span class="search-hot-label">よく検索されています</span>
+        <div class="search-hot-chips">
+          <a href="product-list.html?q=${encodeURIComponent('耐切創手袋')}">耐切創手袋</a>
+          <a href="product-list.html?q=${encodeURIComponent('ワークベルト')}">ワークベルト</a>
+          <a href="product-list.html?q=${encodeURIComponent('作業服')}">作業服</a>
+          <a href="product-list.html?q=${encodeURIComponent('反射ベスト')}">反射ベスト</a>
+          <a href="product-list.html?q=${encodeURIComponent('犬用レインコート')}">犬用レインコート</a>
+          <a href="product-list.html?q=${encodeURIComponent('キャリーバッグ')}">キャリーバッグ</a>
+        </div>
+      </div>
     </div>
   </div>
 

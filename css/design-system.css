@@ -2151,7 +2151,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 @media (max-width: 640px) {
   #main-nav { padding: 0 10px; }
   #main-nav .nav-left, #main-nav .nav-actions { min-width: 0; }
-  .nav-left-label, .nav-action-label { display: none; }
+  .nav-left-label { display: none; }
   #main-nav .nav-icon-btn { padding: 8px; }
 }
 
@@ -2316,3 +2316,15 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 .hinoka-back-top svg,.footer-luxe-v2 .footer-top svg{width:15px;height:15px}
 @media(max-width:900px){.footer-luxe-v2 .store-footer-bottom{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-luxe-v2 .footer-copy{justify-self:center}.footer-luxe-v2 .footer-pay{grid-column:auto}}
 @media(max-width:640px){.hinoka-back-top,.footer-luxe-v2 .footer-top{width:37px;height:37px;right:16px}}
+
+/* ── モバイルナビ小字ラベル＋検索ホットワード (2026-12-27) ── */
+.search-hot{margin-top:26px;text-align:left}
+.search-hot-label{display:block;font-size:10px;letter-spacing:.22em;color:rgba(247,242,231,.55);margin-bottom:12px}
+.search-hot-chips{display:flex;flex-wrap:wrap;gap:8px}
+.search-hot-chips a{display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border:1px solid rgba(201,169,110,.55);border-radius:999px;color:#f7f2e7;font-size:13px;letter-spacing:.04em;text-decoration:none;transition:.2s}
+.search-hot-chips a:hover{background:rgba(201,169,110,.18);border-color:#c9a96e}
+@media (max-width:640px){
+  #main-nav .nav-icon-btn{flex-direction:column;gap:1px}
+  #main-nav .nav-icon-btn svg{width:19px;height:19px}
+  #main-nav .nav-action-label{display:block;font-size:8.5px;font-weight:600;letter-spacing:.08em;line-height:1.2}
+}
