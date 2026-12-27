@@ -97,9 +97,11 @@
   </aside>
 
   <div class="search-modal" id="searchModal">
-    <button class="search-modal-close" id="closeSearchBtn" aria-label="閉じる">&times;</button>
     <div class="search-modal-inner">
-      <p class="search-modal-label">商品を検索</p>
+      <div class="search-modal-head">
+        <p class="search-modal-label">商品を検索</p>
+        <button class="search-modal-close" id="closeSearchBtn" aria-label="閉じる">&times;</button>
+      </div>
       <input type="text" id="searchInput" placeholder="キーワードを入力">
       <div class="search-hot" aria-label="人気の検索キーワード">
         <span class="search-hot-label">よく検索されています</span>
@@ -290,4 +292,73 @@
   else window.addEventListener('load', initModeNav);
   window.addEventListener('hinokaModeChanged', applyModeNav);
   window.addEventListener('hinokaEligibilityChanged', applyModeNav);
+})();
+
+/* 電話番号自動フォーマット (2026-12-27): 全ページの input[type=tel] に委譲。
+   数字のみ許可し、日本式にハイフン区切り（携帯 090-1234-5678 / 06-7166-9902 等）。
+   貼り付けも input イベントで整形。桁数不足は blur 時にヒント表示。 */
+(function () {
+  var AREA3 = ['011','022','025','026','027','028','029','042','043','044','045','046','047','048','049','052','053','054','055','058','059','072','073','075','076','077','078','082','083','084','085','086','087','088','089','092','093','094','095','096','097','098','099'];
+  function groups(d) {
+    if (/^0800/.test(d)) return [4, 3, 4];
+    if (/^(070|080|090|050)/.test(d)) return [3, 4, 4];
+    if (/^(0120|0570)/.test(d)) return [4, 3, 3];
+    if (/^0[36]/.test(d)) return [2, 4, 4];
+    if (AREA3.indexOf(d.slice(0, 3)) >= 0) return [3, 3, 4];
+    if (d.length > 10) return [3, 4, 4];
+    return [4, 2, 4];
+  }
+  function format(raw) {
+    var d = String(raw || '').replace(/\D/g, '');
+    if (d.length === 12 && d.indexOf('81') === 0) d = '0' + d.slice(2);
+    d = d.slice(0, 11);
+    if (!d) return '';
+    var g = groups(d), out = [], i = 0;
+    for (var k = 0; k < g.length && i < d.length; k++) { out.push(d.slice(i, i + g[k])); i += g[k]; }
+    if (i < d.length) out[out.length - 1] += d.slice(i);
+    return out.join('-');
+  }
+  function expected(d) {
+    if (/^(070|080|090|050|0800)/.test(d)) return 11;
+    return 10;
+  }
+  function hint(input, show) {
+    var h = input.parentElement && input.parentElement.querySelector(':scope > .hinoka-phone-hint');
+    if (show && !h) {
+      h = document.createElement('span');
+      h.className = 'hinoka-phone-hint';
+      h.textContent = '電話番号の桁数をご確認ください（例：090-1234-5678）';
+      input.insertAdjacentElement('afterend', h);
+    }
+    if (h) h.style.display = show ? 'block' : 'none';
+    input.setAttribute('aria-invalid', show ? 'true' : 'false');
+  }
+  function apply(input) {
+    var before = input.value;
+    var caret = input.selectionStart;
+    var digitsBefore = caret == null ? null : before.slice(0, caret).replace(/\D/g, '').length;
+    var after = format(before);
+    if (after !== before) {
+      input.value = after;
+      if (digitsBefore != null && document.activeElement === input) {
+        var pos = 0, seen = 0;
+        while (pos < after.length && seen < digitsBefore) { if (/\d/.test(after[pos])) seen++; pos++; }
+        try { input.setSelectionRange(pos, pos); } catch (e) {}
+      }
+    }
+  }
+  function isTel(el) { return el && el.tagName === 'INPUT' && (el.type === 'tel'); }
+  document.addEventListener('input', function (e) { if (isTel(e.target)) { apply(e.target); hint(e.target, false); } }, true);
+  document.addEventListener('focusin', function (e) {
+    if (isTel(e.target)) { e.target.setAttribute('inputmode', 'tel'); e.target.setAttribute('maxlength', '13'); if (e.target.value) apply(e.target); }
+  }, true);
+  document.addEventListener('focusout', function (e) {
+    if (!isTel(e.target)) return;
+    apply(e.target);
+    var d = e.target.value.replace(/\D/g, '');
+    hint(e.target, !!d && d.length !== expected(d));
+  }, true);
+  function init() { document.querySelectorAll('input[type="tel"]').forEach(function (i) { i.setAttribute('maxlength', '13'); if (i.value) apply(i); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.HinokaPhone = { format: format };
 })();

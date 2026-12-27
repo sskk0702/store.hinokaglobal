@@ -2829,3 +2829,25 @@ body .search-hot-chips a{min-height:28px;padding:4px 11px;font-size:11.5px}
 #sideMenu .menu-subcategory a.nav-current{padding-left:12px}
 #sideMenu .menu-subcategory a.nav-current::before{display:none}
 .side-menu .menu-category.open .menu-subcategory{max-height:340px;opacity:1}
+
+/* ===== 2026-12-27 phone1: subchip leak / search close / gold buttons / phone hint ===== */
+/* 未展開カテゴリ: chip が半截漏れないよう完全非表示（padding も畳む） */
+.side-menu .menu-category:not(.open) .menu-subcategory{max-height:0;opacity:0;visibility:hidden;padding-top:0;padding-bottom:0;pointer-events:none}
+.side-menu .menu-category.open .menu-subcategory{max-height:340px;opacity:1;visibility:visible;padding-top:2px;padding-bottom:10px;pointer-events:auto}
+.side-menu .menu-subcategory{transition:max-height .38s cubic-bezier(.32,1.16,.38,1),opacity .28s ease,padding .3s ease,visibility .3s}
+/* 検索: 閉じるボタンはタイトル行右端（入力欄と重ならない） */
+body .search-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px 2px}
+body .search-modal-head .search-modal-label{margin:0}
+body .search-modal-head .search-modal-close{position:static;flex:0 0 auto;width:26px;height:26px;font-size:14px}
+/* 大きな黒ボタン → 淡香槟金小胶囊（見積もり送信ほか主ボタン統一） */
+body .b2b-submit,body .auth-btn,body .pa-login-btn,body .btn-primary,body .pricing-cta,body .payment-save-btn,body .pw-save,body .add-wish-cart{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:44px;padding:0 30px;
+  background:linear-gradient(135deg,rgba(244,233,210,.96),rgba(226,205,164,.96));background-image:linear-gradient(135deg,rgba(244,233,210,.96),rgba(226,205,164,.96));
+  color:#0d1526;font-size:12.5px;font-weight:700;letter-spacing:.08em;border:0;border-radius:999px;
+  box-shadow:0 6px 18px rgba(201,169,110,.22);cursor:pointer;transition:transform .15s}
+body .b2b-submit{display:flex;margin:0 auto}
+body .b2b-submit:hover,body .auth-btn:hover,body .pa-login-btn:hover,body .btn-primary:hover,body .pricing-cta:hover,body .payment-save-btn:hover,body .pw-save:hover,body .add-wish-cart:hover{background:linear-gradient(135deg,rgba(248,238,219,.98),rgba(233,214,178,.98));color:#0d1526}
+body .b2b-submit:active,body .auth-btn:active,body .pa-login-btn:active,body .btn-primary:active{transform:scale(.97)}
+/* 電話桁数ヒント */
+.hinoka-phone-hint{display:none;font-size:10.5px;line-height:1.6;color:#b3261e;margin-top:4px}
+input[type="tel"][aria-invalid="true"]{border-color:rgba(179,38,30,.55)!important}
