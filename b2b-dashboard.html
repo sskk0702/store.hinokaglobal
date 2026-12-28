@@ -733,7 +733,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         }, 1500);
       }).catch(function() {
         paymentSaveBtn.disabled = false;
-        alert('お支払い方法を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        HinokaUI.alert('お支払い方法を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       });
     });
 
@@ -1485,7 +1485,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
           if (btn.disabled) return;
           var addrId = btn.dataset.addrId;
           var target = _bsAddresses.find(function(a) { return a.id === addrId; });
-          if (!confirm('この配送先を削除しますか？' + (target ? '\n' + (target.label || '') : ''))) return;
+          if (!(await HinokaUI.confirm({title:'この配送先を削除しますか？',message:(target?(target.label||''):'') ,okText:'削除する',cancelText:'キャンセル',danger:true}))) return;
           btn.disabled = true;
           try {
             await db.collection('users').doc(_bsUid).collection('b2b_addresses').doc(addrId).delete();
@@ -1495,12 +1495,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
             renderAddressesPanel();
           } catch(e) {
             btn.disabled = false;
-            alert('配送先を削除できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+            HinokaUI.alert('配送先を削除できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
           }
         });
       });
     }
   </script>
+  <script src="js/hinoka-ui.js?v=20261229dialog1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
   <script src="js/back-to-top.js?v=20261225top2"></script>
 </body>

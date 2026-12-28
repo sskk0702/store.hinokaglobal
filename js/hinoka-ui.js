@@ -77,24 +77,29 @@ function injectStyles() {
     'background:linear-gradient(180deg,#d8bc82,#b8943f);color:#0d1526}',
     '.hui-toast-icon.heart{background:rgba(255,255,255,.55);color:#d84a42;border:1px solid rgba(216,74,66,.35)}',
     '.hui-toast a{color:#8a6420;font-weight:700;text-decoration:none;white-space:nowrap}',
-    /* confirm/alert：iOS 式居中弹窗 */
-    '.hui-dialog-wrap{justify-content:center;padding:16px}',
-    '.hui-dialog{width:fit-content;min-width:200px;max-width:min(264px,calc(100vw - 32px));box-sizing:border-box;border-radius:22px;overflow:hidden;text-align:center;',
-    'background:rgba(250,246,238,.86);backdrop-filter:blur(30px) saturate(1.7);',
-    '-webkit-backdrop-filter:blur(30px) saturate(1.7);',
-    'border:1px solid rgba(255,255,255,.7);box-shadow:0 28px 70px rgba(7,13,24,.36),inset 0 1px 0 rgba(255,255,255,.75);',
-    'transform:scale(1.12);opacity:0;transition:transform .38s cubic-bezier(.32,1.25,.38,1),opacity .28s}',
+    /* confirm/alert：iOS alert 毛玻璃小卡（270px、标题/说明、按钮分栏） */
+    '.hui-dialog-wrap{justify-content:center;padding:20px;background:rgba(7,13,24,.22);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25)}',
+    '.hui-dialog{width:min(270px,calc(100vw - 40px));box-sizing:border-box;border-radius:20px;overflow:hidden;text-align:center;',
+    'background:rgba(252,249,243,.78);backdrop-filter:blur(34px) saturate(1.8);',
+    '-webkit-backdrop-filter:blur(34px) saturate(1.8);',
+    'border:1px solid rgba(255,255,255,.72);box-shadow:0 24px 64px rgba(7,13,24,.34),inset 0 1px 0 rgba(255,255,255,.8);',
+    'transform:scale(1.08);opacity:0;transition:transform .34s cubic-bezier(.3,1.28,.36,1),opacity .22s ease;will-change:transform,opacity}',
     '.hui-backdrop.hui-open .hui-dialog{transform:scale(1);opacity:1}',
-    '.hui-dialog-body{padding:16px 15px 12px}',
-    '.hui-dialog-title{font-size:15px;font-weight:600;letter-spacing:.05em;color:#0d1526;margin:0 0 6px;line-height:1.5}',
-    '.hui-dialog-msg{font-size:12.5px;letter-spacing:.02em;color:#5c5344;line-height:1.7;margin:0;white-space:pre-line}',
-    '.hui-dialog-btns{display:flex;border-top:1px solid rgba(13,21,38,.09)}',
-    '.hui-dialog-btns button{flex:1;min-height:42px;background:transparent;border:none;cursor:pointer;',
-    'font-family:inherit;font-size:13px;letter-spacing:.06em;color:#0d1526;transition:background .15s}',
-    '.hui-dialog-btns button+button{border-left:1px solid rgba(13,21,38,.09)}',
-    '.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}',
-    '.hui-dialog-btns .hui-ok{font-weight:700;color:#8a6420}',
-    '.hui-dialog-btns .hui-danger{font-weight:700;color:#b3261e}',
+    '.hui-backdrop.hui-closing .hui-dialog{transform:scale(.95);opacity:0;transition:transform .18s cubic-bezier(.5,0,.8,.4),opacity .16s ease}',
+    '.hui-dialog-body{padding:20px 16px 16px}',
+    '.hui-dialog-title{font-size:17px;font-weight:600;letter-spacing:.01em;color:#0d1526;margin:0;line-height:1.35}',
+    '.hui-dialog-msg{font-size:13px;letter-spacing:.01em;color:#5c5344;line-height:1.55;margin:6px 0 0;white-space:pre-line;word-break:break-word}',
+    '.hui-dialog-body .hui-dialog-msg:first-child{margin-top:0;font-size:14px;color:#2c3852}',
+    '.hui-dialog-btns{display:flex;border-top:1px solid rgba(13,21,38,.12)}',
+    '.hui-dialog-btns.hui-stacked{flex-direction:column-reverse}',
+    '.hui-dialog-btns button{flex:1;min-height:44px;padding:10px 8px;background:transparent;border:none;cursor:pointer;',
+    'font-family:inherit;font-size:16px;line-height:1.25;letter-spacing:.01em;color:#0d1526;transition:background .15s;-webkit-tap-highlight-color:transparent}',
+    '.hui-dialog-btns button+button{border-left:1px solid rgba(13,21,38,.12)}',
+    '.hui-dialog-btns.hui-stacked button+button{border-left:none;border-bottom:1px solid rgba(13,21,38,.12)}',
+    '.hui-dialog-btns button:active{background:rgba(201,169,110,.18)}',
+    '.hui-dialog-btns button:focus-visible{outline:none;background:rgba(201,169,110,.14)}',
+    '.hui-dialog-btns .hui-ok{font-weight:600;color:#8a6420}',
+    '.hui-dialog-btns .hui-danger{font-weight:600;color:#d92d20}',
     /* menu 模式（账号）：浅色毛玻璃不变。动画只用 transform+opacity（GPU 合成），
        不做 scaleX/scaleY morph 与圆角动画，避免重绘卡顿 */
     '.hui-backdrop.hui-menu-wrap{background:rgba(7,13,24,.12);backdrop-filter:blur(2px) saturate(1.1);-webkit-backdrop-filter:blur(2px) saturate(1.1);transition-duration:.28s}',
@@ -269,7 +274,7 @@ function dialog(opts) {
       '<div class="hui-dialog-body">' +
       (opts.title ? '<p class="hui-dialog-title">' + esc(opts.title) + '</p>' : '') +
       (opts.message ? '<p class="hui-dialog-msg">' + esc(opts.message) + '</p>' : '') +
-      '</div><div class="hui-dialog-btns">' +
+      '</div><div class="hui-dialog-btns' + (((opts.okText || '').length > 9 || (opts.cancelText || '').length > 9) ? ' hui-stacked' : '') + '">' +
       (opts.single ? '' : '<button type="button" class="hui-cancel-btn">' + esc(opts.cancelText || 'キャンセル') + '</button>') +
       '<button type="button" class="' + (opts.danger ? 'hui-danger' : 'hui-ok') + '">' + esc(opts.okText || 'OK') + '</button>' +
       '</div></div>';
