@@ -1255,6 +1255,62 @@
 .coupon-card .coupon-conflict{display:block;margin-top:3px;color:#9c2b1b;font-weight:600}
 .coupon-card .coupon-better{display:block;margin-top:3px;color:#2e7d32;font-weight:600}
 </style>
+
+<style id="checkout-picker-compact">
+/* 20261229picker1 保有クーポンApple滚动选择器＋番地候选弹窗＋お届け先紧凑 */
+.coupon-cards{display:block !important;overflow:visible !important;padding:0 !important}
+.coupon-picker-summary{width:100%;display:flex;align-items:center;gap:10px;text-align:left;font-family:inherit;cursor:pointer;padding:10px 14px;border-radius:14px;border:1px solid rgba(201,169,110,.45);background:rgba(255,252,246,.85);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);box-shadow:0 4px 16px rgba(138,100,32,.08);-webkit-tap-highlight-color:transparent}
+.coupon-picker-summary:active{transform:scale(.99)}
+.coupon-picker-summary:disabled{cursor:default;opacity:.75}
+.coupon-picker-main{flex:1;min-width:0}
+.coupon-picker-value{display:block;font-size:14px;font-weight:700;color:#2c3852;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coupon-picker-value .cp-off{color:#8a6420}
+.coupon-picker-sub{display:block;font-size:10.5px;color:#8a8175;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coupon-picker-count{flex:none;font-size:10px;font-weight:700;color:#8a6420;background:rgba(201,169,110,.16);border:1px solid rgba(201,169,110,.4);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.coupon-picker-chev{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#8a6420;background:rgba(201,169,110,.14);font-size:15px;line-height:1}
+.hnk-picker-backdrop{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(16,22,35,.34);backdrop-filter:blur(8px) saturate(1.3);-webkit-backdrop-filter:blur(8px) saturate(1.3)}
+.hnk-picker-backdrop.open{display:flex}
+.hnk-picker-sheet{width:min(340px,100%);max-height:min(72vh,540px);display:flex;flex-direction:column;border-radius:20px;background:rgba(255,252,246,.94);border:1px solid rgba(201,169,110,.45);box-shadow:0 24px 60px rgba(16,22,35,.28);padding:16px 14px 12px;animation:hnkPickerIn .18s ease-out}
+@keyframes hnkPickerIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.hnk-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 10px}
+.hnk-picker-title{font-size:13.5px;font-weight:700;color:#2c3852;letter-spacing:.04em}
+.hnk-picker-close{flex:none;width:28px;height:28px;border:none;border-radius:50%;background:rgba(16,22,35,.07);color:#6b6257;font-size:14px;line-height:1;cursor:pointer;font-family:inherit}
+.hnk-picker-list{overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding:2px}
+.hnk-picker-item{width:100%;text-align:left;font-family:inherit;cursor:pointer;border:1px solid rgba(201,169,110,.32);background:rgba(255,255,255,.72);border-radius:13px;padding:10px 12px;-webkit-tap-highlight-color:transparent}
+.hnk-picker-item:active{transform:scale(.99)}
+.hnk-picker-item.selected{border-color:#c9a96e;background:rgba(250,243,227,.95);box-shadow:0 0 0 1px rgba(201,169,110,.5) inset}
+.hnk-picker-item.unusable{opacity:.45;cursor:not-allowed}
+.hnk-picker-item-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.hnk-picker-item-value{font-size:15px;font-weight:700;color:#2c3852;white-space:nowrap}
+.hnk-picker-item-value small{font-size:9.5px;font-weight:600;color:#8a6420}
+.hnk-picker-check{flex:none;font-size:10px;font-weight:700;color:#8a6420;white-space:nowrap}
+.hnk-picker-item-title{font-size:11px;color:#4a4438;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hnk-picker-item-meta{font-size:10px;color:#8a8175;line-height:1.55;margin-top:2px}
+.hnk-picker-item .coupon-conflict{display:block;color:#9c2b1b;font-weight:600}
+.hnk-picker-item .coupon-better{display:block;color:#2e7d32;font-weight:600}
+.hnk-picker-addr{font-size:12.5px;line-height:1.65;color:#2c3852}
+.hnk-picker-addr b{color:#8a6420}
+.hnk-picker-empty{font-size:11.5px;color:#8a8175;line-height:1.7;padding:8px 6px;margin:0}
+/* お届け先情報紧凑 */
+#addressCard{padding:12px 16px !important}
+#addressCard .card-title{margin-bottom:6px !important;padding-bottom:2px !important}
+#addressCard .form-group{margin-bottom:6px !important}
+#addressCard .form-row{gap:12px !important}
+#addressCard .form-label{margin-bottom:1px !important;line-height:1.4}
+#addressCard .form-input{min-height:42px !important;padding:7px 2px !important}
+#addressCard .postal-lookup-btn{min-height:42px !important;height:42px !important}
+#addressCard .postal-hint{line-height:1.4 !important;margin-top:1px !important}
+#addressCard .contact-hint{margin-top:1px !important}
+#addressCard .save-addr-box{margin-top:8px !important;padding:9px 12px !important}
+#addressCard .save-addr-row{min-height:30px !important}
+#addressCard .save-addr-row + .save-addr-row{padding-top:6px !important}
+#addressCard .address-book-row{margin-bottom:6px !important}
+@media(max-width:900px){
+  #addressCard{padding:11px 14px !important}
+  #addressCard .form-input{min-height:42px !important;padding:7px 2px !important}
+  #addressCard .postal-lookup-btn{min-height:42px !important;height:42px !important}
+}
+</style>
 </head>
 <body>
 
@@ -1344,7 +1400,6 @@
             <button class="postal-lookup-btn" id="postalLookupBtn" type="button">住所を自動入力</button>
           </div>
           <p class="postal-hint" id="postalHint">7桁の郵便番号を入力すると、都道府県・市区町村・町名まで自動で入力されます</p>
-          <div class="postal-candidates" id="postalCandidates" role="listbox" aria-label="住所候補"></div>
         </div>
 
         <div class="form-row">
@@ -1419,9 +1474,27 @@
 
         <!-- 保有クーポン -->
         <div class="discount-row" id="couponRow">
-          <div class="discount-label">保有クーポン（横にスライドしてお選びください）</div>
-          <div class="coupon-cards" id="couponCards" role="radiogroup" aria-label="保有クーポン">
+          <div class="discount-label">保有クーポン（タップして選択）</div>
+          <div class="coupon-cards" id="couponCards">
             <p style="font-size:11px;color:var(--co-text-sub);margin:0;">クーポンを読み込んでおります…</p>
+          </div>
+          <div class="hnk-picker-backdrop" id="couponPickerModal" role="dialog" aria-modal="true" aria-label="保有クーポンを選択">
+            <div class="hnk-picker-sheet">
+              <div class="hnk-picker-head">
+                <span class="hnk-picker-title">保有クーポンを選択</span>
+                <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
+              </div>
+              <div class="hnk-picker-list" id="couponPickerList" role="radiogroup" aria-label="保有クーポン"></div>
+            </div>
+          </div>
+          <div class="hnk-picker-backdrop" id="postalPickerModal" role="dialog" aria-modal="true" aria-label="住所候補を選択">
+            <div class="hnk-picker-sheet">
+              <div class="hnk-picker-head">
+                <span class="hnk-picker-title">住所候補をお選びください</span>
+                <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
+              </div>
+              <div class="hnk-picker-list" id="postalPickerList" role="listbox" aria-label="住所候補"></div>
+            </div>
           </div>
           <div class="coupon-claim-row">
             <label class="discount-label" for="couponCodeInput">コードをお持ちの方（同一コードの受け取りはお一人様1枚まで）</label>
@@ -2309,30 +2382,89 @@
       if (!town || town.indexOf('以下に掲載がない場合') !== -1) {
         return { town: '', banchi: '' };
       }
-      var m = town.match(/^(.*?)([0-9０-９]+(?:丁目|番地|番|号).*)$/);
-      if (m && m[1]) return { town: m[1], banchi: m[2] };
+      var m = town.match(/^(.*?)([0-9０-９]+(?:[〜~\-－][0-9０-９]+|[・、,][0-9０-９]+(?:[・、,][0-9０-９]+)*)?(?:丁目|番地|番|号).*)$/);
+      if (m && m[1]) {
+        return { town: m[1].replace(/[（(]$/, ''),
+                 banchi: m[2].replace(/[）)]$/, '') };
+      }
       return { town: town, banchi: '' };
     }
-    function applyPostalResult(r) {
+    // 番地候補の展開：「1〜3丁目」「1・2番地」等の範囲・列挙データがある場合のみ
+    function banchiCandidates(banchi) {
+      var b = String(banchi || '').trim();
+      if (!b) return [];
+      var norm = b.replace(/[０-９]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+      });
+      var m = norm.match(/^(\d+)\s*[〜~\-－]\s*(\d+)\s*(丁目|番地|番|号)(.*)$/);
+      if (m) {
+        var from = parseInt(m[1], 10), to = parseInt(m[2], 10);
+        if (to > from && to - from <= 30) {
+          var out = [];
+          for (var i = from; i <= to; i++) out.push(i + m[3] + m[4]);
+          return out;
+        }
+        return [];
+      }
+      var list = norm.match(/^(\d+(?:[・、,]\d+)+)\s*(丁目|番地|番|号)(.*)$/);
+      if (list) {
+        return list[1].split(/[・、,]/).map(function (n) { return n + list[2] + list[3]; });
+      }
+      return [];
+    }
+    function openPostalPicker(options) {
+      // options: [{ r, banchi }] 番地候補をApple小弹窗で客人自身に選んでもらう
+      var modal = document.getElementById('postalPickerModal');
+      var list = document.getElementById('postalPickerList');
+      if (!modal || !list) return false;
+      list.innerHTML = '';
+      options.forEach(function (opt) {
+        var parts = splitTownBanchi(opt.r.address3);
+        var banchi = opt.banchi != null ? opt.banchi : parts.banchi;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hnk-picker-item';
+        btn.setAttribute('role', 'option');
+        btn.innerHTML = '<span class="hnk-picker-addr">' +
+          escHtml(opt.r.address1 + opt.r.address2 + parts.town) +
+          (banchi ? ' <b>' + escHtml(banchi) + '</b>' : '') + '</span>';
+        btn.addEventListener('click', function () {
+          modal.classList.remove('open');
+          applyPostalResult(opt.r, banchi);
+        });
+        list.appendChild(btn);
+      });
+      if (typeof bindPickerModal === 'function') bindPickerModal(modal);
+      else if (!modal.dataset.bound) {
+        modal.dataset.bound = '1';
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal || e.target.closest('[data-picker-close]')) {
+            modal.classList.remove('open');
+          }
+        });
+      }
+      modal.classList.add('open');
+      return true;
+    }
+    function applyPostalResult(r, banchiOverride) {
       var prefSelect = document.getElementById('prefecture');
       for (const opt of prefSelect.options) {
         if (opt.value === r.address1) { opt.selected = true; break; }
       }
       var parts = splitTownBanchi(r.address3);
+      var banchi = banchiOverride != null ? banchiOverride : parts.banchi;
       document.getElementById('city').value = r.address2 + parts.town;
       document.getElementById('city').classList.add('filled');
       prefSelect.classList.add('filled');
       var addrEl = document.getElementById('address');
-      if (parts.banchi) {
-        addrEl.value = parts.banchi;
+      if (banchi) {
+        addrEl.value = banchi;
         addrEl.classList.add('filled');
       }
-      var box = document.getElementById('postalCandidates');
-      if (box) { box.innerHTML = ''; box.classList.remove('open'); }
       postalHint.textContent = '住所を入力いたしました：' +
         r.address1 + r.address2 + parts.town +
-        (parts.banchi
-          ? '（番地：' + parts.banchi + '）番地・号をご確認ください'
+        (banchi
+          ? '（番地：' + banchi + '）番地・号をご確認ください'
           : '　続けて番地・号をご入力ください');
       postalHint.className = 'postal-hint ok';
       renderSummary();
@@ -2357,29 +2489,26 @@
             return (x.address1 + '|' + x.address2 + '|' + x.address3) === key;
           }) === i;
         });
-        if (results.length === 1) {
-          applyPostalResult(results[0]);
-        } else if (results.length > 1) {
-          // 同じ郵便番号に複数の町名・番地候補がある場合は客人が選択
-          var box = document.getElementById('postalCandidates');
-          postalHint.textContent = 'この郵便番号には' + results.length +
+        // 候補の展開：複数町名、または番地が範囲表記（1〜3丁目等）の場合は
+        // 弹窗で客人自身に選んでもらう。候補データが無い場合は町名まで入力し
+        // 番地欄へフォーカスする（郵便番号だけでは番地は特定できないため）。
+        var options = [];
+        results.forEach(function (r) {
+          var parts = splitTownBanchi(r.address3);
+          var cands = banchiCandidates(parts.banchi);
+          if (cands.length > 1) {
+            cands.forEach(function (b) { options.push({ r: r, banchi: b }); });
+          } else {
+            options.push({ r: r, banchi: parts.banchi });
+          }
+        });
+        if (options.length === 1) {
+          applyPostalResult(options[0].r, options[0].banchi);
+        } else if (options.length > 1) {
+          postalHint.textContent = 'この郵便番号には' + options.length +
             '件の住所候補がございます。お届け先に合う住所をお選びください。';
           postalHint.className = 'postal-hint ok';
-          if (box) {
-            box.innerHTML = '';
-            results.forEach(function (r) {
-              var parts = splitTownBanchi(r.address3);
-              var btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'postal-candidate';
-              btn.setAttribute('role', 'option');
-              btn.textContent = r.address1 + r.address2 + parts.town +
-                (parts.banchi ? '（' + parts.banchi + '）' : '');
-              btn.addEventListener('click', function () { applyPostalResult(r); });
-              box.appendChild(btn);
-            });
-            box.classList.add('open');
-          }
+          if (!openPostalPicker(options)) applyPostalResult(options[0].r, options[0].banchi);
         } else {
           postalHint.textContent = '該当する住所が見つかりませんでした。郵便番号をご確認のうえ、手動でご入力ください。';
           postalHint.className = 'postal-hint err';
@@ -2699,12 +2828,17 @@
       setPointsMsg('', false);
     }
 
-    // ── 保有クーポンカード（横スクロール選択）────────────────
+    // ── 保有クーポン Apple滚动选择器（摘要一行＋小弹窗纵向滚动）──
     function couponCardValueText(data) {
       var type = String(data.type || '').toLowerCase();
       var value = Number(data.value) || 0;
       if (type === 'percent') return value + '<small>% OFF</small>';
       return '¥' + value.toLocaleString() + '<small> OFF</small>';
+    }
+    function couponValuePlain(data) {
+      var type = String(data.type || '').toLowerCase();
+      var value = Number(data.value) || 0;
+      return type === 'percent' ? value + '% OFF' : '¥' + value.toLocaleString() + ' OFF';
     }
     function couponExpiryText(data) {
       var ts = couponDateValue(data.expiresAt);
@@ -2712,26 +2846,41 @@
       var d = new Date(ts);
       return '有効期限：' + d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + 'まで';
     }
+    function bindPickerModal(modal) {
+      if (!modal || modal.dataset.bound) return;
+      modal.dataset.bound = '1';
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.closest('[data-picker-close]')) {
+          modal.classList.remove('open');
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') modal.classList.remove('open');
+      });
+    }
     function renderCouponCards() {
       var wrap = document.getElementById('couponCards');
       if (!wrap) return;
       var subtotal = cartSubtotalNow();
-      // 最低利用金額の判定対象はサーバーと同じく法人割引後の小計
       var afterB2B = subtotal;
-      var html = '<button type="button" class="coupon-card coupon-none-card' +
-        (!appliedCoupon ? ' selected' : '') + '" data-coupon-none="1" role="radio" aria-checked="' +
-        (!appliedCoupon) + '">利用しない</button>';
-      if (!heldCoupons.length) {
-        html += '<p style="font-size:11px;color:var(--co-text-sub);margin:0;align-self:center;">' +
-          (discountLoggedIn
-            ? '保有クーポンはございません。コードをお持ちの場合は、下欄から受け取ってください。'
-            : 'ログインすると保有クーポンが表示されます。') + '</p>';
-      }
       var b2bAmt = b2bAmountFor(subtotal);
       // 選択中クーポンが法人割引に負けるようになったら選択を解除（消費防止）
       if (appliedCoupon && b2bAmt > 0 &&
           couponDiscountFor(appliedCoupon.data, subtotal, subtotal).amount <= b2bAmt) {
         appliedCoupon = null;
+      }
+      // 弹窗内の選択肢（縦スクロール）
+      var listHtml = '<button type="button" class="hnk-picker-item' +
+        (!appliedCoupon ? ' selected' : '') + '" data-coupon-none="1" role="radio" aria-checked="' +
+        (!appliedCoupon) + '"><span class="hnk-picker-item-top">' +
+        '<span class="hnk-picker-item-value">利用しない</span>' +
+        (!appliedCoupon ? '<span class="hnk-picker-check">選択中 ✓</span>' : '') +
+        '</span></button>';
+      if (!heldCoupons.length) {
+        listHtml += '<p class="hnk-picker-empty">' +
+          (discountLoggedIn
+            ? '保有クーポンはございません。コードをお持ちの場合は、下欄から受け取ってください。'
+            : 'ログインすると保有クーポンが表示されます。') + '</p>';
       }
       heldCoupons.forEach(function (held) {
         var data = held.data || {};
@@ -2743,42 +2892,79 @@
         if (conflict) err = '法人会員割引（-¥' + b2bAmt.toLocaleString() +
           '）の方がお得なため、このクーポンは併用・選択できません。';
         var selected = appliedCoupon && appliedCoupon.id === held.id && !conflict;
-        html += '<button type="button" class="coupon-card' +
+        listHtml += '<button type="button" class="hnk-picker-item' +
           (selected ? ' selected' : '') + (err ? ' unusable' : '') +
           '" data-held-coupon="' + escHtml(held.id) + '" role="radio" aria-checked="' +
           (!!selected) + '"' + (err ? ' disabled title="' + escHtml(err) + '"' : '') + '>' +
-          '<div class="coupon-card-value">' + couponCardValueText(data) + '</div>' +
-          '<div class="coupon-card-title">' +
-            escHtml(data.title || ('クーポン ' + (data.code || ''))) + '</div>' +
-          '<div class="coupon-card-meta">' +
+          '<span class="hnk-picker-item-top">' +
+          '<span class="hnk-picker-item-value">' + couponCardValueText(data) + '</span>' +
+          (selected ? '<span class="hnk-picker-check">選択中 ✓</span>' : '') + '</span>' +
+          '<span class="hnk-picker-item-title">' +
+            escHtml(data.title || ('クーポン ' + (data.code || ''))) + '</span>' +
+          '<span class="hnk-picker-item-meta">' +
             (Number(data.minAmount) > 0
               ? '¥' + Number(data.minAmount).toLocaleString() + '以上で利用可<br>' : '') +
             escHtml(couponExpiryText(data)) +
             (conflict ? '<span class="coupon-conflict">法人割引と併用不可</span>'
               : better ? '<span class="coupon-better">法人割引よりお得</span>'
               : err ? '<br>' + escHtml(err) : '') +
-          '</div></button>';
+          '</span></button>';
       });
-      wrap.innerHTML = html;
-      wrap.querySelectorAll('[data-held-coupon]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var held = heldCoupons.find(function (h) { return h.id === btn.dataset.heldCoupon; });
-          if (!held) return;
-          appliedCoupon = { id: held.id, code: String(held.data.code || ''), data: held.data };
+      var modal = document.getElementById('couponPickerModal');
+      var list = document.getElementById('couponPickerList');
+      if (list) list.innerHTML = listHtml;
+      bindPickerModal(modal);
+      // 摘要一行（当前选中）
+      var summaryValue, summarySub;
+      if (appliedCoupon) {
+        summaryValue = '<span class="cp-off">' + escHtml(couponValuePlain(appliedCoupon.data)) + '</span>　' +
+          escHtml(appliedCoupon.data.title || ('クーポン ' + (appliedCoupon.data.code || '')));
+        summarySub = couponExpiryText(appliedCoupon.data) + '・タップして変更';
+      } else if (heldCoupons.length) {
+        summaryValue = 'クーポンを選択';
+        summarySub = '利用しない（保有クーポン' + heldCoupons.length + '枚）';
+      } else {
+        summaryValue = discountLoggedIn ? '保有クーポンはございません' : 'ログインすると表示されます';
+        summarySub = 'コードをお持ちの場合は下欄から受け取れます';
+      }
+      wrap.innerHTML = '<button type="button" class="coupon-picker-summary" id="couponPickerOpen"' +
+        (heldCoupons.length ? '' : ' disabled') + ' aria-haspopup="dialog">' +
+        '<span class="coupon-picker-main">' +
+        '<span class="coupon-picker-value">' + summaryValue + '</span>' +
+        '<span class="coupon-picker-sub">' + escHtml(summarySub) + '</span></span>' +
+        (heldCoupons.length
+          ? '<span class="coupon-picker-count">' + heldCoupons.length + '枚</span>' +
+            '<span class="coupon-picker-chev" aria-hidden="true">›</span>' : '') +
+        '</button>';
+      var openBtn = document.getElementById('couponPickerOpen');
+      if (openBtn && modal) openBtn.addEventListener('click', function () {
+        modal.classList.add('open');
+        var sel = list && list.querySelector('.hnk-picker-item.selected');
+        if (sel) sel.scrollIntoView({ block: 'center' });
+      });
+      if (list) {
+        list.querySelectorAll('[data-held-coupon]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var held = heldCoupons.find(function (h) { return h.id === btn.dataset.heldCoupon; });
+            if (!held) return;
+            appliedCoupon = { id: held.id, code: String(held.data.code || ''), data: held.data };
+            lastCouponCalcError = '';
+            setCouponMsg('クーポンを選択いたしました。割引額はご注文内容に反映されます。', false);
+            if (modal) modal.classList.remove('open');
+            renderCouponCards();
+            renderSummary();
+          });
+        });
+        var noneBtn = list.querySelector('[data-coupon-none]');
+        if (noneBtn) noneBtn.addEventListener('click', function () {
+          appliedCoupon = null;
           lastCouponCalcError = '';
-          setCouponMsg('クーポンを選択いたしました。割引額はご注文内容に反映されます。', false);
+          setCouponMsg('クーポンを利用しません。', false);
+          if (modal) modal.classList.remove('open');
           renderCouponCards();
           renderSummary();
         });
-      });
-      var noneBtn = wrap.querySelector('[data-coupon-none]');
-      if (noneBtn) noneBtn.addEventListener('click', function () {
-        appliedCoupon = null;
-        lastCouponCalcError = '';
-        setCouponMsg('クーポンを利用しません。', false);
-        renderCouponCards();
-        renderSummary();
-      });
+      }
     }
     // 保有クーポンを読み込む（未使用のみ。期限切れは表示上も除外）
     function loadHeldCoupons(user, selectId) {
