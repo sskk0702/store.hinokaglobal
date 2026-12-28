@@ -3118,6 +3118,8 @@
         });
         if (state.activeView === 'assets' && state.assetFilter === 'coupons') {
           renderAssets();
+        } else if (state.activeView === 'settings') {
+          renderSettings();
         } else if (state.activeView === 'overview') {
           renderOverview();
           buildNavigation();
@@ -3939,13 +3941,16 @@
   function renderSettings() {
     var user = state.user;
     var logs = getLS('hinoka_login_log', []);
+    var profile = getLS('hinoka_profile', {});
     var name    = user.displayName || (user.email ? user.email.split('@')[0] : 'MEMBER');
     var initial = (name || 'H').charAt(0).toUpperCase();
     var spend   = calcTotalSpend();
     var rank    = getMemberRank(spend);
-    var rankColors = { MEMBER: '#8a8175', SILVER: '#7d8791', GOLD: '#8a6420', PLATINUM: '#0d1526' };
-    var rankColor  = rankColors[rank.name] || '#8b6f47';
-    var rankMedals = {};
+    var rankName = state.b2bEligible ? getB2BTier(spend).name : rank.name;
+    var rankLabel = state.b2bEligible ? '法人会員' : rank.label + '会員';
+    if (heldCouponsCache === null) loadHeldCoupons();
+    var c = counts();
+    var addrCount = getAddresses().length;
 
     function parseDevice(ua) {
       if (!ua) return 'パソコン';
@@ -3955,13 +3960,43 @@
       return 'パソコン';
     }
     function deviceIcon(ua) {
-      var d = parseDevice(ua);
-      if (d === 'パソコン') return svgIcon(ICONS.monitor, 20);
-      return svgIcon(ICONS.phone, 20);
+      return svgIcon(parseDevice(ua) === 'パソコン' ? ICONS.monitor : ICONS.phone, 18);
     }
+    function fmtDate(v) {
+      if (!v) return '—';
+      var d = new Date(v);
+      if (isNaN(d)) return '—';
+      return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+    }
+    var providers = (user.providerData || []).map(function (p) { return p && p.providerId; }).filter(Boolean);
+    var loginMethods = [];
+    if (isLineUser(user)) loginMethods.push('LINE');
+    if (providers.indexOf('google.com') !== -1) loginMethods.push('Google');
+    if (providers.indexOf('password') !== -1) loginMethods.push('メール＋パスワード');
+    if (!loginMethods.length) loginMethods.push('メール');
+
+    function row(icon, label, value, action) {
+      return '<div class="st-row">' +
+        '<span class="st-ico">' + svgIcon(icon, 17) + '</span>' +
+        '<span class="st-main"><span class="st-label">' + label + '</span>' +
+        (value ? '<span class="st-value">' + value + '</span>' : '') + '</span>' +
+        '<span class="st-action">' + (action || '') + '</span></div>';
+    }
+    function navRow(icon, label, value, view) {
+      return '<button type="button" class="st-row st-nav" data-st-go="' + view + '">' +
+        '<span class="st-ico">' + svgIcon(icon, 17) + '</span>' +
+        '<span class="st-main"><span class="st-label">' + label + '</span>' +
+        (value ? '<span class="st-value">' + value + '</span>' : '') + '</span>' +
+        '<span class="st-chev">›</span></button>';
+    }
+    function group(title, inner) {
+      return '<div class="st-group"><div class="st-group-title">' + title + '</div>' +
+        '<div class="st-card">' + inner + '</div></div>';
+    }
+    var editBtn = function (id) { return '<button type="button" class="st-pill" id="' + id + '">変更</button>'; };
 
     var loginTimelineHtml = logs.length
-      ? '<div class="login-timeline">' + logs.map(function(l) {
+      ? '<div class="login-timeline">' + logs.slice(0, 8).map(function(l) {
           return '<div class="login-entry">' +
             '<div class="login-entry-icon">' + deviceIcon(l.ua) + '</div>' +
             '<div><div class="login-entry-time">' + esc(l.time) + '</div>' +
@@ -3970,46 +4005,162 @@
         }).join('') + '</div>'
       : empty('ログイン記録はありません。');
 
-    var profileCard =
-      '<div class="settings-profile-card">' +
-        '<div class="settings-avatar-ring">' + esc(initial) + '</div>' +
-        '<div class="settings-profile-info">' +
-          '<div class="settings-profile-name">' + esc(name) + '</div>' +
-          '<div class="settings-profile-email">' + esc(user.email || '') + '</div>' +
-          '<div class="settings-profile-badge" style="color:' + rankColor + ';"><span class="rank-shimmer">' +
-            esc(state.b2bEligible ? getB2BTier(spend).name : rank.name) + '</span> ' +
-            esc(state.b2bEligible ? '法人会員' : rank.label + '会員') + '</div>' +
-        '</div>' +
-      '</div>';
-
-    var premBtn = 'background:linear-gradient(135deg,#c9a96e,#8b6f47);border:none;color:#fff;padding:6px 18px;border-radius:20px;font-size:11px;letter-spacing:0.08em;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(139,111,71,.3);transition:box-shadow .2s,transform .15s;white-space:nowrap;';
-
     document.getElementById('view-settings').innerHTML =
-      head(biHead('SETTINGS', 'アカウント設定'), 'プロフィール、安全設定、ログイン履歴を管理します。') +
-      '<div class="section-block settings-info-block">' +
-        '<div class="section-title-row"><h3 class="section-title">プロフィール・セキュリティ</h3></div>' +
-        '<div class="info-table">' +
-          infoRow('ニックネーム',   esc(user.displayName || '未設定'), '') +
-          infoRow('会員ID', '<span id="memberCodeValue">発行中…</span>', '') +
-          infoRow('メールアドレス', esc(user.email || ''), '') +
-          infoRow('メール確認',     user.emailVerified ? '確認済み' : '未確認（確認メール内のリンクをクリックしてください）', user.emailVerified ? '' : '<button id="resendVerifyBtn" style="' + premBtn + '" type="button">確認メールを再送信</button>') +
-          infoRow('パスワード',     '再設定メールを送信します', '<button id="changePwBtn" style="' + premBtn + '" type="button">変更</button>') +
-          infoRow('生年月日',       (function(){ var p=getLS('hinoka_profile',{}); return p.birthday ? esc(String(p.birthday).replace(/-/g,'/')) : '未設定'; })(), '') +
-          infoRow('メールマガジン', '<span id="marketingLabel">受信しない</span>', '<label><input id="marketingToggle" type="checkbox" style="accent-color:#8b6f47;width:16px;height:16px;cursor:pointer;"></label>') +
+      head(biHead('SETTINGS', 'アカウント設定'), 'プロフィール、安全設定、通知を管理します。') +
+
+      '<div class="st-hero">' +
+        '<div class="st-avatar">' + (user.photoURL ? '<img src="' + esc(user.photoURL) + '" alt="">' : esc(initial)) + '</div>' +
+        '<div class="st-hero-main">' +
+          '<div class="st-hero-name" id="stHeroName">' + esc(name) + '</div>' +
+          '<div class="st-hero-email">' + esc(user.email || '') + '</div>' +
+          '<div class="st-hero-badges"><span class="st-rank-badge">' + esc(rankName) + ' ・ ' + esc(rankLabel) + '</span>' +
+          (user.emailVerified || isExternallyVerifiedUser(user) ? '<span class="st-verified">✓ メール確認済み</span>' : '<span class="st-unverified">メール未確認</span>') + '</div>' +
         '</div>' +
+        '<div class="st-seal" aria-hidden="true"><span>H</span><small>' + esc(rankName) + '</small></div>' +
       '</div>' +
-      '<div class="section-block settings-info-block">' +
-        '<div class="section-title-row"><h3 class="section-title">LOGIN RECORD <span style="font-size:10px;color:var(--muted);font-weight:400;">ログイン履歴</span></h3></div>' +
-        loginTimelineHtml +
-      '</div>' +
-      '<div class="settings-logout-mobile">' +
-        '<button id="settingsLogoutBtn" type="button" style="width:100%;padding:14px;background:transparent;border:1px solid rgba(176,90,74,.4);color:#b05a4a;border-radius:10px;font-size:12px;letter-spacing:.12em;cursor:pointer;font-family:inherit;transition:background .2s,color .2s;">ログアウト</button>' +
+
+      group('プロフィール',
+        row(ICONS.star, 'ニックネーム', '<span id="stNickValue">' + esc(user.displayName || '未設定') + '</span>', editBtn('stEditNick')) +
+        '<div class="st-editor" id="stNickEditor" hidden><input id="stNickInput" type="text" maxlength="50" value="' + esc(user.displayName || '') + '" placeholder="ニックネーム"><button type="button" class="st-pill st-pill-gold" id="stNickSave">保存</button></div>' +
+        row(ICONS.cake, '生年月日', '<span id="stBirthValue">' + (profile.birthday ? esc(String(profile.birthday).replace(/-/g, '/')) : '未設定（誕生日クーポンの対象）') + '</span>', editBtn('stEditBirth')) +
+        '<div class="st-editor" id="stBirthEditor" hidden><input id="stBirthInput" type="date" value="' + esc(profile.birthday || '') + '"><button type="button" class="st-pill st-pill-gold" id="stBirthSave">保存</button></div>' +
+        row(ICONS.phone, '電話番号', '<span id="stPhoneValue">読み込み中…</span>', editBtn('stEditPhone')) +
+        '<div class="st-editor" id="stPhoneEditor" hidden><input id="stPhoneInput" type="tel" inputmode="tel" placeholder="090-0000-0000"><button type="button" class="st-pill st-pill-gold" id="stPhoneSave">保存</button></div>'
+      ) +
+
+      group('会員情報',
+        row(ICONS.award, '会員ID', '<span class="st-code" id="memberCodeValue">発行中…</span>', '<button type="button" class="st-pill" id="stCopyCode">コピー</button>') +
+        navRow(ICONS.award, '会員ランク', esc(rankName) + ' ・ ' + esc(rankLabel), 'member') +
+        navRow(ICONS.ticket, 'クーポン・ポイント', '保有クーポン ' + (heldCouponsCache ? heldCouponsCache.length : '—') + '枚', 'assets') +
+        row(ICONS.calendar, 'ご登録日', fmtDate(user.metadata && user.metadata.creationTime), '')
+      ) +
+
+      group('セキュリティ',
+        row(ICONS.mail, 'メールアドレス', esc(user.email || ''), '') +
+        row(ICONS.check, 'メール確認', (user.emailVerified || isExternallyVerifiedUser(user)) ? '確認済み' : '未確認',
+          (user.emailVerified || isExternallyVerifiedUser(user)) ? '' : '<button type="button" class="st-pill" id="resendVerifyBtn">確認メールを再送信</button>') +
+        row(ICONS.lock, 'パスワード', '再設定メールを送信します', '<button type="button" class="st-pill" id="changePwBtn">変更</button>') +
+        row(ICONS.shield, 'ログイン方法', esc(loginMethods.join(' ／ ')), '') +
+        row(ICONS.clock, '最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime), '')
+      ) +
+
+      group('通知',
+        '<div class="st-row"><span class="st-ico">' + svgIcon(ICONS.mail, 17) + '</span>' +
+          '<span class="st-main"><span class="st-label">メールマガジン</span><span class="st-value" id="marketingLabel">受信しない</span></span>' +
+          '<label class="st-switch"><input id="marketingToggle" type="checkbox"><span></span></label></div>' +
+        navRow(ICONS.bell, 'メッセージ', c.messages ? '未読 ' + c.messages + '件' : '未読はありません', 'messages')
+      ) +
+
+      group('お届け先・お支払い',
+        navRow(ICONS.pin, 'お届け先住所', addrCount ? addrCount + '件登録済み' : '未登録', 'addresses') +
+        row(ICONS.card, 'お支払い方法', 'ご注文手続き画面でお選びいただけます', '')
+      ) +
+
+      group('サポート・規約',
+        navRow(ICONS.help, 'カスタマーサポート', 'お問い合わせ・ヘルプ', 'service') +
+        '<a class="st-row st-nav" href="legal.html"><span class="st-ico">' + svgIcon(ICONS.book, 17) + '</span>' +
+          '<span class="st-main"><span class="st-label">利用規約・プライバシー</span><span class="st-value">特定商取引法に基づく表記を含む</span></span><span class="st-chev">›</span></a>' +
+        row(ICONS.doc, '個人情報のダウンロード', 'プロフィール・注文等の控え（JSON）', '<button type="button" class="st-pill" id="stDownload">取得</button>')
+      ) +
+
+      '<div class="st-group"><div class="st-group-title">ログイン履歴</div>' + loginTimelineHtml + '</div>' +
+
+      '<div class="st-card st-danger-card">' +
+        '<button type="button" class="st-row st-nav" id="settingsLogoutBtn"><span class="st-main"><span class="st-label st-red">ログアウト</span></span><span class="st-chev">›</span></button>' +
+        '<a class="st-row st-nav" href="mailto:info@hinokaglobal.com?subject=' + encodeURIComponent('退会について') + '"><span class="st-main"><span class="st-label st-red">退会について</span><span class="st-value">カスタマーサービスへご連絡ください</span></span><span class="st-chev">›</span></a>' +
       '</div>';
 
-    var settingsLogoutBtn = document.getElementById('settingsLogoutBtn');
-    if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', async function () {
+    // ── ナビゲーション ──
+    document.querySelectorAll('[data-st-go]').forEach(function (b) {
+      b.addEventListener('click', function () { switchView(b.dataset.stGo); });
+    });
+    document.getElementById('settingsLogoutBtn').addEventListener('click', async function () {
       if (await uiConfirm('', { title: 'ログアウトしますか？', okText: 'ログアウト', danger: true })) logout();
     });
+
+    // ── インライン編集 ──
+    function bindEditor(btnId, editorId) {
+      var btn = document.getElementById(btnId), ed = document.getElementById(editorId);
+      if (!btn || !ed) return;
+      btn.addEventListener('click', function () {
+        var open = !ed.hidden;
+        document.querySelectorAll('.st-editor').forEach(function (e) { e.hidden = true; });
+        ed.hidden = open;
+        if (!ed.hidden) { var inp = ed.querySelector('input'); if (inp) inp.focus(); }
+      });
+    }
+    bindEditor('stEditNick', 'stNickEditor');
+    bindEditor('stEditBirth', 'stBirthEditor');
+    bindEditor('stEditPhone', 'stPhoneEditor');
+
+    document.getElementById('stNickSave').addEventListener('click', function () {
+      var v = document.getElementById('stNickInput').value.trim();
+      if (!v) { showToast('ニックネームをご入力ください。'); return; }
+      var btn = this; btn.disabled = true;
+      auth.currentUser.updateProfile({ displayName: v })
+        .then(function () { return db.collection('users').doc(user.uid).update({ displayName: v }).catch(function () {}); })
+        .then(function () {
+          document.getElementById('stNickValue').textContent = v;
+          document.getElementById('stHeroName').textContent = v;
+          document.getElementById('stNickEditor').hidden = true;
+          renderUser(auth.currentUser);
+          showToast('ニックネームを保存しました。');
+        })
+        .catch(function (err) { showToast(authError(err && err.code)); })
+        .finally(function () { btn.disabled = false; });
+    });
+    document.getElementById('stBirthSave').addEventListener('click', function () {
+      var v = document.getElementById('stBirthInput').value;
+      if (!v) { showToast('生年月日をお選びください。'); return; }
+      var p = getLS('hinoka_profile', {}); p.birthday = v; setLS('hinoka_profile', p);
+      document.getElementById('stBirthValue').textContent = v.replace(/-/g, '/');
+      document.getElementById('stBirthEditor').hidden = true;
+      showToast('生年月日を保存しました。');
+    });
+    document.getElementById('stPhoneSave').addEventListener('click', function () {
+      var raw = document.getElementById('stPhoneInput').value.replace(/[^0-9]/g, '');
+      if (!/^0\d{9,10}$/.test(raw)) { showToast('電話番号は携帯11桁・固定10桁でご入力ください。'); return; }
+      var btn = this; btn.disabled = true;
+      db.collection('users').doc(user.uid).update({ phone: raw })
+        .then(function () {
+          document.getElementById('stPhoneValue').textContent = raw;
+          document.getElementById('stPhoneEditor').hidden = true;
+          showToast('電話番号を保存しました。');
+        })
+        .catch(function () { showToast('保存できませんでした。恐れ入りますが、再度お試しください。'); })
+        .finally(function () { btn.disabled = false; });
+    });
+
+    // ── 会員IDコピー ──
+    document.getElementById('stCopyCode').addEventListener('click', function () {
+      var code = document.getElementById('memberCodeValue').textContent.trim();
+      if (!code || code === '発行中…' || code === '—') { showToast('会員IDを発行中です。少しお待ちください。'); return; }
+      function done() { showToast('会員IDをコピーしました。'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(function () { showToast(code); });
+      } else showToast(code);
+    });
+
+    // ── 個人情報ダウンロード ──
+    document.getElementById('stDownload').addEventListener('click', function () {
+      var data = {
+        exportedAt: new Date().toISOString(),
+        profile: { name: user.displayName || '', email: user.email || '',
+          memberId: document.getElementById('memberCodeValue').textContent.trim(),
+          rank: rankName, birthday: profile.birthday || '' },
+        addresses: getAddresses(), orders: getOrders(),
+        wishlist: getLS('hinoka_wishlist', []), messages: getMessages()
+      };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'hinoka-mydata.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      showToast('個人情報の控えをダウンロードしました。');
+    });
+
+    // ── メール確認・パスワード ──
     var resendVerifyBtnEl = document.getElementById('resendVerifyBtn');
     if (resendVerifyBtnEl) resendVerifyBtnEl.addEventListener('click', function () {
       var btn = this;
@@ -4028,35 +4179,39 @@
       btn.disabled = true;
       auth.sendPasswordResetEmail(user.email).then(function () {
         showToast('パスワード変更メールを送信しました。変更後は全デバイスで再ログインが必要です。');
-        // パスワード変更メール送信後、ローカルセッション情報をクリアして強制ログアウト
         setTimeout(function () {
-          // known devices リストをリセット（全デバイス再認証）
           if (user.uid) localStorage.removeItem('_hinoka_known_' + user.uid);
-          // セッション時刻・分離キーの削除はログアウト処理側で行う
           logout();
         }, 3000);
       }).catch(function (err) { btn.disabled = false; showToast(authError(err && err.code)); });
     });
+
+    // ── ユーザードキュメント読込（電話・通知・会員ID） ──
     var mktToggle = document.getElementById('marketingToggle');
     var mktLabel  = document.getElementById('marketingLabel');
     db.collection('users').doc(user.uid).get().then(function (snap) {
-      if (snap.exists && snap.data().marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する'; }
+      var d = snap.exists ? snap.data() : {};
+      if (d.marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する'; }
+      var phoneEl = document.getElementById('stPhoneValue');
+      var phone = d.phone || d.phoneNumber || '';
+      if (phoneEl) phoneEl.textContent = phone || '未設定';
+      var phoneInput = document.getElementById('stPhoneInput');
+      if (phoneInput && phone) phoneInput.value = phone;
       var codeEl = document.getElementById('memberCodeValue');
-      var existing = snap.exists ? (snap.data().customerCode || '') : '';
-      if (existing) { if (codeEl) codeEl.textContent = existing; return; }
-      // 存量补齐：服务端採番（HNK-C000001形式）
+      if (d.customerCode) { if (codeEl) codeEl.textContent = d.customerCode; return; }
       try {
         firebase.app().functions('asia-northeast1').httpsCallable('ensureOwnCustomerCode')({})
           .then(function (r) { if (codeEl && r.data && r.data.customerCode) codeEl.textContent = r.data.customerCode; })
           .catch(function () { if (codeEl) codeEl.textContent = '—'; });
       } catch (e) { if (codeEl) codeEl.textContent = '—'; }
-    }).catch(function () {});
+    }).catch(function () {
+      var phoneEl = document.getElementById('stPhoneValue');
+      if (phoneEl) phoneEl.textContent = '未設定';
+    });
     mktToggle.addEventListener('change', function () {
       var checked = this.checked;
       mktToggle.disabled = true;
       mktLabel.textContent = checked ? '受信する' : '受信しない';
-      // set(merge) はドキュメント未作成時に部分ドキュメントを作って
-      // しまうため update を使う。未作成なら正規の作成フローへ。
       db.collection('users').doc(user.uid).update({ marketingConsent: checked })
         .then(function () { showToast('設定を保存しました'); })
         .catch(function () {

@@ -1776,3 +1776,51 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .lx-points-num{background:linear-gradient(92deg,#8a6420,#c9a96e 55%,#6f5518);-webkit-background-clip:text;background-clip:text;color:transparent}
 #accountShell .lx-points-num span{color:#a9833f}
 #accountShell .lx-points-cta{margin-top:16px}
+
+/* settings-apple-20261228 アカウント設定 Apple高端 */
+#accountShell .st-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;padding:26px 28px;margin-bottom:22px;border-radius:22px;border:1px solid rgba(227,211,174,.9);background:linear-gradient(150deg,rgba(255,253,249,.96),rgba(250,243,231,.85));box-shadow:0 14px 36px rgba(138,100,32,.12);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}
+#accountShell .st-hero::before{content:"";position:absolute;top:-120px;right:-90px;width:240px;height:240px;border-radius:50%;border:1px solid rgba(201,169,110,.4);box-shadow:0 0 0 22px rgba(201,169,110,.05),0 0 0 23px rgba(201,169,110,.2);pointer-events:none}
+#accountShell .st-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.45) 52%,transparent 64%);pointer-events:none}
+#accountShell .st-avatar{position:relative;z-index:1;flex:none;width:68px;height:68px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-family:'Cormorant Garamond',serif;font-size:28px;color:#fff;background:linear-gradient(140deg,#c9a96e,#8a6420);box-shadow:0 0 0 1px rgba(201,169,110,.55),0 10px 22px rgba(138,100,32,.28)}
+#accountShell .st-avatar img{width:100%;height:100%;object-fit:cover}
+#accountShell .st-hero-main{position:relative;z-index:1;flex:1;min-width:0}
+#accountShell .st-hero-name{font-size:19px;font-weight:700;letter-spacing:.04em;color:#0d1526;overflow-wrap:anywhere}
+#accountShell .st-hero-email{font-size:12px;color:#8a8175;margin-top:3px;overflow-wrap:anywhere}
+#accountShell .st-hero-badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+#accountShell .st-rank-badge{font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:4px 12px;border-radius:999px;color:#6f5518;background:linear-gradient(160deg,#fdf6dd,#f3dfae);border:1px solid #e3d3ae}
+#accountShell .st-verified{font-size:10.5px;font-weight:600;padding:4px 12px;border-radius:999px;color:#2f7d46;background:#eaf5ec;border:1px solid #cfe6d4}
+#accountShell .st-unverified{font-size:10.5px;font-weight:600;padding:4px 12px;border-radius:999px;color:#a83e2c;background:#fbeae6;border:1px solid #f0cfc6}
+#accountShell .st-seal{position:relative;z-index:1;flex:none;width:64px;height:64px;border-radius:50%;border:1px solid rgba(201,169,110,.65);outline:1px solid rgba(201,169,110,.3);outline-offset:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#8a6420;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85),rgba(247,238,219,.35) 62%,transparent)}
+#accountShell .st-seal span{font-family:'Cormorant Garamond',serif;font-size:23px;line-height:1}
+#accountShell .st-seal small{font-size:6.5px;letter-spacing:.18em;font-weight:700}
+#accountShell .st-group{margin-bottom:20px}
+#accountShell .st-group-title{font-size:11px;font-weight:700;letter-spacing:.22em;color:#a39a8b;margin:0 4px 9px}
+#accountShell .st-card{border-radius:20px;border:1px solid rgba(236,227,210,.9);background:linear-gradient(165deg,rgba(255,255,255,.9),rgba(253,250,243,.8));box-shadow:0 4px 18px rgba(13,21,38,.05);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);overflow:hidden}
+#accountShell .st-row{display:flex;align-items:center;gap:13px;width:100%;padding:15px 18px;border:0;border-top:1px solid rgba(236,227,210,.85);background:transparent;font:inherit;text-align:left;text-decoration:none;color:inherit;box-sizing:border-box}
+#accountShell .st-card>.st-row:first-child,#accountShell .st-card>.st-editor+.st-row{border-top:0}
+#accountShell .st-nav{cursor:pointer;transition:background .18s}
+#accountShell .st-nav:active{background:rgba(247,238,219,.55)}
+#accountShell .st-ico{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#8a6420;background:linear-gradient(160deg,#fdf6dd,#f7ecd2);border:1px solid rgba(227,211,174,.8)}
+#accountShell .st-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#accountShell .st-label{font-size:13.5px;font-weight:600;color:#2c3852;letter-spacing:.02em}
+#accountShell .st-value{font-size:12px;color:#8a8175;line-height:1.55;overflow-wrap:anywhere}
+#accountShell .st-code{font-weight:700;letter-spacing:.1em;color:#6f5518}
+#accountShell .st-action{flex:none}
+#accountShell .st-chev{flex:none;color:#c9a96e;font-size:19px;line-height:1}
+#accountShell .st-pill{min-height:34px;padding:6px 16px;border-radius:999px;border:1px solid rgba(201,169,110,.55);background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.65));color:#6f5518;font:inherit;font-size:11.5px;font-weight:700;letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:transform .15s}
+#accountShell .st-pill:active{transform:scale(.95)}
+#accountShell .st-pill:disabled{opacity:.5}
+#accountShell .st-pill-gold{background:linear-gradient(160deg,#e3c98d,#c9a96e);color:#0d1526;border-color:transparent;box-shadow:0 6px 16px rgba(201,169,110,.3)}
+#accountShell .st-editor{display:flex;gap:9px;align-items:center;padding:4px 18px 16px 65px}
+#accountShell .st-editor[hidden]{display:none}
+#accountShell .st-editor input{flex:1;min-width:0;height:42px;border:1px solid #e0d5bf;border-radius:999px;padding:0 16px;font:inherit;font-size:13px;background:rgba(255,255,255,.85);color:#2c3852;outline:none}
+#accountShell .st-editor input:focus{border-color:#c9a96e;box-shadow:0 0 0 3px rgba(201,169,110,.18)}
+#accountShell .st-switch{position:relative;flex:none;width:51px;height:31px;cursor:pointer}
+#accountShell .st-switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#accountShell .st-switch span{position:absolute;inset:0;border-radius:999px;background:#e3ddd0;transition:background .25s;pointer-events:none}
+#accountShell .st-switch span::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 7px rgba(13,21,38,.22);transition:transform .25s cubic-bezier(.34,1.35,.4,1)}
+#accountShell .st-switch input:checked+span{background:linear-gradient(160deg,#c9a96e,#8a6420)}
+#accountShell .st-switch input:checked+span::after{transform:translateX(20px)}
+#accountShell .st-danger-card{margin-bottom:8px}
+#accountShell .st-red{color:#b05a4a}
+@media(max-width:640px){#accountShell .st-hero{padding:22px 20px;gap:14px}#accountShell .st-avatar{width:56px;height:56px;font-size:23px}#accountShell .st-seal{display:none}#accountShell .st-hero-name{font-size:17px}#accountShell .st-editor{padding-left:18px}}
