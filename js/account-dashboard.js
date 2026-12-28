@@ -3163,12 +3163,16 @@
       tabsHtml(assetTabs, state.assetFilter, 'data-asset-tab');
 
     if (state.assetFilter === 'points') {
+      var ptsDays = pts.expiry ? Math.ceil((pts.expiry.getTime() - Date.now()) / 86400000) : null;
+      var ptsUrgent = ptsDays !== null && ptsDays <= 30 && pts.available > 0;
+      var ptsLeft = ptsDays === null ? '有効期限12か月' : ptsDays <= 0 ? '本日まで' : '残り ' + ptsDays + ' 日';
       html +=
-        '<section class="asset-panel">' +
+        '<section class="asset-panel lx-points-card' + (ptsUrgent ? ' is-urgent' : '') + '">' +
           '<div class="asset-panel-main">' +
-            '<div class="asset-eyebrow">AVAILABLE POINTS</div>' +
-            '<div class="asset-big-num">' + pts.available.toLocaleString('ja-JP') + '<span>pt</span></div>' +
-            '<div class="asset-sub">1ポイント ＝ 1円として、商品代金のお支払いにご利用いただけます。</div>' +
+            '<div class="asset-eyebrow lx-points-eyebrow">AVAILABLE POINTS<span class="lx-points-left">' + ptsLeft + '</span></div>' +
+            '<div class="asset-big-num lx-points-num">' + pts.available.toLocaleString('ja-JP') + '<span>pt</span></div>' +
+            '<div class="asset-sub">¥' + pts.available.toLocaleString('ja-JP') + '分のお買い物にそのまま使えます。1ポイント ＝ 1円、使わないと失効します。</div>' +
+            (pts.available > 0 ? '<a class="lx-coupon-cta lx-points-cta" href="store.html">今すぐ使う</a>' : '') +
           '</div>' +
           '<dl class="asset-facts">' +
             '<div><dt>利用可能額</dt><dd>¥' + pts.available.toLocaleString('ja-JP') + '</dd></div>' +
@@ -3177,16 +3181,15 @@
           '</dl>' +
           (pts.expired ? '<p class="asset-note">有効期限を過ぎたポイントは失効しております。</p>' : '') +
         '</section>' +
-        '<section class="rules-block"><h3 class="rules-title">ポイントのルール</h3>' +
-          '<table class="rules-table"><tbody>' +
-          '<tr><th>付与</th><td>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜5%）で付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。</td></tr>' +
-          '<tr><th>付与時期</th><td>決済完了時に自動で付与いたします。受け取り確認による追加付与はございません。</td></tr>' +
-          '<tr><th>利用</th><td>1ポイント＝1円。1回のご注文で利用できる上限は、保有ポイントと「法人会員割引・クーポン割引適用後の商品小計の50%」のうち小さい方です。送料にはご利用いただけません。</td></tr>' +
-          '<tr><th>併用</th><td>法人会員割引とは併用いただけます。クーポンと法人会員割引は併用できず、割引額の大きい方を適用いたします。</td></tr>' +
-          '<tr><th>有効期限</th><td>最後にポイントが付与または利用された日から12か月です。期限を過ぎたポイントは失効し、再発行はいたしません。</td></tr>' +
-          '<tr><th>返品・返金時</th><td>ご注文がキャンセル・返金となった場合、そのご注文で付与したポイントは取り消し、利用したポイントは原則としてお戻しいたします。処理内容は個別にご案内いたします。</td></tr>' +
-          '<tr><th>その他</th><td>ポイントの現金への交換、第三者への譲渡はできません。銀行振込・請求書払い等、クレジットカード以外の決済では、ポイントの付与・利用は自動処理されません。ご希望の場合は事前にご相談ください。</td></tr>' +
-          '</tbody></table></section>';
+        '<section class="lx-rules-apple"><h3 class="rules-title">ポイントのルール</h3>' +
+          '<details class="lx-rule-item"><summary>付与</summary><p>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜5%）で付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。</p></details>' +
+          '<details class="lx-rule-item"><summary>付与時期</summary><p>決済完了時に自動で付与いたします。受け取り確認による追加付与はございません。</p></details>' +
+          '<details class="lx-rule-item"><summary>利用</summary><p>1ポイント＝1円。1回のご注文で利用できる上限は、保有ポイントと「法人会員割引・クーポン割引適用後の商品小計の50%」のうち小さい方です。送料にはご利用いただけません。</p></details>' +
+          '<details class="lx-rule-item"><summary>併用</summary><p>法人会員割引とは併用いただけます。クーポンと法人会員割引は併用できず、割引額の大きい方を適用いたします。</p></details>' +
+          '<details class="lx-rule-item"><summary>有効期限</summary><p>最後にポイントが付与または利用された日から12か月です。期限を過ぎたポイントは失効し、再発行はいたしません。</p></details>' +
+          '<details class="lx-rule-item"><summary>返品・返金時</summary><p>ご注文がキャンセル・返金となった場合、そのご注文で付与したポイントは取り消し、利用したポイントは原則としてお戻しいたします。処理内容は個別にご案内いたします。</p></details>' +
+          '<details class="lx-rule-item"><summary>その他</summary><p>ポイントの現金への交換、第三者への譲渡はできません。銀行振込・請求書払い等、クレジットカード以外の決済では、ポイントの付与・利用は自動処理されません。ご希望の場合は事前にご相談ください。</p></details>' +
+          '</section>';
     }
 
     if (state.assetFilter === 'coupons') {
