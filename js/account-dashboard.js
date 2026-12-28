@@ -3864,7 +3864,11 @@
     '<div class="lx-rank-sub">' + (isBiz
       ? '法人会員 ／ 割引 ' + cur.discount + '%OFF・ポイント付与率 1%'
       : cur.label + '会員 ／ ポイント付与率 ' + cur.pointRate) + '</div>' +
+    '<div class="lx-rank-perks">' + (isBiz
+      ? '<span>法人価格 ' + cur.discount + '%OFF</span><span>請求書払い対応</span><span>ポイント 1%付与</span>'
+      : '<span>ポイント付与率 ' + cur.pointRate + '</span><span>降格なし</span><span>会員限定クーポン</span>') + '</div>' +
     '</div>' +
+    '<div class="lx-rank-seal" aria-hidden="true"><span>H</span><small>' + cur.name + '</small></div>' +
     '<div class="lx-rank-hero-stats">' +
     '<div class="lx-hero-stat"><span class="lx-hero-num">' + yen(spend) + '</span><span class="lx-hero-label">累計対象金額</span></div>' +
     '<div class="lx-hero-stat"><span class="lx-hero-num">' + pts.available.toLocaleString('ja-JP') + '<small>pt</small></span><span class="lx-hero-label">ポイント残高</span></div>' +

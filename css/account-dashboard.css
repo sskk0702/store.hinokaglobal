@@ -1714,3 +1714,27 @@ body{padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px))!important}
 }
 #accountShell .side-panel{top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 18px)}
 html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)}
+
+/* rankcolor-20261228: ランク地色を現在ランクに合わせる（STANDARD欠落補完） */
+#accountShell .lx-rank-standard{background:linear-gradient(150deg,#fffdf9,#f7efe0 55%,#fdf8ec);border:1px solid #e3d3ae;color:#0d1526;box-shadow:0 18px 44px rgba(138,100,32,.12)}
+#accountShell .lx-rank-standard .lx-rank-name{background:linear-gradient(92deg,#8a6420,#c9a96e 55%,#6f5518);-webkit-background-clip:text;background-clip:text;color:transparent}
+#accountShell .lx-rank-standard .lx-rank-sub{color:#8a6420}
+#accountShell .lx-rank-standard .lx-hero-num{color:#0d1526}
+#accountShell .lx-rank-standard .lx-hero-label{color:#8a8175}
+#accountShell .lx-rank-standard .lx-rank-hero-stats{border-top-color:rgba(13,21,38,.1)}
+#accountShell .lx-rank-standard .lx-rank-track-bar{background:rgba(13,21,38,.1)}
+#accountShell .lx-rank-standard .lx-milestone{color:#a39a8b}
+#accountShell .lx-rank-standard .lx-milestone i{border-color:#c9bfa9}
+#accountShell .lx-rank-standard .lx-milestone.is-done{color:#8a6420}
+#accountShell .lx-rank-standard .lx-milestone.is-current{color:#0d1526}
+#accountShell .lx-rank-standard::after{border-color:rgba(201,169,110,.35)}
+/* rank premium seal/perks */
+#accountShell .lx-rank-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.22) 52%,transparent 64%);pointer-events:none}
+#accountShell .lx-rank-seal{position:absolute;top:26px;right:28px;width:74px;height:74px;border-radius:50%;border:1px solid rgba(201,169,110,.65);outline:1px solid rgba(201,169,110,.3);outline-offset:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#8a6420;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85),rgba(247,238,219,.35) 62%,transparent);z-index:1}
+#accountShell .lx-rank-seal span{font-family:'Cormorant Garamond',serif;font-size:26px;line-height:1;letter-spacing:.08em}
+#accountShell .lx-rank-seal small{font-size:7.5px;letter-spacing:.22em;font-weight:700}
+#accountShell .lx-rank-platinum .lx-rank-seal{color:#e9dcc0;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.28),rgba(201,169,110,.12) 62%,transparent)}
+#accountShell .lx-rank-perks{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px;position:relative;z-index:1}
+#accountShell .lx-rank-perks span{font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:5px 12px;border-radius:999px;border:1px solid rgba(201,169,110,.5);color:#8a6420;background:rgba(255,255,255,.55);backdrop-filter:blur(8px)}
+#accountShell .lx-rank-platinum .lx-rank-perks span{color:#e9dcc0;background:rgba(255,255,255,.08);border-color:rgba(233,220,192,.45)}
+@media(max-width:640px){#accountShell .lx-rank-seal{width:58px;height:58px;top:20px;right:20px}#accountShell .lx-rank-seal span{font-size:20px}}
