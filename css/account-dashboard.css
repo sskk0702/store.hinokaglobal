@@ -1824,3 +1824,25 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .st-danger-card{margin-bottom:8px}
 #accountShell .st-red{color:#b05a4a}
 @media(max-width:640px){#accountShell .st-hero{padding:22px 20px;gap:14px}#accountShell .st-avatar{width:56px;height:56px;font-size:23px}#accountShell .st-seal{display:none}#accountShell .st-hero-name{font-size:17px}#accountShell .st-editor{padding-left:18px}}
+
+/* settings-ios-20261228 iOS設定風: 緊凑分组/毛玻璃/统一图标 */
+#accountShell .st-hero{padding:16px 18px;margin-bottom:18px;border-radius:16px;gap:14px;box-shadow:0 6px 20px rgba(138,100,32,.08)}
+#accountShell .st-avatar{width:54px;height:54px;font-size:22px}
+#accountShell .st-hero-name{font-size:17px;font-weight:600;letter-spacing:0}
+#accountShell .st-hero-badges{margin-top:7px;gap:6px}
+#accountShell .st-rank-badge,#accountShell .st-verified,#accountShell .st-unverified{padding:2px 9px;font-size:10px}
+#accountShell .st-seal{width:48px;height:48px}
+#accountShell .st-group{margin-bottom:16px}
+#accountShell .st-group-title{font-size:12.5px;font-weight:500;letter-spacing:.02em;color:#8a8175;margin:0 6px 6px;text-transform:none}
+#accountShell .st-card{border-radius:14px;box-shadow:none;background:rgba(255,255,255,.72);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
+#accountShell .st-row{gap:11px;padding:10px 14px;min-height:44px;border-top-color:rgba(236,227,210,.65)}
+#accountShell .st-ico{width:29px;height:29px;border-radius:8px}
+#accountShell .st-ico svg{width:16px;height:16px}
+#accountShell .st-main{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+#accountShell .st-label{font-size:14px;font-weight:400;color:#1c2537;white-space:nowrap}
+#accountShell .st-value{font-size:13px;color:#9a9184;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#accountShell .st-chev{color:#c7bfae;font-size:16px;margin-left:-4px}
+#accountShell .st-pill{min-height:30px;padding:4px 13px;font-size:12px}
+#accountShell .st-editor{padding:2px 14px 12px 54px}
+#accountShell .st-editor input{height:38px;border-radius:10px}
+@media(max-width:640px){#accountShell .st-hero{padding:15px 16px}#accountShell .st-avatar{width:50px;height:50px}#accountShell .st-editor{padding-left:14px}}
