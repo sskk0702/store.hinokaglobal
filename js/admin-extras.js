@@ -367,7 +367,26 @@
       productSortStockAsc ||
       !!String(($('productSearch') && $('productSearch').value) || '').trim();
 
+    var prevFold = nav.querySelector('details.product-filter-fold');
+    if (prevFold) productFilterFoldOpen = prevFold.open;
+    var summaryParts = [];
+    if (productStatusFilter !== 'all') {
+      var sf = PRODUCT_STATUS_FILTERS.filter(function (f) { return f.key === productStatusFilter; })[0];
+      summaryParts.push('状態：' + (sf ? sf.label : productStatusFilter));
+    }
+    if (productCategoryFilter !== 'all') summaryParts.push('カテゴリ：' + productCategoryLabel(productCategoryFilter));
+    if (productStockFilter !== 'all') {
+      var kf = PRODUCT_STOCK_FILTERS.filter(function (f) { return f.key === productStockFilter; })[0];
+      summaryParts.push('在庫：' + (kf ? kf.label : productStockFilter));
+    }
+    if (productSortStockAsc) summaryParts.push('在庫少ない順');
+    var summaryText = summaryParts.length ? summaryParts.join('　・　') : 'すべて表示中';
     nav.innerHTML =
+      '<details class="adm-collapse product-filter-fold"' + (productFilterFoldOpen ? ' open' : '') + '>' +
+      '<summary><span class="product-filter-summary-title">絞り込み</span>' +
+      '<span class="product-filter-summary' + (summaryParts.length ? ' active' : '') + '">' + esc(summaryText) + '</span>' +
+      '<span class="product-filter-summary-count">表示中 ' + num(resultCount) + '件</span></summary>' +
+      '<div class="product-filter-body">' +
       '<div class="product-filter-row" role="group" aria-label="掲載状態・特集・新商品・在庫で絞り込み">' +
         '<span class="product-filter-label">状態</span>' + statusButtons +
         (hasActiveFilter
@@ -379,13 +398,14 @@
       '</div>' +
       '<div class="product-filter-row" role="group" aria-label="在庫数・発注で絞り込み">' +
         '<span class="product-filter-label">在庫</span>' + stockButtons +
-      '</div>';
+      '</div></div></details>';
     var result = $('productFilterResult');
     if (result) {
       result.textContent = '表示中 ' + num(resultCount) + '件／全' + num(totalCount) + '件';
     }
   }
   var productListFoldOpen = false;
+  var productFilterFoldOpen = false;
   function renderProductList() {
     var area = $('productsArea');
     if (!area) return;

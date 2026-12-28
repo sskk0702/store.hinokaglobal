@@ -158,6 +158,14 @@
     .sales-toggle button.active { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
     .product-filter-nav { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:12px 14px; margin:-4px 0 16px; display:grid; gap:10px; }
     .product-filter-nav:empty { display:none; }
+    #adminBody .product-filter-nav{padding:0;background:transparent;box-shadow:none}
+    #adminBody details.product-filter-fold{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+    #adminBody details.product-filter-fold>summary{gap:8px;white-space:nowrap;overflow:hidden}
+    .product-filter-summary-title{font-weight:700;font-size:13px;color:#0d1526;flex:none}
+    .product-filter-summary{font-size:11.5px;color:#8a8f98;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+    .product-filter-summary.active{color:#8a6420;font-weight:700}
+    .product-filter-summary-count{margin-left:auto;flex:none;font-size:11px;color:#8a6420;font-weight:700;font-variant-numeric:tabular-nums}
+    .product-filter-body{display:grid;gap:10px;padding:2px 14px 14px}
     .product-filter-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .product-filter-label { flex:0 0 58px; font-size:10px; font-weight:700; letter-spacing:.12em; color:#8a6420; }
     .product-filter-btn { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:6px 11px; border:1px solid #ddd6c7; border-radius:999px; background:#fffdf9; color:#555b63; font-family:inherit; font-size:11px; line-height:1.2; cursor:pointer; }
@@ -1415,7 +1423,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminnum1"></script>
+  <script src="js/admin-charts.js?v=20261228adminfilter1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3634,11 +3642,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminnum1"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminnum1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminnum1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminnum1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminnum1"></script>
+  <script src="js/admin-extras.js?v=20261228adminfilter1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminfilter1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminfilter1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminfilter1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminfilter1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
