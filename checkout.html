@@ -1291,6 +1291,23 @@
 .hnk-picker-addr{font-size:12.5px;line-height:1.65;color:#2c3852}
 .hnk-picker-addr b{color:#8a6420}
 .hnk-picker-empty{font-size:11.5px;color:#8a8175;line-height:1.7;padding:8px 6px;margin:0}
+
+/* 20261229banchipick 丁目・番選択器 */
+.banchi-pick-btn{margin-top:5px;border:1px solid rgba(201,169,110,.5);background:rgba(250,243,227,.9);color:#8a6420;font-family:inherit;font-size:11px;font-weight:700;border-radius:999px;padding:5px 12px;cursor:pointer}
+.bp-sec{margin:4px 2px 2px}
+.bp-label{font-size:11px;font-weight:700;color:#8a6420;letter-spacing:.06em;margin-bottom:6px}
+.bp-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:132px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px}
+.bp-chip{font-family:inherit;font-size:13px;font-weight:600;color:#2c3852;background:rgba(255,255,255,.8);border:1px solid rgba(201,169,110,.35);border-radius:10px;padding:8px 0;cursor:pointer;text-align:center}
+.bp-chip.sel{background:#c9a96e;border-color:#c9a96e;color:#fff}
+.bp-chip.wide{grid-column:span 2}
+.bp-go{display:flex;align-items:center;gap:8px}
+.bp-go input{width:96px;font-family:inherit;font-size:16px;text-align:center;padding:8px;border-radius:10px;border:1px solid rgba(201,169,110,.5);background:#fff;color:#2c3852}
+.bp-preview{margin:10px 2px 2px;font-size:13px;color:#2c3852;background:rgba(250,243,227,.9);border:1px dashed rgba(201,169,110,.6);border-radius:12px;padding:9px 12px;text-align:center;min-height:20px}
+.bp-preview b{color:#8a6420}
+.bp-actions{display:flex;gap:8px;margin-top:12px}
+.bp-actions button{flex:1;font-family:inherit;font-size:14px;font-weight:700;border-radius:999px;padding:11px;cursor:pointer}
+.bp-cancel{border:1px solid rgba(16,22,35,.15);background:rgba(255,255,255,.8);color:#4a4438}
+.bp-ok{border:none;background:linear-gradient(135deg,#d8bc82,#c9a96e);color:#fff}
 /* お届け先情報紧凑 */
 #addressCard{padding:12px 16px !important}
 #addressCard .card-title{margin-bottom:6px !important;padding-bottom:2px !important}
@@ -1431,6 +1448,7 @@
         <div class="form-group">
           <label class="form-label" for="address">番地 <span class="required">*</span></label>
           <input type="text" class="form-input" id="address" required aria-describedby="form-error" placeholder="〇番〇号" autocomplete="address-line1">
+          <button type="button" class="banchi-pick-btn" id="banchiPickBtn">丁目・番を選ぶ</button>
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="address2">建物名・部屋番号</label>
@@ -1494,6 +1512,26 @@
                 <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
               </div>
               <div class="hnk-picker-list" id="postalPickerList" role="listbox" aria-label="住所候補"></div>
+            </div>
+          </div>
+          <div class="hnk-picker-backdrop" id="banchiPickerModal" role="dialog" aria-modal="true" aria-label="丁目・番を選択">
+            <div class="hnk-picker-sheet">
+              <div class="hnk-picker-head">
+                <span class="hnk-picker-title">丁目・番をお選びください</span>
+                <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
+              </div>
+              <div class="hnk-picker-list">
+                <div class="bp-sec"><div class="bp-label">丁目</div><div class="bp-grid" id="bpChome"></div></div>
+                <div class="bp-sec"><div class="bp-label">番（スクロールで選択）</div><div class="bp-grid" id="bpBan"></div></div>
+                <div class="bp-sec"><div class="bp-label">号（手入力・任意）</div>
+                  <div class="bp-go"><input type="text" id="bpGo" inputmode="numeric" placeholder="例：3"><span style="font-size:13px;color:#4a4438">号</span></div>
+                </div>
+                <div class="bp-preview" id="bpPreview"></div>
+                <div class="bp-actions">
+                  <button type="button" class="bp-cancel" data-picker-close>キャンセル</button>
+                  <button type="button" class="bp-ok" id="bpOk">この番地で入力</button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="coupon-claim-row">
@@ -2446,6 +2484,82 @@
       modal.classList.add('open');
       return true;
     }
+
+    // 丁目・番選択器：郵便番号は町名までしか特定できないため、
+    // 丁目（候補/1〜9）・番（1〜30スクロール選択）・号（手入力）で番地を組み立てる
+    var bpState = { chome: 0, ban: 0 };
+    function bpCompose() {
+      var go = (document.getElementById('bpGo').value || '').replace(/[^0-9]/g, '');
+      var out = '';
+      if (bpState.chome) out += bpState.chome + '丁目';
+      if (bpState.ban) out += bpState.ban + '番';
+      if (go) out += go + '号';
+      return out;
+    }
+    function bpRender() {
+      document.querySelectorAll('#bpChome .bp-chip').forEach(function (c) {
+        c.classList.toggle('sel', parseInt(c.dataset.v, 10) === bpState.chome);
+      });
+      document.querySelectorAll('#bpBan .bp-chip').forEach(function (c) {
+        c.classList.toggle('sel', parseInt(c.dataset.v, 10) === bpState.ban);
+      });
+      var v = bpCompose();
+      document.getElementById('bpPreview').innerHTML = v
+        ? '番地：<b>' + escHtml(v) + '</b>' : '丁目・番をお選びください（号は任意）';
+    }
+    function bpBuildGrid(el, max, suffix, key, noneLabel) {
+      el.innerHTML = '';
+      if (noneLabel) {
+        var none = document.createElement('button');
+        none.type = 'button'; none.className = 'bp-chip wide'; none.dataset.v = '0';
+        none.textContent = noneLabel;
+        none.addEventListener('click', function () { bpState[key] = 0; bpRender(); });
+        el.appendChild(none);
+      }
+      for (var i = 1; i <= max; i++) {
+        (function (n) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'bp-chip'; b.dataset.v = String(n);
+          b.textContent = n + suffix;
+          b.addEventListener('click', function () { bpState[key] = n; bpRender(); });
+          el.appendChild(b);
+        })(i);
+      }
+    }
+    function openBanchiPicker(prefill) {
+      var modal = document.getElementById('banchiPickerModal');
+      if (!modal) return;
+      var cur = String(prefill != null ? prefill : document.getElementById('address').value || '');
+      var cm = cur.match(/(\d+)丁目/), bm = cur.match(/(\d+)番(?!地)/), gm = cur.match(/(\d+)号/);
+      bpState.chome = cm ? parseInt(cm[1], 10) : 0;
+      bpState.ban = bm ? parseInt(bm[1], 10) : 0;
+      bpBuildGrid(document.getElementById('bpChome'), 9, '丁目', 'chome', '丁目なし');
+      bpBuildGrid(document.getElementById('bpBan'), 30, '番', 'ban', '番なし');
+      document.getElementById('bpGo').value = gm ? gm[1] : '';
+      bpRender();
+      if (!modal.dataset.bound) {
+        modal.dataset.bound = '1';
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal || e.target.closest('[data-picker-close]')) modal.classList.remove('open');
+        });
+        document.getElementById('bpGo').addEventListener('input', bpRender);
+        document.getElementById('bpOk').addEventListener('click', function () {
+          var v = bpCompose();
+          var addrEl = document.getElementById('address');
+          if (v) { addrEl.value = v; addrEl.classList.add('filled'); }
+          modal.classList.remove('open');
+          postalHint.textContent = v
+            ? '番地を入力いたしました：' + v + '　建物名・部屋番号があれば続けてご入力ください'
+            : '続けて番地・号をご入力ください';
+          postalHint.className = 'postal-hint ok';
+          renderSummary();
+          document.getElementById('address2').focus();
+        });
+      }
+      modal.classList.add('open');
+    }
+    var banchiPickBtn = document.getElementById('banchiPickBtn');
+    if (banchiPickBtn) banchiPickBtn.addEventListener('click', function () { openBanchiPicker(); });
     function applyPostalResult(r, banchiOverride) {
       var prefSelect = document.getElementById('prefecture');
       for (const opt of prefSelect.options) {
@@ -2468,7 +2582,8 @@
           : '　続けて番地・号をご入力ください');
       postalHint.className = 'postal-hint ok';
       renderSummary();
-      addrEl.focus();
+      if (/\d+番/.test(banchi || '') && /\d+号/.test(banchi || '')) addrEl.focus();
+      else openBanchiPicker(banchi || '');
     }
     async function lookupPostal() {
       const raw = postalInput.value.replace(/\D/g, '');
