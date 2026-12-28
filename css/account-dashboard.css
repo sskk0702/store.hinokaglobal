@@ -1643,3 +1643,17 @@ body{padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px))!important}
 .return-done-number{font-size:15px;margin:10px 0}
 .return-done .auth-btn{width:100%;margin-top:18px}
 @media(max-width:640px){.return-confirm-row{grid-template-columns:84px 1fr}.pending-review-row{flex-wrap:wrap}.pending-review-row .mini-btn{margin-left:64px}}
+
+/* 2026-12-28 返品/待评价修正 */
+#accountShell .mini-btn.subtle-btn{background:transparent!important;border-color:transparent!important;color:#9a8f7d!important;box-shadow:none!important;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.return-actions{justify-content:center!important;align-items:center}
+.return-actions .mini-btn{height:36px;padding:0 20px;border-radius:999px;font-size:12px;white-space:nowrap}
+.return-actions .mini-btn.primary{background:linear-gradient(135deg,rgba(244,233,210,.95),rgba(226,205,164,.9))!important;border:1px solid rgba(201,169,110,.45)!important;color:#2c3852!important;box-shadow:0 4px 14px rgba(201,169,110,.25)}
+.return-qty{align-items:center;text-align:center}
+.return-qty select{text-align:center;text-align-last:center;min-width:64px}
+#accountShell .pending-review-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px}
+#accountShell .pending-review-main{min-width:0}
+#accountShell .pending-review-main .item-name,#accountShell .review-main .item-name,#accountShell .review-product{word-break:normal;overflow-wrap:break-word;white-space:normal}
+#accountShell .review-row{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:start;gap:14px}
+#accountShell .review-main{min-width:0}
+@media(max-width:640px){#accountShell .pending-review-row{grid-template-columns:52px minmax(0,1fr)}#accountShell .pending-review-row .mini-btn{grid-column:2;margin-left:0;justify-self:start}}

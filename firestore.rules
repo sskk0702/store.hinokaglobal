@@ -828,7 +828,15 @@ service cloud.firestore {
       allow read:   if isAdmin()
                     || (isSignedIn() && 'uid' in resource.data
                         && resource.data.uid == request.auth.uid);
-      allow create, update: if isStaffOrAbove();
+      // 本人直書き（云函数未部署時の兜底）：自分の申請受付のみ作成可。
+      allow create: if isStaffOrAbove()
+                    || (isSignedIn()
+                        && request.resource.data.uid == request.auth.uid
+                        && request.resource.data.status == '申請受付'
+                        && request.resource.data.source == 'customer-direct'
+                        && request.resource.data.reason is string
+                        && request.resource.data.orderNumber is string);
+      allow update: if isStaffOrAbove();
       allow delete: if isFullAdmin();
     }
     match /suppliers/{docId} {

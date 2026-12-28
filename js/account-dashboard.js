@@ -1710,14 +1710,15 @@
       }
       if (order.status === 'receive') actions.push(['受け取りを確認','confirm-received']);
       if (order.pendingReviewCount > 0) actions.push(['レビューを書く','write-review']);
-      if (openReturnForOrder(order)) actions.push(['返品申請状況','return-status']);
-      else if (canRequestReturn(order)) actions.push(['返品・返金申請','return-request']);
       if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
       if (isPaidOrder(order)) actions.push(['領収書をダウンロード','download-receipt']);
       actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
+      // 返品は最後に低調な次級スタイルで（返金を促す見た目にしない）
+      if (openReturnForOrder(order)) actions.push(['返品申請状況','return-status','subtle']);
+      else if (canRequestReturn(order)) actions.push(['返品・返金申請','return-request','subtle']);
     }
     return actions.map(function (a, i) {
-      return '<button class="mini-btn ' + (i === 0 ? 'primary' : '') + '" type="button" data-order-action="' + a[1] + '" data-order-id="' + esc(order.id) + '">' + a[0] + '</button>';
+      return '<button class="mini-btn ' + (a[2] === 'subtle' ? 'subtle-btn' : (i === 0 ? 'primary' : '')) + '" type="button" data-order-action="' + a[1] + '" data-order-id="' + esc(order.id) + '">' + a[0] + '</button>';
     }).join('');
   }
 
@@ -2102,21 +2103,81 @@
           photoPaths.push(path);
           photoUrls.push(await ref.getDownloadURL());
         }
-        if (!window.firebase || !firebase.functions) {
-          throw new Error('申請を送信できませんでした。時間をおいて再度お試しください。');
-        }
-        var res = await firebase.app().functions('asia-northeast1')
-          .httpsCallable('submitReturnRequest')({
+        var data = null;
+        try {
+          if (!window.firebase || !firebase.functions) throw new Error('no-functions');
+          var res = await firebase.app().functions('asia-northeast1')
+            .httpsCallable('submitReturnRequest')({
+              orderId: order.docId || '',
+              orderNumber: String(order.id),
+              items: draft.items,
+              reason: draft.reason,
+              reasonDetail: draft.detail,
+              refundMethod: draft.refundMethod,
+              photoUrls: photoUrls,
+              photoPaths: photoPaths
+            });
+          data = (res && res.data) || {};
+        } catch (callErr) {
+          // 云函数未部署/internal 等の場合は Firestore へ直書きして受付を成立させる。
+          // メール通知は onReturnCreated（mailPending）で info@ とお客様へ送る。
+          var code = String((callErr && callErr.code) || '');
+          var cmsg = String((callErr && callErr.message) || '');
+          var retryable = /internal|not-found|unavailable|no-functions/i.test(code + ' ' + cmsg);
+          if (!retryable) throw callErr;
+          if (!window.firebase || !firebase.firestore) throw callErr;
+          var amount = 0;
+          var directItems = draft.items.map(function (sel) {
+            var item = order.items[sel.index] || {};
+            amount += (Number(item.price) || 0) * sel.returnQty;
+            return {
+              id: String(item.id || ''), name: String(item.name || '商品'),
+              spec: String(item.spec || ''), img: String(item.img || ''),
+              price: Number(item.price) || 0,
+              qty: Number(item.qty) || 1, returnQty: sel.returnQty
+            };
+          });
+          var d = new Date();
+          var returnNumber = 'RTN-' + d.getFullYear() +
+            ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) +
+            '-' + String(Math.floor(1000 + Math.random() * 9000));
+          var email = String(state.user.email || '');
+          var docRef = await firebase.firestore().collection('returns').add({
+            returnNumber: returnNumber,
             orderId: order.docId || '',
             orderNumber: String(order.id),
-            items: draft.items,
+            uid: state.user.uid,
+            customerName: String(state.user.displayName || ''),
+            email: email,
+            orderTotal: Number(order.total) || 0,
+            paymentMethod: String(order.paymentMethod || ''),
             reason: draft.reason,
             reasonDetail: draft.detail,
-            refundMethod: draft.refundMethod,
+            targetItems: directItems.map(function (it) {
+              return it.name + (it.spec ? '（' + it.spec + '）' : '') + ' ×' + it.returnQty;
+            }).join('、'),
+            items: directItems,
+            itemCondition: '',
+            refundMethod: draft.refundMethod === 'bank' ? '銀行振込' : '原路返金',
+            refundMethodLabel: draft.refundMethod === 'bank' ? '銀行振込' : '元の支払い方法へ返金',
+            refundAmount: amount,
+            shippingPayer: returnShippingPayer(draft.reason),
             photoUrls: photoUrls,
-            photoPaths: photoPaths
+            photoPaths: photoPaths,
+            note: '',
+            status: '申請受付',
+            source: 'customer-direct',
+            mailPending: true,
+            refundId: '',
+            manualRefund: false,
+            createdBy: email || state.user.uid,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedBy: email || state.user.uid,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
-        var data = (res && res.data) || {};
+          data = { returnId: docRef.id, returnNumber: returnNumber,
+            status: '申請受付', refundAmount: amount };
+        }
         state.returns = [{
           returnNumber: data.returnNumber || '', orderId: order.docId,
           orderNumber: String(order.id), status: data.status || '申請受付',
@@ -2146,8 +2207,9 @@
         buildNavigation();
       } catch (e) {
         var msg = e && e.message ? String(e.message) : '';
-        renderConfirm(msg && msg.indexOf('INTERNAL') === -1 && msg.length < 200
-          ? msg : '申請を送信できませんでした。時間をおいて再度お試しいただくか、info@hinokaglobal.com へご連絡ください。');
+        var friendly = msg && !/internal|not-found|permission|firestore|firebase/i.test(msg) && msg.length < 200;
+        renderConfirm(friendly ? msg
+          : '申請を送信できませんでした。時間をおいて再度お試しいただくか、info@hinokaglobal.com へご連絡ください。');
       }
     }
 

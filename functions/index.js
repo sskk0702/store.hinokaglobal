@@ -3094,6 +3094,69 @@ exports.submitReturnRequest = onCall(
   }
 );
 
+// 直書き返品申請（mailPending）のメール通知：info@ とお客様へ。
+exports.onReturnCreated = onDocumentCreated(
+  { document: 'returns/{returnId}', secrets: [BREVO_API_KEY],
+    retry: true, memory: '512MiB', timeoutSeconds: 120 },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const r = snap.data() || {};
+    if (!r.mailPending || r.adminNotifiedAt) return;
+    let claimed = false;
+    await db.runTransaction(async (tx) => {
+      const cur = await tx.get(snap.ref);
+      const d = cur.data() || {};
+      if (!d.mailPending || d.adminNotifiedAt) return;
+      tx.update(snap.ref, {
+        adminNotifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        mailPending: false,
+      });
+      claimed = true;
+    });
+    if (!claimed) return;
+    const summary =
+      '<p>受付番号：' + escHtml(r.returnNumber || '') +
+      '<br>注文番号：' + escHtml(r.orderNumber || '') +
+      '<br>返品商品：' + escHtml(r.targetItems || '') +
+      '<br>理由：' + escHtml(r.reason || '') +
+      (r.reasonDetail ? '<br>詳細：' + escHtml(r.reasonDetail) : '') +
+      '<br>返金方法：' + escHtml(r.refundMethodLabel || '') +
+      '<br>返送料：' + escHtml(r.shippingPayer || '') +
+      '<br>返金予定額：¥' + (Number(r.refundAmount) || 0).toLocaleString('ja-JP') +
+      '（検品後に確定）</p>';
+    try {
+      await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【返品・返金申請】受付番号：' + (r.returnNumber || '') +
+          ' 注文番号：' + (r.orderNumber || ''),
+        mailLayout(
+          '<p>お客様より返品・返金申請がありました。管理画面「返品受付」で内容を確認し、承認・返送方法のご案内をお願いいたします。</p>' +
+          '<p>お客様：' + escHtml(r.customerName || '—') +
+          '／メール：' + escHtml(r.email || '—') + '</p>' + summary +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
+          SITE + '/admin.html</a></p>',
+          { autoNotice: false }));
+    } catch (err) {
+      console.error('onReturnCreated admin mail failed:', err && err.message);
+    }
+    if (r.email) {
+      try {
+        await sendBrevoMail(
+          r.email, r.customerName || r.email,
+          '【返品・返金申請を受け付けました】受付番号：' + (r.returnNumber || ''),
+          mailLayout(
+            '<p>' + escHtml(r.customerName || 'お客様') + ' 様</p>' +
+            '<p>返品・返金申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
+            summary +
+            '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>'));
+      } catch (err) {
+        console.error('onReturnCreated customer mail failed:', err && err.message);
+      }
+    }
+  }
+);
+
 // ════════════════════════════════════════════════════════════
 function orderCreatedMs(order) {
   const fields = ['date', 'createdAt', 'orderedAt', 'paidAt'];
