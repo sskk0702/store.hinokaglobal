@@ -233,7 +233,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
           <div class="hero-info">
             <div class="hero-info-sub">BUSINESS MEMBERSHIP</div>
             <div class="hero-info-name" id="welcomeCompany">— 様</div>
-            <div class="hero-info-rank" id="tierBadgeLabel">STANDARD — 5% OFF</div>
+            <div class="hero-info-rank" id="tierBadgeLabel">STANDARD — 3% OFF</div>
           </div>
         </div>
         <div class="hero-meta">
@@ -266,17 +266,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div class="tier-grid">
         <div class="tier-col tier-standard" id="tierStandard">
           <div class="tier-name">STANDARD</div>
-          <div class="tier-discount">5% OFF</div>
+          <div class="tier-discount">3% OFF</div>
           <div class="tier-cond">新規ご登録〜<br>累計50万円未満</div>
         </div>
         <div class="tier-col tier-gold" id="tierGold">
           <div class="tier-name">GOLD</div>
-          <div class="tier-discount">10% OFF</div>
+          <div class="tier-discount">5% OFF</div>
           <div class="tier-cond">累計ご注文金額<br>50万円以上</div>
         </div>
         <div class="tier-col tier-platinum" id="tierPlatinum">
           <div class="tier-name">PLATINUM</div>
-          <div class="tier-discount">15% OFF</div>
+          <div class="tier-discount">8% OFF</div>
           <div class="tier-cond">累計ご注文金額<br>200万円以上</div>
         </div>
       </div>
@@ -291,8 +291,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
         <!-- Special Pricing Notice -->
         <section class="pricing-banner" id="pricingBanner">
-          <h3 id="pricingTitle">法人会員様限定 — 全商品 <span id="pricingRate">5</span>% OFF 適用中</h3>
-          <p>ランクアップで最大15%OFFまで割引率が自動アップグレード。<br>大量注文の場合はお見積もりにて特別価格をご案内いたします。</p>
+          <h3 id="pricingTitle">法人会員様限定 — 全商品 <span id="pricingRate">3</span>% OFF 適用中</h3>
+          <p>ランクアップで最大8%OFFまで割引率が自動アップグレード。<br>大量注文の場合はお見積もりにて特別価格をご案内いたします。</p>
           <a href="product-list.html" class="pricing-cta">商品を見る</a>
         </section>
 
@@ -650,9 +650,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
     // ── Tier system ──
     var TIERS = [
-      { name: 'STANDARD', discount: 5,  min: 0,       max: 500000 },
-      { name: 'GOLD',     discount: 10, min: 500000,  max: 2000000 },
-      { name: 'PLATINUM', discount: 15, min: 2000000, max: Infinity }
+      { name: 'STANDARD', discount: 3,  min: 0,       max: 500000 },
+      { name: 'GOLD',     discount: 5, min: 500000,  max: 2000000 },
+      { name: 'PLATINUM', discount: 8, min: 2000000, max: Infinity }
     ];
 
     function getTier(totalSpent) {

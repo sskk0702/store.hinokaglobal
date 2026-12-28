@@ -102,7 +102,7 @@
     host.hidden = false;
     var seq = '<strong>ポイント最大5%還元</strong><span class="sep">◆</span>' +
       '<span>全国配送対応</span><span class="sep">◆</span>' +
-      '<span>法人会員5〜15%OFF</span><span class="sep">◆</span>' +
+      '<span>法人会員3〜8%OFF</span><span class="sep">◆</span>' +
       '<span>請求書払い対応</span><span class="sep">◆</span>' +
       '<span>返品は到着後7日以内</span><span class="sep">◆</span>' +
       '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a><span class="sep">◆</span>';

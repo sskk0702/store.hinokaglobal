@@ -1779,9 +1779,9 @@
           var data = doc.exists ? doc.data() : {};
           if (data.accountType === 'b2b') {
             var TIERS = [
-              { name: 'STANDARD', discount: 5,  min: 0 },
-              { name: 'GOLD',     discount: 10, min: 500000 },
-              { name: 'PLATINUM', discount: 15, min: 2000000 }
+              { name: 'STANDARD', discount: 3,  min: 0 },
+              { name: 'GOLD',     discount: 5, min: 500000 },
+              { name: 'PLATINUM', discount: 8, min: 2000000 }
             ];
             var spent = data.totalSpent || 0;
             var tier = TIERS[0];
@@ -2370,16 +2370,16 @@
         : (data.minimumAmount != null) ? data.minimumAmount : data.minTotal;
       var min = Number(minRaw);
       if (isFinite(min) && min > 0 && subtotal < min) {
-        return 'このクーポンは、法人会員割引適用後の商品小計が¥' + min.toLocaleString() + '以上でご利用いただけます。';
+        return 'このクーポンは、商品小計が¥' + min.toLocaleString() + '以上でご利用いただけます。';
       }
       return '';
     }
 
-    // クーポン割引額の事前計算（目安）。base は法人割引後の商品金額。
+    // クーポン割引額の事前計算（目安）。base は商品小計。
     // フィールド名の揺れに備え、代表的な命名を許容する。
     // 最終的な割引額はサーバー側検証で確定する。
     function couponDiscountFor(data, base, subtotal) {
-      // 最低利用金額の判定対象はサーバーと同じく法人割引後の商品小計（base）
+      // 最低利用金額の判定対象はサーバーと同じく商品小計（base）
       var err = couponValidityError(data, base);
       if (err) return { amount: 0, error: err };
       var type = String(data.discountType || data.type || data.kind || '').toLowerCase();
@@ -2422,17 +2422,34 @@
         return sum + (Number(item.price) || 0) * (Number(item.qty) || 0);
       }, 0);
     }
+    function eligibleSubtotalNow() {
+      var allP = window.HINOKA_PRODUCTS || [];
+      return getCart().reduce(function (sum, item) {
+        var pd = allP.find(function (p) { return p.id === item.id; });
+        var whole = (pd && pd.wholeBox && Number(pd.wholeBox.count) > 0) ||
+          ['P031','P032','P033'].indexOf(item.id) !== -1;
+        return sum + (whole ? 0 : (Number(item.price) || 0) * (Number(item.qty) || 0));
+      }, 0);
+    }
     function b2bAmountFor(subtotal) {
       return (isB2BUser && b2bDiscount > 0 &&
           typeof HinokaMode !== 'undefined' && HinokaMode.isB2B())
-        ? Math.round(subtotal * b2bDiscount / 100) : 0;
+        ? Math.round(eligibleSubtotalNow() * b2bDiscount / 100) : 0;
+    }
+    // クーポンと法人割引は併用不可：大きい方のみ適用
+    function appliedDiscountsNow() {
+      var subtotal = cartSubtotalNow();
+      var b2b = b2bAmountFor(subtotal);
+      var coupon = (appliedCoupon && subtotal > 0)
+        ? couponDiscountFor(appliedCoupon.data, subtotal, subtotal).amount : 0;
+      if (b2b > 0 && coupon > 0) {
+        if (coupon > b2b) b2b = 0; else coupon = 0;
+      }
+      return { subtotal: subtotal, b2b: b2b, coupon: coupon };
     }
     function pointsBaseNow() {
-      var subtotal = cartSubtotalNow();
-      var afterB2B = subtotal - b2bAmountFor(subtotal);
-      var couponAmount = (appliedCoupon && afterB2B > 0)
-        ? couponDiscountFor(appliedCoupon.data, afterB2B, subtotal).amount : 0;
-      return Math.max(0, afterB2B - couponAmount);
+      var d = appliedDiscountsNow();
+      return Math.max(0, d.subtotal - d.b2b - d.coupon);
     }
     function pointsCapFor() {
       var cap = Math.floor(pointsBaseNow() * 0.5);
@@ -2496,7 +2513,7 @@
       if (!wrap) return;
       var subtotal = cartSubtotalNow();
       // 最低利用金額の判定対象はサーバーと同じく法人割引後の小計
-      var afterB2B = subtotal - b2bAmountFor(subtotal);
+      var afterB2B = subtotal;
       var html = '<button type="button" class="coupon-card coupon-none-card' +
         (!appliedCoupon ? ' selected' : '') + '" data-coupon-none="1" role="radio" aria-checked="' +
         (!appliedCoupon) + '">利用しない</button>';
@@ -2672,7 +2689,18 @@
       var b2bAmount = 0;
       // 法人会員割引は法人会員のみ。計算式はサーバー側
       // （functions/index.js）と同一: Math.round(小計 × 割引率 / 100)
-      b2bAmount = b2bAmountFor(subtotal);
+      var rawB2B = b2bAmountFor(subtotal);
+      var rawCoupon = (appliedCoupon && subtotal > 0)
+        ? couponDiscountFor(appliedCoupon.data, subtotal, subtotal).amount : 0;
+      b2bAmount = rawB2B;
+      if (rawB2B > 0 && rawCoupon > 0) {
+        if (rawCoupon > rawB2B) {
+          b2bAmount = 0;
+          setCouponMsg('クーポンと法人会員割引は併用できません。割引額の大きいクーポンを適用しています。', false);
+        } else {
+          setCouponMsg('クーポンと法人会員割引は併用できません。割引額の大きい法人会員割引を適用し、クーポンは消費されません。', false);
+        }
+      }
       var b2bRow = document.getElementById('sumB2BRow');
       var b2bEl = document.getElementById('sumB2BDiscount');
       var b2bLabel = document.getElementById('sumB2BLabel');
@@ -2684,13 +2712,11 @@
         } else { b2bRow.style.display = 'none'; }
       }
 
-      var afterB2B = subtotal - b2bAmount;
-
       // クーポン割引（事前計算の目安。最終確定はサーバー側検証）
       var couponAmount = 0;
-      if (appliedCoupon && afterB2B > 0) {
-        var couponCalc = couponDiscountFor(appliedCoupon.data, afterB2B, subtotal);
-        couponAmount = couponCalc.amount;
+      if (appliedCoupon && subtotal > 0) {
+        var couponCalc = couponDiscountFor(appliedCoupon.data, subtotal, subtotal);
+        couponAmount = (rawB2B > 0 && rawCoupon <= rawB2B) ? 0 : couponCalc.amount;
         if (couponCalc.error !== lastCouponCalcError) {
           lastCouponCalcError = couponCalc.error;
           if (couponCalc.error) setCouponMsg(couponCalc.error, true);

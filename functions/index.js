@@ -456,7 +456,7 @@ function validateMasterCoupon(code, coupon, targetAmount) {
     bad(`クーポンコード「${code}」の設定に不備があるためご利用いただけません。お手数ですが管理者へお問い合わせください。`);
   }
   if (targetAmount != null && targetAmount < minAmount) {
-    bad(`このクーポンは、法人会員割引適用後の商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
+    bad(`このクーポンは、商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
   }
   const type = normalizeCouponType(coupon.type || coupon.discountType);
   const value = Number(coupon.value != null ? coupon.value : coupon.discountValue);
@@ -478,7 +478,7 @@ function heldCouponDiscount(held, targetAmount) {
   const minAmount = Math.max(0, Number(held.minAmount) || 0);
   if (targetAmount < minAmount) {
     throw new HttpsError('failed-precondition',
-      `このクーポンは、法人会員割引適用後の商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
+      `このクーポンは、商品小計が${minAmount.toLocaleString('ja-JP')}円以上の場合にご利用いただけます（現在の対象金額：${targetAmount.toLocaleString('ja-JP')}円）。`);
   }
   const type = normalizeCouponType(held.type);
   const value = Number(held.value);
@@ -510,9 +510,9 @@ function heldCouponSummary(heldId, held) {
 
 // 法人会员等级（与 checkout.html / cart.html 保持一致）
 const B2B_TIERS = [
-  { name: 'STANDARD', discount: 5, min: 0 },
-  { name: 'GOLD', discount: 10, min: 500000 },
-  { name: 'PLATINUM', discount: 15, min: 2000000 },
+  { name: 'STANDARD', discount: 3, min: 0 },
+  { name: 'GOLD', discount: 5, min: 500000 },
+  { name: 'PLATINUM', discount: 8, min: 2000000 },
 ];
 function b2bTierFor(totalSpent) {
   const spent = Number(totalSpent) || 0;
@@ -618,6 +618,7 @@ async function resolveProduct(id) {
       description: doc.description || '',
       image: doc.image || '',
       dynamic: true,
+      wholeBox: (doc.wholeBox && Number(doc.wholeBox.count) > 0) ? doc.wholeBox : undefined,
     };
   }
   const merged = { ...staticProduct };
@@ -631,6 +632,7 @@ async function resolveProduct(id) {
     if (doc.moq != null && Number.isInteger(moq) && moq >= 1) {
       merged.moq = moq;
     }
+    if (doc.wholeBox && Number(doc.wholeBox.count) > 0) merged.wholeBox = doc.wholeBox;
   }
   return merged;
 }
@@ -813,6 +815,7 @@ async function computeCheckoutAmounts(request, ctx) {
     const lineItems = [];
     const cartSummary = [];
     let subtotal = 0;
+    let eligibleSubtotal = 0; // 法人割引対象（整箱除外）
     for (const { id, size, qty } of merged.values()) {
       const product = resolvedById.get(id);
       if (!product) {
@@ -854,6 +857,8 @@ async function computeCheckoutAmounts(request, ctx) {
           `「${product.name}」の価格情報に不備があるため、現在ご注文いただけません。お手数ですが管理者へお問い合わせください。`);
       }
       subtotal += price * qty;
+      if (!(product.wholeBox && Number(product.wholeBox.count) > 0) &&
+          !['P031', 'P032', 'P033'].includes(id)) eligibleSubtotal += price * qty;
       cartSummary.push({ id, name: product.name, size, qty, price });
       lineItems.push({
         quantity: qty,
@@ -886,13 +891,13 @@ async function computeCheckoutAmounts(request, ctx) {
       effectiveMode = 'b2b';
       tier = b2bTierFor(userData.totalSpent);
       // 与前端 checkout.html 完全一致的取整
-      discountAmount = Math.round((subtotal * tier.discount) / 100);
+      discountAmount = Math.round((eligibleSubtotal * tier.discount) / 100);
     }
     // 未审批法人请求 b2b 时按个人模式结算（不报错、不扣折扣）
 
-    // クーポン・ポイント・最低利用金額の判定対象は
-    // 「商品小計 − 法人会員割引」（送料は対象外）。
-    const targetAmount = Math.max(0, subtotal - discountAmount);
+    // クーポンは法人割引と併用不可（大きい方を適用）。判定・計算対象は
+    // 商品小計（送料除く）。ポイント上限は適用割引後の金額の50%。
+    const targetAmount = subtotal;
 
     // ── 保有クーポン割引（無効な場合は黙って無視せずエラー）──
     // userCouponId 指定時は保有ドキュメントを検証する（保有・未使用・
@@ -938,6 +943,15 @@ async function computeCheckoutAmounts(request, ctx) {
       couponDiscount = heldCouponDiscount(held, targetAmount);
     }
 
+    // 併用不可：クーポンと法人割引は大きい方のみ適用（同額は法人割引優先、
+    // クーポンは消費しない）。
+    let couponApplied = couponDiscount > 0;
+    if (discountAmount > 0 && couponDiscount > 0) {
+      if (couponDiscount > discountAmount) { discountAmount = 0; }
+      else { couponDiscount = 0; couponApplied = false; userCouponId = ''; couponCode = ''; }
+    }
+    const appliedDiscount = discountAmount + couponDiscount;
+
     // ── ポイント利用（1ポイント＝1円）──
     // 上限は「残高」と「（対象金額 − クーポン割引）の50%」の小さい方。
     // 上限を超える指定は上限まで切り下げる（実際の利用数は戻り値で返す）。
@@ -946,12 +960,12 @@ async function computeCheckoutAmounts(request, ctx) {
       const balance = availablePoints(userData); // 失効済み残高は利用不可
       const cap = Math.min(
         balance,
-        Math.floor(Math.max(0, targetAmount - couponDiscount) * 0.5)
+        Math.floor(Math.max(0, targetAmount - appliedDiscount) * 0.5)
       );
       pointsUsed = Math.min(requestedPoints, cap);
     }
 
-    // 法人割引＋クーポン＋ポイントの合計（送料には適用せず、小計を超えない）
+    // 適用割引（法人 or クーポン）＋ポイントの合計（送料対象外）
     const totalDiscount = Math.min(
       subtotal, discountAmount + couponDiscount + pointsUsed);
     // 金額パラメータの最終検証（Stripe へ送る前に整数・範囲を確認）

@@ -2,7 +2,7 @@
 * js/product-card.js — 商品カード共通コンポーネント（商品一覧・店舗トップ共用）
 *
 * 価格口径は商品詳細ページと一致させる：
-* - 法人割引 STANDARD5/GOLD10/PLATINUM15%（商品小計に Math.round 適用、
+* - 法人割引 STANDARD3/GOLD5/PLATINUM8%（商品小計に Math.round 適用、
 * 単価表示は最低注文数量ベースの概算）
 * - ポイント個人 MEMBER1/SILVER2/GOLD3/PLATINUM5%、法人一律1%
 * （送料・割引分を除く実支払商品額が対象のため最低注文数量分の小計で概算）
@@ -14,9 +14,9 @@
 if (window.HinokaProductCard) return;
 
 var B2B_TIERS = [
-{ name: 'STANDARD', discount: 5, min: 0},
-{ name: 'GOLD', discount: 10, min: 500000},
-{ name: 'PLATINUM', discount: 15, min: 2000000}
+{ name: 'STANDARD', discount: 3, min: 0},
+{ name: 'GOLD', discount: 5, min: 500000},
+{ name: 'PLATINUM', discount: 8, min: 2000000}
 ];
 var PERSONAL_RANKS = [
 { name: 'MEMBER', min: 0, rate: 0.01},
@@ -65,12 +65,13 @@ var subtotal = price * qty;
 var info = { price: price, qty: qty, subtotal: subtotal, unit: price, points: 0, rate: 0};
 if (!(price > 0)) return info;
 var pointsBase = subtotal;
-if (viewer.isB2B) {
+info.wholeBox = !!wholeBoxOf(p);
+if (viewer.isB2B && !info.wholeBox) {
 var disc = Math.round(subtotal * viewer.tier.discount / 100);
 pointsBase = subtotal - disc;
 info.unit = pointsBase / qty;
 info.b2bSubtotal = pointsBase;
-} else {
+} else if (!info.wholeBox) {
 var stdDisc = Math.round(subtotal * B2B_TIERS[0].discount / 100);
 info.b2bGuideUnit = (subtotal - stdDisc) / qty;
 }
@@ -205,7 +206,7 @@ var detailUrl = 'product-detail.html?id=' + encodeURIComponent(p.id);
 var priceHtml;
 if (!(info.price > 0)) {
 priceHtml = '<p class="product-price pc-price-ask">価格はお問い合わせください</p>';
-} else if (viewer.isB2B) {
+} else if (viewer.isB2B && !info.wholeBox) {
 priceHtml =
 '<p class="product-price"><span class="pc-price-main">' + yen(info.unit) + '</span><span class="pc-price-tax">（税込）</span>' +
 '<s class="pc-price-orig">' + yen(info.price) + '</s>' +
@@ -225,8 +226,7 @@ var wholeBoxHtml = wholeBox
 var sellLineHtml = '';
 if (compact && info.price > 0 &&!soldOut) {
 var sellParts = [];
-if (!viewer.isB2B) sellParts.push('法人' + B2B_TIERS[0].discount + '%OFF');
-else sellParts.push('法人' + viewer.tier.discount + '%OFF');
+if (!wholeBox) sellParts.push('法人' + (viewer.isB2B ? viewer.tier.discount : B2B_TIERS[0].discount) + '%OFF');
 sellParts.push('ポイント' + Math.round(info.rate * 100) + '%');
 sellLineHtml = '<p class="pc-sell-line">' + esc(sellParts.join('・')) + '</p>';
 }

@@ -2414,9 +2414,9 @@
         var b2b = b2bLabels[c.b2bStatus] || '—';
         var spent = Number(c.totalSpent) || 0;
         var tier = c.accountType !== 'b2b' ? '—'
-          : spent >= 2000000 ? 'PLATINUM（15%OFF）'
-          : spent >= 500000 ? 'GOLD（10%OFF）'
-          : 'STANDARD（5%OFF）';
+          : spent >= 2000000 ? 'PLATINUM（8%OFF）'
+          : spent >= 500000 ? 'GOLD（5%OFF）'
+          : 'STANDARD（3%OFF）';
         return '<tr><td>' + dateStr + '</td>' +
           '<td style="font-weight:500;">' + esc(name) +
             (c.contactName && (c.companyName || c.company) ? '<br><span style="font-size:10px;color:#999;">ご担当：' + esc(c.contactName) + '</span>' : '') + '</td>' +

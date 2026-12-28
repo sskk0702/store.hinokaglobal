@@ -742,7 +742,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261227apple1"></script>
   <script src="js/firestore-products.js?v=20261228big1"></script>
-  <script src="js/public-content.js?v=20261228big1"></script>
+  <script src="js/public-content.js?v=20261228corp358"></script>
   <script>
   // 商品詳細の初期化。静的マスターにある商品は即時表示し、Firestore
   // マージ完了後に価格・在庫等を更新する。静的マスターに無いIDは
@@ -862,12 +862,12 @@
     let currentPrice = product.price;
     // ── 閲覧者（法人区分・個人ランク）──
     // 法人割引・ポイント付与率は functions/index.js と一致させる：
-    // 法人 STANDARD5/GOLD10/PLATINUM15%（商品小計に Math.round 適用）、
+    // 法人 STANDARD3/GOLD5/PLATINUM8%（商品小計に Math.round 適用）、
     // 個人ポイント MEMBER1/SILVER2/GOLD3/PLATINUM5%、法人注文は一律1%。
     const B2B_TIERS = [
-      { name:'STANDARD', discount:5,  min:0 },
-      { name:'GOLD',     discount:10, min:500000 },
-      { name:'PLATINUM', discount:15, min:2000000 }
+      { name:'STANDARD', discount:3,  min:0 },
+      { name:'GOLD',     discount:5, min:500000 },
+      { name:'PLATINUM', discount:8, min:2000000 }
     ];
     const PERSONAL_RANKS = [
       { name:'MEMBER',   label:'メンバー',   min:0,      rate:0.01 },
@@ -962,7 +962,8 @@
       if (qty > 1) meta.push(qty + '点小計 ' + yen(subtotal) + '（税込）');
       if (metaEl) metaEl.textContent = meta.join('　・　');
       let pointsBase = subtotal;
-      if (viewer.isB2B) {
+      const isWholeBox = !!(product.wholeBox && Number(product.wholeBox.count) > 0);
+      if (viewer.isB2B && !isWholeBox) {
         const disc = Math.round(subtotal * viewer.tier.discount / 100);
         const b2bSubtotal = subtotal - disc;
         pointsBase = b2bSubtotal;
@@ -978,8 +979,9 @@
       } else {
         priceEl.textContent = yen(p) + '（税込）';
         origEl.style.display = 'none'; badgeEl.style.display = 'none';
-        const stdDisc = Math.round(subtotal * B2B_TIERS[0].discount / 100);
-        noteEl.innerHTML = '法人会員なら <strong>' + yen((subtotal-stdDisc)/qty) + '／点〜</strong>（5%OFF〜）　<a href="b2b.html">法人向けのご案内</a>';
+        if (isWholeBox) { noteEl.innerHTML = 'まとめ買い（整箱）商品は法人会員割引の対象外です。'; }
+        else { const stdDisc = Math.round(subtotal * B2B_TIERS[0].discount / 100);
+        noteEl.innerHTML = '法人会員なら <strong>' + yen((subtotal-stdDisc)/qty) + '／点〜</strong>（3%OFF〜）　<a href="b2b.html">法人向けのご案内</a>'; }
         noteEl.style.display = '';
         if (stickyOrig) stickyOrig.style.display = 'none';
         if (stickyPrice) stickyPrice.textContent = yen(subtotal);
@@ -994,7 +996,7 @@
       } else ptsEl.style.display = 'none';
       const qsEl=document.getElementById('qtySubtotal');
       if (qsEl) qsEl.innerHTML = '小計 <strong>' + yen(pointsBase) + '</strong>（税込）';
-      renderStickyMeta(pts, yen(viewer.isB2B ? Math.round((subtotal-Math.round(subtotal*viewer.tier.discount/100))/qty) : p) + '／点');
+      renderStickyMeta(pts, yen((viewer.isB2B && !isWholeBox) ? Math.round((subtotal-Math.round(subtotal*viewer.tier.discount/100))/qty) : p) + '／点');
       renderDeliveryNote();
       syncStickyBar();
     }
