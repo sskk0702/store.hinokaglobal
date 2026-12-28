@@ -595,6 +595,37 @@
     .adm-modal-btns .adm-ok{background:linear-gradient(180deg,rgba(244,233,210,.95),rgba(226,205,164,.9));color:#5c4718}
     .adm-modal-btns .adm-danger{background:rgba(255,240,238,.9);border-color:rgba(217,45,32,.35);color:#d92d20}
     @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
+    /* 発注管理 Apple compact */
+    #view-purchase .view-heading{font-size:16px}
+    #view-purchase .section-title{font-size:13.5px;margin:14px 0 8px}
+    #view-purchase .admin-section{margin-bottom:14px}
+    #view-purchase .form-card{padding:14px;border-radius:18px;background:rgba(255,255,255,.72);backdrop-filter:blur(18px)}
+    #view-purchase .note-text{font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 10px}
+    #view-purchase .form-grid{gap:10px}
+    #view-purchase .form-field label{font-size:10.5px;margin-bottom:4px}
+    #view-purchase .form-field input,#view-purchase .form-field select,#view-purchase .form-field textarea,
+    #view-purchase .filter-bar input,#view-purchase .filter-bar select{height:40px;border-radius:12px;font-size:13px;padding:0 12px;box-sizing:border-box}
+    #view-purchase .form-field textarea{height:auto;min-height:40px;padding:9px 12px}
+    #view-purchase .table-wrap{margin-top:10px!important;overflow-x:auto}
+    #view-purchase .orders-table{min-width:0!important;width:100%}
+    #view-purchase .orders-table th{font-size:10.5px;padding:6px 8px;white-space:nowrap}
+    #view-purchase .orders-table td{font-size:12px;padding:6px 8px;vertical-align:middle}
+    #view-purchase .orders-table td input,#view-purchase .orders-table td select{height:38px;border-radius:999px;font-size:12.5px;padding:0 10px;box-sizing:border-box;width:100%}
+    #view-purchase .ops-po-item-qty,#view-purchase .ops-po-item-price,#view-purchase .ops-po-receive-qty{text-align:center;font-variant-numeric:tabular-nums}
+    #view-purchase .ops-po-item-amount{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #view-purchase .form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+    #view-purchase .form-actions .primary,#view-purchase .form-actions .toolbar-btn,
+    #view-purchase .filter-bar .toolbar-btn,#view-purchase .orders-table .toolbar-btn{
+      height:36px;padding:0 16px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;
+      background:rgba(255,255,255,.6);border:1px solid rgba(201,169,110,.5);color:#2c3852;backdrop-filter:blur(10px)}
+    #view-purchase .form-actions .primary{background:linear-gradient(180deg,rgba(244,233,210,.95),rgba(226,205,164,.9));color:#5c4718}
+    #view-purchase .form-actions button:active,#view-purchase .orders-table .toolbar-btn:active{transform:scale(.96)}
+    #view-purchase .status-badge,#view-purchase .count-badge{display:inline-flex;width:fit-content;white-space:nowrap;border-radius:999px;padding:2px 9px;font-size:11px}
+    #view-purchase .filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+    @media(max-width:640px){
+      #view-purchase .orders-table td{padding:5px 0}
+      #view-purchase .form-actions .primary{flex:0 0 auto}
+    }
   </style>
   <script>
     (function(){
@@ -1104,7 +1135,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminmodal1"></script>
+  <script src="js/admin-charts.js?v=20261228adminpo1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3273,11 +3304,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminmodal1"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminmodal1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminmodal1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminmodal1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminmodal1"></script>
+  <script src="js/admin-extras.js?v=20261228adminpo1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminpo1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminpo1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminpo1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminpo1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
