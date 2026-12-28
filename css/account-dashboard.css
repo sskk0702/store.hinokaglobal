@@ -1738,3 +1738,28 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .lx-rank-perks span{font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:5px 12px;border-radius:999px;border:1px solid rgba(201,169,110,.5);color:#8a6420;background:rgba(255,255,255,.55);backdrop-filter:blur(8px)}
 #accountShell .lx-rank-platinum .lx-rank-perks span{color:#e9dcc0;background:rgba(255,255,255,.08);border-color:rgba(233,220,192,.45)}
 @media(max-width:640px){#accountShell .lx-rank-seal{width:58px;height:58px;top:20px;right:20px}#accountShell .lx-rank-seal span{font-size:20px}}
+/* coupon-apple-20261228 */
+#accountShell .lx-coupon-card{display:flex;gap:16px;align-items:stretch;margin-bottom:12px;padding:22px;border-radius:20px;border:1px solid rgba(227,211,174,.9);background:linear-gradient(150deg,rgba(255,253,249,.94),rgba(250,243,231,.82));box-shadow:0 14px 36px rgba(138,100,32,.12);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);position:relative;overflow:hidden}
+#accountShell .lx-coupon-card::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.5) 52%,transparent 64%);pointer-events:none}
+#accountShell .lx-coupon-card.is-urgent{border-color:rgba(198,90,70,.55);box-shadow:0 14px 36px rgba(180,70,50,.16)}
+#accountShell .lx-coupon-main{flex:1;min-width:0;position:relative}
+#accountShell .lx-coupon-eyebrow{font-size:10px;letter-spacing:.34em;color:#a39a8b;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#accountShell .lx-coupon-left{letter-spacing:.06em;font-weight:700;font-size:11px;color:#8a6420;background:linear-gradient(160deg,#fdf6dd,#f3dfae);border:1px solid #e3d3ae;padding:3px 11px;border-radius:999px}
+#accountShell .is-urgent .lx-coupon-left{color:#fff;background:linear-gradient(160deg,#c65a46,#a83e2c);border-color:transparent}
+#accountShell .lx-coupon-value{font-family:'Cormorant Garamond',serif;font-size:40px;line-height:1.1;margin-top:8px;background:linear-gradient(92deg,#8a6420,#c9a96e 55%,#6f5518);-webkit-background-clip:text;background-clip:text;color:transparent}
+#accountShell .lx-coupon-title{font-size:13px;font-weight:600;color:#0d1526;margin-top:4px}
+#accountShell .lx-coupon-meta{font-size:11.5px;color:#8a8175;line-height:1.7;margin-top:6px}
+#accountShell .lx-coupon-side{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:10px;border-left:1px dashed rgba(201,169,110,.55);padding-left:16px;position:relative}
+#accountShell .lx-coupon-code{font-size:10.5px;letter-spacing:.12em;color:#8a6420;border:1px dashed #c9bfa9;border-radius:8px;padding:4px 9px;background:rgba(255,255,255,.6);white-space:nowrap}
+#accountShell .lx-coupon-cta{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 18px;border-radius:999px;background:linear-gradient(160deg,#e3c98d,#c9a96e);color:#0d1526;font-size:12px;font-weight:700;letter-spacing:.06em;text-decoration:none;white-space:nowrap;box-shadow:0 8px 20px rgba(201,169,110,.32);transition:transform .15s}
+#accountShell .lx-coupon-cta:active{transform:scale(.96)}
+#accountShell .lx-rules-apple{margin:18px 0;padding:20px;border-radius:20px;border:1px solid rgba(236,227,210,.9);background:linear-gradient(165deg,rgba(255,255,255,.88),rgba(253,250,243,.78));box-shadow:0 4px 18px rgba(13,21,38,.05);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
+#accountShell .lx-rule-item{border-top:1px solid rgba(236,227,210,.9);padding:4px 2px}
+#accountShell .lx-rule-item:first-of-type{border-top:0}
+#accountShell .lx-rule-item summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 2px;font-size:13px;font-weight:600;color:#2c3852}
+#accountShell .lx-rule-item summary::-webkit-details-marker{display:none}
+#accountShell .lx-rule-item summary::before{content:"";width:7px;height:7px;border-radius:50%;background:linear-gradient(140deg,#e3c98d,#c9a96e);flex:0 0 auto}
+#accountShell .lx-rule-item summary::after{content:"›";margin-left:auto;color:#c9a96e;font-size:17px;transition:transform .2s}
+#accountShell .lx-rule-item[open] summary::after{transform:rotate(90deg)}
+#accountShell .lx-rule-item p{margin:0 2px 13px 17px;font-size:12px;line-height:1.85;color:#6f675c}
+@media(max-width:640px){#accountShell .lx-coupon-card{padding:18px}#accountShell .lx-coupon-value{font-size:32px}#accountShell .lx-coupon-side{padding-left:12px}}

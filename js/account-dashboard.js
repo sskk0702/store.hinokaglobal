@@ -3130,17 +3130,24 @@
     var valueText = String(d.type || '').toLowerCase() === 'percent'
       ? (Number(d.value) || 0) + '% OFF'
       : '¥' + (Number(d.value) || 0).toLocaleString('ja-JP') + ' OFF';
-    var expiryText = held.expiresMs
-      ? formatDateJa(new Date(held.expiresMs)) + 'まで'
-      : '有効期限なし';
-    return '<div class="asset-panel asset-panel-quiet" style="margin-bottom:12px;">' +
-      '<div class="asset-eyebrow">COUPON</div>' +
-      '<p class="asset-lead" style="font-size:22px;margin:4px 0;">' + esc(valueText) + '</p>' +
-      '<p class="asset-note" style="margin:0;">' +
-        esc(d.title || ('クーポン ' + (d.code || ''))) + '<br>' +
-        (Number(d.minAmount) > 0
-          ? '法人会員割引適用後の商品小計 ¥' + Number(d.minAmount).toLocaleString('ja-JP') + '以上で利用可<br>' : '') +
-        '有効期限：' + esc(expiryText) + '</p></div>';
+    var days = held.expiresMs ? Math.ceil((held.expiresMs - Date.now()) / 86400000) : null;
+    var urgent = days !== null && days <= 7;
+    var expiryText = held.expiresMs ? formatDateJa(new Date(held.expiresMs)) + 'まで' : '有効期限なし';
+    var leftText = days === null ? '' : days <= 0 ? '本日まで' : '残り ' + days + ' 日';
+    return '<article class="lx-coupon-card' + (urgent ? ' is-urgent' : '') + '">' +
+      '<div class="lx-coupon-main">' +
+        '<div class="lx-coupon-eyebrow">COUPON' + (leftText ? '<span class="lx-coupon-left">' + leftText + '</span>' : '') + '</div>' +
+        '<div class="lx-coupon-value">' + esc(valueText) + '</div>' +
+        '<div class="lx-coupon-title">' + esc(d.title || ('クーポン ' + (d.code || ''))) + '</div>' +
+        '<div class="lx-coupon-meta">' +
+          (Number(d.minAmount) > 0 ? '¥' + Number(d.minAmount).toLocaleString('ja-JP') + '以上のご注文で利用可 ・ ' : '') +
+          '有効期限：' + esc(expiryText) + (urgent ? ' ・ お早めにご利用ください' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="lx-coupon-side">' +
+        (d.code ? '<span class="lx-coupon-code">' + esc(d.code) + '</span>' : '') +
+        '<a class="lx-coupon-cta" href="store.html">今すぐ使う</a>' +
+      '</div></article>';
   }
 
   // ══════════════════════════════════
@@ -3195,16 +3202,15 @@
           : heldCouponsCache.length
             ? heldCouponsCache.map(heldCouponCardHtml).join('')
             : '<p class="asset-note">現在、保有クーポンはございません。</p>') +
-        '<section class="rules-block"><h3 class="rules-title">クーポンのルール</h3>' +
-          '<table class="rules-table"><tbody>' +
-          '<tr><th>受け取り</th><td>キャンペーン等のクーポンコードは、ご注文手続き画面の「受け取る」から保有クーポンへ追加してください。同一コードの受け取りはお一人様1枚までです。当店から直接配布する場合もございます。</td></tr>' +
-          '<tr><th>利用方法</th><td>ご注文手続き画面で、保有クーポンのカードから1つお選びください。割引額は合計金額に反映されます。決済完了時に使用済みとなります。</td></tr>' +
-          '<tr><th>併用</th><td>1回のご注文につきクーポンは1つのみご利用いただけます（複数のクーポンの併用はできません）。法人会員割引とは併用できず、割引額の大きい方を自動適用いたします。ポイントとは併用いただけます。</td></tr>' +
-          '<tr><th>対象金額</th><td>割引は商品小計に対して適用され、送料は対象外です。クーポンごとに最低利用金額が設定されている場合は、その金額以上でご利用いただけます。</td></tr>' +
-          '<tr><th>有効期限・上限</th><td>クーポンごとに有効期限が設定されています。期限切れの保有クーポンはご利用いただけません。コードの受け取りには全体の上限が設定されている場合がございます。</td></tr>' +
-          '<tr><th>返品・返金時</th><td>クーポンをご利用のご注文がキャンセル・返金となった場合、クーポンの再発行は原則として行いません。</td></tr>' +
-          '<tr><th>その他</th><td>クーポンの現金への交換、第三者への譲渡・転売はできません。不正利用が確認された場合は、割引を取り消すことがございます。</td></tr>' +
-          '</tbody></table></section>' +
+        '<section class="lx-rules-apple"><h3 class="rules-title">クーポンのルール</h3>' +
+          '<details class="lx-rule-item"><summary>受け取り</summary><p>キャンペーン等のクーポンコードは、ご注文手続き画面の「受け取る」から保有クーポンへ追加してください。同一コードの受け取りはお一人様1枚までです。当店から直接配布する場合もございます。</p></details>' +
+          '<details class="lx-rule-item"><summary>利用方法</summary><p>ご注文手続き画面で、保有クーポンのカードから1つお選びください。割引額は合計金額に反映されます。決済完了時に使用済みとなります。</p></details>' +
+          '<details class="lx-rule-item"><summary>併用</summary><p>1回のご注文につきクーポンは1つのみご利用いただけます（複数のクーポンの併用はできません）。法人会員割引とは併用できず、割引額の大きい方を自動適用いたします。ポイントとは併用いただけます。</p></details>' +
+          '<details class="lx-rule-item"><summary>対象金額</summary><p>割引は商品小計に対して適用され、送料は対象外です。クーポンごとに最低利用金額が設定されている場合は、その金額以上でご利用いただけます。</p></details>' +
+          '<details class="lx-rule-item"><summary>有効期限・上限</summary><p>クーポンごとに有効期限が設定されています。期限切れの保有クーポンはご利用いただけません。コードの受け取りには全体の上限が設定されている場合がございます。</p></details>' +
+          '<details class="lx-rule-item"><summary>返品・返金時</summary><p>クーポンをご利用のご注文がキャンセル・返金となった場合、クーポンの再発行は原則として行いません。</p></details>' +
+          '<details class="lx-rule-item"><summary>その他</summary><p>クーポンの現金への交換、第三者への譲渡・転売はできません。不正利用が確認された場合は、割引を取り消すことがございます。</p></details>' +
+          '</section>' +
         '<p class="asset-note">チャージ残高（預け金）の仕組みはございません。返金は、原則としてご購入時のお支払い方法へお戻しいたします。</p>';
     }
 
