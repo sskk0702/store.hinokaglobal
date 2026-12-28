@@ -676,6 +676,133 @@
       #adminBody .zip-assist input{flex:1 1 auto;min-width:0}
       #adminBody .zip-assist button{flex:0 0 auto}
     }
+
+    /* ===== admin大整改 2026-12-28：Apple紧凑・导航浮胶囊・残缺全修 ===== */
+    /* 2) 导航去背景条：胶囊直接浮于页面 */
+    #adminBody #adminNav{background:transparent!important;border:none!important;box-shadow:none!important;
+      padding:0!important;border-radius:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    #adminBody #adminNav button{box-shadow:0 4px 14px rgba(13,21,38,.08)}
+    #adminBody #adminNav button.active{box-shadow:0 6px 18px rgba(13,21,38,.22)}
+    @media(min-width:901px){
+      #adminBody #adminNav{gap:6px}
+      #adminBody #adminNav button{width:100%;justify-content:space-between}
+    }
+    /* 通用卡片/标题/说明紧凑 */
+    #adminBody .admin-section,#adminBody .inventory-section,#adminBody .b2b-section,
+    #adminBody .form-card,#adminBody .todo-card,#adminBody .bar-chart,#adminBody .chart-card,
+    #adminBody .dashboard-trend,#adminBody .security-card{
+      border-radius:18px;padding:14px;margin-bottom:14px;
+      background:rgba(255,255,255,.74);border:1px solid rgba(201,169,110,.28);
+      box-shadow:0 6px 20px rgba(13,21,38,.05);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+    #adminBody .view-heading{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    #adminBody .section-title{font-size:13.5px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    #adminBody .note-text,#adminBody .inventory-note{font-size:11px;line-height:1.6;margin-bottom:10px}
+    #adminBody .kpi-row{gap:8px;margin-bottom:12px}
+    #adminBody .kpi-card{border-radius:16px;padding:12px;border:1px solid rgba(201,169,110,.28);
+      background:rgba(255,255,255,.74);box-shadow:0 6px 20px rgba(13,21,38,.05);text-align:left}
+    #adminBody .kpi-card .stat-val{font-size:18px}
+    #adminBody .kpi-card.ship-pending .stat-val{font-size:26px}
+    #adminBody .stat-card{border-radius:16px;padding:12px}
+    #adminBody .report-summary{gap:8px;margin-bottom:12px}
+    #adminBody .ship-alert-banner{border-radius:16px;font-size:13.5px;padding:12px 14px;margin-bottom:10px;line-height:1.5}
+    #adminBody .todo-row{padding:8px 2px;font-size:12px}
+    /* 4) 大按钮全宽残缺：全部小胶囊fit-content一行 */
+    #adminBody .toolbar-btn,#adminBody .sales-toggle button,#adminBody .filter-bar button,
+    #adminBody .form-actions button,#adminBody .inventory-controls button,#adminBody .todo-row button,
+    #adminBody #refreshBtn,#adminBody .b2b-doc-view,#adminBody .b2b-doc-request button{
+      display:inline-flex!important;align-items:center;justify-content:center;gap:6px;
+      width:auto!important;flex:0 0 auto;height:36px;min-height:36px!important;padding:0 16px;
+      border-radius:999px;border:1px solid rgba(201,169,110,.5);
+      background:rgba(255,255,255,.62);color:#2c3852;font-size:12.5px;font-weight:600;
+      letter-spacing:0;white-space:nowrap;cursor:pointer;backdrop-filter:blur(10px);
+      -webkit-backdrop-filter:blur(10px);transition:transform .15s ease}
+    #adminBody .toolbar-btn:active,#adminBody .form-actions button:active,
+    #adminBody .sales-toggle button:active{transform:scale(.96)}
+    #adminBody .form-actions{display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;
+      justify-content:center;margin-top:12px}
+    #adminBody .form-actions button.primary,#adminBody .inventory-controls button{
+      background:linear-gradient(180deg,rgba(244,233,210,.95),rgba(226,205,164,.9));color:#5c4718}
+    #adminBody .sales-toggle{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+    #adminBody .sales-toggle button.active{background:linear-gradient(180deg,#1b2742,#0d1526);color:#f7f2e7;border-color:#0d1526}
+    /* 筛选栏紧凑 */
+    #adminBody .filter-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+      padding:10px;border-radius:16px;margin-bottom:10px;
+      background:rgba(255,255,255,.62);border:1px solid rgba(201,169,110,.25)}
+    #adminBody .filter-bar input,#adminBody .filter-bar select{
+      flex:1 1 150px;min-width:0;width:auto;height:40px;min-height:40px;border-radius:12px;
+      padding:0 12px;font-size:13px;box-sizing:border-box}
+    #adminBody .filter-bar label{display:inline-flex;align-items:center;gap:8px;font-size:12px;flex:1 1 180px;min-width:0}
+    #adminBody .filter-bar label input,#adminBody .filter-bar label select{flex:1 1 auto}
+    /* 4) 标签被压/重叠残缺：form-field改flex纵排，标签静态一行，括号不拆 */
+    #adminBody .form-grid{gap:12px}
+    #adminBody .form-field{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+    #adminBody .form-field>label{position:static;display:block;margin:0;padding:0;height:auto;
+      font-size:11px;font-weight:600;line-height:1.5;color:#6b6256;word-break:keep-all;overflow-wrap:normal}
+    #adminBody .form-field input,#adminBody .form-field select{
+      height:40px;min-height:40px;border-radius:12px;padding:0 12px;font-size:13.5px;
+      width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+    #adminBody .form-field textarea{border-radius:12px;padding:10px 12px;font-size:13.5px;
+      width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+    #adminBody .form-check{display:flex;align-items:center;gap:8px;min-height:40px;padding-top:0;font-size:12.5px}
+    /* 4) 步进器过宽残缺：表单内限宽220，数字居中完整 */
+    #adminBody .form-field .hnk-stepper{width:min(220px,100%)!important;max-width:100%}
+    #adminBody .hnk-stepper{height:40px;align-items:stretch}
+    #adminBody .hnk-stepper-btn{height:40px!important;min-height:40px!important}
+    #adminBody .hnk-stepper .hnk-stepper-input{height:38px;min-height:38px;font-size:15px}
+    #adminBody .orders-table td .hnk-stepper{max-width:210px}
+    #adminBody .zip-assist{display:flex;gap:8px;align-items:center;width:100%}
+    #adminBody .zip-assist input{flex:1 1 auto;min-width:0}
+    /* 3) 注文管理 */
+    #view-orders .filter-bar{margin-bottom:8px}
+    #view-orders #shippingToolbar span{font-size:11px!important;line-height:1.5}
+    #view-orders .detail-section h4{font-size:11px;margin-bottom:4px}
+    #view-orders .ship-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    #view-orders .ship-form select,#view-orders .ship-form input{
+      flex:1 1 140px;min-width:0;height:38px;min-height:38px;border-radius:999px;padding:0 12px;font-size:12.5px}
+    /* 3) 商品・在庫管理大整改 */
+    #view-products .inventory-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+      padding:10px;border-radius:16px;margin-bottom:10px;background:rgba(255,255,255,.62);
+      border:1px solid rgba(201,169,110,.25);font-size:12px}
+    #view-products .inventory-controls label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+    #view-products .inventory-controls .hnk-stepper{width:150px}
+    #view-products .inventory-warn{border-radius:14px;padding:10px 12px;font-size:12px;margin-bottom:10px}
+    #view-products .product-filter-nav{background:transparent;box-shadow:none;border:none;padding:0;margin:0 0 10px}
+    #view-products .product-filter-label{flex:0 0 auto}
+    #view-products .product-filter-btn{min-height:36px;height:36px;padding:0 12px;font-size:12px}
+    #view-products .pf-image-drop{border-radius:16px;padding:14px}
+    #view-products .pf-color-row{border-radius:14px;padding:8px}
+    #view-products .pf-color-row input[type="text"],#view-products .pf-color-row select{
+      height:38px;min-height:38px;border-radius:12px;padding:0 10px}
+    #view-products .security-card{font-size:11.5px;line-height:1.7}
+    /* 3) 売上レポート / 入金・対照 */
+    #view-reports .bar-chart{padding:12px}
+    #view-reports .bar-row{font-size:11px;padding:3px 0}
+    #view-reconciliation .filter-bar label{flex:1 1 200px}
+    #ops2faGateSubmit{width:auto!important;min-width:160px;border-radius:999px!important}
+    /* 1) 登录未发货弹窗 */
+    .ship-pop-list{list-style:none;margin:0 0 14px;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px}
+    .ship-pop-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;
+      padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.6);
+      border:1px solid rgba(201,169,110,.3);font-size:12px;color:#2c3852}
+    .ship-pop-list .sp-no{font-weight:700;white-space:nowrap}
+    .ship-pop-list .sp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6b6256}
+    .ship-pop-list .sp-amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .ship-pop-list .sp-over{color:#c0392b;font-weight:700;white-space:nowrap;font-size:11px}
+    .ship-pop-title{font-size:15px;font-weight:700;color:#0d1526;margin:0 0 4px}
+    .ship-pop-sub{font-size:11.5px;color:#6b6256;margin:0 0 12px;line-height:1.6}
+    @media(max-width:768px){
+      #adminBody #adminNav{top:6px;margin-bottom:10px}
+      #adminBody .form-grid{grid-template-columns:minmax(0,1fr)!important}
+      #adminBody .form-field input,#adminBody .form-field select,#adminBody .form-field textarea,
+      #adminBody .filter-bar input,#adminBody .filter-bar select{font-size:16px}
+      #adminBody .filter-bar>*{flex:1 1 140px}
+      #adminBody .filter-bar button{flex:0 0 auto}
+      #adminBody .kpi-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #adminBody .report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #adminBody .admin-section,#adminBody .inventory-section,#adminBody .form-card{padding:12px}
+      #view-products .inventory-controls{flex-direction:row;align-items:center}
+      #view-products .inventory-controls label{flex:1 1 100%}
+    }
   </style>
   <script>
     (function(){
@@ -1185,7 +1312,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminfix2"></script>
+  <script src="js/admin-charts.js?v=20261228adminbig1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -1513,6 +1640,40 @@
       }
     }
 
+
+    var shipPopupShown = false;
+    function maybeShowShipPopup(shipPending, shipOverdue) {
+      if (shipPopupShown || shipPending <= 0) return;
+      shipPopupShown = true;
+      var list = allOrders.filter(isShipPending).slice(0, 5);
+      var wrap = document.createElement('div');
+      wrap.className = 'adm-modal-wrap';
+      var rows = list.map(function(o) {
+        var over = isShipOverdue(o) ? '<span class="sp-over">24時間超</span>' : '';
+        return '<li><span class="sp-no">' + esc(o.orderNumber || '—') + '</span>' +
+          '<span class="sp-name">' + esc(o.name || '') + '</span>' + over +
+          '<span class="sp-amt">¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</span></li>';
+      }).join('');
+      wrap.innerHTML = '<div class="adm-modal" role="alertdialog" aria-modal="true" style="width:min(340px,calc(100vw - 32px));max-width:min(340px,calc(100vw - 32px));">' +
+        '<p class="ship-pop-title">未発送の注文が ' + shipPending + ' 件あります</p>' +
+        '<p class="ship-pop-sub">支払い完了済み・未発送です' +
+        (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + ' 件）' : '') + '。</p>' +
+        '<ul class="ship-pop-list">' + rows + '</ul>' +
+        (shipPending > list.length ? '<p class="ship-pop-sub">ほか ' + (shipPending - list.length) + ' 件</p>' : '') +
+        '<div class="adm-modal-btns"><button type="button" class="adm-cancel">あとで</button>' +
+        '<button type="button" class="adm-ok">注文管理へ</button></div></div>';
+      document.body.appendChild(wrap);
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ wrap.classList.add('open'); }); });
+      function close(go) {
+        wrap.classList.remove('open');
+        setTimeout(function(){ wrap.remove(); }, 200);
+        if (go) switchAdminView('orders', '__ship_pending__');
+      }
+      wrap.querySelector('.adm-ok').addEventListener('click', function(){ close(true); });
+      wrap.querySelector('.adm-cancel').addEventListener('click', function(){ close(false); });
+      wrap.addEventListener('click', function(e){ if (e.target === wrap) close(false); });
+    }
+
     function updateStats() {
       var now = new Date();
       var thisMonth = now.getFullYear() * 100 + (now.getMonth() + 1);
@@ -1574,6 +1735,7 @@
       }
       renderDashboardTrend();
       renderTodo(pending, shipPending, shipOverdue);
+      maybeShowShipPopup(shipPending, shipOverdue);
     }
 
     function renderDashboardTrend() {
@@ -3354,11 +3516,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminfix2"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminfix2"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminfix2"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminfix2"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminfix2"></script>
+  <script src="js/admin-extras.js?v=20261228adminbig1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminbig1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminbig1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminbig1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminbig1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
