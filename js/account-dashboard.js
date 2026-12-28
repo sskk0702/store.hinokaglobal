@@ -3017,6 +3017,7 @@
       b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b); });
     });
     bindBankPanelActions();
+    bindReturnCardActions();
     var retry = document.getElementById('ordersRetryBtn');
     if (retry) retry.addEventListener('click', function () {
       retry.disabled = true;
