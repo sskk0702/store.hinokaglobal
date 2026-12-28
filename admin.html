@@ -1387,7 +1387,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminbig1"></script>
+  <script src="js/admin-charts.js?v=20261228admindash1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -1676,10 +1676,8 @@
       }
       document.getElementById('settingsAdminEmail').textContent = user.email || '—';
       document.getElementById('settingsEmailVerified').textContent = user.emailVerified ? '確認済み' : '未確認';
-      var initialView = (location.hash || '').replace('#', '');
-      if (initialView && document.getElementById('view-' + initialView)) {
-        switchAdminView(initialView);
-      }
+      // ログイン時は前回の画面（URLハッシュ）を復元せず、必ずダッシュボードから開始する
+      switchAdminView('dashboard');
       document.body.setAttribute('data-admin-role', currentAdminRole);
       if (window.__adminExtrasOnShow) window.__adminExtrasOnShow(user, currentAdminRole);
       loadOrders();
@@ -3608,11 +3606,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228admin8"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminbig1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminbig1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminbig1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminbig1"></script>
+  <script src="js/admin-extras.js?v=20261228admindash1"></script>
+  <script src="js/admin-ops-common.js?v=20261228admindash1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228admindash1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228admindash1"></script>
+  <script src="js/admin-ops-security.js?v=20261228admindash1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
