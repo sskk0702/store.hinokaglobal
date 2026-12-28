@@ -1039,8 +1039,8 @@
   var returnsLoaded = false;
   var RET_REASONS = ['不良・故障', '破損・汚れ', '誤配送', 'イメージと違う', 'サイズが合わない', '不良品', '破損', 'サイズ違い', 'お客様都合', 'その他'];
   var RET_METHODS = ['原路返金', '銀行振込', '返金なし（交換）'];
-  var RET_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '検品中', '返金済', '却下', '完了'];
-  var RET_NEXT = { '承認': '返送待ち', '受付': '返送待ち', '返送待ち': '検品中' };
+  var RET_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '返送済み', '検品中', '返金手続き中', '返金済', '却下', '取消', '完了'];
+  var RET_NEXT = { '承認': '返送待ち', '受付': '返送待ち', '返送済み': '検品中', '検品中': '返金手続き中' };
   var retDetailId = '';
 
   OPS.addNav('returns', '返品受付', 'navReturnsBadge');
@@ -1105,7 +1105,7 @@
   }
   function retStatusBadge(s) {
     var cls = { '申請受付': 'pay', '受付': 'pay', '承認': 'processing',
-      '返送待ち': 'processing', '検品中': 'invoice',
+      '返送待ち': 'processing', '返送済み': 'processing', '検品中': 'invoice', '返金手続き中': 'invoice', '取消': 'cancel',
       '返金済': 'paid', '却下': 'cancel', '完了': 'done' }[s] || 'pay';
     return badge(cls, s || '受付');
   }
@@ -1115,7 +1115,7 @@
   }
   function renderReturns() {
     var open = returnsList.filter(function (r) {
-      return ['返金済', '却下', '完了'].indexOf(r.status) === -1;
+      return ['返金済', '却下', '取消', '完了'].indexOf(r.status) === -1;
     }).length;
     OPS.setBadge('navReturnsBadge', open);
     var el = $('retOpenCount');
@@ -1150,7 +1150,7 @@
           actions += '<button type="button" class="toolbar-btn" data-ret-act="advance" data-id="' +
             esc(r._id) + '"' + btnStyle() + '>' + esc(RET_NEXT[r.status]) + 'にする</button>';
         }
-        if (r.status === '検品中') {
+        if (r.status === '検品中' || r.status === '返金手続き中') {
           var cached = findCachedOrder(r.orderId);
           var stripeAuto = r.refundMethod === '原路返金' && cached && isStripeOrder(cached);
           if (r.refundMethod === '返金なし（交換）') {
@@ -1168,7 +1168,7 @@
           actions += '<button type="button" class="toolbar-btn" data-ret-act="complete" data-id="' +
             esc(r._id) + '"' + btnStyle() + '>完了にする</button>';
         }
-        if (['申請受付', '受付', '承認', '返送待ち', '検品中'].indexOf(r.status) !== -1) {
+        if (['申請受付', '受付', '承認', '返送待ち', '返送済み', '検品中', '返金手続き中'].indexOf(r.status) !== -1) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="reject" data-id="' +
             esc(r._id) + '"' + btnStyle().replace(';"', ';color:#c00;border-color:#e5b4b4;"') + '>却下</button>';
         }
@@ -1195,6 +1195,7 @@
           '返金方法：' + esc(r.refundMethodLabel || r.refundMethod || '—') +
             '／返送料：' + esc(r.shippingPayer || '—') +
             '／返金予定額：' + yen(r.refundAmount) +
+          (r.returnTrackingNumber ? '<br>返送：' + esc(r.returnCarrier || '') + '／追跡番号 ' + esc(r.returnTrackingNumber) : '') +
           (photoLinks ? '<br>写真：' + photoLinks : '') +
           (r.note ? '<br>備考：' + esc(r.note) : '') +
           '</td></tr>';
@@ -1220,7 +1221,7 @@
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">流れ：受付 → 返送待ち → 検品中 → 返金処理（返金済）→ 完了。' +
       'お客様申請は「申請受付」→「承認」→「返送待ち」の順に進めてください。' +
-      '検品の結果、返品条件を満たさない場合は「却下」としてお客様へご案内ください。</p>';
+      '状態変更のたびにお客様へメールとマイアカウントのメッセージで自動通知されます。検品の結果、返品条件を満たさない場合は「却下」にしてください。</p>';
   }
   function renderReturnOrderOptions() {
     var sel = $('retOrderSel');
@@ -1315,6 +1316,7 @@
     return busy(btn, function () {
       var update = {
         status: next,
+        statusChangedAt: OPS.serverTs(),
         updatedBy: OPS.actorEmail(),
         updatedAt: OPS.serverTs()
       };
@@ -1347,7 +1349,7 @@
             '\n実際の振込・返金手続きが完了していることをご確認のうえ、' +
             '状態を「返金済」に更新いたします。よろしいですか。')) return null;
           return db.collection('returns').doc(r._id).update({
-            status: '返金済', manualRefund: true,
+            status: '返金済', statusChangedAt: OPS.serverTs(), statusChangedAt: OPS.serverTs(), manualRefund: true,
             actualRefundAmount: Number(r.refundAmount) || 0,
             refundedAt: OPS.serverTs(),
             updatedBy: OPS.actorEmail(), updatedAt: OPS.serverTs()
@@ -1378,7 +1380,7 @@
         return callable({ orderId: r.orderId, force: true }).then(function (res) {
           var d = (res && res.data) || {};
           return db.collection('returns').doc(r._id).update({
-            status: '返金済',
+            status: '返金済', statusChangedAt: OPS.serverTs(),
             refundId: d.refundId || '',
             manualRefund: !!d.manual,
             actualRefundAmount: Number(d.refundAmount) || total,

@@ -3135,7 +3135,7 @@ const RETURN_REASONS = [
   '不良・故障', '破損・汚れ', '誤配送',
   'イメージと違う', 'サイズが合わない', 'その他',
 ];
-const RETURN_OPEN_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '検品中'];
+const RETURN_OPEN_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '返送済み', '検品中', '返金手続き中'];
 exports.submitReturnRequest = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE],
     memory: '512MiB', timeoutSeconds: 120 },
@@ -3413,6 +3413,185 @@ exports.onReturnCreated = onDocumentCreated(
         console.error('onReturnCreated customer mail failed:', err && err.message);
       }
     }
+  }
+);
+
+
+// ════════════════════════════════════════════════════════════
+// 返品全流程：撤销／返送登记／状态变更通知（邮件+站内消息）
+// ════════════════════════════════════════════════════════════
+const RETURN_ADDRESS = '〒556-0014 大阪府大阪市浪速区大国2-12-3-201 株式会社HINOKA 返品受付係';
+const RETURN_CARRIERS = {
+  yamato: 'ヤマト運輸', sagawa: '佐川急便', japanpost: '日本郵便',
+  seino: '西濃運輸', other: 'その他',
+};
+function returnNotifyText(status, r) {
+  const no = r.returnNumber || '';
+  const approvedMs = tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
+  const shipDeadline = approvedMs
+    ? formatJst(new Date(approvedMs + 7 * 864e5)) : '';
+  const map = {
+    '承認': ['【返品申請を承認しました】受付番号：' + no,
+      '返品申請を承認いたしました。承認日から7日以内' +
+      (shipDeadline ? '（' + shipDeadline + 'まで）' : '') +
+      'に商品をご発送ください。\n返送先：' + RETURN_ADDRESS +
+      '\n同梱物：受付番号 ' + no + ' を記載したメモ（必須）' +
+      '\n返送料：' + (r.shippingPayer || '—') +
+      '\n発送後はマイアカウントの返品カードから配送会社と追跡番号をご登録ください。'],
+    '返送待ち': ['【返品商品の返送をお願いいたします】受付番号：' + no,
+      '商品の返送をお待ちしております。7日以内にご発送ください。\n返送先：' +
+      RETURN_ADDRESS + '\n同梱物：受付番号 ' + no + ' を記載したメモ（必須）' +
+      '\n発送後はマイアカウントから配送会社と追跡番号をご登録ください。'],
+    '返送済み': ['【返送のご登録ありがとうございます】受付番号：' + no,
+      '返送のご登録を受け付けました。\n配送会社：' +
+      (RETURN_CARRIERS[r.returnCarrier] || r.returnCarrier || '—') +
+      '\n追跡番号：' + (r.returnTrackingNumber || '—') +
+      '\n商品到着後、検品を行い結果をご案内いたします。'],
+    '検品中': ['【返品商品を検品中です】受付番号：' + no,
+      '返送商品が到着し、検品を行っております。検品完了後に返金手続きへ進みます。'],
+    '返金手続き中': ['【返金手続き中です】受付番号：' + no,
+      '検品が完了し、返金手続きを進めております。返金額：¥' +
+      (Number(r.actualRefundAmount || r.refundAmount) || 0).toLocaleString('ja-JP') +
+      '。反映時期はお支払い方法により異なります。'],
+    '返金済': ['【返金が完了しました】受付番号：' + no,
+      '返金手続きが完了いたしました。返金額：¥' +
+      (Number(r.actualRefundAmount || r.refundAmount) || 0).toLocaleString('ja-JP') +
+      '。反映時期はお支払い方法・金融機関により異なります。'],
+    '完了': ['【返品・返金手続きが完了しました】受付番号：' + no,
+      '返品・返金手続きがすべて完了いたしました。ご利用ありがとうございました。'],
+    '却下': ['【返品申請について】受付番号：' + no,
+      '恐れ入りますが、今回の申請は返品条件を満たさないため承れませんでした。' +
+      (r.rejectReason ? '\n理由：' + r.rejectReason : '') +
+      '\nご不明な点は info@hinokaglobal.com へご連絡ください。'],
+    '取消': ['【返品申請を取り消しました】受付番号：' + no,
+      '返品申請を取り消しました。商品の返送は不要です。'],
+  };
+  return map[status] || null;
+}
+async function appendReturnMessage(r, status, title, body) {
+  if (!r.uid) return;
+  const ref = db.collection('users').doc(r.uid)
+    .collection('sync').doc('messages');
+  const id = 'return-' + (r.returnNumber || '') + '-' + status;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const items = snap.exists && Array.isArray(snap.data().items)
+      ? snap.data().items : [];
+    if (items.some((m) => m && m.id === id)) return;
+    items.unshift({
+      id, type: 'order', title, body,
+      time: formatJst(new Date()), unread: true,
+      orderId: r.orderNumber || '',
+    });
+    tx.set(ref, { items: items.slice(0, 100),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp() },
+      { merge: true });
+  });
+}
+exports.onReturnStatusChange = onDocumentWritten(
+  { document: 'returns/{returnId}', secrets: [BREVO_API_KEY],
+    retry: true, memory: '512MiB', timeoutSeconds: 120 },
+  async (event) => {
+    const before = event.data && event.data.before.exists
+      ? event.data.before.data() : null;
+    const afterSnap = event.data && event.data.after;
+    if (!before || !afterSnap || !afterSnap.exists) return;
+    const r = afterSnap.data() || {};
+    if (!r.status || before.status === r.status) return;
+    const info = returnNotifyText(r.status, r);
+    if (!info) return;
+    const key = r.status + ':' +
+      (tsMs(r.statusChangedAt) || tsMs(r.updatedAt) || '');
+    if ((r.notifyLog || []).indexOf(key) !== -1) return;
+    await afterSnap.ref.update({
+      notifyLog: admin.firestore.FieldValue.arrayUnion(key),
+    });
+    const [subject, body] = info;
+    const summary = '<p>受付番号：' + escHtml(r.returnNumber || '') +
+      '<br>注文番号：' + escHtml(r.orderNumber || '') +
+      '<br>返品商品：' + escHtml(r.targetItems || '') +
+      '<br>状態：' + escHtml(r.status) + '</p>';
+    if (r.email) {
+      await sendBrevoMail(r.email, r.customerName || r.email, subject,
+        mailLayout('<p>' + escHtml(r.customerName || 'お客様') + ' 様</p>' +
+          '<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
+          summary +
+          '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
+          '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
+          SITE + '/account.html#orders</a></p>'))
+        .catch((e) => console.error('return status customer mail', e && e.message));
+    }
+    await appendReturnMessage(r, r.status, subject, body)
+      .catch((e) => console.error('return message', e && e.message));
+    if (['取消', '返送済み', '返金済', '完了', '却下'].indexOf(r.status) !== -1) {
+      await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【返品状態更新：' + r.status + '】受付番号：' + (r.returnNumber || ''),
+        mailLayout('<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
+          summary +
+          (r.returnTrackingNumber
+            ? '<p>返送：' + escHtml(RETURN_CARRIERS[r.returnCarrier] || '') +
+              '／追跡番号 ' + escHtml(r.returnTrackingNumber) + '</p>' : '') +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
+          SITE + '/admin.html</a></p>', { autoNotice: false }))
+        .catch((e) => console.error('return status admin mail', e && e.message));
+    }
+  }
+);
+async function ownReturn(uid, returnId) {
+  if (!returnId || returnId.includes('/')) {
+    throw new HttpsError('invalid-argument', '申請が指定されていません。');
+  }
+  const ref = db.collection('returns').doc(returnId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().uid !== uid) {
+    throw new HttpsError('permission-denied', 'この申請を操作する権限がありません。');
+  }
+  return { ref, data: snap.data() };
+}
+exports.cancelReturnRequest = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    const { ref, data } = await ownReturn(request.auth.uid,
+      String((request.data || {}).returnId || ''));
+    if (['申請受付', '受付'].indexOf(data.status) === -1) {
+      throw new HttpsError('failed-precondition',
+        '承認後の申請は取り消せません。info@hinokaglobal.com へご連絡ください。');
+    }
+    await ref.update({
+      status: '取消',
+      cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+      statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return { status: '取消', returnNumber: data.returnNumber || '' };
+  }
+);
+exports.registerReturnShipment = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    const d = request.data || {};
+    const carrier = String(d.carrier || '');
+    const tracking = String(d.trackingNumber || '').replace(/[\s-]/g, '');
+    if (!RETURN_CARRIERS[carrier] || !/^[A-Za-z0-9]{6,30}$/.test(tracking)) {
+      throw new HttpsError('invalid-argument',
+        '配送会社と追跡番号（6〜30桁）をご確認ください。');
+    }
+    const { ref, data } = await ownReturn(request.auth.uid, String(d.returnId || ''));
+    if (['承認', '返送待ち'].indexOf(data.status) === -1) {
+      throw new HttpsError('failed-precondition',
+        '返送のご登録は、申請承認後に行っていただけます。');
+    }
+    await ref.update({
+      status: '返送済み',
+      returnCarrier: carrier,
+      returnTrackingNumber: tracking,
+      returnShippedAt: admin.firestore.FieldValue.serverTimestamp(),
+      statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return { status: '返送済み', returnNumber: data.returnNumber || '' };
   }
 );
 

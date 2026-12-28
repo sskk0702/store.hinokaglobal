@@ -671,7 +671,7 @@
   }
   function pendingReviewCount() { return pendingReviewItems().length; }
 
-  var RETURN_OPEN_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '検品中'];
+  var RETURN_OPEN_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '返送済み', '検品中', '返金手続き中'];
   function openReturnForOrder(order) {
     if (!order) return null;
     return (state.returns || []).find(function (r) {
@@ -2740,6 +2740,7 @@
       b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b); });
     });
     bindBankPanelActions();
+    bindReturnCardActions();
   }
 
   function dataBlock(label, value, goView, assetTab) {
@@ -2777,6 +2778,66 @@
     }
     return r.targetItems || '';
   }
+  var RETURN_STEPS = ['申請受付', '承認', '返送済み', '検品中', '返金手続き中', '返金完了'];
+  function returnStepIndex(status) {
+    return ({ '申請受付': 0, '受付': 0, '承認': 1, '返送待ち': 1,
+      '返送済み': 2, '検品中': 3, '返金手続き中': 4,
+      '返金済': 5, '完了': 5 })[status];
+  }
+  function returnTimelineHtml(r) {
+    if (r.status === '取消' || r.status === '却下') {
+      return '<div class="return-timeline-end">' +
+        (r.status === '取消' ? '申請は取り消されました。商品の返送は不要です。'
+          : '申請は却下されました。詳細はメール・メッセージをご確認ください。') + '</div>';
+    }
+    var cur = returnStepIndex(r.status);
+    if (cur === undefined) cur = 0;
+    return '<ol class="return-timeline">' + RETURN_STEPS.map(function (s, i) {
+      return '<li class="' + (i < cur ? 'done' : i === cur ? 'current' : '') + '">' +
+        '<span class="return-dot"></span><span>' + s + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  function returnGuideHtml(r) {
+    var addr = '〒556-0014 大阪府大阪市浪速区大国2-12-3-201 株式会社HINOKA 返品受付係';
+    var approvedMs = orderTimestampRaw(r.approvedAt) || orderTimestampRaw(r.statusChangedAt);
+    var deadline = approvedMs ? orderDateText(null, approvedMs + 7 * 864e5) : '';
+    var html = '';
+    if (r.status === '承認' || r.status === '返送待ち') {
+      html += '<div class="return-guide"><strong>返送のご案内</strong><br>' +
+        '承認日から7日以内' + (deadline ? '（' + esc(deadline) + 'まで）' : '') +
+        'にご発送ください。<br>返送先：' + esc(addr) +
+        '<br>受付番号 ' + esc(r.returnNumber || '') + ' を記載したメモを同梱してください。' +
+        '<br>返送料：' + esc(r.shippingPayer || '—') + '</div>' +
+        '<div class="return-ship-form" data-return-ship="' + esc(r._docId || r._id || '') + '">' +
+        '<select class="return-carrier-sel" aria-label="配送会社">' +
+        [['yamato','ヤマト運輸'],['sagawa','佐川急便'],['japanpost','日本郵便'],
+         ['seino','西濃運輸'],['other','その他']].map(function (c) {
+          return '<option value="' + c[0] + '">' + c[1] + '</option>';
+        }).join('') + '</select>' +
+        '<input class="return-tracking-input" type="text" inputmode="numeric" ' +
+        'placeholder="追跡番号" maxlength="30">' +
+        '<button class="mini-btn primary" type="button" data-return-ship-btn="' +
+        esc(r._docId || r._id || '') + '">発送を登録する</button></div>';
+    }
+    if (r.returnTrackingNumber) {
+      var labels = { yamato: 'ヤマト運輸', sagawa: '佐川急便',
+        japanpost: '日本郵便', seino: '西濃運輸', other: 'その他' };
+      var url = CARRIER_URLS[r.returnCarrier]
+        ? CARRIER_URLS[r.returnCarrier] + encodeURIComponent(r.returnTrackingNumber) : '';
+      html += '<div class="return-guide">返送：' +
+        esc(labels[r.returnCarrier] || r.returnCarrier || '') +
+        '／追跡番号 ' + esc(r.returnTrackingNumber) +
+        (url ? '　<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">配送状況を確認する →</a>' : '') +
+        '</div>';
+    }
+    html += '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>';
+    if (r.status === '申請受付' || r.status === '受付') {
+      html += '<div class="return-card-actions">' +
+        '<button class="return-cancel-link" type="button" data-return-cancel="' +
+        esc(r._docId || r._id || '') + '">申請を取り消す</button></div>';
+    }
+    return html;
+  }
   function returnsListHtml() {
     if (!state.returns.length) {
       return '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">' +
@@ -2786,8 +2847,7 @@
     return '<div class="return-list">' + state.returns.map(function (r) {
       var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
       var imgHtml = firstItem
-        ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb'))
-        : '';
+        ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb')) : '';
       return '<article class="order-card return-card"><div class="order-head">' +
         '<span class="order-id">受付番号：' + esc(r.returnNumber || '—') + '</span>' +
         '<span class="order-time">' +
@@ -2802,7 +2862,7 @@
           (r.shippingPayer ? '／返送料：' + esc(r.shippingPayer) : '') + '</div>' +
         '</div><div class="item-price">' +
           (r.refundAmount ? yen(r.refundAmount) : '') + '</div></div></div>' +
-        '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>' +
+        returnTimelineHtml(r) + returnGuideHtml(r) +
         '</article>';
     }).join('') + '</div>';
   }
@@ -2810,13 +2870,55 @@
     return ({
       '申請受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。',
       '受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。',
-      '承認': '申請を承認いたしました。メールでご案内する返送方法に従って商品をご返送ください。',
-      '返送待ち': '商品の返送をお待ちしております。メールでご案内した方法でご返送ください。',
+      '承認': '申請を承認いたしました。上記の返送先へ期限内にご発送ください。',
+      '返送待ち': '商品の返送をお待ちしております。上記の返送先へ期限内にご発送ください。',
+      '返送済み': '返送のご登録ありがとうございます。商品到着後に検品を行います。',
       '検品中': '返送商品を確認しております。検品完了後に返金手続きへ進みます。',
+      '返金手続き中': '検品が完了し、返金手続きを進めております。反映時期はお支払い方法により異なります。',
       '返金済': '返金手続きが完了いたしました。反映時期はお支払い方法により異なります。',
       '却下': '恐れ入りますが、今回の申請は返品条件を満たさないため承れませんでした。詳細はメールをご確認ください。',
+      '取消': '申請を取り消しました。商品の返送は不要です。',
       '完了': '返品・返金手続きが完了いたしました。'
     })[status] || '申請状況はメールでもご案内いたします。';
+  }
+  function bindReturnCardActions() {
+    document.querySelectorAll('[data-return-cancel]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var ok = await uiConfirm('返品申請を取り消します。商品の返送は不要になります。よろしいですか。',
+          { title: '申請を取り消す', okText: '取り消す', danger: true });
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+          await firebase.app().functions('asia-northeast1')
+            .httpsCallable('cancelReturnRequest')({ returnId: btn.dataset.returnCancel });
+          showToast('返品申請を取り消しました。確認メールをお送りしました。');
+          renderOrders();
+        } catch (e) {
+          btn.disabled = false;
+          showToast((e && e.message) || '取り消せませんでした。時間をおいて再度お試しください。');
+        }
+      });
+    });
+    document.querySelectorAll('[data-return-ship-btn]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var wrap = btn.closest('[data-return-ship]');
+        var carrier = wrap.querySelector('.return-carrier-sel').value;
+        var tracking = wrap.querySelector('.return-tracking-input').value.trim();
+        if (!tracking) { showToast('追跡番号をご入力ください。'); return; }
+        btn.disabled = true;
+        try {
+          await firebase.app().functions('asia-northeast1')
+            .httpsCallable('registerReturnShipment')({
+              returnId: btn.dataset.returnShipBtn, carrier: carrier,
+              trackingNumber: tracking });
+          showToast('発送を登録しました。商品到着後に検品いたします。');
+          renderOrders();
+        } catch (e) {
+          btn.disabled = false;
+          showToast((e && e.message) || '登録できませんでした。追跡番号をご確認ください。');
+        }
+      });
+    });
   }
 
   function renderOrders() {
