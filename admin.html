@@ -626,6 +626,56 @@
       #view-purchase .orders-table td{padding:5px 0}
       #view-purchase .form-actions .primary{flex:0 0 auto}
     }
+
+    /* ===== admin手機全面修復 2026-12-28：390px重疊/溢出/對齊 ===== */
+    #adminBody #adminNav{gap:6px}
+    #adminBody #adminNav button{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+      min-height:40px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;
+      background:rgba(255,255,255,.6);border:1px solid rgba(201,169,110,.4);color:#2c3852;backdrop-filter:blur(10px)}
+    #adminBody #adminNav button.active{background:linear-gradient(180deg,#1b2742,#0d1526);color:#f7f2e7;border-color:#0d1526}
+    #adminBody #adminNav .nav-badge{min-width:18px;height:18px;padding:0 5px;font-size:10px}
+    #adminBody .form-field label,#adminBody .orders-table th{word-break:keep-all;overflow-wrap:normal}
+    @media(max-width:768px){
+      #adminBody #adminNav{padding:5px;border-radius:999px}
+      #adminBody #adminNav button{flex:0 0 auto;min-height:40px;height:40px;padding:0 14px;font-size:12.5px}
+      /* 表格卡：標籤列統一104px左齊，內容列minmax(0,1fr)防溢出 */
+      #adminBody .orders-table td{display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;
+        gap:10px;align-items:center;text-align:left!important;padding:7px 0}
+      #adminBody .orders-table td::before{flex:none!important;width:104px;text-align:left!important;
+        font-size:10.5px;letter-spacing:0;line-height:1.45;word-break:keep-all;overflow-wrap:normal;justify-self:start}
+      #adminBody .orders-table td[colspan],#adminBody .orders-table tr.detail-row td{display:block!important}
+      #adminBody .orders-table td:not([data-label]),#adminBody .orders-table td[data-label=""]{grid-template-columns:minmax(0,1fr)!important}
+      /* 金額/操作：標籤左齊，值左齊跟隨 */
+      #adminBody .ops-po-item-amount,#adminBody .est-it-amount{text-align:left!important;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+      /* 輸入/select不溢出 */
+      #adminBody .orders-table td input,#adminBody .orders-table td select,
+      #adminBody .form-field input,#adminBody .form-field select,#adminBody .form-field textarea,
+      #adminBody .filter-bar input,#adminBody .filter-bar select{
+        width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:14px}
+      #adminBody .orders-table td select,#adminBody .form-field select{
+        padding:0 28px 0 12px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+      /* 步進器：整體100%，數字框flex收縮居中完整，+/-固定36px */
+      #adminBody .hnk-stepper{display:flex!important;width:100%;max-width:100%;min-width:0;box-sizing:border-box;border-radius:999px;overflow:hidden}
+      #adminBody .hnk-stepper .hnk-stepper-input{flex:1 1 auto!important;width:auto!important;min-width:0!important;
+        padding:0 2px!important;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+      #adminBody .hnk-stepper-btn{flex:0 0 36px;width:36px;min-width:36px;min-height:40px}
+      /* 表單：標籤一行優先，括號不拆；窄屏上下排 */
+      #adminBody .form-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px}
+      #adminBody .form-field{min-width:0}
+      #adminBody .form-field label{display:block;font-size:11px;margin-bottom:4px;white-space:normal}
+      #adminBody .form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+      #adminBody .form-actions button{height:38px;min-height:38px;padding:0 16px;border-radius:999px;white-space:nowrap;font-size:12.5px}
+      #adminBody .filter-bar{display:flex;flex-wrap:wrap;gap:8px}
+      #adminBody .filter-bar>*{flex:1 1 140px;min-width:0}
+      #adminBody .filter-bar button{flex:0 0 auto;height:38px;min-height:38px;border-radius:999px;white-space:nowrap;padding:0 14px}
+      #adminBody .note-text{white-space:normal!important;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.6}
+      #adminBody .inventory-controls label{flex-wrap:wrap;min-width:0}
+      #adminBody .inventory-controls .hnk-stepper{width:150px}
+      #adminBody .toolbar-btn{height:36px;min-height:36px;border-radius:999px;white-space:nowrap;padding:0 14px;font-size:12px}
+      #adminBody .zip-assist{display:flex;gap:8px;align-items:center}
+      #adminBody .zip-assist input{flex:1 1 auto;min-width:0}
+      #adminBody .zip-assist button{flex:0 0 auto}
+    }
   </style>
   <script>
     (function(){
@@ -1135,7 +1185,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminpo1"></script>
+  <script src="js/admin-charts.js?v=20261228adminfix2"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3304,11 +3354,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminpo1"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminpo1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminpo1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminpo1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminpo1"></script>
+  <script src="js/admin-extras.js?v=20261228adminfix2"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminfix2"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminfix2"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminfix2"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminfix2"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
@@ -3319,7 +3369,8 @@
       var heads = table.querySelectorAll('thead th');
       if (!heads.length) return;
       var labels = [];
-      heads.forEach(function (th) { labels.push(th.textContent.trim()); });
+      var SHORT={'商品（選択または手動品名）':'商品','仕入単価（税込・円）*':'仕入単価','仕入単価（税込）':'仕入単価','単価（税込）':'単価','金額（税込）':'金額','発注金額（税込）':'発注金額'};
+      heads.forEach(function (th) { var t=th.textContent.trim(); labels.push(SHORT[t]||t); });
       table.querySelectorAll('tbody tr').forEach(function (tr) {
         if (tr.classList.contains('detail-row')) return;
         var idx = 0;
@@ -3393,6 +3444,32 @@
       if (mq.addEventListener) mq.addEventListener('change', onMqChange);
       else if (mq.addListener) mq.addListener(onMqChange);
     }
+  })();
+  </script>
+
+  <script>
+  /* 郵便番号→住所自動補助（zipcloud）：納品先/住所欄 */
+  (function(){
+    function lookup(zip,targetId){
+      var z=String(zip||'').replace(/[^0-9]/g,'');
+      if(z.length!==7)return;
+      fetch('https://zipcloud.ibsnet.co.jp/api/search?zipcode='+z).then(function(r){return r.json();}).then(function(d){
+        if(d&&d.results&&d.results[0]){var a=d.results[0];
+          var el=document.getElementById(targetId);
+          if(el){el.value='〒'+z.slice(0,3)+'-'+z.slice(3)+' '+a.address1+a.address2+a.address3;
+            el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();}}
+      }).catch(function(){});
+    }
+    document.addEventListener('input',function(e){
+      if(e.target&&e.target.id==='opsPoZip')lookup(e.target.value,'opsPoDelivery');
+      if(e.target&&e.target.id==='opsSupZip')lookup(e.target.value,'opsSupAddress');
+      if(e.target&&e.target.id==='estZip')lookup(e.target.value,'estAddress');
+    });
+    document.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('[data-zip-for]');if(!b)return;
+      var inp=document.getElementById(b.getAttribute('data-zip-input'));
+      if(inp)lookup(inp.value,b.getAttribute('data-zip-for'));
+    });
   })();
   </script>
 </body>

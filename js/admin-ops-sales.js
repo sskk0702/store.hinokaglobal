@@ -188,6 +188,9 @@
     '<div class="form-field"><label for="estContact">ご担当者名</label><input type="text" id="estContact" maxlength="50"></div>' +
     '<div class="form-field"><label for="estEmail">メールアドレス</label><input type="email" id="estEmail" maxlength="200"></div>' +
     '<div class="form-field"><label for="estPhone">電話番号</label><input type="text" id="estPhone" maxlength="30"></div>' +
+    '<div class="form-field"><label for="estZip">郵便番号</label>' +
+    '<span class="zip-assist"><input type="text" id="estZip" inputmode="numeric" autocomplete="postal-code" placeholder="例：5560014">' +
+    '<button type="button" class="toolbar-btn" data-zip-input="estZip" data-zip-for="estAddress">住所検索</button></span></div>' +
     '<div class="form-field wide"><label for="estAddress">住所</label><input type="text" id="estAddress" maxlength="500"></div>' +
     '<div class="form-field"><label for="estValidUntil">有効期限</label><input type="date" id="estValidUntil"></div>' +
     '</div>' +

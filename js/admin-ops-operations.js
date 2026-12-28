@@ -131,7 +131,7 @@
     return null;
   }
   function productOptionsHtml(selectedId) {
-    var html = '<option value="">商品を選択（手動入力も可）</option>';
+    var html = '<option value="">商品を選択</option>';
     (productsCache || []).forEach(function (p) {
       html += '<option value="' + esc(p.id) + '"' +
         (p.id === selectedId ? ' selected' : '') + '>' +
@@ -163,6 +163,9 @@
     '<input type="text" id="opsSupPhone" placeholder="例：06-0000-0000"></div>' +
     '<div class="form-field"><label for="opsSupTerms">支払条件</label>' +
     '<input type="text" id="opsSupTerms" placeholder="例：月末締め翌月末払い（銀行振込）"></div>' +
+    '<div class="form-field"><label for="opsSupZip">郵便番号</label>' +
+    '<span class="zip-assist"><input type="text" id="opsSupZip" inputmode="numeric" autocomplete="postal-code" placeholder="例：5560014">' +
+    '<button type="button" class="toolbar-btn" data-zip-input="opsSupZip" data-zip-for="opsSupAddress">住所検索</button></span></div>' +
     '<div class="form-field wide"><label for="opsSupAddress">住所</label>' +
     '<input type="text" id="opsSupAddress" placeholder="〒・都道府県からご入力ください"></div>' +
     '<div class="form-field"><label for="opsSupActive">状態</label>' +
@@ -188,6 +191,9 @@
     '<select id="opsPoSupplier"><option value="">仕入先をご選択ください</option></select></div>' +
     '<div class="form-field"><label for="opsPoDue">納期希望日</label>' +
     '<input type="date" id="opsPoDue"></div>' +
+    '<div class="form-field"><label for="opsPoZip">納品先 郵便番号</label>' +
+    '<span class="zip-assist"><input type="text" id="opsPoZip" inputmode="numeric" autocomplete="postal-code" placeholder="例：5560014">' +
+    '<button type="button" class="toolbar-btn" data-zip-input="opsPoZip" data-zip-for="opsPoDelivery">住所検索</button></span></div>' +
     '<div class="form-field wide"><label for="opsPoDelivery">納品先</label>' +
     '<input type="text" id="opsPoDelivery" value="' + esc(COMPANY_DELIVERY) + '"></div>' +
     '<div class="form-field full"><label for="opsPoNote">備考</label>' +
