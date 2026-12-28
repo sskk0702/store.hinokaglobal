@@ -1136,6 +1136,64 @@
       btn.disabled = false;
     }
   }
+  // 配布先会員ID：登録済み会員をスクロール選択（Firestoreリアルタイム同期。
+  // 新規登録・会員ID発行は自動で候補に追加され、選択でメール/uidを自動入力）
+  var cpIssueCustomers = {};
+  var cpIssueWatching = false;
+  function cpCustomerName(c) {
+    return c.companyName || c.company || c.displayName ||
+      (((c.lastName || '') + ' ' + (c.firstName || '')).trim()) || '';
+  }
+  function renderCpIssueCustomerList() {
+    var list = $('cpIssueCustomerList');
+    if (!list) return;
+    var codes = Object.keys(cpIssueCustomers).sort();
+    list.innerHTML = codes.map(function (code) {
+      var c = cpIssueCustomers[code];
+      var label = [cpCustomerName(c), c.email || ''].filter(Boolean).join(' / ');
+      return '<option value="' + code + '"' + (label ? ' label="' + label.replace(/"/g, '&quot;') + '"' : '') + '></option>';
+    }).join('');
+    var sel = $('cpIssueCustomerSelect');
+    if (sel) {
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">会員を選択（スクロール・' + codes.length + '名）</option>' + codes.map(function (code) {
+        var c = cpIssueCustomers[code];
+        var label = code + ' ' + cpCustomerName(c) + (c.email ? ' / ' + c.email : '');
+        return '<option value="' + code + '">' + label.replace(/</g, '&lt;') + '</option>';
+      }).join('');
+      sel.value = cur;
+    }
+    var hint = $('cpIssueCustomerHint');
+    if (hint && !$('cpIssueCustomerCode').value.trim()) {
+      hint.textContent = codes.length
+        ? '登録済み会員 ' + codes.length + '名をスクロールで選択できます（新規登録は自動で追加されます）'
+        : '会員ID発行済みの登録会員はまだありません';
+    }
+  }
+  function watchCpIssueCustomers() {
+    if (cpIssueWatching || !db) return;
+    cpIssueWatching = true;
+    db.collection('users').limit(500).onSnapshot(function (snap) {
+      cpIssueCustomers = {};
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        if (!d.customerCode) return;
+        d._uid = doc.id;
+        cpIssueCustomers[String(d.customerCode).toUpperCase()] = d;
+      });
+      renderCpIssueCustomerList();
+    }, function () { cpIssueWatching = false; });
+  }
+  function onCpIssueCustomerPick() {
+    var input = $('cpIssueCustomerCode');
+    var code = input.value.trim().toUpperCase();
+    var c = cpIssueCustomers[code];
+    var hint = $('cpIssueCustomerHint');
+    if (!c) { if (hint) hint.textContent = code ? '該当する会員が見つかりません' : ''; renderCpIssueCustomerList(); return; }
+    if (c.email) $('cpIssueEmail').value = c.email;
+    $('cpIssueUid').value = c._uid || '';
+    if (hint) hint.textContent = '選択中：' + code + ' ' + cpCustomerName(c) + (c.email ? '（' + c.email + '）' : '');
+  }
   function renderPointsSummary() {
     var area = $('pointsSummaryArea');
     if (!area) return;
@@ -2490,6 +2548,9 @@
     }
     $('couponForm').addEventListener('submit', submitCouponForm);
     $('couponIssueForm').addEventListener('submit', submitCouponIssueForm);
+    $('cpIssueCustomerCode').addEventListener('input', onCpIssueCustomerPick);
+    $('cpIssueCustomerCode').addEventListener('change', onCpIssueCustomerPick);
+    var cpSel = $('cpIssueCustomerSelect'); if (cpSel) cpSel.addEventListener('change', function () { if (this.value) { $('cpIssueCustomerCode').value = this.value; onCpIssueCustomerPick(); } });
     $('couponRefreshBtn').addEventListener('click', loadCoupons);
     $('analyticsRefreshBtn').addEventListener('click', function () {
       renderAnalytics();
@@ -2542,6 +2603,7 @@
     loadAnnouncements();
     renderReconciliation();
     renderPointsSummary();
+    watchCpIssueCustomers();
     updateShippingCount();
   };
   window.__adminExtrasOnOrders = function () {
