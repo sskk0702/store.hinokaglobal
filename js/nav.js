@@ -131,6 +131,17 @@
     else nav.classList.remove('nav-scrolled');
   }
   updateNav();
+  // 実測ヘッダー高さを --nav-height に同期（公告バー/フォント遅延で
+  // 二次ナビが大ナビに隠れるのを防ぐ）
+  function syncNavHeight() {
+    var h = nav.getBoundingClientRect().height;
+    if (h > 0) document.documentElement.style.setProperty('--nav-height', h + 'px');
+  }
+  syncNavHeight();
+  window.addEventListener('resize', syncNavHeight);
+  window.addEventListener('load', syncNavHeight);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncNavHeight);
+  if (window.ResizeObserver) new ResizeObserver(syncNavHeight).observe(nav);
 
   window.addEventListener('scroll', function () {
     var y = window.scrollY;

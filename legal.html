@@ -37,7 +37,7 @@
 
     .legal-nav {
       position: sticky;
-      top: calc(var(--nav-height) + 24px);
+      top: calc(var(--nav-height) + var(--hinoka-announce-h,0px) + 24px);
       background: var(--gray-light);
       padding: 24px;
     }
@@ -776,7 +776,7 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261228logout1"></script>
+  <script src="js/nav.js?v=20261228acctnav1"></script>
   <script>
     // アコーディオン
     document.querySelectorAll('.acc-btn').forEach(function(btn) {
