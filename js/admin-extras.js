@@ -479,7 +479,9 @@
             (isAccountant() ? ' data-accountant-hide' : '') + '>保存</button></div></td>' +
         '</tr>';
     }).join('');
-    var foldOpen = productListFoldOpen || !!q;
+    var filterActive = productStatusFilter !== 'all' || productCategoryFilter !== 'all' ||
+      productStockFilter !== 'all' || productSortStockAsc;
+    var foldOpen = productListFoldOpen || !!q || filterActive;
     area.innerHTML = '<details class="adm-collapse" id="productListFold"' + (foldOpen ? ' open' : '') +
       '><summary>商品一覧を表示（' + list.length + '件）タップで開く</summary>' +
       '<div class="table-wrap products-table-wrap"><table class="orders-table products-table">' +

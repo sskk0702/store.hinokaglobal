@@ -908,6 +908,17 @@
     #adminBody details.adm-collapse[open]>summary::after{transform:rotate(90deg)}
     #opsCsvSection input[type=file]{max-width:100%;min-width:0;font-size:12px}
     #opsCsvSection .form-actions{flex-wrap:wrap;min-width:0}
+    /* ===== 步进器再缩小/調達LT统一 2026-12-28 ===== */
+    #adminBody .hnk-stepper{height:32px!important}
+    #adminBody .hnk-stepper-btn{flex:0 0 24px!important;width:24px!important;min-width:24px!important;
+      height:24px!important;min-height:24px!important;margin:3px;font-size:12px;
+      background:rgba(250,246,238,.45)!important;color:#b3a077!important}
+    #adminBody .hnk-stepper .hnk-stepper-input{height:30px;min-height:30px}
+    #view-products .inventory-controls .hnk-stepper{width:88px}
+    #adminBody .products-table .product-reorder-cell label{color:#8a7a55;font-size:11px;font-weight:600}
+    #adminBody .products-table .product-reorder-cell label>span{color:#8a7a55}
+    #adminBody .products-table .product-reorder-cell .hnk-stepper{width:104px;height:32px}
+    #adminBody .products-table .product-reorder-cell .hnk-stepper-input{height:30px;min-height:30px;font-size:13px}
   </style>
   <script>
     (function(){
@@ -1423,7 +1434,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminfilter1"></script>
+  <script src="js/admin-charts.js?v=20261228adminstep1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3642,11 +3653,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminfilter1"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminfilter1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminfilter1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminfilter1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminfilter1"></script>
+  <script src="js/admin-extras.js?v=20261228adminstep1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminstep1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminstep1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminstep1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminstep1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
