@@ -1340,6 +1340,18 @@
   #addressCard .postal-lookup-btn{min-height:42px !important;height:42px !important}
 }
 </style>
+<style id="checkout-payborder-fix">
+/* 20261229payborder1 支付卡边框被遮盖修复：旧 .pay-tab:last-child{border-right:none}
+   优先级高于卡片边框，PayPal/銀行振込/請求書払い 右边框被吃掉 */
+.pay-groups,.pay-group,.pay-tabs{max-width:100%;min-width:0}
+.pay-tabs{overflow:visible !important;padding:1px}
+.pay-tab{box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+  border:1px solid #e6dcc8 !important}
+.pay-tab:last-child{border-right:1px solid #e6dcc8 !important}
+.pay-tab.active,.pay-tab.active:last-child{border-color:#101623 !important}
+.pay-tab:hover,.pay-tab:hover:last-child{border-color:#c9a96e !important}
+.pay-tab.active:hover,.pay-tab.active:hover:last-child{border-color:#101623 !important}
+</style>
 </head>
 <body>
 
