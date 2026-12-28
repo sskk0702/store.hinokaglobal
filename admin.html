@@ -804,6 +804,17 @@
     .ship-pop-list .sp-over{color:#c0392b;font-weight:700;white-space:nowrap;font-size:11px}
     .ship-pop-title{font-size:15px;font-weight:700;color:#0d1526;margin:0 0 4px}
     .ship-pop-sub{font-size:11.5px;color:#6b6256;margin:0 0 12px;line-height:1.6}
+    .att-pop-list{list-style:none;margin:0 0 14px;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}
+    .att-pop-list li{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.62);border:1px solid rgba(201,169,110,.32);font-size:12.5px;color:#2c3852;cursor:pointer;font-family:inherit;text-align:left;transition:transform .15s}
+    .att-pop-list li:active{transform:scale(.98)}
+    .att-pop-list .att-dot{width:8px;height:8px;border-radius:50%;background:#c9a96e;flex:none}
+    .att-pop-list li.urgent .att-dot{background:#d92d20}
+    .att-pop-list li.urgent{border-color:rgba(217,45,32,.35);background:rgba(255,240,238,.75)}
+    .att-pop-list .att-label{flex:1;min-width:0;font-weight:600;line-height:1.45}
+    .att-pop-list .att-sub{display:block;font-size:11px;font-weight:400;color:#6b6256;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .att-pop-list li.urgent .att-sub{color:#b3261e}
+    .att-pop-list .att-count{flex:none;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .att-pop-list .att-go{flex:none;color:#b08d4f;font-weight:700}
     @media(max-width:768px){
       #adminBody #adminNav{top:6px;margin-bottom:10px}
       #adminBody .form-grid{grid-template-columns:minmax(0,1fr)!important}
@@ -827,32 +838,6 @@
       max-width:100%;justify-self:start;white-space:nowrap;border-radius:999px}
     #adminBody .ship-remind-badge{margin-left:6px;padding:2px 9px;background:#fdecea;color:#b3261e;
       border:1px solid #f0b8b3;font-size:10.5px;font-weight:700;line-height:1.5}
-    /* 長バッジ（振込期限等）：一行nowrap・文字幅のみ、全admin共通 */
-    #adminBody .bank-deadline-badge,#adminBody .transfer-notice-badge{
-      display:inline-flex!important;align-items:center;width:fit-content!important;max-width:none;
-      flex:0 0 auto;white-space:nowrap!important;word-break:keep-all;border-radius:999px;
-      padding:2px 9px;font-size:10.5px;font-weight:700;line-height:1.5}
-    #adminBody .bank-deadline-badge{background:#fff8e6;color:#7a5510;border:1px solid #e5cf9d}
-    #adminBody .bank-deadline-badge.overdue{background:#fdecea;color:#b3261e;border-color:#f0b8b3}
-    #adminBody .transfer-notice-badge{background:#eaf5ec;color:#1e5c33;border:1px solid #a9d6b5}
-    #adminBody .status-badge,#adminBody .overdue-badge,#adminBody .ship-pending-badge,
-    #adminBody .ship-remind-badge,#adminBody .b2b-new-badge,#adminBody .count-badge,
-    #adminBody .product-reorder-badge{flex:0 0 auto;white-space:nowrap!important;word-break:keep-all}
-    @media(max-width:768px){
-      /* バッジ複数入りセルはgridのラベル列に押し込めずflexで横並び・折返し */
-      #adminBody .orders-table td:has(> .status-badge),
-      #adminBody .orders-table td:has(> .bank-deadline-badge),
-      #adminBody .orders-table td:has(> .transfer-notice-badge),
-      #adminBody .orders-table td:has(> .overdue-badge),
-      #adminBody .orders-table td:has(> .ship-pending-badge),
-      #adminBody .orders-table td:has(> .ship-remind-badge){
-        display:flex!important;flex-wrap:wrap;align-items:center;gap:6px}
-      #adminBody .orders-table td:has(> .status-badge)::before,
-      #adminBody .orders-table td:has(> .bank-deadline-badge)::before{
-        flex:0 0 104px;width:104px}
-      #adminBody .orders-table td .overdue-badge,#adminBody .orders-table td .ship-pending-badge,
-      #adminBody .orders-table td .ship-remind-badge{margin-left:0}
-    }
     @media(max-width:768px){
       #adminBody .orders-table td>*{justify-self:start}
       #adminBody .orders-table td>.hnk-stepper,#adminBody .orders-table td>input,
@@ -1505,7 +1490,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminbadge2"></script>
+  <script src="js/admin-charts.js?v=20261228adminatt1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -1833,36 +1818,105 @@
 
 
     var shipPopupShown = false;
-    function maybeShowShipPopup(shipPending, shipOverdue) {
-      if (shipPopupShown || shipPending <= 0) return;
+    function badgeCount(id) {
+      var el = document.getElementById(id);
+      if (!el || el.textContent === '') return null;
+      var n = parseInt(el.textContent, 10);
+      return isNaN(n) ? null : n;
+    }
+    // ログイン時ポップアップ：Huaの確認が必要な事項をすべて集約する。
+    // 振込期限超過・期限間近・入金待ち・未発送・返品・法人申請・要補充・
+    // レビュー承認待ち・入金消込・発注中・顧客対応。各行タップで該当画面へ。
+    function maybeShowShipPopup() {
+      if (shipPopupShown) return;
       shipPopupShown = true;
-      var list = allOrders.filter(isShipPending).slice(0, 5);
+      var started = Date.now();
+      (function waitReady() {
+        var ready = badgeCount('navReturnsBadge') != null &&
+          badgeCount('navPaymentsBadge') != null &&
+          kpiState.b2bPending != null && kpiState.lowStock != null;
+        if (!ready && Date.now() - started < 6000) { setTimeout(waitReady, 600); return; }
+        showAttentionPopup();
+      })();
+    }
+    function showAttentionPopup() {
+      var items = [];
+      var bank = allOrders.filter(function(o) { return o.status === 'お支払い待ち'; });
+      var overdue = [], dueSoon = [], bankRest = [];
+      bank.forEach(function(o) {
+        var bi = bankDeadlineInfo(o);
+        if (bi && bi.overdue) overdue.push(o);
+        else if (bi && (bi.remainText === '本日期限' || bi.remainText === '残り1営業日')) dueSoon.push(o);
+        else bankRest.push(o);
+      });
+      function orderSub(list) {
+        return list.slice(0, 3).map(function(o) {
+          var bi = bankDeadlineInfo(o);
+          return (o.orderNumber || '') + (bi ? '・' + bi.text.replace('お振込期限 ', '') + ' ' + bi.remainText : '') +
+            (o.transferNotifiedAt ? '・振込通知あり' : '');
+        }).join('／') + (list.length > 3 ? ' ほか' + (list.length - 3) + '件' : '');
+      }
+      var notified = bankRest.filter(function(o) { return o.transferNotifiedAt; }).length;
+      if (overdue.length) items.push({ urgent: true, label: '振込期限超過・入金確認', count: overdue.length,
+        sub: orderSub(overdue), view: 'orders', filter: 'お支払い待ち' });
+      if (dueSoon.length) items.push({ urgent: true, label: '振込期限が近い（本日・残り1営業日）', count: dueSoon.length,
+        sub: orderSub(dueSoon), view: 'orders', filter: 'お支払い待ち' });
+      if (bankRest.length) items.push({ label: '入金待ち（銀行振込）', count: bankRest.length,
+        sub: (notified ? 'うち振込通知あり ' + notified + '件・' : '') + orderSub(bankRest),
+        view: 'orders', filter: 'お支払い待ち' });
+      var invoice = allOrders.filter(function(o) { return o.status === '請求書払い'; });
+      if (invoice.length) items.push({ label: '請求書払い・入金待ち', count: invoice.length,
+        sub: invoice.slice(0, 3).map(function(o) { return o.orderNumber || ''; }).join('／'),
+        view: 'orders', filter: '請求書払い' });
+      var ship = allOrders.filter(isShipPending);
+      var shipOver = ship.filter(isShipOverdue).length;
+      if (ship.length) items.push({ urgent: shipOver > 0, label: '未発送の注文', count: ship.length,
+        sub: (shipOver ? 'うち24時間超 ' + shipOver + '件・' : '') +
+          ship.slice(0, 3).map(function(o) { return o.orderNumber || ''; }).join('／'),
+        view: 'orders', filter: '__ship_pending__' });
+      function addBadge(id, label, view, urgent) {
+        var n = badgeCount(id);
+        if (n > 0) items.push({ urgent: !!urgent, label: label, count: n, sub: '', view: view, filter: null });
+      }
+      addBadge('navReturnsBadge', '返品受付（未完了）', 'returns', true);
+      if (kpiState.b2bPending > 0) items.push({ label: '法人申請（審査待ち）', count: kpiState.b2bPending, sub: '', view: 'b2b', filter: null });
+      addBadge('navPaymentsBadge', '入金消込（未消込・過不足）', 'payments');
+      addBadge('navReviewsBadge', 'レビュー承認待ち', 'reviews');
+      if (kpiState.lowStock > 0) items.push({ label: '要補充の商品', count: kpiState.lowStock, sub: '', view: 'products', filter: null });
+      addBadge('opsPurchaseBadge', '発注中・一部入荷', 'purchase');
+      addBadge('opsSupportBadge', '顧客対応（未対応）', 'support');
+      if (!items.length) return;
+      var total = items.reduce(function(a, x) { return a + x.count; }, 0);
       var wrap = document.createElement('div');
       wrap.className = 'adm-modal-wrap';
-      var rows = list.map(function(o) {
-        var over = isShipOverdue(o) ? '<span class="sp-over">24時間超</span>' : '';
-        return '<li><span class="sp-no">' + esc(o.orderNumber || '—') + '</span>' +
-          '<span class="sp-name">' + esc(o.name || '') + '</span>' + over +
-          '<span class="sp-amt">¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</span></li>';
+      var rows = items.map(function(x, i) {
+        return '<li class="' + (x.urgent ? 'urgent' : '') + '" data-att="' + i + '" role="button" tabindex="0">' +
+          '<span class="att-dot"></span><span class="att-label">' + esc(x.label) +
+          (x.sub ? '<span class="att-sub">' + esc(x.sub) + '</span>' : '') + '</span>' +
+          '<span class="att-count">' + x.count + '件</span><span class="att-go">›</span></li>';
       }).join('');
-      wrap.innerHTML = '<div class="adm-modal" role="alertdialog" aria-modal="true" style="width:min(340px,calc(100vw - 32px));max-width:min(340px,calc(100vw - 32px));">' +
-        '<p class="ship-pop-title">未発送の注文が ' + shipPending + ' 件あります</p>' +
-        '<p class="ship-pop-sub">支払い完了済み・未発送です' +
-        (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + ' 件）' : '') + '。</p>' +
-        '<ul class="ship-pop-list">' + rows + '</ul>' +
-        (shipPending > list.length ? '<p class="ship-pop-sub">ほか ' + (shipPending - list.length) + ' 件</p>' : '') +
-        '<div class="adm-modal-btns"><button type="button" class="adm-cancel">あとで</button>' +
-        '<button type="button" class="adm-ok">注文管理へ</button></div></div>';
+      wrap.innerHTML = '<div class="adm-modal" role="alertdialog" aria-modal="true" style="width:min(360px,calc(100vw - 32px));max-width:min(360px,calc(100vw - 32px));">' +
+        '<p class="ship-pop-title">確認が必要な事項があります</p>' +
+        '<p class="ship-pop-sub">期限超過・期限間近を優先表示しています。各行をタップすると該当画面へ移動します。</p>' +
+        '<ul class="att-pop-list">' + rows + '</ul>' +
+        '<div class="adm-modal-btns"><button type="button" class="adm-cancel">あとで確認する</button></div></div>';
       document.body.appendChild(wrap);
       requestAnimationFrame(function(){ requestAnimationFrame(function(){ wrap.classList.add('open'); }); });
-      function close(go) {
+      function close() {
         wrap.classList.remove('open');
         setTimeout(function(){ wrap.remove(); }, 200);
-        if (go) switchAdminView('orders', '__ship_pending__');
       }
-      wrap.querySelector('.adm-ok').addEventListener('click', function(){ close(true); });
-      wrap.querySelector('.adm-cancel').addEventListener('click', function(){ close(false); });
-      wrap.addEventListener('click', function(e){ if (e.target === wrap) close(false); });
+      wrap.querySelector('.adm-cancel').addEventListener('click', close);
+      wrap.addEventListener('click', function(e){ if (e.target === wrap) close(); });
+      wrap.querySelectorAll('[data-att]').forEach(function(li) {
+        function go() {
+          var x = items[Number(li.dataset.att)];
+          close();
+          if (x) switchAdminView(x.view, x.filter);
+        }
+        li.addEventListener('click', go);
+        li.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      });
     }
 
     function updateStats() {
@@ -2174,7 +2228,7 @@
           (overdueRow ? '<span class="overdue-badge">24時間超・未発送</span>'
             : (shipPendingRow ? '<span class="ship-pending-badge">未発送</span>' : '')) +
           (o.status === 'お支払い待ち' && o.transferNotifiedAt
-            ? '<span class="transfer-notice-badge">振込通知あり</span>'
+            ? '<span style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:#eaf5ec;color:#1e5c33;border:1px solid #a9d6b5;font-size:10.5px;font-weight:700;">振込通知あり</span>'
             : '') +
           (shipPendingRow && o.expediteRequestedAt
             ? '<span class="ship-remind-badge">発送リマインドあり</span>'
@@ -2182,7 +2236,9 @@
           (function() {
             var bi = bankDeadlineInfo(o);
             if (!bi) return '';
-            return '<span class="bank-deadline-badge' + (bi.overdue ? ' overdue' : '') + '">' +
+            var bg = bi.overdue ? '#fdecea;color:#b3261e;border:1px solid #f0b8b3'
+              : '#fff8e6;color:#7a5510;border:1px solid #e5cf9d';
+            return '<br><span style="display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;background:' + bg + ';font-size:10.5px;font-weight:700;">' +
               esc(bi.text) + '・' + esc(bi.remainText) + (bi.reminded ? '・提醒済み' : '') + '</span>';
           })() + '</td>';
         tbody.appendChild(tr);
@@ -3722,11 +3778,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminbadge2"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminbadge2"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminbadge2"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminbadge2"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminbadge2"></script>
+  <script src="js/admin-extras.js?v=20261228adminatt1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminatt1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminatt1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminatt1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminatt1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
