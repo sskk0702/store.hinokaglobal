@@ -3579,17 +3579,15 @@
   function messageCard(m) {
     var typeIcons = { order: ICONS.bag, logistics: ICONS.truck, promo: ICONS.gift, system: ICONS.bell };
     var icon = '<span class="msg-type-icon">' + svgIcon(typeIcons[m.type] || ICONS.mail, 17) + '</span>';
-    var unreadStyle = m.unread
-      ? ' msg-unread" style="border-left:3px solid #8b6f47;background:#fff;'
-      : ' msg-read" style="border-left:3px solid transparent;background:var(--soft);opacity:0.85;';
-    return '<article class="message-row' + unreadStyle + 'cursor:pointer;position:relative;" data-msg-id="' + esc(m.id) + '">' +
+    var unreadStyle = m.unread ? ' msg-unread' : ' msg-read';
+    return '<article class="message-row' + unreadStyle + '" data-msg-id="' + esc(m.id) + '">' +
       '<button class="hui-trash-btn" data-msg-del="' + esc(m.id) + '" title="削除" aria-label="メッセージを削除" style="position:absolute;top:8px;right:8px;z-index:2;" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>' +
       '<div class="message-top" style="padding-right:24px;">' +
       '<div class="message-title">' + icon + esc(cleanTitle(m.title)) + '</div>' +
       (m.unread ? '<span class="unread-tag">未読</span>' : '') +
       '</div>' +
       '<div class="message-body" style="white-space:pre-line;">' + esc((m.body || '').substring(0, 60)) + (m.body && m.body.length > 60 ? '...' : '') + '</div>' +
-      '<div style="font-size:10px;color:var(--muted);margin-top:4px;">' + esc(m.time || '') + '</div>' +
+      '<div class="message-time">' + esc(m.time || '') + '</div>' +
       '</article>';
   }
 
@@ -3607,16 +3605,16 @@
     var typeLabels = { order: '注文', logistics: '配送', promo: 'キャンペーン', system: 'お知らせ' };
     var div = document.createElement('div');
     div.id = 'msgDetailModal';
-    div.className = 'modal-mask show';
-    div.innerHTML = '<div class="modal"><div class="modal-head">' +
-      '<h3 class="modal-title">' + esc(m.title) + '</h3>' +
-      '<button class="close-btn" id="closeMsgModal">&times;</button>' +
+    div.className = 'modal-mask show msg-detail-mask';
+    div.innerHTML = '<div class="modal msg-detail-modal" role="dialog" aria-modal="true"><div class="msg-detail-head">' +
+      '<h3 class="msg-detail-title">' + esc(cleanTitle(m.title)) + '</h3>' +
+      '<button class="msg-detail-close" id="closeMsgModal" type="button" aria-label="閉じる">&times;</button>' +
       '</div>' +
-      '<div style="font-size:11px;color:var(--muted);margin-bottom:16px;">' +
-      '<span style="background:var(--soft);border:1px solid var(--line);padding:3px 8px;margin-right:8px;">' + esc(typeLabels[m.type] || 'お知らせ') + '</span>' +
-      esc(m.time || '') + '</div>' +
-      '<div style="font-size:13px;line-height:2;white-space:pre-line;min-height:80px;">' + esc(m.body || '') + '</div>' +
-      (m.orderId ? '<a class="mini-btn primary" style="display:inline-block;margin-top:16px;" href="#orders" id="msgGoOrder">注文を確認する</a>' : '') +
+      '<div class="msg-detail-meta">' +
+      '<span class="msg-detail-chip">' + esc(typeLabels[m.type] || 'お知らせ') + '</span>' +
+      '<span class="msg-detail-date">' + esc(m.time || '') + '</span></div>' +
+      '<div class="msg-detail-body">' + esc(m.body || '') + '</div>' +
+      (m.orderId ? '<div class="msg-detail-actions"><a class="msg-detail-btn" href="#orders" id="msgGoOrder">注文を確認する</a></div>' : '') +
       '</div>';
     document.body.appendChild(div);
     document.getElementById('closeMsgModal').addEventListener('click', function () { div.remove(); renderMessages(); });

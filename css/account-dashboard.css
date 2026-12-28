@@ -1657,3 +1657,31 @@ body{padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px))!important}
 #accountShell .review-row{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:start;gap:14px}
 #accountShell .review-main{min-width:0}
 @media(max-width:640px){#accountShell .pending-review-row{grid-template-columns:52px minmax(0,1fr)}#accountShell .pending-review-row .mini-btn{grid-column:2;margin-left:0;justify-self:start}}
+
+/* msg-apple-20261228: メッセージ詳細 小毛玻璃浮层 + 列表同步 */
+.modal-mask.msg-detail-mask{align-items:center!important;justify-content:center;padding:20px;background:rgba(28,32,44,.32);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.msg-detail-modal{width:min(340px,100%)!important;max-height:min(78dvh,560px);overflow-y:auto;padding:18px 18px 16px!important;border-radius:22px!important;background:linear-gradient(165deg,rgba(255,255,255,.9),rgba(253,250,243,.82))!important;border:1px solid rgba(236,227,210,.9);box-shadow:0 18px 48px rgba(13,21,38,.22)!important;backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);animation:msgDetailIn .32s cubic-bezier(.34,1.35,.4,1)}
+@keyframes msgDetailIn{from{opacity:0;transform:scale(.92) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.msg-detail-head{display:flex;align-items:flex-start;gap:10px}
+.msg-detail-title{flex:1;margin:0;font-family:'Noto Sans JP',sans-serif;font-size:14px;font-weight:700;line-height:1.55;letter-spacing:.02em;color:#2c3852}
+.msg-detail-close{flex:none;width:26px;height:26px;border-radius:999px;border:1px solid rgba(221,210,189,.9);background:rgba(255,255,255,.65);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#8a8175;font-size:15px;line-height:1;cursor:pointer;transition:.18s}
+.msg-detail-close:active{transform:scale(.92)}
+.msg-detail-meta{display:flex;align-items:center;gap:8px;margin:10px 0 12px}
+.msg-detail-chip{display:inline-flex;align-items:center;min-height:22px;padding:2px 10px;border-radius:999px;background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.65));border:1px solid rgba(201,169,110,.5);color:#6f5518;font-size:10.5px;font-weight:600;letter-spacing:.05em;white-space:nowrap}
+.msg-detail-date{font-size:10.5px;color:#a39a8b;letter-spacing:.03em}
+.msg-detail-body{font-size:12.5px;line-height:1.75;color:#4a4438;white-space:pre-line;overflow-wrap:break-word}
+.msg-detail-actions{display:flex;justify-content:center;margin-top:16px}
+.msg-detail-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 22px;border-radius:999px;background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.7));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12px;font-weight:600;letter-spacing:.04em;text-decoration:none;box-shadow:0 4px 14px rgba(201,169,110,.2);transition:.18s}
+.msg-detail-btn:active{transform:scale(.96)}
+#accountShell .message-list{gap:10px}
+#accountShell .message-row{padding:14px 16px!important;border-radius:18px!important;cursor:pointer;position:relative;transition:.18s}
+#accountShell .message-row:active{transform:scale(.99)}
+#accountShell .message-row.msg-unread{background:linear-gradient(165deg,rgba(255,255,255,.95),rgba(253,248,238,.88))!important;border-color:rgba(201,169,110,.55)!important}
+#accountShell .message-row.msg-read{opacity:.82}
+#accountShell .message-top{display:flex;align-items:center;gap:8px}
+#accountShell .message-title{font-size:13px!important;line-height:1.5}
+#accountShell .message-body{font-size:12px!important;line-height:1.65!important;margin-top:3px}
+#accountShell .message-time{font-size:10px;color:#a39a8b;margin-top:5px;letter-spacing:.03em}
+#accountShell .unread-tag{flex:none;padding:2px 9px;border-radius:999px;background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.7))!important;border:1px solid rgba(201,169,110,.55);color:#6f5518!important;font-size:10px;font-weight:700;letter-spacing:.06em}
+@media(max-width:640px){.modal-mask.msg-detail-mask{align-items:center!important;padding:18px}.msg-detail-modal{width:min(340px,100%)!important;border-radius:22px!important}}
+@media(prefers-reduced-motion:reduce){.msg-detail-modal{animation:none}}
