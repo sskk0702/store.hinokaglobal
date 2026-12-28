@@ -999,6 +999,7 @@
       var issueTo = e.target.closest('button[data-coupon-issue-to]');
       if (issueTo) {
         $('cpIssueCode').value = issueTo.dataset.couponIssueTo;
+        onCpIssueCouponPick();
         $('couponIssueForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
         $('cpIssueEmail').focus();
         return;
@@ -1096,6 +1097,7 @@
         (type === 'percent' ? value + '%OFF' : yen(value) + 'OFF'));
       adminAlert('クーポン「' + code + '」を' + (existing ? '更新' : '発行') + 'いたしました。');
       $('couponForm').reset();
+      if ($('cpIssueCode')) { $('cpIssueCode').value = code; onCpIssueCouponPick(); }
       $('cpMinAmount').value = 0;
       $('cpActive').checked = true;
       await loadCoupons();
@@ -1193,6 +1195,70 @@
     if (c.email) $('cpIssueEmail').value = c.email;
     $('cpIssueUid').value = c._uid || '';
     if (hint) hint.textContent = '選択中：' + code + ' ' + cpCustomerName(c) + (c.email ? '（' + c.email + '）' : '');
+  }
+  // 配布クーポンコード：発行済みクーポンをスクロール選択（Firestoreリアルタイム同期。
+  // 新規発行・編集・無効化は自動で候補に反映され、内容摘要つきで表示）
+  var cpIssueCoupons = {};
+  var cpIssueCouponWatching = false;
+  function cpCouponSummary(c) {
+    var type = c.type || c.discountType || 'percent';
+    var value = Number(c.value != null ? c.value : c.discountValue) || 0;
+    var exp = couponExpiry(c);
+    var active = c.active != null ? !!c.active : (c.enabled != null ? !!c.enabled : true);
+    var expired = exp && exp.getTime() < Date.now();
+    var min = Number(c.minAmount != null ? c.minAmount : c.minimumAmount) || 0;
+    var parts = [type === 'percent' ? value + '％OFF' : yen(value) + 'OFF'];
+    if (min) parts.push(yen(min) + '以上');
+    if (exp) parts.push('期限 ' + fmtDate(exp));
+    parts.push(!active ? '無効' : expired ? '期限切れ' : '有効');
+    return parts.join(' / ');
+  }
+  function renderCpIssueCouponList() {
+    var list = $('cpIssueCouponList');
+    if (!list) return;
+    var codes = Object.keys(cpIssueCoupons).sort();
+    list.innerHTML = codes.map(function (code) {
+      return '<option value="' + code + '" label="' + cpCouponSummary(cpIssueCoupons[code]).replace(/"/g, '&quot;') + '"></option>';
+    }).join('');
+    var sel = $('cpIssueCouponSelect');
+    if (sel) {
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">クーポンを選択（スクロール・' + codes.length + '件）</option>' + codes.map(function (code) {
+        var label = code + '（' + cpCouponSummary(cpIssueCoupons[code]) + '）';
+        return '<option value="' + code + '">' + label.replace(/</g, '&lt;') + '</option>';
+      }).join('');
+      sel.value = cur;
+    }
+    var hint = $('cpIssueCouponHint');
+    if (hint && !$('cpIssueCode').value.trim()) {
+      hint.textContent = codes.length
+        ? '発行済みクーポン ' + codes.length + '件をスクロールで選択できます（新規発行は自動で追加されます）'
+        : '発行済みのクーポンはまだありません（上のフォームで発行すると自動で追加されます）';
+    }
+  }
+  function watchCpIssueCoupons() {
+    if (cpIssueCouponWatching || !db) return;
+    cpIssueCouponWatching = true;
+    db.collection('coupons').limit(500).onSnapshot(function (snap) {
+      cpIssueCoupons = {};
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._code = doc.id;
+        cpIssueCoupons[String(doc.id).toUpperCase()] = d;
+      });
+      renderCpIssueCouponList();
+    }, function () { cpIssueCouponWatching = false; });
+  }
+  function onCpIssueCouponPick() {
+    var input = $('cpIssueCode');
+    if (!input) return;
+    var code = input.value.trim().toUpperCase();
+    var c = cpIssueCoupons[code];
+    var hint = $('cpIssueCouponHint');
+    var sel = $('cpIssueCouponSelect');
+    if (sel && sel.value !== code) sel.value = c ? code : '';
+    if (!c) { if (hint) hint.textContent = code ? '発行済み一覧にないコードです（手動入力のまま配布できます）' : ''; renderCpIssueCouponList(); return; }
+    if (hint) hint.textContent = '選択中：' + code + '（' + cpCouponSummary(c) + '）';
   }
   function renderPointsSummary() {
     var area = $('pointsSummaryArea');
@@ -2551,6 +2617,9 @@
     $('cpIssueCustomerCode').addEventListener('input', onCpIssueCustomerPick);
     $('cpIssueCustomerCode').addEventListener('change', onCpIssueCustomerPick);
     var cpSel = $('cpIssueCustomerSelect'); if (cpSel) cpSel.addEventListener('change', function () { if (this.value) { $('cpIssueCustomerCode').value = this.value; onCpIssueCustomerPick(); } });
+    $('cpIssueCode').addEventListener('input', onCpIssueCouponPick);
+    $('cpIssueCode').addEventListener('change', onCpIssueCouponPick);
+    var cpCouponSel = $('cpIssueCouponSelect'); if (cpCouponSel) cpCouponSel.addEventListener('change', function () { if (this.value) { $('cpIssueCode').value = this.value; onCpIssueCouponPick(); } });
     $('couponRefreshBtn').addEventListener('click', loadCoupons);
     $('analyticsRefreshBtn').addEventListener('click', function () {
       renderAnalytics();
@@ -2604,6 +2673,7 @@
     renderReconciliation();
     renderPointsSummary();
     watchCpIssueCustomers();
+    watchCpIssueCoupons();
     updateShippingCount();
   };
   window.__adminExtrasOnOrders = function () {

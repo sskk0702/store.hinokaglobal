@@ -1334,7 +1334,7 @@
               <form id="couponIssueForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field"><label for="cpIssueCode">クーポンコード *</label>
-                    <input type="text" id="cpIssueCode" required placeholder="例：WELCOME10" style="text-transform:uppercase;"></div>
+                    <select id="cpIssueCouponSelect" style="margin-bottom:6px;"><option value="">クーポンを選択（スクロール）</option></select><input type="text" id="cpIssueCode" required placeholder="タップしてクーポンを選択（WELCOME10）" style="text-transform:uppercase;" autocomplete="off" list="cpIssueCouponList"><datalist id="cpIssueCouponList"></datalist><span id="cpIssueCouponHint" style="font-size:11px;color:#999;">発行済みクーポンをスクロールで選択できます（新規発行は自動で追加されます）</span></div>
                   <div class="form-field"><label for="cpIssueEmail">配布先メールアドレス</label>
                     <input type="email" id="cpIssueEmail" placeholder="customer@example.com"></div>
                   <div class="form-field"><label for="cpIssueCustomerCode">配布先会員ID（専属ID）</label>
@@ -1522,7 +1522,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228admincouponpick1"></script>
+  <script src="js/admin-charts.js?v=20261228admincouponcode1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3836,11 +3836,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228admincouponpick1"></script>
-  <script src="js/admin-ops-common.js?v=20261228admincouponpick1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228admincouponpick1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228admincouponpick1"></script>
-  <script src="js/admin-ops-security.js?v=20261228admincouponpick1"></script>
+  <script src="js/admin-extras.js?v=20261228admincouponcode1"></script>
+  <script src="js/admin-ops-common.js?v=20261228admincouponcode1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228admincouponcode1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228admincouponcode1"></script>
+  <script src="js/admin-ops-security.js?v=20261228admincouponcode1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
