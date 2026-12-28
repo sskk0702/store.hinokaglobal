@@ -3162,7 +3162,7 @@ exports.submitReturnRequest = onCall(
         'この注文を操作する権限がありません。');
     }
     const shippedMs = tsMs(order.shippedAt);
-    const autoConfirmMs = shippedMs ? shippedMs + 7 * 864e5 : 0;
+    const autoConfirmMs = shippedMs ? shippedMs + 4 * 864e5 : 0;
     const completed = !!order.receivedConfirmed ||
       order.status === '完了' ||
       (order.status === '注文完了' && order.trackingNumber) ||
@@ -3173,7 +3173,7 @@ exports.submitReturnRequest = onCall(
       throw new HttpsError('failed-precondition',
         '返品申請の前に、まず受け取り確認をお願いいたします。商品の受け取りが完了した注文のみお手続きいただけます。');
     }
-    // 起算日＝受け取り確認日と「発送日+7日（自動確認）」の早い方
+    // 起算日＝受け取り確認日と「発送日+4日（自動確認）」の早い方
     const manualBase = tsMs(order.receivedAt) || tsMs(order.deliveredAt) ||
       tsMs(order.completedAt) ||
       ((order.status === '完了' || order.status === '注文完了')
@@ -3558,10 +3558,10 @@ async function ownReturn(uid, returnId) {
   return { ref, data: snap.data() };
 }
 
-// 発送日から7日未確認の注文を自動で受け取り確認にする。
+// 発送日から4日未確認の注文を自動で受け取り確認にする。
 // Cloud Scheduler 未有効のため、admin ボタン／GitHub Actions cron
 // （CRON_SECRET）から実行する。フロント・返品判定は実行前でも
-// 「発送日+7日」を起算日として扱うため、期限は実行遅延で延びない。
+// 「発送日+4日」を起算日として扱うため、期限は実行遅延で延びない。
 exports.processAutoConfirmReceipts = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE],
     memory: '512MiB', timeoutSeconds: 300 },
@@ -3588,7 +3588,7 @@ exports.processAutoConfirmReceipts = onCall(
         const raw = doc.data() || {};
         const shippedMs = tsMs(raw.shippedAt);
         if (!shippedMs || raw.receivedConfirmed) continue;
-        const autoMs = shippedMs + 7 * 864e5;
+        const autoMs = shippedMs + 4 * 864e5;
         if (Date.now() < autoMs) continue;
         summary.scanned++;
         try {
@@ -3610,7 +3610,7 @@ exports.processAutoConfirmReceipts = onCall(
           summary.confirmed++;
           const order = normalizeOrder(doc.id, raw);
           const deadlineText = formatJstDate(autoMs + 7 * 864e5);
-          const body = '発送日から7日が経過したため、注文番号 ' +
+          const body = '発送日から4日が経過したため、注文番号 ' +
             order.orderNumber + ' は自動で受け取り確認となりました。' +
             '返品申請期限は ' + deadlineText + ' までです。' +
             '商品が届いていない場合や内容に問題がある場合は ' +
@@ -4882,7 +4882,7 @@ function shippingEmail(order, deliveryPdfAttached) {
       (deliveryPdfAttached
         ? '<p>※納品書PDFを添付しております。あわせてご確認ください。</p>' : '') +
       '<p>商品が届きましたら、マイアカウントの注文履歴から' +
-      '「受け取りを確認」を押してください。発送日から7日以内に' +
+      '「受け取りを確認」を押してください。発送日から4日以内に' +
       '確認いただけない場合は、自動で受け取り確認となります。' +
       '返品申請は、受け取り確認日（自動確認日を含む）から' +
       '7日以内にお願いいたします。</p>' +

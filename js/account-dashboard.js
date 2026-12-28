@@ -473,9 +473,9 @@
     if (st === 'キャンセル' || st === 'cancelled' || st === 'canceled') return 'cancel';
     if (st === '返品・返金' || st === '返金') return 'refund';
     if (order.receivedConfirmed) return 'review';
-    // 発送日から7日経過で自動受け取り確認（返品期限の起算日）
+    // 発送日から4日経過で自動受け取り確認（返品期限の起算日）
     var shippedMs = orderTimestampRaw(order.shippedAt);
-    if (shippedMs && Date.now() >= shippedMs + 7 * 864e5 &&
+    if (shippedMs && Date.now() >= shippedMs + 4 * 864e5 &&
         (st === '発送済み' || st === '受け取り待ち' || order.trackingNumber)) {
       return 'review';
     }
@@ -697,9 +697,9 @@
   // 到着日時の基準：受け取り確認日時を最優先し、完了注文は
   // 完了・ステータス更新日時で代用する（サーバー判定と一致）。
   function autoConfirmAt(order) {
-    return order && order.shippedAt ? order.shippedAt + 7 * 864e5 : 0;
+    return order && order.shippedAt ? order.shippedAt + 4 * 864e5 : 0;
   }
-  // 起算日＝受け取り確認日と「発送日+7日（自動確認）」の早い方。
+  // 起算日＝受け取り確認日と「発送日+4日（自動確認）」の早い方。
   function returnArrivalBase(order) {
     if (!order) return 0;
     var manual = order.receivedAt || order.deliveredAt || order.completedAt ||
@@ -745,7 +745,7 @@
     var deadline = returnDeadline(order);
     if (!isReturnCompleted(order)) {
       if (!auto || order.status !== 'receive') return '';
-      return '<div class="soft-note">発送日から7日（' +
+      return '<div class="soft-note">発送日から4日（' +
         esc(orderDateText(null, auto)) +
         '）に自動で受け取り確認となります。返品申請期限は' +
         esc(orderDateText(null, deadline)) +
@@ -754,7 +754,7 @@
     if (!deadline) return '';
     var dateText = orderDateText(null, deadline);
     var autoNote = (!order.receivedConfirmed && auto && Date.now() >= auto)
-      ? '発送日から7日経過のため自動で受け取り確認となりました（' +
+      ? '発送日から4日経過のため自動で受け取り確認となりました（' +
         esc(orderDateText(null, auto)) + '）。<br>' : '';
     if (returnExpired(order)) {
       return '<div class="soft-note">' + autoNote +
