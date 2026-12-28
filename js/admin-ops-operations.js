@@ -1161,7 +1161,7 @@
     section.className = 'admin-section';
     section.id = 'opsCsvSection';
     section.innerHTML =
-      '<h3 class="section-title">商品一括編集（CSV）</h3>' +
+      '<details class="adm-collapse" id="opsCsvFold"><summary>商品一括編集（CSV）タップで開く</summary>' +
       '<div class="form-card">' +
       '<p class="note-text">現在の商品一覧をCSVで出力し、価格・MOQ・在庫・カテゴリ・掲載状態を編集のうえ取り込むことで、一括で反映いただけます。取り込み前に変更差分をプレビュー表示いたしますので、内容をご確認のうえ反映してください。</p>' +
       '<p class="note-text">列定義：<strong>商品ID</strong>（変更不可・新規商品は上の登録フォームからご登録ください）／<strong>商品名</strong>／<strong>価格</strong>（税込・円、0以上の整数。変更は管理者のみ）／<strong>MOQ</strong>（1以上の整数）／<strong>在庫</strong>（0以上の整数）／<strong>カテゴリ</strong>／<strong>掲載</strong>（1＝公開、0＝非公開）。1回あたり最大 ' + CSV_MAX_ROWS + ' 件まで取り込めます。経理ロールではCSV出力のみ可能です。</p>' +
@@ -1172,7 +1172,7 @@
       '<button type="button" class="toolbar-btn" id="opsCsvPreviewBtn">CSVを読み込んで差分を確認する</button>' +
       '</span></div>' +
       '<div id="opsCsvArea" style="margin-top:16px;"></div>' +
-      '</div>';
+      '</div></details>';
     view.appendChild(section);
   })();
 

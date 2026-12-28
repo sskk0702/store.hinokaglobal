@@ -872,6 +872,34 @@
     #adminBody .customer-code{display:inline-flex;width:fit-content;padding:2px 9px;border-radius:999px;
       background:rgba(244,233,210,.9);border:1px solid rgba(201,169,110,.5);color:#5c4718;
       font-size:11px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+
+    /* ===== admin数字/金額/折叠 2026-12-28 ===== */
+    #adminBody input[type=number],#adminBody .hnk-stepper .hnk-stepper-input,
+    #adminBody input.money-input{text-align:center!important;font-weight:700;
+      font-variant-numeric:tabular-nums;color:#0d1526}
+    #adminBody .num-unit{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+    #adminBody .num-unit .unit{font-size:12px;color:#6b6256;flex:none}
+    #view-products .inventory-controls label{display:inline-flex;align-items:center;gap:8px;
+      flex-wrap:nowrap;white-space:nowrap}
+    #view-products .inventory-controls label{font-size:12.5px}
+    #view-products .inventory-controls .hnk-stepper{width:96px;flex:none}
+    #adminBody .products-table .product-reorder-cell label{
+      grid-template-columns:52px minmax(0,118px) 14px;align-items:center}
+    #adminBody .products-table .product-reorder-cell .hnk-stepper{width:118px;max-width:100%;height:36px}
+    #adminBody .products-table .product-reorder-cell .hnk-stepper-input{height:34px;min-height:34px}
+    #adminBody .products-table .product-price-cell .money-input{width:118px;height:36px;
+      border:1px solid rgba(201,169,110,.4);border-radius:999px;background:rgba(255,255,255,.6);
+      padding:0 10px;box-sizing:border-box;font-size:15px}
+    #adminBody details.adm-collapse{border:1px solid rgba(201,169,110,.3);border-radius:16px;
+      background:rgba(255,255,255,.55);padding:6px 12px;margin:10px 0}
+    #adminBody details.adm-collapse>summary{list-style:none;cursor:pointer;display:flex;align-items:center;
+      gap:8px;min-height:38px;font-size:13px;font-weight:700;color:#0d1526;white-space:nowrap}
+    #adminBody details.adm-collapse>summary::-webkit-details-marker{display:none}
+    #adminBody details.adm-collapse>summary::after{content:'›';margin-left:auto;color:#a08c5f;
+      font-size:17px;transition:transform .2s}
+    #adminBody details.adm-collapse[open]>summary::after{transform:rotate(90deg)}
+    #opsCsvSection input[type=file]{max-width:100%;min-width:0;font-size:12px}
+    #opsCsvSection .form-actions{flex-wrap:wrap;min-width:0}
   </style>
   <script>
     (function(){
@@ -1387,7 +1415,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228admindash1"></script>
+  <script src="js/admin-charts.js?v=20261228adminnum1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -2962,14 +2990,14 @@
             '<input type="checkbox" data-product-published="' + esc(pr.id) + '"' + (published ? ' checked' : '') + '>掲載する</label></td>' +
           '<td class="product-check-cell"><label>' +
             '<input type="checkbox" data-product-featured="' + esc(pr.id) + '"' + (featured ? ' checked' : '') + '>特集に表示</label></td>' +
-          '<td class="product-price-cell"><input type="number" class="product-price-input" min="0" step="1" value="' + price +
-            '" data-product-price="' + esc(pr.id) + '"> 円<br>' +
+          '<td class="product-price-cell"><span class="num-unit"><input type="number" class="product-price-input" min="0" step="1" value="' + price +
+            '" data-price-input data-product-price="' + esc(pr.id) + '"><span class="unit">円</span></span><br>' +
             '<span class="seed-label">現在の価格 ¥' + (Number(pr.price) || 0).toLocaleString('ja-JP') + '</span></td>' +
           '<td class="product-stock-cell"><span class="product-stock-value">' + stock + '</span></td>' +
           '<td class="product-actions-cell"><div class="product-actions"><button class="stock-save" data-product-save="' + esc(pr.id) + '">保存</button></div></td>' +
           '</tr>';
       }).join('');
-      area.innerHTML = '<div class="table-wrap products-table-wrap"><table class="orders-table products-table products-table--fallback">' +
+      area.innerHTML = '<details class="adm-collapse"' + (q ? ' open' : '') + '><summary>商品一覧を表示（' + products.length + '件）タップで開く</summary><div class="table-wrap products-table-wrap"><table class="orders-table products-table products-table--fallback">' +
         '<colgroup><col style="width:72px"><col style="width:240px"><col style="width:104px"><col style="width:116px"><col style="width:170px"><col style="width:90px"><col style="width:84px"></colgroup>' +
         '<thead><tr>' +
         '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>現在庫</th><th></th>' +
@@ -2980,7 +3008,7 @@
           : 'settings/productOverrides（退避保存中）') +
         '。在庫数の変更は上記の在庫管理をご利用ください。' +
         '掲載状態は「掲載する」にチェックを入れて保存すると公開サイト（店舗ページ）に掲載され、' +
-        '外して保存すると非公開となります。</p>';
+        '外して保存すると非公開となります。</p></details>';
       document.getElementById('productsTbody').addEventListener('click', function(e) {
         var btn = e.target.closest('button[data-product-save]');
         if (!btn || btn.disabled) return;
@@ -3168,8 +3196,8 @@
           ' data-inventory-search="' + esc(normalizeSearch(p.id + ' ' + p.name)) + '">' +
           '<td style="font-weight:500;">' + esc(p.id) + '</td>' +
           '<td>' + esc(p.name) + '</td>' +
-          '<td><input type="number" class="stock-input" min="0" step="1" value="' + cur.stock +
-            '" data-stock-id="' + esc(p.id) + '"> ' + unit +
+          '<td><span class="num-unit"><input type="number" class="stock-input" min="0" step="1" value="' + cur.stock +
+            '" data-stock-id="' + esc(p.id) + '"><span class="unit">' + unit + '</span></span>' +
             (cur.seeded ? '<br><span class="seed-label">初期在庫（未登録）</span>' : '') + '</td>' +
           '<td>' + (p.moq || 1) + unit + '</td>' +
           '<td>' + thr + unit + '以下</td>' +
@@ -3606,11 +3634,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228admindash1"></script>
-  <script src="js/admin-ops-common.js?v=20261228admindash1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228admindash1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228admindash1"></script>
-  <script src="js/admin-ops-security.js?v=20261228admindash1"></script>
+  <script src="js/admin-extras.js?v=20261228adminnum1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminnum1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminnum1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminnum1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminnum1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
@@ -3722,6 +3750,36 @@
       var inp=document.getElementById(b.getAttribute('data-zip-input'));
       if(inp)lookup(inp.value,b.getAttribute('data-zip-for'));
     });
+  })();
+  </script>
+
+  <script>
+  /* 金額入力：千分位カンマ表示。編集中は素の数字、保存クリック前にカンマ除去 */
+  (function(){
+    var SEL='[data-price-input],.product-price-input,#cpMinAmount,.ops-po-item-price,#estShipping,#estDiscount,.est-it-price,#payAmount,#retAmount';
+    function fmt(v){var n=String(v==null?'':v).replace(/[^0-9]/g,'');return n===''? '':Number(n).toLocaleString('ja-JP');}
+    function raw(el){el.value=String(el.value||'').replace(/,/g,'');}
+    function enhance(el){
+      if(!el||el.dataset.moneyFmt)return; el.dataset.moneyFmt='1';
+      el.classList.add('money-input'); el.setAttribute('inputmode','numeric');
+      if(el.type==='number')el.type='text';
+      el.value=fmt(el.value);
+    }
+    function all(root){(root||document).querySelectorAll(SEL).forEach(enhance);}
+    all(document);
+    new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){
+      if(n.nodeType!==1)return;
+      if(n.matches&&n.matches(SEL))enhance(n);
+      if(n.querySelectorAll)n.querySelectorAll(SEL).forEach(enhance);
+    });});}).observe(document.body,{childList:true,subtree:true});
+    document.addEventListener('focusin',function(e){if(e.target.matches&&e.target.matches(SEL))raw(e.target);});
+    document.addEventListener('focusout',function(e){if(e.target.matches&&e.target.matches(SEL))e.target.value=fmt(e.target.value);});
+    document.addEventListener('click',function(){
+      document.querySelectorAll(SEL).forEach(raw);
+      setTimeout(function(){document.querySelectorAll(SEL).forEach(function(el){
+        if(document.activeElement!==el)el.value=fmt(el.value);});},800);
+    },true);
+    document.addEventListener('submit',function(){document.querySelectorAll(SEL).forEach(raw);},true);
   })();
   </script>
 </body>

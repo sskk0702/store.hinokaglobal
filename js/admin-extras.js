@@ -385,6 +385,7 @@
       result.textContent = '表示中 ' + num(resultCount) + '件／全' + num(totalCount) + '件';
     }
   }
+  var productListFoldOpen = false;
   function renderProductList() {
     var area = $('productsArea');
     if (!area) return;
@@ -432,9 +433,9 @@
         '<td class="product-check-cell"><label>' +
           '<input type="checkbox" data-product-featured="' + esc(p.id) + '"' +
           (p.featured ? ' checked' : '') + (isAccountant() ? ' disabled' : '') + '>特集に表示</label></td>' +
-        '<td class="product-price-cell"><input type="number" class="product-price-input" min="0" step="1" value="' + p.price +
+        '<td class="product-price-cell"><span class="num-unit"><input type="number" class="product-price-input" min="0" step="1" value="' + p.price +
           '" data-price-input data-product-price="' + esc(p.id) + '"' +
-          (isAdmin() ? '' : ' disabled title="価格の変更は管理者のみ可能です。"') + '> 円</td>' +
+          (isAdmin() ? '' : ' disabled title="価格の変更は管理者のみ可能です。"') + '><span class="unit">円</span></span></td>' +
         (function () {
           var reorder = needsReorder(p);
           var f = stockoutForecast(p);
@@ -458,7 +459,10 @@
             (isAccountant() ? ' data-accountant-hide' : '') + '>保存</button></div></td>' +
         '</tr>';
     }).join('');
-    area.innerHTML = '<div class="table-wrap products-table-wrap"><table class="orders-table products-table">' +
+    var foldOpen = productListFoldOpen || !!q;
+    area.innerHTML = '<details class="adm-collapse" id="productListFold"' + (foldOpen ? ' open' : '') +
+      '><summary>商品一覧を表示（' + list.length + '件）タップで開く</summary>' +
+      '<div class="table-wrap products-table-wrap"><table class="orders-table products-table">' +
       '<colgroup><col style="width:72px"><col style="width:240px"><col style="width:104px"><col style="width:116px"><col style="width:154px"><col style="width:150px"><col style="width:56px"><col style="width:176px"><col style="width:124px"></colgroup>' +
       '<thead><tr>' +
       '<th>商品ID</th><th>商品名</th><th>掲載状態</th><th>おすすめ／特集</th><th>価格（税込）</th><th>在庫・欠品予想</th><th>MOQ</th><th>発注設定</th><th>操作</th>' +
@@ -469,7 +473,9 @@
       '発注点（この在庫数以下で「要発注」表示）と調達リードタイム（発注から入荷までの日数）を設定して保存すると、交期の長い商品も欠品前に気づけます。欠品予想は直近30日の販売ペースからの推定です。' +
       'チェックを外して保存すると非公開となり、店舗ページには表示されません（この一覧には残ります）。' +
       (isStaff() ? 'スタッフ権限では価格の変更はできません。' : '') +
-      (isAccountant() ? '経理権限では閲覧のみ可能です。' : '') + '</p>';
+      (isAccountant() ? '経理権限では閲覧のみ可能です。' : '') + '</p></details>';
+    var fold = $('productListFold');
+    if (fold) fold.addEventListener('toggle', function () { productListFoldOpen = fold.open; });
     var tbody = $('productsTbody');
     tbody.addEventListener('click', function (e) {
       var editBtn = e.target.closest('button[data-product-edit]');
