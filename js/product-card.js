@@ -441,7 +441,7 @@ firebase.firestore().collection('users').doc(user.uid).get()
 .then(function (snap) {
 var d = snap.exists? (snap.data() || {}): {};
 var spent = Math.max(0, Number(d.totalSpent) || 0);
-viewer.isB2B = d.accountType === 'b2b';
+viewer.isB2B = d.accountType === 'b2b' || d.b2bStatus === 'approved';
 B2B_TIERS.forEach(function (t) { if (spent >= t.min) viewer.tier = t;});
 PERSONAL_RANKS.forEach(function (r) { if (spent >= r.min) viewer.rank = r;});
 notifyDataUpdated();

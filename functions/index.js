@@ -882,7 +882,7 @@ async function computeCheckoutAmounts(request, ctx) {
     let effectiveMode = 'personal';
     let tier = null;
     let discountAmount = 0; // 法人会員割引額
-    if (userData.accountType === 'b2b') { // 登録定型: modeパラメータは無視し会員種別で判定
+    if (userData.accountType === 'b2b' || userData.b2bStatus === 'approved') { // 会員種別は単一: 承認済み法人を優先判定
       // 法人会員のお届け先は会社名必須（送り状・請求先の宛名に使う）
       if (!shippingAddress.companyName) {
         throw new HttpsError('invalid-argument',

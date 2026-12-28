@@ -2642,8 +2642,10 @@
         '未読メッセージが ' + unread + ' 件あります<span class="notice-bar-arrow" aria-hidden="true">›</span></button>' : '');
 
     // ── 会員カード（低調で上質：暖白地・細線・余白）──
-    var progressPct = nextRank
-      ? Math.min(100, Math.max(0, Math.round((spend - rank.min) / (nextRank.min - rank.min) * 100))) : 100;
+    var _bizNext = B2B_TABLE[B2B_TABLE.indexOf(bizTier) + 1] || null;
+    var progressPct = state.b2bEligible
+      ? (_bizNext ? Math.min(100, Math.max(0, Math.round((spend - bizTier.min) / (_bizNext.min - bizTier.min) * 100))) : 100)
+      : (nextRank ? Math.min(100, Math.max(0, Math.round((spend - rank.min) / (nextRank.min - rank.min) * 100))) : 100);
     var hero =
       '<section class="member-card member-card-' + (state.b2bEligible ? bizTier.name : rank.name).toLowerCase() + '">' +
         '<div class="member-card-top">' +
@@ -2658,8 +2660,14 @@
           '<button type="button" class="member-card-ranklink" data-hero-go="member">ランク詳細</button>' +
         '</div>' +
         '<div class="member-card-progress">' +
-          '<div class="member-card-progress-meta"><span>' + esc(rank.label) + '会員 ／ 付与率 ' + rank.pointRate + '</span>' +
-          '<span>' + (nextRank ? esc(nextRank.label) + 'まで ¥' + (nextRank.min - spend).toLocaleString('ja-JP') : '最高ランク') + '</span></div>' +
+          '<div class="member-card-progress-meta"><span>' + (state.b2bEligible
+            ? '法人会員 ／ 割引 ' + bizTier.discount + '%OFF・ポイント1%'
+            : esc(rank.label) + '会員 ／ 付与率 ' + rank.pointRate) + '</span>' +
+          '<span>' + (state.b2bEligible
+            ? (getB2BTier(spend + 1) && B2B_TABLE[B2B_TABLE.indexOf(bizTier) + 1]
+                ? B2B_TABLE[B2B_TABLE.indexOf(bizTier) + 1].label + 'まで ¥' + (B2B_TABLE[B2B_TABLE.indexOf(bizTier) + 1].min - spend).toLocaleString('ja-JP')
+                : '最高区分')
+            : (nextRank ? esc(nextRank.label) + 'まで ¥' + (nextRank.min - spend).toLocaleString('ja-JP') : '最高ランク')) + '</span></div>' +
           '<div class="member-card-progress-track"><span style="width:' + progressPct + '%"></span></div>' +
         '</div>' +
         '<div class="member-card-stats">' +
@@ -3650,80 +3658,72 @@
   //  会員ランク（プレミアムUI）
   // ══════════════════════════════════
   function renderMember() {
+    // 会員種別は単一：承認済み法人は法人区分のみ、個人は個人ランクのみ表示。
     var spend = calcTotalSpend();
-    var rank = getMemberRank(spend);
-    var next = nextRankOf(rank);
     var pts = calcPoints();
-    var rankIdx = RANK_TABLE.findIndex(function (r) { return r.name === rank.name;});
-    var within = next? Math.min(1, Math.max(0, (spend - rank.min) / (next.min - rank.min))): 1;
-    var progress = Math.round((rankIdx + within) / (RANK_TABLE.length - 1) * 100);
-    var tier = getB2BTier(spend);
-
-    function tierList(table, currentName, valueFn, achievedFn) {
-    return '<div class="lx-tier-list">' + table.map(function (r) {
-    var cur = r.name === currentName;
-    var done = achievedFn(r);
-    return '<div class="lx-tier-row lx-tier-' + r.name.toLowerCase() + (cur? ' is-current': '') + (done? ' is-done': '') + '">' +
-    '<span class="lx-tier-mark">' + (done? svgIcon(ICONS.check, 14): '') + '</span>' +
-    '<span class="lx-tier-name"><span class="rank-shimmer">' + r.name + '</span><small>' + r.label + '</small>' +
-    (cur? '<em>現在</em>': '') + '</span>' +
-    '<span class="lx-tier-cond">' + yen(r.min) + ' 以上</span>' +
-    '<span class="lx-tier-value">' + valueFn(r) + '</span></div>';
-    }).join('') + '</div>';
+    var isBiz = !!state.b2bEligible;
+    var table = isBiz ? B2B_TABLE : RANK_TABLE;
+    var cur = isBiz ? getB2BTier(spend) : getMemberRank(spend);
+    var idx = table.findIndex(function (r) { return r.name === cur.name; });
+    var next = table[idx + 1] || null;
+    var within = next ? Math.min(1, Math.max(0, (spend - cur.min) / (next.min - cur.min))) : 1;
+    var progress = Math.round((idx + within) / (table.length - 1) * 100);
+    function tierList() {
+      return '<div class="lx-tier-list">' + table.map(function (r) {
+        var isCur = r.name === cur.name;
+        var done = spend >= r.min;
+        return '<div class="lx-tier-row lx-tier-' + r.name.toLowerCase() + (isCur ? ' is-current' : '') + (done ? ' is-done' : '') + '">' +
+        '<span class="lx-tier-mark">' + (done ? svgIcon(ICONS.check, 14) : '') + '</span>' +
+        '<span class="lx-tier-name"><span class="rank-shimmer">' + r.name + '</span><small>' + r.label + '</small>' +
+        (isCur ? '<em>現在</em>' : '') + '</span>' +
+        '<span class="lx-tier-cond">' + yen(r.min) + ' 以上</span>' +
+        '<span class="lx-tier-value">' + (isBiz ? r.discount + '% OFF' : r.pointRate) + '</span></div>';
+      }).join('') + '</div>';
     }
-
     document.getElementById('view-member').innerHTML =
     head(biHead('MEMBER RANK', '会員ランク'),
-    '個人会員ランクと法人会員区分は、それぞれ独立した制度です。') +
-    '<section class="lx-rank-hero lx-rank-' + rank.name.toLowerCase() + '">' +
+    isBiz ? '法人会員区分です。割引は自動適用され、ポイント付与は一律1%です。'
+          : (state.b2bPending ? '個人会員ランクです。法人会員は審査中です（承認までは個人会員として適用されます）。'
+                              : '個人会員ランクです。累計対象金額に応じてポイント付与率が上がります。')) +
+    '<section class="lx-rank-hero lx-rank-' + cur.name.toLowerCase() + '">' +
     '<div class="lx-rank-hero-main">' +
-    '<div class="lx-eyebrow lx-eyebrow-light">PERSONAL MEMBERSHIP</div>' +
-    '<div class="lx-rank-name"><span class="rank-shimmer">' + rank.name + '</span></div>' +
-    '<div class="lx-rank-sub">' + rank.label + '会員 ／ ポイント付与率 ' + rank.pointRate + '</div>' +
+    '<div class="lx-eyebrow lx-eyebrow-light">' + (isBiz ? 'BUSINESS MEMBERSHIP' : 'PERSONAL MEMBERSHIP') + '</div>' +
+    '<div class="lx-rank-name"><span class="rank-shimmer">' + cur.name + '</span></div>' +
+    '<div class="lx-rank-sub">' + (isBiz
+      ? '法人会員 ／ 割引 ' + cur.discount + '%OFF・ポイント付与率 1%'
+      : cur.label + '会員 ／ ポイント付与率 ' + cur.pointRate) + '</div>' +
     '</div>' +
     '<div class="lx-rank-hero-stats">' +
     '<div class="lx-hero-stat"><span class="lx-hero-num">' + yen(spend) + '</span><span class="lx-hero-label">累計対象金額</span></div>' +
     '<div class="lx-hero-stat"><span class="lx-hero-num">' + pts.available.toLocaleString('ja-JP') + '<small>pt</small></span><span class="lx-hero-label">ポイント残高</span></div>' +
     '<div class="lx-hero-stat"><span class="lx-hero-num">' +
-    (next? yen(next.min - spend): '—') + '</span><span class="lx-hero-label">' +
-    (next? next.label + 'まで': '最高ランク') + '</span></div>' +
+    (next ? yen(next.min - spend) : '—') + '</span><span class="lx-hero-label">' +
+    (next ? next.label + 'まで' : (isBiz ? '最高区分' : '最高ランク')) + '</span></div>' +
     '</div>' +
     '<div class="lx-rank-track">' +
     '<div class="lx-rank-track-bar"><span style="width:' + progress + '%"></span></div>' +
-    '<div class="lx-rank-milestones">' + RANK_TABLE.map(function (r, i) {
-    return '<span class="lx-milestone' + (i <= rankIdx? ' is-done': '') +
-    (r.name === rank.name? ' is-current': '') + '">' +
+    '<div class="lx-rank-milestones">' + table.map(function (r, i) {
+    return '<span class="lx-milestone' + (i <= idx ? ' is-done' : '') +
+    (r.name === cur.name ? ' is-current' : '') + '">' +
     '<i></i>' + r.name + '<small>' + yen(r.min) + '</small></span>';
     }).join('') + '</div>' +
     '</div>' +
     '</section>' +
-    '<div class="lx-two-col">' +
-    '<section class="lx-card"><h3 class="lx-card-title">個人会員ランク</h3>' +
-    '<p class="lx-card-desc">累計対象金額に応じて、ポイント付与率が上がります。</p>' +
-    tierList(RANK_TABLE, rank.name,
-    function (r) { return r.pointRate;},
-    function (r) { return spend >= r.min;}) +
-    '<ul class="lx-notes">' +
-    '<li>累計対象金額は、割引後・送料を除く実支払商品額の累計です（クレジットカード決済完了分）。</li>' +
-    '<li>ランクは累計で判定し、降格はございません。付与率は、ご注文時点のランクで決まります。</li>' +
-    '<li>個人会員ランクによる商品割引はございません。特典はポイント付与率のみです。</li>' +
-    '</ul></section>' +
-    '<section class="lx-card"><h3 class="lx-card-title">法人会員区分</h3>' +
-    '<p class="lx-card-desc">法人会員として承認されたお客様に、法人会員割引が自動適用されます。</p>' +
-    tierList(B2B_TABLE, state.b2bEligible? tier.name: '',
-    function (t) { return t.discount + '% OFF';},
-    function (t) { return state.b2bEligible && spend >= t.min;}) +
-    '<ul class="lx-notes">' +
-    '<li>請求書払い（月末締め翌月末払い）もご利用いただけます。</li>' +
-    '<li>法人会員のご注文のポイント付与は一律1%です（個人ランクの付与率とは重なりません）。</li>' +
+    '<section class="lx-card"><h3 class="lx-card-title">' + (isBiz ? '法人会員区分' : '個人会員ランク') + '</h3>' +
+    '<p class="lx-card-desc">' + (isBiz
+      ? '累計対象金額に応じて、法人会員割引が自動適用されます。'
+      : '累計対象金額に応じて、ポイント付与率が上がります。') + '</p>' +
+    tierList() +
+    '<ul class="lx-notes">' + (isBiz
+      ? '<li>請求書払い（月末締め翌月末払い）もご利用いただけます。</li>' +
+        '<li>ポイント付与は一律1%です。整箱（まとめ買い）商品は法人割引の対象外です。</li>' +
+        '<li>クーポンと法人割引は併用できず、割引額の大きい方を適用いたします。</li>'
+      : '<li>累計対象金額は、割引後・送料を除く実支払商品額の累計です。</li>' +
+        '<li>ランクは累計で判定し、降格はございません。付与率はご注文時点のランクで決まります。</li>' +
+        '<li>個人会員ランクによる商品割引はございません。特典はポイント付与率のみです。</li>') +
     '</ul>' +
-    (state.b2bEligible
-    ? '<a href="b2b-dashboard.html" class="lx-btn-primary lx-btn-sm lx-card-cta">法人会員ポータルを開く</a>'
-    : '<button type="button" id="lxGoBusiness" class="lx-btn-primary lx-btn-sm lx-card-cta">法人会員のお申し込みへ</button>') +
-    '</section></div>';
-
-    var go = document.getElementById('lxGoBusiness');
-    if (go) go.addEventListener('click', function () { switchView('business');});
+    (isBiz ? '<a href="b2b-dashboard.html" class="lx-btn-primary lx-btn-sm lx-card-cta">法人会員ポータルを開く</a>' : '') +
+    '</section>';
     }
 
   // ══════════════════════════════════

@@ -2415,10 +2415,10 @@
           : '—';
         var name = c.companyName || c.company || c.displayName ||
           (((c.lastName || '') + ' ' + (c.firstName || '')).trim()) || '—';
-        var type = c.accountType === 'b2b' ? '法人会員' : '個人会員';
+        var type = (c.accountType === 'b2b' || c.b2bStatus === 'approved') ? '法人会員' : '個人会員';
         var b2b = b2bLabels[c.b2bStatus] || '—';
         var spent = Number(c.totalSpent) || 0;
-        var tier = c.accountType !== 'b2b' ? '—'
+        var tier = (c.accountType !== 'b2b' && c.b2bStatus !== 'approved') ? '—'
           : spent >= 2000000 ? 'PLATINUM（8%OFF）'
           : spent >= 500000 ? 'GOLD（5%OFF）'
           : 'STANDARD（3%OFF）';

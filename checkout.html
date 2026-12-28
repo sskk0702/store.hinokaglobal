@@ -1736,7 +1736,7 @@
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261223guestttl"></script>
+  <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261227home1"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -1777,7 +1777,7 @@
         firebase.firestore().collection('users').doc(user.uid).get().then(function(doc) {
           if (seq !== fetchSeq) return; // 別ユーザーへ切替済み
           var data = doc.exists ? doc.data() : {};
-          if (data.accountType === 'b2b') {
+          if (data.accountType === 'b2b' || data.b2bStatus === 'approved') {
             var TIERS = [
               { name: 'STANDARD', discount: 3,  min: 0 },
               { name: 'GOLD',     discount: 5, min: 500000 },
@@ -3377,7 +3377,7 @@
             if (b2bUser) {
               var b2bDoc = await firebase.firestore().collection('users').doc(b2bUser.uid).get();
               var b2bData = b2bDoc.exists ? b2bDoc.data() : {};
-              if (b2bData.accountType === 'b2b') {
+              if (b2bData.accountType === 'b2b' || b2bData.b2bStatus === 'approved') {
                 await firebase.firestore().collection('users').doc(b2bUser.uid)
                   .collection('b2b_orders').add({
                     date: firebase.firestore.FieldValue.serverTimestamp(),

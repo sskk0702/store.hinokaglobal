@@ -526,7 +526,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
     </div>
   </footer>
 
-  <script src="js/hinoka-mode.js?v=20261223guestttl"></script>
+  <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261228logout1" charset="utf-8"></script>
   <script src="js/products.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -561,7 +561,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
             const snap = await firebase.firestore().collection('users').doc(user.uid).get();
             const d = snap.exists ? (snap.data() || {}) : {};
             const spent = Math.max(0, Number(d.totalSpent) || 0);
-            if (d.accountType === 'b2b') {
+            if (d.accountType === 'b2b' || d.b2bStatus === 'approved') {
               viewer.isB2B = true;
               viewer.b2bRate = spent >= 2000000 ? 8 : (spent >= 500000 ? 5 : 3);
               viewer.pointRate = 0.01; viewer.pointLabel = '法人会員 1%';

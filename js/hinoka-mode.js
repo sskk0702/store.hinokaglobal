@@ -273,7 +273,7 @@
           if (!user) { self.clearEligibility(); return; }
           firebase.firestore().collection('users').doc(user.uid).get()
             .then(function (doc) {
-              self.setB2BEligible(!!(doc.exists && doc.data().accountType === 'b2b'));
+              var _d = doc.exists ? doc.data() : {}; self.setB2BEligible(_d.accountType === 'b2b' || _d.b2bStatus === 'approved');
             })
             .catch(function () { /* 通信失敗時は現状維持（法人は有効化しない） */ });
         });
