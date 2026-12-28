@@ -1130,7 +1130,10 @@
       var result = await issueCouponToUser({ code: code, email: email, uid: uid, customerCode: customerCode });
       var data = result.data || {};
       A.writeAdminLog('クーポン配布', code, data.email || data.uid || '');
-      adminAlert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。');
+      var nt = data.notified || {};
+      adminAlert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。' +
+        '\nマイアカウントのメッセージ：' + (nt.message ? '送信済み' : '未送信') +
+        '\nメール通知：' + (nt.email ? '送信済み' : '未送信（メールアドレス未登録等）'));
       $('couponIssueForm').reset();
     } catch (err) {
       adminAlert('クーポンを配布できませんでした。' + ((err && err.message) || permissionHint(err)));

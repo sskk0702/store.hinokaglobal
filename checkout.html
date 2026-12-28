@@ -1226,6 +1226,21 @@
  #pointsRow .hnk-stepper .pts-input{width:48px !important}
  .discount-apply-btn{padding:0 14px !important}
 }
+
+/* 保有クーポン Apple小卡横滑（20261228couponcard1） */
+.coupon-cards{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.coupon-cards::-webkit-scrollbar{display:none}
+.coupon-card{flex:0 0 126px !important;width:126px !important;max-width:126px !important;min-height:0 !important;height:auto !important;padding:9px 10px 8px !important;border-radius:14px !important;text-align:left;scroll-snap-align:start;overflow:hidden}
+.coupon-none-card{flex-basis:76px !important;width:76px !important;max-width:76px !important;text-align:center;font-size:11px !important;align-self:stretch}
+.coupon-card.selected{padding-top:19px !important}
+.coupon-none-card.selected{padding-top:19px !important}
+.coupon-card-value{font-size:16px !important;white-space:nowrap}
+.coupon-card-value small{font-size:9px !important}
+.coupon-card-title{font-size:10px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coupon-card-meta{font-size:9px !important;line-height:1.5 !important}
+.coupon-card.unusable{opacity:.45}
+.coupon-card .coupon-conflict{display:block;margin-top:3px;color:#9c2b1b;font-weight:600}
+.coupon-card .coupon-better{display:block;margin-top:3px;color:#2e7d32;font-weight:600}
 </style>
 </head>
 <body>
@@ -2568,10 +2583,22 @@
             ? '保有クーポンはございません。コードをお持ちの場合は、下欄から受け取ってください。'
             : 'ログインすると保有クーポンが表示されます。') + '</p>';
       }
+      var b2bAmt = b2bAmountFor(subtotal);
+      // 選択中クーポンが法人割引に負けるようになったら選択を解除（消費防止）
+      if (appliedCoupon && b2bAmt > 0 &&
+          couponDiscountFor(appliedCoupon.data, subtotal, subtotal).amount <= b2bAmt) {
+        appliedCoupon = null;
+      }
       heldCoupons.forEach(function (held) {
         var data = held.data || {};
         var err = couponValidityError(data, afterB2B);
-        var selected = appliedCoupon && appliedCoupon.id === held.id;
+        var couponAmt = err ? 0 : couponDiscountFor(data, subtotal, subtotal).amount;
+        // 法人会員割引と併用不可：法人割引の方が大きい（同額含む）クーポンは選択不可
+        var conflict = !err && b2bAmt > 0 && couponAmt <= b2bAmt;
+        var better = !err && b2bAmt > 0 && couponAmt > b2bAmt;
+        if (conflict) err = '法人会員割引（-¥' + b2bAmt.toLocaleString() +
+          '）の方がお得なため、このクーポンは併用・選択できません。';
+        var selected = appliedCoupon && appliedCoupon.id === held.id && !conflict;
         html += '<button type="button" class="coupon-card' +
           (selected ? ' selected' : '') + (err ? ' unusable' : '') +
           '" data-held-coupon="' + escHtml(held.id) + '" role="radio" aria-checked="' +
@@ -2583,7 +2610,9 @@
             (Number(data.minAmount) > 0
               ? '¥' + Number(data.minAmount).toLocaleString() + '以上で利用可<br>' : '') +
             escHtml(couponExpiryText(data)) +
-            (err ? '<br>' + escHtml(err) : '') +
+            (conflict ? '<span class="coupon-conflict">法人割引と併用不可</span>'
+              : better ? '<span class="coupon-better">法人割引よりお得</span>'
+              : err ? '<br>' + escHtml(err) : '') +
           '</div></button>';
       });
       wrap.innerHTML = html;

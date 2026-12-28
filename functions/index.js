@@ -1951,11 +1951,113 @@ exports.ensureOwnCustomerCode = onCall(
   }
 );
 
+
+// ── クーポン配布通知（マイアカウントのメッセージ＋大手EC風メール）──
+function couponValueText(held) {
+  return held.type === 'percent'
+    ? held.value + '% OFF'
+    : '¥' + Number(held.value).toLocaleString('ja-JP') + ' OFF';
+}
+function couponExpiryTextFn(held) {
+  const ms = parseDateValue(held.expiresAt);
+  return (ms != null && !Number.isNaN(ms)) ? formatJstDate(ms) : '';
+}
+async function appendCouponIssueMessage(uid, heldId, held) {
+  const ref = db.collection('users').doc(uid)
+    .collection('sync').doc('messages');
+  const id = 'coupon-issue-' + heldId;
+  const expiry = couponExpiryTextFn(held);
+  const title = '【クーポンが届きました】' + couponValueText(held) +
+    'クーポン「' + held.code + '」';
+  const body = 'いつもHINOKAをご利用いただき、誠にありがとうございます。\n' +
+    'お客様へ、' + couponValueText(held) + 'クーポンをお届けいたしました。\n' +
+    'クーポンコード：' + held.code + '\n' +
+    (held.minAmount > 0
+      ? 'ご利用条件：商品小計 ¥' + Number(held.minAmount).toLocaleString('ja-JP') + '以上\n' : '') +
+    (expiry ? '有効期限：' + expiry + 'まで\n' : '') +
+    '\nマイアカウント → クーポン に追加済みです。ご注文手続き画面でお選びいただくだけで、割引が自動で反映されます。\n' +
+    '法人会員割引とは併用できません。割引額の大きい方が自動で適用されます。\n' +
+    'ぜひこの機会にご利用くださいませ。';
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const items = snap.exists && Array.isArray(snap.data().items)
+      ? snap.data().items : [];
+    if (items.some((m) => m && m.id === id)) return;
+    items.unshift({ id, type: 'promo', title, body,
+      time: formatJst(new Date()), unread: true });
+    tx.set(ref, { items: items.slice(0, 100),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp() },
+      { merge: true });
+  });
+}
+function couponIssueEmailHtml(name, held) {
+  const expiry = couponExpiryTextFn(held);
+  const value = couponValueText(held);
+  const detailRow = (label, val) =>
+    '<tr><td style="padding:8px 16px 8px 0;color:#8a8175;white-space:nowrap;font-size:12px;">' +
+    label + '</td><td style="padding:8px 0;font-size:13px;color:#2c3852;">' +
+    escHtml(val) + '</td></tr>';
+  return mailLayout(
+    '<div style="display:none;max-height:0;overflow:hidden;">' +
+      escHtml(value) + 'クーポンをお届けしました' +
+      (expiry ? '（' + escHtml(expiry) + 'まで）' : '') + '</div>' +
+    '<p>' + escHtml(name || 'お客様') + ' 様</p>' +
+    '<p>いつもHINOKAをご利用いただき、誠にありがとうございます。<br>' +
+    '日頃のご愛顧に感謝の気持ちを込めまして、お客様へ特別なクーポンを' +
+    'お届けいたします。ぜひこの機会にお買い物をお楽しみくださいませ。</p>' +
+    '<div style="background:linear-gradient(135deg,#101623,#2c3852);border-radius:16px;' +
+      'padding:28px 24px;text-align:center;margin:24px 0;">' +
+      '<div style="color:#c9a96e;font-size:11px;letter-spacing:4px;">SPECIAL COUPON</div>' +
+      '<div style="color:#ffffff;font-size:34px;font-weight:700;margin:10px 0 4px;">' +
+        escHtml(value) + '</div>' +
+      (held.title
+        ? '<div style="color:#e8ddc8;font-size:13px;">' + escHtml(held.title) + '</div>' : '') +
+      '<div style="display:inline-block;margin-top:16px;border:1px dashed #c9a96e;' +
+        'border-radius:999px;padding:8px 22px;color:#ffffff;font-size:14px;' +
+        'letter-spacing:2px;">' + escHtml(held.code) + '</div>' +
+      (expiry
+        ? '<div style="color:#cbbfa5;font-size:12px;margin-top:14px;">有効期限：' +
+          escHtml(expiry) + 'まで</div>' : '') +
+    '</div>' +
+    '<table style="border-collapse:collapse;margin:8px 0 4px;">' +
+      detailRow('クーポン内容', value) +
+      detailRow('クーポンコード', held.code) +
+      (held.minAmount > 0
+        ? detailRow('ご利用条件', '商品小計 ¥' +
+            Number(held.minAmount).toLocaleString('ja-JP') + '以上のご注文') : '') +
+      (expiry ? detailRow('有効期限', expiry + 'まで') : '') +
+    '</table>' +
+    '<p style="text-align:center;margin:28px 0 8px;">' +
+      '<a href="' + SITE + '/store.html" style="display:inline-block;' +
+      'background:linear-gradient(135deg,#c9a96e,#a98a52);color:#ffffff;' +
+      'text-decoration:none;font-size:14px;font-weight:600;letter-spacing:1px;' +
+      'padding:14px 44px;border-radius:999px;">クーポンを使ってお買い物する</a></p>' +
+    '<p style="text-align:center;margin:0 0 20px;">' +
+      '<a href="' + SITE + '/account.html#coupons" style="color:#8a6420;' +
+      'font-size:12px;">マイアカウントでクーポンを確認する ›</a></p>' +
+    '<p><strong>ご利用方法</strong><br>' +
+    '1. お好きな商品をショッピングバッグに入れてください。<br>' +
+    '2. ご注文手続き画面の「保有クーポン」から本クーポンをお選びください' +
+    '（マイアカウントへ追加済みのため、コード入力は不要です）。<br>' +
+    '3. 割引額がご注文合計へ自動で反映されます。</p>' +
+    '<p style="font-size:12px;color:#8a8175;line-height:1.9;">' +
+    '※ 本クーポンはお一人様1回のご注文につき1枚までご利用いただけます。<br>' +
+    '※ 法人会員割引とは併用できません。割引額の大きい方が自動で適用され、' +
+    '適用されなかったクーポンは消費されません。<br>' +
+    (expiry ? '※ 有効期限を過ぎますとご利用いただけなくなりますので、' +
+      'お早めにご利用くださいませ。<br>' : '') +
+    '※ 送料は割引の対象外です。</p>' +
+    '<p>今後とも、皆様にご満足いただける商品とサービスをお届けできるよう、' +
+    'スタッフ一同努めてまいります。<br>' +
+    '引き続きHINOKAをよろしくお願い申し上げます。</p>',
+    { autoNotice: false });
+}
+
 // 管理者が指定ユーザーへ既存コードのクーポンを配布する。
 // 入参 { code, uid? , email? }（uid / email のどちらか必須）。
 // 配布分は自動IDで毎回新規発行される（同一コードの複数枚配布可）。
 exports.issueCouponToUser = onCall(
-  { cors: [SITE] },
+  { cors: [SITE], secrets: [BREVO_API_KEY] },
   async (request) => {
     await requireAdminRole(request, ['admin']);
     const code = String((request.data && request.data.code) || '')
@@ -2007,10 +2109,43 @@ exports.issueCouponToUser = onCall(
       usedOrderId: null,
     };
     await heldRef.set(held);
+    // 配布通知：マイアカウントのメッセージ＋メール（失敗しても配布自体は成立）
+    const userData = userSnap.data() || {};
+    let notifyEmail = userData.email || targetEmail || '';
+    if (!notifyEmail) {
+      try {
+        const authUser = await admin.auth().getUser(targetUid);
+        if (authUser && authUser.email) notifyEmail = authUser.email;
+      } catch (err) {
+        console.error('coupon issue email fallback failed:', err && err.message);
+      }
+    }
+    const notifyName = userData.companyName || userData.displayName ||
+      userData.contactName || userData.name || '';
+    const notified = { message: false, email: false };
+    try {
+      await appendCouponIssueMessage(targetUid, heldRef.id, held);
+      notified.message = true;
+    } catch (err) {
+      console.error('coupon issue message failed:', err && err.message);
+    }
+    if (notifyEmail) {
+      try {
+        const expiry = couponExpiryTextFn(held);
+        await sendBrevoMail(notifyEmail, notifyName || notifyEmail,
+          '【HINOKA】' + couponValueText(held) + 'クーポンをお届けしました' +
+            (expiry ? '（' + expiry + 'まで）' : ''),
+          couponIssueEmailHtml(notifyName, held));
+        notified.email = true;
+      } catch (err) {
+        console.error('coupon issue mail failed:', err && err.message);
+      }
+    }
     return {
       uid: targetUid,
-      customerCode: (userSnap.data() || {}).customerCode || targetCustomerCode || '',
-      email: (userSnap.data() || {}).email || targetEmail || '',
+      customerCode: userData.customerCode || targetCustomerCode || '',
+      email: notifyEmail,
+      notified,
       coupon: heldCouponSummary(heldRef.id, held),
     };
   }
