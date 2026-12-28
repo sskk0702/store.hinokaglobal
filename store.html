@@ -111,14 +111,16 @@
     .home-tabs button[aria-selected="true"]{background:#0d1526;border-color:#0d1526;color:#e8d5a8}
     .store-products-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
     .store-products-empty{grid-column:1/-1;text-align:center;padding:36px 16px;font-size:13px;color:#6b6252;letter-spacing:.05em}
-    .store-viewall-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;
-      margin-top:16px;padding:0 22px;min-height:56px;border-radius:999px;text-decoration:none;
-      color:#e8d5a8;border:1px solid rgba(201,169,110,.5);
-      background:radial-gradient(560px 160px at 18% -60px,rgba(201,169,110,.26),rgba(201,169,110,0) 65%),linear-gradient(90deg,#0d1526,#101d38)}
-    .store-viewall-banner .va-en{font-family:'Cormorant Garamond',serif;font-size:10px;letter-spacing:.34em;text-transform:uppercase;color:rgba(232,213,168,.8);margin-right:14px;white-space:nowrap}
-    .store-viewall-banner .va-ja{font-size:13.5px;font-weight:600;letter-spacing:.08em;color:#f7f2e7;white-space:nowrap}
-    .store-viewall-banner .va-arrow{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(201,169,110,.55);display:grid;place-items:center;font-size:16px;color:#e8d5a8}
-    @media(max-width:768px){.store-viewall-banner{padding:0 18px;margin-top:12px;min-height:52px}.store-viewall-banner .va-ja{font-size:13px}}
+    .store-viewall-banner{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;
+      margin:18px auto 0;padding:0 20px;min-height:40px;border-radius:999px;text-decoration:none;
+      color:#2c3852;border:1px solid rgba(201,169,110,.45);
+      background:rgba(255,252,246,.72);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+      box-shadow:0 8px 24px rgba(44,56,82,.08);transition:transform .18s ease,box-shadow .18s ease}
+    .store-viewall-banner:active{transform:scale(.97)}
+    .store-viewall-banner .va-en{font-size:9px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#a98a52;white-space:nowrap}
+    .store-viewall-banner .va-ja{font-size:12.5px;font-weight:600;letter-spacing:.04em;color:#2c3852;white-space:nowrap}
+    .store-viewall-banner .va-arrow{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid rgba(201,169,110,.5);display:grid;place-items:center;font-size:12px;color:#a98a52;background:rgba(255,255,255,.6)}
+    @media(max-width:768px){.store-viewall-banner{padding:0 18px;margin-top:14px;min-height:38px}.store-viewall-banner .va-ja{font-size:12px}}
     @media(max-width:1024px){.store-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:768px){
       .section-products{padding:36px 16px 44px}
@@ -159,7 +161,7 @@
       .wholebox-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228heroslim1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228apple3">
   <script src="js/hinoka-ui.js?v=20261228logout1"></script>
 </head>
 <body class="nav-dark-hero">

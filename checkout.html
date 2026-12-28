@@ -560,7 +560,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228titlecenter1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228apple3">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1181,6 +1181,51 @@
 .success-close:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
 .success-close svg{width:16px;height:16px}
 @media(max-width:560px){.success-modal{padding:12px}.success-box{padding:30px 18px 24px;border-radius:20px}.success-title{font-size:21px}.success-bank-card{padding-left:15px;padding-right:15px}.success-bank-row{flex-direction:column;gap:2px}.success-bank-row dd{text-align:left}}
+</style>
+<style id="checkout-apple3">
+/* Apple風：小字無襯線標題＋クーポン・ポイント緊湊重排（UIのみ） */
+.co-title{font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif !important;font-size:15px !important;font-weight:600 !important;letter-spacing:.02em !important;text-indent:0 !important;color:#2c3852 !important;padding-bottom:0 !important;text-align:center}
+.co-title::after{display:none !important;content:none !important}
+.card-title,.summary-header h3{font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif !important;font-size:13.5px !important;font-weight:600 !important;letter-spacing:.02em !important;color:#2c3852 !important;border-bottom:none !important;padding-bottom:4px !important;margin-bottom:8px !important}
+.card-title::after{display:none !important;content:none !important}
+.card-title-num{font-family:inherit !important;font-size:11px !important;font-weight:700;color:#a98a52 !important}
+#discountSection .card-title{font-size:13px !important;padding:0 0 2px !important;margin:0 !important}
+#discountMethodNote{font-size:10.5px !important;line-height:1.5 !important;color:#8a8175 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 4px}
+.checkout-col-left>#discountSection .discount-row{padding:6px 0 !important}
+#discountSection .discount-label{font-size:10.5px !important;letter-spacing:.02em !important;color:#6b6257 !important;margin:0 0 5px !important;text-transform:none !important}
+.coupon-cards{display:flex !important;flex-direction:row !important;gap:8px !important;overflow-x:auto !important;overflow-y:hidden !important;padding:2px 2px 6px !important;align-items:stretch}
+.coupon-card{flex:0 0 auto !important;min-height:0 !important;padding:8px 12px !important;border-radius:14px !important;background:rgba(255,252,246,.8) !important;border:1px solid rgba(201,169,110,.4) !important;box-shadow:none !important}
+.coupon-card.selected{padding-top:20px !important;border-color:#c9a96e !important;background:rgba(250,243,227,.9) !important;box-shadow:0 0 0 1px rgba(201,169,110,.55) inset !important}
+.coupon-card.selected::after{top:4px !important;right:8px !important;font-size:8.5px !important;padding:1px 7px !important}
+.coupon-none-card{flex-basis:auto !important;padding:8px 14px !important;font-size:11px !important}
+.coupon-none-card.selected{padding-top:20px !important}
+.coupon-card-value{font-family:inherit !important;font-size:15px !important;font-weight:700;color:#2c3852;line-height:1.25}
+.coupon-card-title{font-size:10.5px !important;margin-top:1px}
+.coupon-card-meta{font-size:9.5px !important;line-height:1.45 !important;margin-top:2px}
+.coupon-cards>p{flex:1 1 auto !important;font-size:10.5px !important;color:#8a8175;align-self:center}
+.coupon-claim-row{display:flex !important;flex-direction:row !important;align-items:center !important;gap:8px !important;margin-top:6px !important}
+.coupon-claim-row .discount-label{margin:0 !important;white-space:nowrap}
+.coupon-claim-row .discount-input-row,#pointsRow .discount-input-row{display:flex !important;flex-direction:row !important;flex-wrap:nowrap !important;align-items:center !important;gap:8px !important;flex:1;min-width:0;width:auto !important}
+#couponCodeInput{flex:1 1 auto !important;width:auto !important;min-width:0;min-height:38px !important;height:38px;padding:0 14px !important;border:1px solid rgba(201,169,110,.45) !important;border-radius:999px !important;background:rgba(255,255,255,.75) !important;font-size:16px !important;box-shadow:none !important}
+#couponCodeInput:focus{border-color:#c9a96e !important;box-shadow:0 0 0 3px rgba(201,169,110,.15) !important}
+.discount-apply-btn{flex:0 0 auto !important;min-height:38px !important;height:38px;padding:0 18px !important;border-radius:999px !important;border:1px solid rgba(201,169,110,.55) !important;background:linear-gradient(135deg,rgba(244,233,210,.95),rgba(226,205,164,.9)) !important;color:#2c3852 !important;font-size:12px !important;font-weight:600;letter-spacing:.02em !important;white-space:nowrap;box-shadow:0 4px 14px rgba(201,169,110,.18)}
+.discount-apply-btn:active{transform:scale(.97)}
+#couponMsg,#pointsMsg{font-size:10.5px !important;line-height:1.5 !important;margin:4px 0 0 !important}
+#pointsRow .hnk-stepper{flex:0 0 auto;display:inline-flex;align-items:center;height:38px;border-radius:999px !important;border:1px solid rgba(201,169,110,.45) !important;background:rgba(255,255,255,.75) !important;overflow:hidden}
+#pointsRow .hnk-stepper-btn{width:36px !important;min-width:36px !important;min-height:38px !important;height:38px;font-size:15px;color:#2c3852;background:transparent}
+#pointsRow .hnk-stepper .pts-input{width:56px !important;min-height:38px !important;height:38px;padding:0 2px !important;border:none !important;background:transparent !important;text-align:center;font-size:16px !important;box-shadow:none !important}
+#pointsAvailLabel{flex:1 1 auto !important;min-width:0;font-size:10.5px !important;color:#8a8175;line-height:1.45 !important;overflow-wrap:anywhere}
+#pointsRow>p{font-size:10px !important;line-height:1.5 !important;margin:4px 0 0 !important;color:#a89c88 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){
+ .co-title{font-size:14px !important;letter-spacing:.02em !important;text-indent:0 !important}
+ .coupon-claim-row .discount-label{display:none}
+ #pointsAvailLabel{flex-basis:auto !important}
+}
+@media(max-width:380px){
+ .co-title{font-size:13.5px !important}
+ #pointsRow .hnk-stepper .pts-input{width:48px !important}
+ .discount-apply-btn{padding:0 14px !important}
+}
 </style>
 </head>
 <body>
