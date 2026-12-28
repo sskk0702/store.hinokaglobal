@@ -17,12 +17,14 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <style>
     *{margin:0;padding:0;box-sizing:border-box}
-    body{min-height:100svh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;background-color:#faf6ee;background-image:radial-gradient(ellipse 70% 50% at 50% 46%,rgba(226,205,164,.28),rgba(250,246,238,0) 68%),radial-gradient(ellipse 110% 80% at 50% 110%,rgba(201,169,110,.10),rgba(250,246,238,0) 60%)}
+    body{min-height:100svh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;background-color:#faf6ee;background-image:radial-gradient(ellipse 70% 50% at 50% 46%,rgba(226,205,164,.30),rgba(250,246,238,0) 68%),repeating-radial-gradient(ellipse 140% 90% at 50% -30%,rgba(201,169,110,.055) 0 1px,rgba(250,246,238,0) 1px 26px),repeating-linear-gradient(115deg,rgba(201,169,110,.035) 0 1px,rgba(250,246,238,0) 1px 9px),radial-gradient(ellipse 110% 80% at 50% 110%,rgba(201,169,110,.10),rgba(250,246,238,0) 60%)}
     .gate{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px;animation:fade .9s ease both}
     @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
     @media (prefers-reduced-motion:reduce){.gate{animation:none}}
     h1{font-family:"Cormorant Garamond","Times New Roman",serif;font-weight:500;font-size:clamp(44px,11vw,76px);letter-spacing:.34em;text-indent:.34em;color:#1c2740;line-height:1}
-    .btn{margin-top:46px;display:inline-block;padding:14px 20px;background:none;border:none;color:#8a6d3b;font-size:13px;font-weight:600;letter-spacing:.42em;text-indent:.42em;text-decoration:none;transition:opacity .2s ease}
+    .btn{margin-top:46px;display:inline-block;padding:14px 20px;background-image:linear-gradient(100deg,#8a6d3b 20%,#c9a96e 38%,#f0dfba 50%,#c9a96e 62%,#8a6d3b 80%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;border:none;font-size:13px;font-weight:600;letter-spacing:.42em;text-indent:.42em;text-decoration:none;transition:opacity .2s ease;animation:shimmer 3.6s ease-in-out infinite}
+    @keyframes shimmer{0%{background-position:120% 0}55%{background-position:-20% 0}100%{background-position:-20% 0}}
+    @media (prefers-reduced-motion:reduce){.btn{animation:none;background-position:50% 0}}
     .btn:active{opacity:.5}
   </style>
 </head>
