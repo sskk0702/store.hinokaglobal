@@ -1854,9 +1854,9 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 @media(max-width:640px){.modal-mask{align-items:center!important;padding:18px}.modal-mask .modal{border-radius:22px!important;max-height:88vh}}
 @media(prefers-reduced-motion:reduce){.modal-mask .modal{animation-duration:.01s}}
 
-.modal-mask .modal{background:linear-gradient(160deg,rgba(92,92,96,.80),rgba(54,54,58,.74));backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);border:1px solid rgba(255,255,255,.24);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.10)!important;border-radius:32px!important;color:#fff}
+.modal-mask .modal{background:linear-gradient(160deg,rgba(92,92,96,.80),rgba(54,54,58,.74));backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);border:1px solid rgba(255,255,255,.24);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.10)!important;border-radius:48px!important;color:#fff}
 .modal-mask .modal h1,.modal-mask .modal h2,.modal-mask .modal h3,.modal-mask .modal h4,.modal-mask .modal label,.modal-mask .modal p,.modal-mask .modal span,.modal-mask .modal div{color:#fff}
 .modal-mask .modal input,.modal-mask .modal select,.modal-mask .modal textarea{background:rgba(255,255,255,.13)!important;border:1px solid rgba(255,255,255,.28)!important;color:#fff!important}
 .modal-mask .modal input::placeholder,.modal-mask .modal textarea::placeholder{color:rgba(255,255,255,.55)}
-.msg-detail-modal{background:linear-gradient(160deg,rgba(92,92,96,.82),rgba(54,54,58,.76))!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:30px!important;color:#fff}
+.msg-detail-modal{background:linear-gradient(160deg,rgba(92,92,96,.82),rgba(54,54,58,.76))!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:44px!important;color:#fff}
 .msg-detail-modal *{color:#fff!important}
