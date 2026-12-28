@@ -33,42 +33,27 @@
     @keyframes heroKenBurns{from{transform:scale(1.02)}to{transform:scale(1.09)}}
     /* 遮罩只底部轻渐变＋顶部极淡一层保导航可读，不整体压暗 */
     .hero-scrim{position:absolute;inset:0;z-index:2;pointer-events:none;
-      background:linear-gradient(180deg,rgba(20,28,45,.20) 0%,rgba(20,28,45,0) 16%,rgba(20,28,45,0) 52%,rgba(20,28,45,.38) 100%)}
+      background:linear-gradient(180deg,rgba(20,28,45,.20) 0%,rgba(20,28,45,0) 16%,rgba(20,28,45,0) 64%,rgba(20,28,45,.34) 100%)}
     .hero-inner{position:absolute;z-index:3;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;box-sizing:border-box;
-      padding:0 24px calc(58px + env(safe-area-inset-bottom,0px))}
-    .hero-eyebrow{margin:0 0 10px;font-size:10.5px;font-weight:600;letter-spacing:.22em;color:rgba(255,255,255,.88);text-shadow:0 1px 10px rgba(20,28,45,.35)}
-    .hero-home h1{font-family:'Noto Sans JP',sans-serif;font-size:clamp(26px,3.4vw,36px);
+      padding:0 24px calc(28px + env(safe-area-inset-bottom,0px))}
+    .hero-home h1{font-family:'Noto Sans JP',sans-serif;font-size:clamp(22px,2.6vw,30px);
       font-weight:700;letter-spacing:.03em;line-height:1.4;margin:0;color:#fff;text-shadow:0 2px 18px rgba(20,28,45,.4)}
     .hero-home h1 .hero-accent{color:#f0dcb2}
-    .hero-sub{margin:10px auto 0;max-width:520px;font-size:12.5px;line-height:1.75;color:rgba(255,255,255,.92);text-shadow:0 1px 10px rgba(20,28,45,.4)}
-    .hero-cta{margin-top:18px;display:flex;flex-direction:column;align-items:center;gap:4px}
-    .hero-cta .cta-main{display:inline-flex;align-items:center;gap:8px;min-height:42px;
-      padding:0 28px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.06em;
+    .hero-cta{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:4px}
+    .hero-cta .cta-main{display:inline-flex;align-items:center;gap:8px;min-height:36px;
+      padding:0 22px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.06em;
       text-decoration:none;color:#16233c;border:1px solid rgba(255,255,255,.5);
       background:linear-gradient(160deg,rgba(248,240,222,.92),rgba(233,216,178,.85));
       box-shadow:0 8px 22px rgba(20,28,45,.25);transition:transform .15s}
     .hero-cta .cta-main:active{transform:scale(.97)}
-    .hero-b2b-link{display:inline-flex;align-items:center;min-height:34px;padding:0 6px;
-      font-size:12px;color:rgba(255,255,255,.92);text-decoration:underline;
-      text-decoration-color:rgba(255,255,255,.55);text-underline-offset:4px;text-shadow:0 1px 8px rgba(20,28,45,.4)}
-    .hero-chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
-    .hero-chips a{display:inline-flex;align-items:center;min-height:34px;padding:0 16px;
+    .hero-chips{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+    .hero-chips a{display:inline-flex;align-items:center;min-height:28px;padding:0 12px;
       border-radius:999px;border:1px solid rgba(255,255,255,.45);
       background:rgba(255,255,255,.20);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-      color:#fff;font-size:12px;font-weight:600;letter-spacing:.05em;text-decoration:none;transition:transform .15s}
+      color:#fff;font-size:11px;font-weight:600;letter-spacing:.05em;text-decoration:none;transition:transform .15s}
     .hero-chips a:active{transform:scale(.96)}
-    .hero-dots{position:absolute;z-index:4;left:50%;transform:translateX(-50%);
-      bottom:calc(14px + env(safe-area-inset-bottom,0px));
-      display:flex;align-items:center;gap:2px;padding:2px 6px;border-radius:999px;
-      background:rgba(20,28,45,.22);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-    .hero-dots button{width:28px;height:28px;padding:0;border:none;background:transparent;cursor:pointer;
-      display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
-    .hero-dots button::before{content:'';width:6px;height:6px;border-radius:999px;
-      background:rgba(255,255,255,.55);transition:width .35s ease,background .35s ease}
-    .hero-dots button[aria-current="true"]::before{width:18px;background:#f0dcb2}
     @media(max-width:860px){
-      .hero-home h1{font-size:27px}
-      .hero-sub{font-size:12px}
+      .hero-home h1{font-size:23px}
       .hero-inner{padding-left:20px;padding-right:20px}
     }
     @media(prefers-reduced-motion:reduce){
@@ -174,7 +159,7 @@
       .wholebox-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228herofull1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261228heroslim1">
   <script src="js/hinoka-ui.js?v=20261228acctfine1"></script>
 </head>
 <body class="nav-dark-hero">
@@ -192,23 +177,15 @@
     </div>
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-inner">
-      <p class="hero-eyebrow">HINOKA OFFICIAL STORE</p>
       <h1>毎日の暮らしに、<span class="hero-accent">世界の良いもの</span>を。</h1>
-      <p class="hero-sub">日用品からペット用品、仕事の道具まで厳選してお届けします。</p>
       <div class="hero-cta">
         <a class="cta-main" href="product-list.html">ショッピングを始める</a>
-        <a class="hero-b2b-link" href="b2b.html">法人のお客様はこちら</a>
       </div>
       <nav class="hero-chips" aria-label="カテゴリ">
         <a href="product-list.html?category=for-life">日用品</a>
         <a href="product-list.html?category=pet">ペット用品</a>
         <a href="product-list.html?category=for-business">作業用品</a>
       </nav>
-    </div>
-    <div class="hero-dots" role="tablist" aria-label="メインビジュアルの切り替え">
-      <button type="button" data-hero-dot="0" aria-current="true" aria-label="1枚目を表示"></button>
-      <button type="button" data-hero-dot="1" aria-current="false" aria-label="2枚目を表示"></button>
-      <button type="button" data-hero-dot="2" aria-current="false" aria-label="3枚目を表示"></button>
     </div>
   </section>
 
@@ -385,14 +362,12 @@
       var box = document.getElementById('heroCarousel');
       if (!box) return;
       var slides = Array.prototype.slice.call(box.querySelectorAll('.hero-slide'));
-      var dots = Array.prototype.slice.call(document.querySelectorAll('[data-hero-dot]'));
       if (slides.length < 2) return;
       var index = 0, timer = null;
       var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       function show(next) {
         index = (next + slides.length) % slides.length;
         slides.forEach(function (el, i) { el.classList.toggle('is-active', i === index); });
-        dots.forEach(function (el, i) { el.setAttribute('aria-current', i === index ? 'true' : 'false'); });
       }
       function stop() { if (timer) { clearInterval(timer); timer = null; } }
       function start() {
@@ -400,9 +375,6 @@
         if (reduced) return;
         timer = setInterval(function () { show(index + 1); }, 5500);
       }
-      dots.forEach(function (dot, i) {
-        dot.addEventListener('click', function () { show(i); start(); });
-      });
       box.addEventListener('mouseenter', stop);
       box.addEventListener('mouseleave', start);
       box.addEventListener('focusin', stop);
