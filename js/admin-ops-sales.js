@@ -1047,10 +1047,17 @@
   OPS.addView('returns',
     '<div class="admin-section">' +
     '<h3 class="section-title">返品受付管理<span class="count-badge" id="retOpenCount" style="display:none;">0</span></h3>' +
-    '<p class="note-text">返品・交換の受付から検品・返金までの進捗を管理いたします。' +
-    '返品は商品到着後7日以内のご連絡が条件です（お客様都合は未使用・未洗濯で再販売可能な状態に限ります）。' +
-    '受付番号（RTN-受付日-4桁）を発行し、お客様へご案内ください。事前のご連絡なく返送された商品は対象外となる場合があります。</p>' +
-    '<div class="form-card" data-accountant-hide>' +
+    '<p class="note-text">返品申請の承認から検品・返金までを管理します（到着後7日以内）。</p>' +
+    '<div class="filter-bar">' +
+    '<select id="retStatusFilter"><option value="">すべての状態</option>' +
+    RET_STATUSES.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') +
+    '</select>' +
+    '<input type="text" id="retSearch" placeholder="受付番号・注文番号・お客様名で検索" style="min-width:240px;">' +
+    '<button type="button" class="toolbar-btn" id="retRefreshBtn">再読み込み</button>' +
+    '</div>' +
+    '<div id="retListArea">' + OPS.loadingBox() + '</div>' +
+    '<div style="margin-top:14px;"><button type="button" class="toolbar-btn" id="retManualToggle" aria-expanded="false">＋ 電話・メール受付を手動登録</button></div>' +
+    '<div class="form-card" id="retManualForm" data-accountant-hide style="display:none;margin-top:10px;">' +
     '<h3 class="section-title" style="font-size:12px;">返品を受け付ける</h3>' +
     '<div class="form-grid">' +
     '<div class="form-field"><label for="retOrderSearch">注文番号・お客様名で検索</label>' +
@@ -1077,14 +1084,6 @@
     '<p class="note-text" id="retOrderInfo" style="margin-top:10px;"></p>' +
     '<div class="form-actions"><button type="button" class="primary" id="retSaveBtn">返品を受け付ける</button></div>' +
     '</div>' +
-    '<div class="filter-bar">' +
-    '<select id="retStatusFilter"><option value="">すべての状態</option>' +
-    RET_STATUSES.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') +
-    '</select>' +
-    '<input type="text" id="retSearch" placeholder="受付番号・注文番号・お客様名で検索" style="min-width:240px;">' +
-    '<button type="button" class="toolbar-btn" id="retRefreshBtn">再読み込み</button>' +
-    '</div>' +
-    '<div id="retListArea">' + OPS.loadingBox() + '</div>' +
     '</div>');
 
   function loadReturns() {
@@ -1133,7 +1132,7 @@
     if (!list.length) {
       area.innerHTML = OPS.emptyBox(returnsList.length
         ? '該当する返品受付がありません。条件を変更してお試しください。'
-        : '返品受付はまだありません。上のフォームから受け付けてください。');
+        : '返品受付はまだありません。');
       return;
     }
     var rows = list.map(function (r) {
@@ -1535,6 +1534,14 @@
       });
       retView.addEventListener('click', function (ev) {
         var t = ev.target;
+        if (t.id === 'retManualToggle') {
+          var mf = $('retManualForm');
+          var open = mf && mf.style.display !== 'none';
+          if (mf) mf.style.display = open ? 'none' : '';
+          t.setAttribute('aria-expanded', open ? 'false' : 'true');
+          t.textContent = open ? '＋ 電話・メール受付を手動登録' : '－ 手動登録を閉じる';
+          return;
+        }
         if (t.id === 'retSaveBtn') { saveReturn(t); return; }
         if (t.id === 'retRefreshBtn') { busy(t, loadReturns); return; }
         var act = t.dataset && t.dataset.retAct;
