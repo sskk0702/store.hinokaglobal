@@ -588,7 +588,13 @@
       #adminBody .action-btns { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
       #adminBody .action-btns::-webkit-scrollbar { display:none; }
     }
-  </style>
+  
+    .inv-group-label{font-size:13px;font-weight:700;color:#8a6d1f;margin:4px 2px 8px;}
+    .inv-none{font-size:13px;color:#888;padding:14px;text-align:center;background:rgba(255,255,255,.6);border:1px solid rgba(190,160,90,.25);border-radius:14px;margin-bottom:10px;}
+    .inv-rest-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;margin:12px 0 8px;padding:12px 16px;border:1px solid rgba(190,160,90,.35);border-radius:16px;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:13.5px;font-weight:600;color:#1d2a44;cursor:pointer;white-space:nowrap;}
+    .inv-rest-toggle:active{transform:scale(.99);}
+    .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
+</style>
   <link rel="stylesheet" href="css/design-system.css?v=20261225footer4">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(13,21,38,.28);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .25s}
@@ -1516,7 +1522,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminmerge1"></script>
+  <script src="js/admin-charts.js?v=20261228adminstockfold1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3285,6 +3291,8 @@
     var BOX_PRODUCT_IDS = ['P031', 'P032', 'P033'];
     var invSettings = { threshold: 20, boxThreshold: 5 };
     var invStock = {}; // id -> { stock, seeded }
+    var invRestExpanded = false; // 要補充以外は折りたたみ（タップで展開）
+    var invListening = false; // Firestore リアルタイム同期
 
     function sellableProducts() {
       return (window.HINOKA_PRODUCTS || []).filter(function(p) { return p.stock > 0; });
@@ -3298,26 +3306,35 @@
         String(e.message || '').indexOf('permission') !== -1);
     }
 
-    async function loadInventory() {
+    function invEditing() {
+      var a = document.activeElement;
+      return a && a.classList && a.classList.contains('stock-input');
+    }
+    function loadInventory() {
       var area = document.getElementById('inventoryArea');
-      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      if (!invListening) area.innerHTML = '<div class="loading">読み込み中...</div>';
+      if (invListening) { renderInventory(''); return; }
+      invListening = true;
       var warn = '';
-      try {
-        var setSnap = await db.collection('settings').doc('inventory').get();
+      // リアルタイム同期：補充で閾値を超えれば要補充から自動で外れ、
+      // 欠品・閾値以下になれば自動で要補充に上がる。
+      db.collection('settings').doc('inventory').onSnapshot(function(setSnap) {
         if (setSnap.exists) {
           var sd = setSnap.data() || {};
           if (typeof sd.threshold === 'number') invSettings.threshold = sd.threshold;
           if (typeof sd.boxThreshold === 'number') invSettings.boxThreshold = sd.boxThreshold;
         }
-      } catch(e) {
+        var tEl = document.getElementById('invThreshold');
+        var bEl = document.getElementById('invBoxThreshold');
+        if (document.activeElement !== tEl) tEl.value = invSettings.threshold;
+        if (document.activeElement !== bEl) bEl.value = invSettings.boxThreshold;
+        if (!invEditing()) renderInventory(warn);
+      }, function(e) {
         if (isPermissionError(e)) {
           warn = '閾値設定（settings/inventory）を読み込めませんでした。Firestore ルールで管理者への読み書き許可が必要です（初期値 20点／5箱 で表示中）。';
         }
-      }
-      document.getElementById('invThreshold').value = invSettings.threshold;
-      document.getElementById('invBoxThreshold').value = invSettings.boxThreshold;
-      try {
-        var snap = await db.collection('inventory').get();
+      });
+      db.collection('inventory').onSnapshot(function(snap) {
         var docs = {};
         snap.forEach(function(doc) { docs[doc.id] = doc.data() || {}; });
         invStock = {};
@@ -3327,10 +3344,10 @@
             ? { stock: d.stock, seeded: false }
             : { stock: p.stock, seeded: true };
         });
-        renderInventory(warn);
-      } catch(e) {
+        if (!invEditing()) renderInventory(warn);
+      }, function(e) {
         area.innerHTML = loadErrorHtml('在庫データを読み込めませんでした。', e);
-      }
+      });
     }
 
 
@@ -3354,13 +3371,14 @@
       }); // 要補充を最上部に
       populateProductDatalists();
       var lowCount = 0;
-      var rows = products.map(function(p) {
+      var lowRows = '', restRows = '', restCount = 0;
+      products.forEach(function(p) {
         var cur = invStock[p.id] || { stock: p.stock, seeded: true };
         var thr = thresholdFor(p);
         var low = cur.stock <= thr;
         if (low) lowCount++;
         var unit = BOX_PRODUCT_IDS.indexOf(p.id) !== -1 ? '箱' : '点';
-        return '<tr' + (low ? ' class="low-stock"' : '') +
+        var rowHtml = '<tr' + (low ? ' class="low-stock"' : '') +
           ' data-inventory-search="' + esc(normalizeSearch(p.id + ' ' + p.name)) + '">' +
           '<td style="font-weight:500;">' + esc(p.id) + '</td>' +
           '<td>' + esc(p.name) + '</td>' +
@@ -3374,26 +3392,40 @@
             : '<span class="status-badge ok">在庫あり</span>') + '</td>' +
           '<td><button class="stock-save" data-save-id="' + esc(p.id) + '">保存</button></td>' +
           '</tr>';
-      }).join('');
+        if (low) lowRows += rowHtml; else { restRows += rowHtml; restCount++; }
+      });
+      var thead = '<thead><tr><th>商品ID</th><th>商品名</th><th>現在庫</th><th>MOQ</th><th>補充閾値</th><th>状態</th><th></th></tr></thead>';
+      var emptyRow = '<tr id="inventoryEmptyRow" style="display:none;"><td colspan="7" style="text-align:center;padding:24px;">該当する商品がありません。商品ID・商品名をご確認ください。</td></tr>';
       area.innerHTML =
         (warn ? '<div class="inventory-warn">' + esc(warn) + '</div>' : '') +
-        '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>商品ID</th><th>商品名</th><th>現在庫</th><th>MOQ</th><th>補充閾値</th><th>状態</th><th></th>' +
-        '</tr></thead><tbody id="inventoryTbody">' + rows +
-        '<tr id="inventoryEmptyRow" style="display:none;"><td colspan="7" style="text-align:center;padding:24px;">該当する商品がありません。商品ID・商品名をご確認ください。</td></tr>' +
-        '</tbody></table></div>';
+        '<div class="inv-group-label">要補充（' + lowCount + '件）</div>' +
+        (lowCount
+          ? '<div class="table-wrap"><table class="orders-table">' + thead + '<tbody id="inventoryTbody">' + lowRows + emptyRow + '</tbody></table></div>'
+          : '<div class="inv-none">要補充の商品はありません</div><table style="display:none;"><tbody id="inventoryTbody">' + emptyRow + '</tbody></table>') +
+        (restCount
+          ? '<button type="button" id="invRestToggle" class="inv-rest-toggle" aria-expanded="' + invRestExpanded + '">' +
+            '<span>その他の在庫（' + restCount + '件）</span><span class="inv-rest-chev">' + (invRestExpanded ? '閉じる' : 'タップで開く') + ' ›</span></button>' +
+            '<div id="invRestArea" style="display:' + (invRestExpanded ? '' : 'none') + ';">' +
+            '<div class="table-wrap"><table class="orders-table">' + thead + '<tbody id="inventoryRestTbody">' + restRows + '</tbody></table></div></div>'
+          : '<tbody id="inventoryRestTbody" style="display:none;"></tbody>');
       var badge = document.getElementById('lowStockCount');
       badge.textContent = '要補充 ' + lowCount + '件';
       badge.style.display = lowCount ? '' : 'none';
       kpiState.lowStock = lowCount;
       document.getElementById('kpiLowStock').textContent = lowCount + '件';
       updateStats();
-      var tbody = document.getElementById('inventoryTbody');
       if (window.__adminExtrasRenderProducts) window.__adminExtrasRenderProducts();
-      tbody.addEventListener('click', function(e) {
-        var btn = e.target.closest('button[data-save-id]');
-        if (!btn || btn.disabled) return;
-        saveStock(btn.dataset.saveId, btn);
+      area.querySelectorAll('tbody').forEach(function(tb) {
+        tb.addEventListener('click', function(e) {
+          var btn = e.target.closest('button[data-save-id]');
+          if (!btn || btn.disabled) return;
+          saveStock(btn.dataset.saveId, btn);
+        });
+      });
+      var toggle = document.getElementById('invRestToggle');
+      if (toggle) toggle.addEventListener('click', function() {
+        invRestExpanded = !invRestExpanded;
+        renderInventory('');
       });
       applyInventorySearch();
     }
@@ -3403,13 +3435,15 @@
     function applyInventorySearch() {
       var input = document.getElementById('inventorySearch');
       var q = normalizeSearch(input ? input.value : '');
-      var rows = document.querySelectorAll('#inventoryTbody tr[data-inventory-search]');
+      var rows = document.querySelectorAll('#inventoryTbody tr[data-inventory-search], #inventoryRestTbody tr[data-inventory-search]');
       var shown = 0;
       rows.forEach(function(row) {
         var hit = !q || row.getAttribute('data-inventory-search').indexOf(q) !== -1;
         row.style.display = hit ? '' : 'none';
         if (hit) shown++;
       });
+      var restArea = document.getElementById('invRestArea');
+      if (restArea) restArea.style.display = (q || invRestExpanded) ? '' : 'none';
       var empty = document.getElementById('inventoryEmptyRow');
       if (empty) empty.style.display = (rows.length && !shown) ? '' : 'none';
       var count = document.getElementById('inventorySearchCount');
@@ -3802,11 +3836,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminmerge1"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminmerge1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminmerge1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminmerge1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminmerge1"></script>
+  <script src="js/admin-extras.js?v=20261228adminstockfold1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminstockfold1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminstockfold1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminstockfold1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminstockfold1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
