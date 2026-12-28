@@ -919,6 +919,13 @@
     #adminBody .products-table .product-reorder-cell label>span{color:#8a7a55}
     #adminBody .products-table .product-reorder-cell .hnk-stepper{width:104px;height:32px}
     #adminBody .products-table .product-reorder-cell .hnk-stepper-input{height:30px;min-height:30px;font-size:13px}
+    /* ===== 步进器数字不裁字 2026-12-28：阈值88px太窄，20被裁成2 ===== */
+    #adminBody .hnk-stepper .hnk-stepper-input{min-width:44px!important;padding:0 2px!important;
+      text-align:center!important;box-sizing:border-box}
+    #view-products .inventory-controls .hnk-stepper{width:116px;min-width:116px;flex:none}
+    #view-products .inventory-controls label{flex-wrap:wrap}
+    #adminBody .products-table .product-reorder-cell .hnk-stepper{width:112px;min-width:112px;max-width:100%}
+    #adminBody .products-table .product-reorder-cell .hnk-stepper-input{min-width:40px!important}
   </style>
   <script>
     (function(){
@@ -1434,7 +1441,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminstep1"></script>
+  <script src="js/admin-charts.js?v=20261228adminstep2"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3653,11 +3660,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminstep1"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminstep1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminstep1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminstep1"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminstep1"></script>
+  <script src="js/admin-extras.js?v=20261228adminstep2"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminstep2"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminstep2"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminstep2"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminstep2"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
