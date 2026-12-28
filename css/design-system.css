@@ -2881,3 +2881,18 @@ body .hui-page-head{text-align:center}
 body .hui-page-head .hui-bag-title{margin:0 auto}
 body .cart-sidebar-header{display:flex;justify-content:center;text-align:center}
 body .cart-sidebar-header .hui-bag-title{margin:0 auto}
+
+/* ── 全站字体优化 20261228font1：Apple感系统字 + 高级日文衬线标题 ── */
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Noto Sans JP",sans-serif;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;font-feature-settings:"palt" 1;
+  letter-spacing:.01em;line-height:1.7;
+}
+h1,h2,.page-title,.section-heading,.hero-title,.hui-bag-title{
+  font-family:"Cormorant Garamond","Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;
+  font-weight:500;letter-spacing:.06em;line-height:1.35;
+}
+h3,h4{letter-spacing:.03em;line-height:1.45}
+button,input,select,textarea{font-family:inherit;letter-spacing:.02em}
+small,.caption{letter-spacing:.04em;line-height:1.6}
