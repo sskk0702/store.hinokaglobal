@@ -57,6 +57,12 @@
       '.hinoka-announcement-close{position:absolute;right:2px;top:50%;transform:translateY(-50%);' +
       'width:36px;height:36px;border:none;background:transparent;color:#8a8175;' +
       'font-size:17px;cursor:pointer;font-family:inherit}' +
+      '.hinoka-marquee{overflow:hidden;flex:1;min-width:0;mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}' +
+      '.hinoka-marquee-track{display:inline-flex;align-items:center;white-space:nowrap;animation:hinokaMarquee 36s linear infinite;will-change:transform}' +
+      '.hinoka-marquee:hover .hinoka-marquee-track,.hinoka-marquee:active .hinoka-marquee-track{animation-play-state:paused}' +
+      '.hinoka-marquee-track .sep{color:#c9a96e;font-size:8px}' +
+      '@keyframes hinokaMarquee{to{transform:translateX(-50%)}}' +
+      '@media(prefers-reduced-motion:reduce){.hinoka-marquee-track{animation:none}}' +
       '@media(max-width:640px){.hinoka-announcement{padding:7px 40px 7px 12px;font-size:11px;justify-content:flex-start}}';
     document.head.appendChild(style);
   }
@@ -94,10 +100,14 @@
     try { if (sessionStorage.getItem(dismissKey)) { hideAnnouncement(host); return; } } catch (e) {}
     ensureAnnouncementStyle();
     host.hidden = false;
+    var seq = '<strong>ポイント最大5%還元</strong><span class="sep">◆</span>' +
+      '<span>全国配送対応</span><span class="sep">◆</span>' +
+      '<span>法人会員5〜15%OFF</span><span class="sep">◆</span>' +
+      '<span>請求書払い対応</span><span class="sep">◆</span>' +
+      '<span>返品は到着後7日以内</span><span class="sep">◆</span>' +
+      '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a><span class="sep">◆</span>';
     host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
-      '<strong>ポイント最大5%還元</strong>' +
-      '<span>全国配送対応</span>' +
-      '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a>' +
+       '<div class="hinoka-marquee"><div class="hinoka-marquee-track"><span style="display:inline-flex;align-items:center;gap:34px;padding-right:34px">' + seq + '</span><span aria-hidden="true" style="display:inline-flex;align-items:center;gap:34px;padding-right:34px">' + seq + '</span></div></div>' +
       '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
     watchAnnouncementOffset(host);
     host.querySelector('.hinoka-announcement-close').addEventListener('click', function () {
