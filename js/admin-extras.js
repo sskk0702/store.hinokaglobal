@@ -871,7 +871,7 @@
     }
     if (!isEditingSame) existing = null;
     var name = $('pfName').value.trim();
-    var price = Number($('pfPrice').value);
+    var price = Number(String($('pfPrice').value).replace(/,/g,''));
     var moq = Number($('pfMoq').value);
     var stock = Number($('pfStock').value);
     if (!name) { adminAlert('商品名をご入力ください。'); return; }
@@ -920,9 +920,16 @@
       '商品ID：' + id + '\n商品名：' + name + '\n価格：' + yen(price) +
       '\n保存内容は店舗画面に反映されます。')) return;
     var btn = $('pfSubmit');
-    if (await saveProductToFirestore(p, btn, true)) {
-      adminAlert('商品「' + name + '」（' + id + '）を保存いたしました。店舗画面に反映されます。');
-      resetProductForm();
+    if (window.adminToast) adminToast('保存中…', 'loading');
+    try {
+      if (await saveProductToFirestore(p, btn, true)) {
+        if (window.adminToast) adminToast('保存しました', 'ok');
+        adminAlert('商品「' + name + '」（' + id + '）を保存いたしました。店舗画面に反映されます。');
+        resetProductForm();
+      } else if (window.adminToast) adminToast('保存できませんでした', 'err');
+    } catch (e) {
+      if (window.adminToast) adminToast('保存できませんでした', 'err');
+      adminAlert('商品を保存できませんでした。' + permissionHint(e));
     }
   }
 

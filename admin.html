@@ -603,6 +603,12 @@
     .adm-modal-btns .adm-ok{background:linear-gradient(180deg,rgba(244,233,210,.95),rgba(226,205,164,.9));color:#5c4718}
     .adm-modal-btns .adm-danger{background:rgba(255,240,238,.9);border-color:rgba(217,45,32,.35);color:#d92d20}
     @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
+    .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px);z-index:10001;display:flex;align-items:center;gap:8px;max-width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:10px 16px;border-radius:999px;background:rgba(250,246,238,.9);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.75);box-shadow:0 18px 44px rgba(7,13,24,.28);font-size:12.5px;font-weight:600;color:#2c3852;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.32,1.25,.38,1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .adm-toast.open{opacity:1;transform:translate(-50%,0)}
+    .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
+    .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
+    @keyframes admspin{to{transform:rotate(360deg)}}
+
     /* 発注管理 Apple compact */
     #view-purchase .view-heading{font-size:16px}
     #view-purchase .section-title{font-size:13.5px;margin:14px 0 8px}
@@ -957,6 +963,38 @@
       window.adminConfirm=function(msg){return show(msg,{});};
       window.adminAlert=function(msg){return show(msg,{single:true});};
       window.adminPrompt=function(msg,def){return show(msg,{prompt:true,defaultValue:def||''});};
+      var toastEl=null,toastTimer=null;
+      window.adminToast=function(msg,type){
+        if(!toastEl){toastEl=document.createElement('div');toastEl.className='adm-toast';toastEl.setAttribute('role','status');document.body.appendChild(toastEl);}
+        clearTimeout(toastTimer);
+        toastEl.className='adm-toast open'+(type==='ok'?' ok':type==='err'?' err':'');
+        toastEl.innerHTML=(type==='loading'?'<span class="adm-spin"></span>':'')+'<span></span>';
+        toastEl.lastChild.textContent=String(msg||'');
+        if(type!=='loading')toastTimer=setTimeout(function(){toastEl.classList.remove('open');},2600);
+      };
+      window.adminToastHide=function(){if(toastEl)toastEl.classList.remove('open');};
+      var _alert=window.adminAlert,_confirm=window.adminConfirm;
+      window.adminAlert=function(msg){
+        var m=String(msg||'');
+        if(/保存いたしました|保存しました|完了しました|登録しました|更新しました|発行しました|配布しました|反映しました/.test(m))window.adminToast('保存しました','ok');
+        else if(/できませんでした|失敗|ご入力ください|ご選択ください|正しくありません|使用されています/.test(m))window.adminToast('保存できませんでした','err');
+        else window.adminToastHide();
+        return _alert(msg);
+      };
+      window.adminConfirm=function(msg){window.adminToastHide();return _confirm(msg);};
+      document.addEventListener('click',function(e){
+        var b=e.target.closest&&e.target.closest('button');if(!b||b.disabled)return;
+        var t=(b.textContent||'').trim();
+        if(/^(保存|.*を保存|.*情報を更新する|.*を登録する|.*を発行する|.*を配布する|.*に反映する|.*を追加・更新する|閾値を保存)$/.test(t)||/保存する$|更新する$/.test(t))
+          window.adminToast('保存中…','loading');
+      },true);
+      document.addEventListener('invalid',function(e){
+        var el=e.target;if(!el)return;
+        var d=el.closest&&el.closest('details');if(d)d.open=true;
+        window.adminToast('入力内容をご確認ください','err');
+        setTimeout(function(){try{el.scrollIntoView({block:'center',behavior:'smooth'});el.focus();}catch(_){}},60);
+      },true);
+
     })();
   </script>
 </head>
@@ -1096,7 +1134,7 @@
             <h3 class="section-title">新規商品登録・商品編集</h3>
             <div class="form-card" id="productFormCard" data-accountant-hide>
               <p class="note-text" id="pfModeLabel">新規商品を登録します。カテゴリを選ぶと商品IDが自動採番されます。</p>
-              <form id="productForm">
+              <form id="productForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field"><label for="pfId">商品ID（カテゴリ選択で自動採番）</label>
                     <input type="text" id="pfId" placeholder="例：P041" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -1139,7 +1177,7 @@
                     <details class="pf-url-details">
                       <summary>画像URLを手動入力する（通常は上のアップロードだけでOK・リンクを探す必要はありません）</summary>
                       <label for="pfImageUrl" style="display:block;margin-top:6px;">メイン画像URL</label>
-                      <input type="url" id="pfImageUrl" placeholder="https://...（アップロードすると自動で入ります）">
+                      <input type="text" inputmode="url" id="pfImageUrl" placeholder="https://...（アップロードすると自動で入ります）">
                       <p class="note-text" style="margin:6px 0 0;">写真は上の枠をクリック／ドラッグ＆ドロップでアップロードしてください。URLの入力は、すでにWeb上にある画像を使う場合だけです。</p>
                     </details>
                     <p class="note-text" style="margin:6px 0 0;">画像はドラッグまたは「←」「→」で並び替え、「メイン」で先頭へ移動、「削除」で一覧から外せます。保存するまで店舗画面には反映されません。</p>
@@ -1221,7 +1259,7 @@
           <div class="admin-section">
             <h3 class="section-title">クーポンの発行・編集</h3>
             <div class="form-card" id="couponFormCard" data-coupon-issue>
-              <form id="couponForm">
+              <form id="couponForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field"><label for="cpCode">クーポンコード *</label>
                     <input type="text" id="cpCode" required placeholder="例：WELCOME10" style="text-transform:uppercase;"></div>
@@ -1250,7 +1288,7 @@
             <div id="couponsArea"><div class="loading">読み込み中...</div></div>
             <h3 class="section-title" style="margin-top:28px;">指定ユーザーへ配布（保有クーポン）</h3>
             <div class="form-card" data-coupon-issue>
-              <form id="couponIssueForm">
+              <form id="couponIssueForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field"><label for="cpIssueCode">クーポンコード *</label>
                     <input type="text" id="cpIssueCode" required placeholder="例：WELCOME10" style="text-transform:uppercase;"></div>
@@ -1310,7 +1348,7 @@
           <div class="admin-section">
             <h3 class="section-title" id="announcementFormTitle">お知らせの新規作成</h3>
             <div class="form-card" data-accountant-hide>
-              <form id="announcementForm">
+              <form id="announcementForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field wide"><label for="anTitle">タイトル *</label>
                     <input type="text" id="anTitle" required maxlength="120" placeholder="例：年末年始の配送について"></div>
@@ -1383,7 +1421,7 @@
             <h3 class="section-title">管理者メンバー管理</h3>
             <p class="note-text">Firestore「admins」コレクション（ドキュメントID＝メールアドレス）でロールを管理いたします。admins に登録のない従来の管理者アカウントは「管理者」として扱われます。追加する対象者は、同じメールアドレスで Firebase Authentication に登録済みである必要があります。</p>
             <div class="form-card" id="adminMemberFormCard" data-admin-only>
-              <form id="adminMemberForm">
+              <form id="adminMemberForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field wide"><label for="amEmail">メールアドレス *</label>
                     <input type="email" id="amEmail" required placeholder="member@example.com"></div>
@@ -1441,7 +1479,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228adminstep2"></script>
+  <script src="js/admin-charts.js?v=20261228adminsave1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3660,11 +3698,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228adminstep2"></script>
-  <script src="js/admin-ops-common.js?v=20261228adminstep2"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminstep2"></script>
-  <script src="js/admin-ops-operations.js?v=20261228adminstep2"></script>
-  <script src="js/admin-ops-security.js?v=20261228adminstep2"></script>
+  <script src="js/admin-extras.js?v=20261228adminsave1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminsave1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminsave1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminsave1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminsave1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
