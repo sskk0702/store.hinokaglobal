@@ -532,6 +532,54 @@
       .b2b-preview-dialog { width:100%; height:100dvh; }
       .b2b-preview-close { width:44px; height:44px; }
     }
+
+    /* ===== Apple風コンパクト（2026-12-28）：バッジは文字幅のみ、
+       操作ボタンは36px小カプセル一行。#adminBody で後読みCSSに勝つ ===== */
+    #adminBody .orders-table th { padding:8px 12px; }
+    #adminBody .orders-table td { padding:8px 12px; }
+    #adminBody .status-badge, #adminBody .overdue-badge, #adminBody .ship-pending-badge,
+    #adminBody .b2b-new-badge, #adminBody .count-badge {
+      display:inline-flex !important; align-items:center; width:fit-content !important;
+      max-width:100%; justify-self:start; white-space:nowrap; border-radius:999px;
+      padding:2px 9px; font-size:11px; line-height:1.5; }
+    #adminBody .stock-save, #adminBody .action-btns button, #adminBody .b2b-actions button,
+    #adminBody .orders-table .toolbar-btn, #adminBody .ship-form button {
+      display:inline-flex; align-items:center; justify-content:center; width:auto !important;
+      height:36px; min-height:36px !important; padding:0 14px; border-radius:999px;
+      border:1px solid rgba(201,169,110,.45); background:rgba(250,246,238,.85);
+      color:#2c3852; font-size:12px; font-weight:600; letter-spacing:0; white-space:nowrap;
+      cursor:pointer; transition:transform .15s ease, background .15s ease; }
+    #adminBody .stock-save:active, #adminBody .action-btns button:active,
+    #adminBody .b2b-actions button:active { transform:scale(.96); }
+    #adminBody .action-btns button.primary, #adminBody .b2b-actions button.approve {
+      background:linear-gradient(135deg,rgba(244,233,210,.95),rgba(226,205,164,.9));
+      border-color:rgba(201,169,110,.6); color:#2c3852; }
+    #adminBody .action-btns button.danger, #adminBody .b2b-actions button.reject,
+    #adminBody button[data-review-delete], #adminBody button[data-announcement-delete],
+    #adminBody button[data-ops-cs-delete], #adminBody button[data-ops-sup-delete],
+    #adminBody button[data-pf-color-delete], #adminBody button[data-pf-image-delete] {
+      color:#c0392b !important; border-color:rgba(192,57,43,.35) !important;
+      background:rgba(253,236,234,.8) !important; }
+    #adminBody .action-btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    #adminBody .b2b-actions { flex-direction:row; flex-wrap:wrap; gap:6px; }
+    #adminBody .products-table .product-actions { display:flex; flex-wrap:wrap; gap:6px; }
+    @media (max-width:768px) {
+      #adminBody .orders-table td { padding:6px 0; }
+      #adminBody .orders-table tbody tr { padding:6px 12px; }
+      /* バッジ/ボタン入りセル：ラベル列＋内容を横並び、内容は文字幅 */
+      #adminBody .orders-table td:has(> .status-badge),
+      #adminBody .orders-table td:has(> button),
+      #adminBody .orders-table td:has(> .overdue-badge),
+      #adminBody .orders-table td:has(> .ship-pending-badge) {
+        display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+      #adminBody .orders-table td:has(> .status-badge)::before,
+      #adminBody .orders-table td:has(> button)::before,
+      #adminBody .orders-table td:has(> .overdue-badge)::before,
+      #adminBody .orders-table td:has(> .ship-pending-badge)::before {
+        flex:0 0 96px; }
+      #adminBody .action-btns { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+      #adminBody .action-btns::-webkit-scrollbar { display:none; }
+    }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261225footer4">
 </head>
