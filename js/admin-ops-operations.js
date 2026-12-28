@@ -63,7 +63,7 @@
   }
   function requireWrite() {
     if (OPS.canWrite()) return true;
-    alert('経理ロールでは閲覧・CSV出力のみ可能です。変更は管理者またはスタッフが行ってください。');
+    adminAlert('経理ロールでは閲覧・CSV出力のみ可能です。変更は管理者またはスタッフが行ってください。');
     return false;
   }
 
@@ -343,10 +343,10 @@
   async function saveSupplier(btn) {
     if (!requireWrite()) return;
     var name = val('opsSupName');
-    if (!name) { alert('仕入先名をご入力ください。'); return; }
+    if (!name) { adminAlert('仕入先名をご入力ください。'); return; }
     var email = val('opsSupEmail');
     if (email && email.indexOf('@') === -1) {
-      alert('メールアドレスの形式をご確認ください。'); return;
+      adminAlert('メールアドレスの形式をご確認ください。'); return;
     }
     var data = {
       name: name, contactName: val('opsSupContact'), email: email,
@@ -360,19 +360,19 @@
         if (editingSupplierId) {
           await db.collection('suppliers').doc(editingSupplierId).set(data, { merge: true });
           OPS.log('仕入先更新', editingSupplierId, name);
-          alert('仕入先情報を更新いたしました。');
+          adminAlert('仕入先情報を更新いたしました。');
         } else {
           data.createdBy = OPS.actorEmail();
           data.createdAt = OPS.serverTs();
           var ref = await db.collection('suppliers').add(data);
           OPS.log('仕入先登録', ref.id, name);
-          alert('仕入先を登録いたしました。');
+          adminAlert('仕入先を登録いたしました。');
         }
         resetSupplierForm();
         await loadSuppliers();
       } catch (e) {
         console.error(e);
-        alert('仕入先を保存できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
+        adminAlert('仕入先を保存できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
       }
     });
   }
@@ -477,19 +477,19 @@
   async function createPurchaseOrder(btn) {
     if (!requireWrite()) return;
     var supplierId = val('opsPoSupplier');
-    if (!supplierId) { alert('仕入先をご選択ください。'); return; }
+    if (!supplierId) { adminAlert('仕入先をご選択ください。'); return; }
     var supplier = null;
     suppliers.forEach(function (s) { if (s._id === supplierId) supplier = s; });
-    if (!supplier) { alert('選択された仕入先が見つかりません。一覧を更新して再度お試しください。'); return; }
+    if (!supplier) { adminAlert('選択された仕入先が見つかりません。一覧を更新して再度お試しください。'); return; }
     var collected = collectPoItems();
-    if (collected.error) { alert(collected.error); return; }
+    if (collected.error) { adminAlert(collected.error); return; }
     if (!collected.items.length) {
-      alert('発注明細を1行以上ご入力ください。'); return;
+      adminAlert('発注明細を1行以上ご入力ください。'); return;
     }
     var total = collected.items.reduce(function (sum, it) {
       return sum + it.qty * it.unitPrice;
     }, 0);
-    if (!confirm('下記の内容で発注を登録いたします。よろしいでしょうか。\n\n' +
+    if (!await adminConfirm('下記の内容で発注を登録いたします。よろしいでしょうか。\n\n' +
       '仕入先：' + (supplier.name || '') + '\n明細：' + collected.items.length +
       '行\n発注金額合計（税込）：' + yen(total))) return;
     await withBusy(btn, async function () {
@@ -516,7 +516,7 @@
           updatedAt: OPS.serverTs()
         });
         OPS.log('発注登録', poNumber, (supplier.name || '') + ' ' + yen(total));
-        alert('発注を登録いたしました。発注番号は ' + poNumber + ' です。\n一覧の「発注書プレビュー」から発注書をご確認いただけます。');
+        adminAlert('発注を登録いたしました。発注番号は ' + poNumber + ' です。\n一覧の「発注書プレビュー」から発注書をご確認いただけます。');
         $('opsPoItemsBody').innerHTML = poItemRowHtml();
         setVal('opsPoDue', '');
         setVal('opsPoNote', '');
@@ -526,7 +526,7 @@
         await loadPurchaseOrders();
       } catch (e) {
         console.error(e);
-        alert('発注を登録できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
+        adminAlert('発注を登録できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
       }
     });
   }
@@ -677,9 +677,9 @@
         totalAdd += qty;
       }
     });
-    if (invalid) { alert('入荷数は0以上の整数でご入力ください。'); return; }
-    if (!totalAdd) { alert('入荷数を1点以上ご入力ください。'); return; }
-    if (!confirm('入荷数 合計 ' + num(totalAdd) +
+    if (invalid) { adminAlert('入荷数は0以上の整数でご入力ください。'); return; }
+    if (!totalAdd) { adminAlert('入荷数を1点以上ご入力ください。'); return; }
+    if (!await adminConfirm('入荷数 合計 ' + num(totalAdd) +
       ' 点を登録し、在庫へ反映いたします。よろしいでしょうか。')) return;
     await withBusy(btn, async function () {
       try {
@@ -745,13 +745,13 @@
         var po = poById(poId);
         OPS.log('入荷登録', po ? po.poNumber : poId,
           '合計 ' + totalAdd + ' 点／状態：' + (PO_STATUS[resultStatus] || resultStatus));
-        alert('入荷を登録いたしました。現在の状態は「' +
+        adminAlert('入荷を登録いたしました。現在の状態は「' +
           (PO_STATUS[resultStatus] || resultStatus) + '」です。');
         productsCache = null;
         await loadPurchaseOrders();
       } catch (e) {
         console.error(e);
-        alert('入荷を登録できませんでした。' +
+        adminAlert('入荷を登録できませんでした。' +
           (e && e.message ? '\n' + e.message : '恐れ入りますが、時間をおいて再度お試しください。'));
       }
     });
@@ -760,7 +760,7 @@
     if (!requireWrite()) return;
     var po = poById(id);
     if (!po) return;
-    if (!confirm('発注番号 ' + (po.poNumber || '') +
+    if (!await adminConfirm('発注番号 ' + (po.poNumber || '') +
       ' を取消いたします。入荷済みの在庫は戻りません。よろしいでしょうか。')) return;
     await withBusy(btn, async function () {
       try {
@@ -771,7 +771,7 @@
         await loadPurchaseOrders();
       } catch (e) {
         console.error(e);
-        alert('発注を取り消せませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        adminAlert('発注を取り消せませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
     });
   }
@@ -955,12 +955,12 @@
     var name = val('opsCsName');
     var subject = val('opsCsSubject');
     var body = val('opsCsBody');
-    if (!name) { alert('お客様氏名・会社名をご入力ください。'); return; }
-    if (!subject) { alert('件名をご入力ください。'); return; }
-    if (!body) { alert('内容をご入力ください。'); return; }
+    if (!name) { adminAlert('お客様氏名・会社名をご入力ください。'); return; }
+    if (!subject) { adminAlert('件名をご入力ください。'); return; }
+    if (!body) { adminAlert('内容をご入力ください。'); return; }
     var email = val('opsCsEmail');
     if (email && email.indexOf('@') === -1) {
-      alert('メールアドレスの形式をご確認ください。'); return;
+      adminAlert('メールアドレスの形式をご確認ください。'); return;
     }
     var data = {
       customerUid: val('opsCsCustomer') || null,
@@ -977,20 +977,20 @@
         if (editingNoteId) {
           await db.collection('customer_notes').doc(editingNoteId).set(data, { merge: true });
           OPS.log('顧客対応記録更新', editingNoteId, name + '／' + subject);
-          alert('対応記録を更新いたしました。');
+          adminAlert('対応記録を更新いたしました。');
         } else {
           data.followUps = [];
           data.createdBy = OPS.actorEmail();
           data.createdAt = OPS.serverTs();
           var ref = await db.collection('customer_notes').add(data);
           OPS.log('顧客対応記録登録', ref.id, name + '／' + subject);
-          alert('対応記録を登録いたしました。');
+          adminAlert('対応記録を登録いたしました。');
         }
         resetNoteForm();
         await loadCustomerNotes();
       } catch (e) {
         console.error(e);
-        alert('対応記録を保存できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
+        adminAlert('対応記録を保存できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
       }
     });
   }
@@ -1049,7 +1049,7 @@
   async function addFollowUp(id, btn) {
     if (!requireWrite()) return;
     var text = val('opsCsFollowUpText');
-    if (!text) { alert('追記する対応内容をご入力ください。'); return; }
+    if (!text) { adminAlert('追記する対応内容をご入力ください。'); return; }
     await withBusy(btn, async function () {
       try {
         var ref = db.collection('customer_notes').doc(id);
@@ -1067,11 +1067,11 @@
         });
         var n = noteById(id);
         OPS.log('顧客対応履歴追記', id, n ? (n.customerName || '') + '／' + (n.subject || '') : '');
-        alert('対応履歴を追記いたしました。');
+        adminAlert('対応履歴を追記いたしました。');
         await loadCustomerNotes();
       } catch (e) {
         console.error(e);
-        alert('対応履歴を追記できませんでした。' +
+        adminAlert('対応履歴を追記できませんでした。' +
           (e && e.message ? '\n' + e.message : '恐れ入りますが、時間をおいて再度お試しください。'));
       }
     });
@@ -1079,7 +1079,7 @@
   async function changeNoteStatus(id, next, btn) {
     if (!requireWrite()) return;
     var n = noteById(id);
-    if (!confirm('対応記録「' + ((n && n.subject) || '') + '」の状態を「' +
+    if (!await adminConfirm('対応記録「' + ((n && n.subject) || '') + '」の状態を「' +
       (CS_STATUS[next] || next) + '」へ変更いたします。よろしいでしょうか。')) return;
     await withBusy(btn, async function () {
       try {
@@ -1091,7 +1091,7 @@
         await loadCustomerNotes();
       } catch (e) {
         console.error(e);
-        alert('状態を変更できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        adminAlert('状態を変更できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
     });
   }
@@ -1190,7 +1190,7 @@
         OPS.log('商品CSV出力', 'products', products.length + '件');
       } catch (e) {
         console.error(e);
-        alert('商品CSVを出力できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
+        adminAlert('商品CSVを出力できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
       }
     });
   }
@@ -1363,7 +1363,7 @@
     if (!requireWrite()) return;
     var input = $('opsCsvFile');
     var file = input && input.files && input.files[0];
-    if (!file) { alert('取り込むCSVファイルをご選択ください。'); return; }
+    if (!file) { adminAlert('取り込むCSVファイルをご選択ください。'); return; }
     await withBusy(btn, async function () {
       try {
         await loadProducts(true); // 差分判定は最新データで行う
@@ -1380,7 +1380,7 @@
         renderCsvPreview();
       } catch (e) {
         console.error(e);
-        alert('CSVを読み込めませんでした。ファイル形式とFirestore ルールの許可をご確認ください。');
+        adminAlert('CSVを読み込めませんでした。ファイル形式とFirestore ルールの許可をご確認ください。');
       }
     });
   }
@@ -1389,13 +1389,13 @@
     var targets = csvPreview.rows.filter(function (r) {
       return !r.errors.length && r.changed;
     });
-    if (!targets.length) { alert('反映対象の変更がありません。'); return; }
+    if (!targets.length) { adminAlert('反映対象の変更がありません。'); return; }
     // 反映直前にも権限を再確認する（プレビュー後にロールが変わった場合に備える）
     if (!OPS.isAdmin() && targets.some(function (r) { return r.changes.price; })) {
-      alert('価格変更を含むため、管理者のみ反映可能です。価格列を元に戻して再度お試しください。');
+      adminAlert('価格変更を含むため、管理者のみ反映可能です。価格列を元に戻して再度お試しください。');
       return;
     }
-    if (!confirm('商品 ' + targets.length +
+    if (!await adminConfirm('商品 ' + targets.length +
       ' 件の変更を反映いたします。在庫・掲載状態も含まれます。よろしいでしょうか。')) return;
     await withBusy(btn, async function () {
       try {
@@ -1458,7 +1458,7 @@
         });
       } catch (e) {
         console.error(e);
-        alert('CSVの変更を反映できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
+        adminAlert('CSVの変更を反映できませんでした。恐れ入りますが、Firestore ルールの許可をご確認のうえ再度お試しください。');
       }
     });
   }
@@ -1498,7 +1498,7 @@
         });
         if (!target) return;
         var nextActive = target.active === false;
-        if (!confirm('仕入先「' + (target.name || '') + '」を' +
+        if (!await adminConfirm('仕入先「' + (target.name || '') + '」を' +
           (nextActive ? '有効化' : '無効化') + 'いたします。よろしいでしょうか。')) return;
         await withBusy(toggleBtn, async function () {
           try {
@@ -1511,17 +1511,17 @@
             await loadSuppliers();
           } catch (err) {
             console.error(err);
-            alert('仕入先の状態を変更できませんでした。時間をおいて再度お試しください。');
+            adminAlert('仕入先の状態を変更できませんでした。時間をおいて再度お試しください。');
           }
         });
       } else if (deleteBtn) {
-        if (!OPS.isAdmin()) { alert('仕入先の削除は管理者のみ可能です。'); return; }
+        if (!OPS.isAdmin()) { adminAlert('仕入先の削除は管理者のみ可能です。'); return; }
         var del = null;
         suppliers.forEach(function (x) {
           if (x._id === deleteBtn.dataset.opsSupDelete) del = x;
         });
         if (!del) return;
-        if (!confirm('仕入先「' + (del.name || '') +
+        if (!await adminConfirm('仕入先「' + (del.name || '') +
           '」を削除いたします。過去の発注記録は残ります。よろしいでしょうか。')) return;
         await withBusy(deleteBtn, async function () {
           try {
@@ -1531,7 +1531,7 @@
             await loadSuppliers();
           } catch (err) {
             console.error(err);
-            alert('仕入先を削除できませんでした。時間をおいて再度お試しください。');
+            adminAlert('仕入先を削除できませんでした。時間をおいて再度お試しください。');
           }
         });
       }
@@ -1563,7 +1563,7 @@
       if (!removeBtn) return;
       var rows = document.querySelectorAll('.ops-po-item-row');
       if (rows.length <= 1) {
-        alert('明細は1行以上必要です。内容を書き換えてご利用ください。');
+        adminAlert('明細は1行以上必要です。内容を書き換えてご利用ください。');
         return;
       }
       removeBtn.closest('.ops-po-item-row').remove();
@@ -1656,10 +1656,10 @@
       } else if (statusBtn) {
         changeNoteStatus(statusBtn.dataset.opsCsStatus, statusBtn.dataset.next, statusBtn);
       } else if (deleteBtn) {
-        if (!OPS.isAdmin()) { alert('対応記録の削除は管理者のみ可能です。'); return; }
+        if (!OPS.isAdmin()) { adminAlert('対応記録の削除は管理者のみ可能です。'); return; }
         var del = noteById(deleteBtn.dataset.opsCsDelete);
         if (!del) return;
-        if (!confirm('対応記録「' + (del.subject || '') +
+        if (!await adminConfirm('対応記録「' + (del.subject || '') +
           '」を削除いたします。追記履歴もあわせて削除されます。よろしいでしょうか。')) return;
         await withBusy(deleteBtn, async function () {
           try {
@@ -1674,7 +1674,7 @@
             await loadCustomerNotes();
           } catch (err) {
             console.error(err);
-            alert('対応記録を削除できませんでした。時間をおいて再度お試しください。');
+            adminAlert('対応記録を削除できませんでした。時間をおいて再度お試しください。');
           }
         });
       }

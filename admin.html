@@ -582,6 +582,52 @@
     }
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261225footer4">
+  <style>
+    .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(13,21,38,.28);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .25s}
+    .adm-modal-wrap.open{opacity:1}
+    .adm-modal{width:fit-content;min-width:220px;max-width:min(300px,calc(100vw - 32px));box-sizing:border-box;border-radius:22px;text-align:center;padding:18px 16px 14px;background:rgba(250,246,238,.88);backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);border:1px solid rgba(255,255,255,.7);box-shadow:0 28px 70px rgba(7,13,24,.36),inset 0 1px 0 rgba(255,255,255,.75);transform:scale(1.1);transition:transform .35s cubic-bezier(.32,1.25,.38,1)}
+    .adm-modal-wrap.open .adm-modal{transform:scale(1)}
+    .adm-modal-msg{font-size:12.5px;line-height:1.7;color:#2c3852;white-space:pre-line;word-break:break-word;margin:0 0 14px}
+    .adm-modal-input{width:100%;box-sizing:border-box;height:38px;border-radius:999px;border:1px solid rgba(201,169,110,.45);background:rgba(255,255,255,.75);padding:0 14px;font-size:16px;font-family:inherit;color:#2c3852;outline:none;margin:0 0 14px}
+    .adm-modal-btns{display:flex;gap:8px;justify-content:center}
+    .adm-modal-btns button{flex:1;max-width:124px;height:36px;border-radius:999px;border:1px solid rgba(201,169,110,.5);background:rgba(255,255,255,.55);backdrop-filter:blur(10px);font-family:inherit;font-size:12.5px;font-weight:600;color:#2c3852;cursor:pointer;white-space:nowrap;transition:transform .15s}
+    .adm-modal-btns button:active{transform:scale(.96)}
+    .adm-modal-btns .adm-ok{background:linear-gradient(180deg,rgba(244,233,210,.95),rgba(226,205,164,.9));color:#5c4718}
+    .adm-modal-btns .adm-danger{background:rgba(255,240,238,.9);border-color:rgba(217,45,32,.35);color:#d92d20}
+    @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
+  </style>
+  <script>
+    (function(){
+      var DANGER=/削除|却下|無効化|取り消|キャンセル|返金.*実行|全額返金/;
+      function show(msg,opts){
+        opts=opts||{};
+        return new Promise(function(resolve){
+          var wrap=document.createElement('div');wrap.className='adm-modal-wrap';
+          var danger=opts.danger||DANGER.test(String(msg||''));
+          wrap.innerHTML='<div class="adm-modal" role="alertdialog" aria-modal="true"><p class="adm-modal-msg"></p>'+
+            (opts.prompt?'<input class="adm-modal-input" type="text">':'')+
+            '<div class="adm-modal-btns">'+
+            (opts.single?'':'<button type="button" class="adm-cancel">キャンセル</button>')+
+            '<button type="button" class="'+(danger&&!opts.single?'adm-danger':'adm-ok')+'">OK</button></div></div>';
+          wrap.querySelector('.adm-modal-msg').textContent=String(msg==null?'':msg);
+          var input=wrap.querySelector('.adm-modal-input');
+          if(input)input.value=opts.defaultValue||'';
+          document.body.appendChild(wrap);
+          requestAnimationFrame(function(){requestAnimationFrame(function(){wrap.classList.add('open');});});
+          var done=false;
+          function close(v){if(done)return;done=true;wrap.classList.remove('open');setTimeout(function(){wrap.remove();},200);resolve(v);}
+          wrap.querySelector('.adm-ok,.adm-danger').addEventListener('click',function(){close(opts.prompt?(input?input.value:''):true);});
+          var cancel=wrap.querySelector('.adm-cancel');
+          if(cancel)cancel.addEventListener('click',function(){close(opts.prompt?null:false);});
+          wrap.addEventListener('click',function(e){if(e.target===wrap)close(opts.prompt?null:(opts.single?true:false));});
+          if(input){input.addEventListener('keydown',function(e){if(e.key==='Enter')close(input.value);});setTimeout(function(){input.focus();input.select();},80);}
+        });
+      }
+      window.adminConfirm=function(msg){return show(msg,{});};
+      window.adminAlert=function(msg){return show(msg,{single:true});};
+      window.adminPrompt=function(msg,def){return show(msg,{prompt:true,defaultValue:def||''});};
+    })();
+  </script>
 </head>
 <body>
   <div class="admin-header" id="adminHeader" style="display:none;">
@@ -1058,7 +1104,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261221c"></script>
+  <script src="js/admin-charts.js?v=20261228adminmodal1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -1337,11 +1383,11 @@
           if (btn.disabled) return;
           btn.disabled = true;
           user.sendEmailVerification().then(function() {
-            alert('確認メールを送信いたしました。メール内のリンクをクリックして認証を完了してください。');
+            adminAlert('確認メールを送信いたしました。メール内のリンクをクリックして認証を完了してください。');
             setTimeout(function() { btn.disabled = false; }, 60000);
           }).catch(function(err) {
             btn.disabled = false;
-            alert(adminAuthError(err && err.code));
+            adminAlert(adminAuthError(err && err.code));
           });
         });
       }
@@ -1761,7 +1807,7 @@
         });
       });
 
-      tbody.addEventListener('click', function(e) {
+      tbody.addEventListener('click', async function(e) {
         var printBtn = e.target.closest('button[data-print]');
         if (printBtn) {
           e.stopPropagation();
@@ -1792,7 +1838,7 @@
             prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
             complete: 'この注文を「注文完了」に更新しますか？'
           }[action];
-          if (!confirm(confirmMsg)) return;
+          if (!await adminConfirm(confirmMsg)) return;
           setOrderButtonsDisabled(tbody, id, true);
           updateOrderStatus(id, statusMap[action]).catch(function() {
             setOrderButtonsDisabled(tbody, id, false);
@@ -1800,7 +1846,7 @@
         }
       });
 
-      tbody.addEventListener('click', function(e) {
+      tbody.addEventListener('click', async function(e) {
         var btn = e.target.closest('.ship-send');
         if (!btn || btn.disabled) return;
         e.stopPropagation();
@@ -1808,8 +1854,8 @@
         var id = form.dataset.id;
         var carrier = form.querySelector('.carrier-select').value;
         var tracking = form.querySelector('.tracking-input').value.trim();
-        if (!tracking) { alert('追跡番号をご入力ください。'); return; }
-        if (!confirm('発送済みに更新し、お客様へ発送通知メールを送信します。よろしいですか？')) return;
+        if (!tracking) { adminAlert('追跡番号をご入力ください。'); return; }
+        if (!await adminConfirm('発送済みに更新し、お客様へ発送通知メールを送信します。よろしいですか？')) return;
         btn.disabled = true;
         setOrderButtonsDisabled(tbody, id, true);
         shipOrder(id, carrier, tracking).catch(function() {
@@ -1851,7 +1897,7 @@
           (prevOrder && prevOrder.orderNumber) || docId,
           prevStatus + ' → ' + newStatus);
       } catch(e) {
-        alert('注文ステータスを更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        adminAlert('注文ステータスを更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
         throw e;
       }
     }
@@ -1872,7 +1918,7 @@
         msg = '【警告】この注文は発送済みです。\n' +
           '通常はキャンセルではなく返品手続き（商品到着後7日以内にご連絡・返送確認後に返金）となります。\n' +
           '返品商品を受領・確認済みの場合のみ、このまま返金処理へ進んでください。';
-        if (!confirm(msg)) return;
+        if (!await adminConfirm(msg)) return;
         msg = '返品商品の受領を確認済みとして、' +
           (isStripe ? 'Stripeへ全額自動返金（' + amount + '）し、在庫を回補します。' : 'キャンセルを確定します。') +
           '\nお客様へキャンセル・返金通知メールが自動送信されます。よろしいですか？';
@@ -1884,7 +1930,7 @@
           'PayPal・銀行振込・請求書払いの返金は自動処理できないため、入金済みの場合は手動で返金してください。\n' +
           'お客様へキャンセル通知メールが自動送信されます。よろしいですか？';
       }
-      if (!confirm(msg)) return;
+      if (!await adminConfirm(msg)) return;
       setOrderButtonsDisabled(tbody, docId, true);
       try {
         var callable = firebase.app().functions('asia-northeast1').httpsCallable('refundOrder');
@@ -1901,10 +1947,10 @@
         writeAdminLog('注文キャンセル・返金',
           (order && order.orderNumber) || docId,
           data.manual ? '手動返金が必要' : '自動返金 ' + (data.refundId || ''));
-        alert(data.message || 'キャンセルが完了しました。');
+        adminAlert(data.message || 'キャンセルが完了しました。');
       } catch(e) {
         var detail = (e && e.message) ? e.message : '';
-        alert('キャンセル・返金処理に失敗しました。注文ステータスは変更されていません。\n' +
+        adminAlert('キャンセル・返金処理に失敗しました。注文ステータスは変更されていません。\n' +
           (detail ? detail + '\n' : '') +
           '（refundOrder 関数のデプロイ状況と、管理者メール認証をご確認ください）');
         throw e;
@@ -1935,9 +1981,9 @@
         writeAdminLog('発送済みに更新',
           (order && order.orderNumber) || docId,
           carrier + '／追跡番号 ' + trackingNumber);
-        alert('発送済みに更新いたしました。お客様へ発送通知メールが自動送信されます。');
+        adminAlert('発送済みに更新いたしました。お客様へ発送通知メールが自動送信されます。');
       } catch(e) {
-        alert('発送済みに更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        adminAlert('発送済みに更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
         throw e;
       }
     }
@@ -2000,7 +2046,7 @@
                    ({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸' })[o.carrier] || o.carrier || '',
                    o.trackingNumber || '']);
       });
-      if (rows.length === 1) { alert('出力対象の注文がありません。検索条件をご確認ください。'); return; }
+      if (rows.length === 1) { adminAlert('出力対象の注文がありません。検索条件をご確認ください。'); return; }
       downloadCsv('hinoka-orders-' + csvDateStamp() + '.csv', rows);
     });
 
@@ -2235,11 +2281,11 @@
     // HTML文字列を返す（表示・印刷は呼び出し側）。発行不可時は null。
     function buildOrderDocumentHtml(docId, kind) {
       var o = allOrders.find(function(x) { return x._id === docId; });
-      if (!o) { alert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return null; }
+      if (!o) { adminAlert('注文データが見つかりませんでした。「更新」してから再度お試しください。'); return null; }
       var isInvoice = kind === 'invoice';
       var isReceipt = kind === 'receipt';
       if (isReceipt && !isPaidOrder(o)) {
-        alert('領収書は、入金確認済みの注文にのみ発行できます。');
+        adminAlert('領収書は、入金確認済みの注文にのみ発行できます。');
         return null;
       }
       var title = isReceipt ? '領収書' : (isInvoice ? '請求書' : '納品書');
@@ -2631,7 +2677,7 @@
       var priceEl = document.querySelector('input[data-product-price="' + id + '"]');
       var price = Number(priceEl && priceEl.value);
       if (!Number.isInteger(price) || price < 0) {
-        alert('価格は0以上の整数（円）でご入力ください。');
+        adminAlert('価格は0以上の整数（円）でご入力ください。');
         return;
       }
       var data = {
@@ -2641,7 +2687,7 @@
         updatedBy: currentUser ? (currentUser.email || '') : '',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
-      if (!confirm(id + ' の掲載状態・価格を保存しますか？\n保存内容は店舗画面に反映されます。')) return;
+      if (!await adminConfirm(id + ' の掲載状態・価格を保存しますか？\n保存内容は店舗画面に反映されます。')) return;
       btn.disabled = true;
       var savedTo = 'products';
       try {
@@ -2657,7 +2703,7 @@
           savedTo = 'settings';
         } catch (e2) {
           btn.disabled = false;
-          alert('商品情報を保存できませんでした。Firestore ルールで products への管理者書き込み許可が必要です。');
+          adminAlert('商品情報を保存できませんでした。Firestore ルールで products への管理者書き込み許可が必要です。');
           return;
         }
       }
@@ -2667,7 +2713,7 @@
         '掲載=' + (data.published ? '掲載する' : '掲載しない') + '／価格=¥' + price.toLocaleString('ja-JP') +
         '／保存先=' + savedTo);
       renderProducts();
-      alert(id + ' の掲載状態・価格を保存いたしました。店舗画面に反映されます。' +
+      adminAlert(id + ' の掲載状態・価格を保存いたしました。店舗画面に反映されます。' +
         (savedTo === 'settings' ? '\n（settings/productOverrides へ退避保存しました）' : ''));
     }
     document.getElementById('productSearch').addEventListener('input', renderProducts);
@@ -2850,7 +2896,7 @@
       var input = document.querySelector('input[data-stock-id="' + id + '"]');
       var val = Number(input && input.value);
       if (!Number.isInteger(val) || val < 0) {
-        alert('在庫数は0以上の整数でご入力ください。');
+        adminAlert('在庫数は0以上の整数でご入力ください。');
         return;
       }
       btn.disabled = true;
@@ -2862,10 +2908,10 @@
         invStock[id] = { stock: val, seeded: false };
         writeAdminLog('在庫数変更', id, '現在庫を ' + val + ' に更新');
         renderInventory('');
-        alert(id + ' の在庫を ' + val + ' に更新いたしました。');
+        adminAlert(id + ' の在庫を ' + val + ' に更新いたしました。');
       } catch(e) {
         btn.disabled = false;
-        alert(isPermissionError(e)
+        adminAlert(isPermissionError(e)
           ? '保存できませんでした。Firestore ルールで inventory への管理者書き込み許可が必要です。'
           : '在庫を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
@@ -2877,7 +2923,7 @@
       var t = Number(document.getElementById('invThreshold').value);
       var b = Number(document.getElementById('invBoxThreshold').value);
       if (!Number.isInteger(t) || t < 0 || !Number.isInteger(b) || b < 0) {
-        alert('閾値は0以上の整数でご入力ください。');
+        adminAlert('閾値は0以上の整数でご入力ください。');
         return;
       }
       settingsBtn.disabled = true;
@@ -2890,9 +2936,9 @@
         writeAdminLog('補充閾値変更', 'settings/inventory',
           '通常 ' + t + '点以下／整箱 ' + b + '箱以下');
         renderInventory('');
-        alert('補充アラート閾値を保存いたしました（通常 ' + t + '点以下／整箱 ' + b + '箱以下）。');
+        adminAlert('補充アラート閾値を保存いたしました（通常 ' + t + '点以下／整箱 ' + b + '箱以下）。');
       } catch(e) {
-        alert(isPermissionError(e)
+        adminAlert(isPermissionError(e)
           ? '保存できませんでした。Firestore ルールで settings への管理者書き込み許可が必要です。'
           : '閾値を保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       } finally {
@@ -2923,10 +2969,10 @@
       var template = B2B_DOCUMENT_REQUEST_TEMPLATES.find(function(t) {
         return t.key === templateKey;
       });
-      if (!template) { alert('補件テンプレートを選択してください。'); return; }
-      if (!app.email) { alert('申請者のメールアドレスが登録されていません。'); return; }
+      if (!template) { adminAlert('補件テンプレートを選択してください。'); return; }
+      if (!app.email) { adminAlert('申請者のメールアドレスが登録されていません。'); return; }
       if (templateKey === 'additional_documents') {
-        note = prompt(
+        note = await adminPrompt(
           '追加でご提出をお願いする書類・内容を入力してください。\n' +
           '例：代表者様の本人確認書類、会社概要、直近の決算書など',
           note || ''
@@ -2934,12 +2980,12 @@
         if (note === null) return;
         note = note.trim();
         if (!note) {
-          alert('追加書類の内容を入力してください。');
+          adminAlert('追加書類の内容を入力してください。');
           return;
         }
       }
       var company = app.companyName || app.company || 'この申請';
-      if (!confirm(
+      if (!await adminConfirm(
         '「' + company + '」様へ、補件テンプレート「' + template.label + '」を送信しますか？\n' +
         '送信先：' + app.email
       )) return;
@@ -2961,12 +3007,12 @@
         var data = (result && result.data) || {};
         writeAdminLog('法人審査 補件依頼メールを送信', app._uid,
           template.label + '／' + app.email);
-        alert(data.message || '補件依頼メールを送信いたしました。');
+        adminAlert(data.message || '補件依頼メールを送信いたしました。');
         loadB2BApplications();
       } catch(e) {
         btn.disabled = false;
         btn.textContent = originalText;
-        alert((e && e.message) ||
+        adminAlert((e && e.message) ||
           '補件依頼メールを送信できませんでした。時間をおいて再度お試しください。');
       }
     }
@@ -3155,7 +3201,7 @@
             '</div></div>';
           tbody.appendChild(tr);
         });
-        tbody.addEventListener('click', function(e) {
+        tbody.addEventListener('click', async function(e) {
           var btn = e.target.closest('button[data-b2b-action],button[data-b2b-doc],button[data-b2b-mail]');
           if (!btn || btn.disabled) return;
           if (btn.dataset.b2bDoc) { openB2BDocumentPreview(btn.dataset.b2bDoc, btn.dataset.b2bDocName); return; }
@@ -3169,10 +3215,10 @@
           }
           var company = (app && (app.companyName || app.company)) || 'この申請';
           if (btn.dataset.b2bAction === 'approve') {
-            if (!confirm('「' + company + '」の法人申請を承認しますか？\n承認後、法人会員割引・請求書払いが利用可能になり、申請者へ承認通知メールが送信されます。')) return;
+            if (!await adminConfirm('「' + company + '」の法人申請を承認しますか？\n承認後、法人会員割引・請求書払いが利用可能になり、申請者へ承認通知メールが送信されます。')) return;
             reviewB2BApplication(uid, true, tbody);
           } else {
-            if (!confirm('「' + company + '」の法人申請を却下しますか？\n申請者へ却下通知メールが送信されます。')) return;
+            if (!await adminConfirm('「' + company + '」の法人申請を却下しますか？\n申請者へ却下通知メールが送信されます。')) return;
             reviewB2BApplication(uid, false, tbody);
           }
         });
@@ -3192,13 +3238,13 @@
               b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() };
         await db.collection('users').doc(uid).update(update);
         writeAdminLog(approve ? '法人申請を承認' : '法人申請を却下', uid, '');
-        alert(approve
+        adminAlert(approve
           ? '承認いたしました。申請者へ承認通知メールの送信手続きを開始しました（通常数分以内に届きます）。'
           : '却下いたしました。申請者へ却下通知メールの送信手続きを開始しました（通常数分以内に届きます。届かない場合は迷惑メールフォルダのご確認をご案内ください）。');
         loadB2BApplications();
       } catch(e) {
         btns.forEach(function(b) { b.disabled = false; });
-        alert('更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        adminAlert('更新できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
       }
     }
 
@@ -3227,11 +3273,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261226colorimg"></script>
-  <script src="js/admin-ops-common.js?v=20261221i"></script>
-  <script src="js/admin-ops-sales.js?v=20261228adminreturn1"></script>
-  <script src="js/admin-ops-operations.js?v=20261221i"></script>
-  <script src="js/admin-ops-security.js?v=20261221f"></script>
+  <script src="js/admin-extras.js?v=20261228adminmodal1"></script>
+  <script src="js/admin-ops-common.js?v=20261228adminmodal1"></script>
+  <script src="js/admin-ops-sales.js?v=20261228adminmodal1"></script>
+  <script src="js/admin-ops-operations.js?v=20261228adminmodal1"></script>
+  <script src="js/admin-ops-security.js?v=20261228adminmodal1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>

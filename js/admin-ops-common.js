@@ -290,7 +290,7 @@
     // 書類HTMLは文字列結合ではなくシートへ直接入れる（タイトル等の
     // エスケープ済み文字列と混ざらないようにする）。
     overlay.querySelector('.doc-preview-sheet').innerHTML = html || '';
-    overlay.addEventListener('click', function (e) {
+    overlay.addEventListener('click', async function (e) {
       if (e.target === overlay) { closePreview(); return; }
       var btn = e.target.closest ? e.target.closest('[data-doc-preview]') : null;
       if (!btn) return;
@@ -325,7 +325,7 @@
           if (mailInput) mailInput.focus();
           return;
         }
-        if (!window.confirm(email + ' へ' +
+        if (!await adminConfirm(email + ' へ' +
             String(label).replace(/プレビュー$/, '') +
             'メールをPDF添付で送信いたします。よろしいですか。')) {
           return;

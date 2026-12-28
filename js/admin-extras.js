@@ -503,7 +503,7 @@
           stock: p.stock, updatedAt: serverTs()
         }, { merge: true });
       } catch (e2) { /* products 保存は完了しているため警告のみ */ 
-        alert('商品情報は保存いたしましたが、在庫（inventory）への反映に失敗しました。在庫管理画面で在庫数をご確認ください。');
+        adminAlert('商品情報は保存いたしましたが、在庫（inventory）への反映に失敗しました。在庫管理画面で在庫数をご確認ください。');
       }
       A.writeAdminLog('商品登録・編集', p.id,
         p.name + '／価格=' + yen(p.price) + '／掲載=' + (p.published ? '掲載する' : '掲載しない') +
@@ -511,14 +511,14 @@
       renderProductList();
       return true;
     } catch (e) {
-      alert('商品を保存できませんでした。' + permissionHint(e));
+      adminAlert('商品を保存できませんでした。' + permissionHint(e));
       return false;
     } finally {
       if (btn) btn.disabled = false;
     }
   }
   async function saveProductQuick(id, btn) {
-    if (isAccountant()) { alert('経理権限では商品を変更できません。'); return; }
+    if (isAccountant()) { adminAlert('経理権限では商品を変更できません。'); return; }
     var p = mergedProducts().find(function (x) { return x.id === id; });
     if (!p) return;
     var pubEl = document.querySelector('input[data-product-published="' + id + '"]');
@@ -526,11 +526,11 @@
     var priceEl = document.querySelector('input[data-product-price="' + id + '"]');
     var price = Number(priceEl && priceEl.value);
     if (!Number.isInteger(price) || price < 0) {
-      alert('価格は0以上の整数（円）でご入力ください。');
+      adminAlert('価格は0以上の整数（円）でご入力ください。');
       return;
     }
     if (!isAdmin() && price !== p.price) {
-      alert('価格の変更は管理者のみ可能です。');
+      adminAlert('価格の変更は管理者のみ可能です。');
       renderProductList();
       return;
     }
@@ -547,15 +547,15 @@
       p.reorderPoint = parseOptionalInt(rpEl, '発注点');
       p.leadTimeDays = parseOptionalInt(ltEl, '調達リードタイム');
     } catch (e) {
-      alert(e.message + 'は0以上の整数、または未設定（空欄）でご入力ください。');
+      adminAlert(e.message + 'は0以上の整数、または未設定（空欄）でご入力ください。');
       return;
     }
     p.published = !!(pubEl && pubEl.checked);
     p.featured = !!(featEl && featEl.checked);
     p.price = price;
-    if (!confirm(id + '「' + p.name + '」の掲載状態・価格を保存しますか？\n保存内容は店舗画面に反映されます。')) return;
+    if (!await adminConfirm(id + '「' + p.name + '」の掲載状態・価格を保存しますか？\n保存内容は店舗画面に反映されます。')) return;
     if (await saveProductToFirestore(p, btn)) {
-      alert(id + ' の掲載状態・価格を保存いたしました。店舗画面に反映されます。');
+      adminAlert(id + ' の掲載状態・価格を保存いたしました。店舗画面に反映されます。');
     }
   }
   function syncPfImageUrl() {
@@ -664,8 +664,8 @@
     });
   }
   async function uploadProductImages(files) {
-    if (isAccountant()) { alert('経理権限では商品画像をアップロードできません。'); return; }
-    if (!window.firebase || !firebase.storage) { alert('アップロード機能を読み込めませんでした。再読み込みしてお試しください。'); return; }
+    if (isAccountant()) { adminAlert('経理権限では商品画像をアップロードできません。'); return; }
+    if (!window.firebase || !firebase.storage) { adminAlert('アップロード機能を読み込めませんでした。再読み込みしてお試しください。'); return; }
     var list = Array.prototype.slice.call(files || []);
     if (!list.length || pfUploading) return;
     pfUploading = true;
@@ -805,20 +805,20 @@
       idEl.value = next;
       autoProductId = next;
     } else if (force) {
-      alert('カテゴリをご選択ください。カテゴリに応じて商品IDの接頭辞（B／L／P）が決まります。');
+      adminAlert('カテゴリをご選択ください。カテゴリに応じて商品IDの接頭辞（B／L／P）が決まります。');
     }
     updateProductIdStatus();
   }
   async function submitProductForm(e) {
     e.preventDefault();
-    if (pfUploading) { alert('画像アップロード中です。完了してから保存してください。'); return; }
-    if (isAccountant()) { alert('経理権限では商品を登録・編集できません。'); return; }
+    if (pfUploading) { adminAlert('画像アップロード中です。完了してから保存してください。'); return; }
+    if (isAccountant()) { adminAlert('経理権限では商品を登録・編集できません。'); return; }
     var category = $('pfCategory').value.trim();
     var id = $('pfId').value.trim().toUpperCase();
     if (!id) {
       id = generateProductId(category);
       if (!id) {
-        alert('カテゴリをご選択ください。カテゴリに応じて商品IDが自動採番されます（B＝法人向け／L＝生活用品／P＝ペット用品）。');
+        adminAlert('カテゴリをご選択ください。カテゴリに応じて商品IDが自動採番されます（B＝法人向け／L＝生活用品／P＝ペット用品）。');
         return;
       }
       $('pfId').value = id;
@@ -830,12 +830,12 @@
       // 新規ID（または編集中にIDを変更した場合）は形式・重複を厳密に確認する。
       // 既存IDそのままの編集は従来どおり通す（既存IDは変更しない）。
       if (!PRODUCT_ID_PATTERN.test(id)) {
-        alert('商品IDの形式が正しくありません。大文字1文字＋数字3桁以上（例：P041）でご入力ください。');
+        adminAlert('商品IDの形式が正しくありません。大文字1文字＋数字3桁以上（例：P041）でご入力ください。');
         updateProductIdStatus();
         return;
       }
       if (existing) {
-        alert('商品ID「' + id + '」は既に使用されています（「' + existing.name + '」）。\n' +
+        adminAlert('商品ID「' + id + '」は既に使用されています（「' + existing.name + '」）。\n' +
           '別のIDをご入力ください。既存商品を編集する場合は、商品一覧の「編集」ボタンから行ってください。');
         updateProductIdStatus();
         return;
@@ -846,18 +846,18 @@
     var price = Number($('pfPrice').value);
     var moq = Number($('pfMoq').value);
     var stock = Number($('pfStock').value);
-    if (!name) { alert('商品名をご入力ください。'); return; }
+    if (!name) { adminAlert('商品名をご入力ください。'); return; }
     if (!isAdmin() && !existing) {
-      alert('新規商品の登録（価格設定）は管理者のみ可能です。既存商品の価格以外の編集は可能です。');
+      adminAlert('新規商品の登録（価格設定）は管理者のみ可能です。既存商品の価格以外の編集は可能です。');
       return;
     }
     if (!isAdmin() && existing) price = existing.price;
-    if (!Number.isInteger(price) || price < 0) { alert('価格は0以上の整数（円）でご入力ください。'); return; }
-    if (!Number.isInteger(moq) || moq < 1) { alert('MOQ（最低注文数量）は1以上の整数でご入力ください。'); return; }
-    if (!Number.isInteger(stock) || stock < 0) { alert('在庫数は0以上の整数でご入力ください。'); return; }
+    if (!Number.isInteger(price) || price < 0) { adminAlert('価格は0以上の整数（円）でご入力ください。'); return; }
+    if (!Number.isInteger(moq) || moq < 1) { adminAlert('MOQ（最低注文数量）は1以上の整数でご入力ください。'); return; }
+    if (!Number.isInteger(stock) || stock < 0) { adminAlert('在庫数は0以上の整数でご入力ください。'); return; }
     var colorRows = pfColors.filter(function (c) { return (c.name || '').trim() || c.img; });
     if (colorRows.some(function (c) { return !(c.name || '').trim(); })) {
-      alert('対応画像を指定したカラーは、カラー名もご入力ください。');
+      adminAlert('対応画像を指定したカラーは、カラー名もご入力ください。');
       return;
     }
     var p = {
@@ -885,15 +885,15 @@
     };
     if ((p.reorderPoint != null && (!Number.isInteger(p.reorderPoint) || p.reorderPoint < 0)) ||
         (p.leadTimeDays != null && (!Number.isInteger(p.leadTimeDays) || p.leadTimeDays < 0))) {
-      alert('発注点・調達リードタイムは0以上の整数、または未設定（空欄）でご入力ください。');
+      adminAlert('発注点・調達リードタイムは0以上の整数、または未設定（空欄）でご入力ください。');
       return;
     }
-    if (!confirm((existing ? '商品情報を更新' : '新規商品を登録') + 'しますか？\n' +
+    if (!await adminConfirm((existing ? '商品情報を更新' : '新規商品を登録') + 'しますか？\n' +
       '商品ID：' + id + '\n商品名：' + name + '\n価格：' + yen(price) +
       '\n保存内容は店舗画面に反映されます。')) return;
     var btn = $('pfSubmit');
     if (await saveProductToFirestore(p, btn, true)) {
-      alert('商品「' + name + '」（' + id + '）を保存いたしました。店舗画面に反映されます。');
+      adminAlert('商品「' + name + '」（' + id + '）を保存いたしました。店舗画面に反映されます。');
       resetProductForm();
     }
   }
@@ -990,8 +990,8 @@
     $('couponFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function setCouponActive(code, active, btn) {
-    if (!isAdmin()) { alert('クーポンの発行・有効化／無効化は管理者のみ可能です。'); return; }
-    if (!confirm('クーポン「' + code + '」を' + (active ? '有効化' : '無効化') + 'しますか？')) return;
+    if (!isAdmin()) { adminAlert('クーポンの発行・有効化／無効化は管理者のみ可能です。'); return; }
+    if (!await adminConfirm('クーポン「' + code + '」を' + (active ? '有効化' : '無効化') + 'しますか？')) return;
     btn.disabled = true;
     try {
       await db.collection('coupons').doc(code).set({
@@ -1001,12 +1001,12 @@
       await loadCoupons();
     } catch (e) {
       btn.disabled = false;
-      alert('クーポンを更新できませんでした。' + permissionHint(e));
+      adminAlert('クーポンを更新できませんでした。' + permissionHint(e));
     }
   }
   async function submitCouponForm(e) {
     e.preventDefault();
-    if (!isAdmin()) { alert('クーポンの発行は管理者のみ可能です。'); return; }
+    if (!isAdmin()) { adminAlert('クーポンの発行は管理者のみ可能です。'); return; }
     var code = $('cpCode').value.trim().toUpperCase();
     var type = $('cpType').value;
     var value = Number($('cpValue').value);
@@ -1015,24 +1015,24 @@
     var limit = limitRaw === '' ? null : Number(limitRaw);
     var minAmount = Number($('cpMinAmount').value);
     if (!/^[A-Z0-9][A-Z0-9_-]*$/.test(code)) {
-      alert('クーポンコードは半角英数字・ハイフン・アンダースコアでご入力ください。');
+      adminAlert('クーポンコードは半角英数字・ハイフン・アンダースコアでご入力ください。');
       return;
     }
     if (type === 'percent' && (!Number.isInteger(value) || value < 1 || value > 100)) {
-      alert('割引率は1〜100の整数（％）でご入力ください。');
+      adminAlert('割引率は1〜100の整数（％）でご入力ください。');
       return;
     }
     if (type === 'fixed' && (!Number.isInteger(value) || value < 1)) {
-      alert('割引額は1以上の整数（円）でご入力ください。');
+      adminAlert('割引額は1以上の整数（円）でご入力ください。');
       return;
     }
-    if (!expiry) { alert('有効期限をご入力ください。'); return; }
+    if (!expiry) { adminAlert('有効期限をご入力ください。'); return; }
     if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
-      alert('使用上限は1以上の整数、または無制限の場合は空欄でご入力ください。');
+      adminAlert('使用上限は1以上の整数、または無制限の場合は空欄でご入力ください。');
       return;
     }
     if (!Number.isInteger(minAmount) || minAmount < 0) {
-      alert('最低金額は0以上の整数（円）でご入力ください。');
+      adminAlert('最低金額は0以上の整数（円）でご入力ください。');
       return;
     }
     var existing = coupons.find(function (x) { return x._code === code; });
@@ -1050,7 +1050,7 @@
       updatedBy: actorEmail(), updatedAt: serverTs()
     };
     if (!existing) data.createdAt = serverTs();
-    if (!confirm('クーポン「' + code + '」（' +
+    if (!await adminConfirm('クーポン「' + code + '」（' +
       (type === 'percent' ? value + '％OFF' : yen(value) + 'OFF') +
       '、有効期限 ' + expiry + '）を' + (existing ? '更新' : '発行') + 'しますか？')) return;
     var btn = $('cpSubmit');
@@ -1059,13 +1059,13 @@
       await db.collection('coupons').doc(code).set(data, { merge: true });
       A.writeAdminLog(existing ? 'クーポン更新' : 'クーポン発行', code,
         (type === 'percent' ? value + '%OFF' : yen(value) + 'OFF'));
-      alert('クーポン「' + code + '」を' + (existing ? '更新' : '発行') + 'いたしました。');
+      adminAlert('クーポン「' + code + '」を' + (existing ? '更新' : '発行') + 'いたしました。');
       $('couponForm').reset();
       $('cpMinAmount').value = 0;
       $('cpActive').checked = true;
       await loadCoupons();
     } catch (err) {
-      alert('クーポンを保存できませんでした。' + permissionHint(err));
+      adminAlert('クーポンを保存できませんでした。' + permissionHint(err));
     } finally {
       btn.disabled = false;
     }
@@ -1074,16 +1074,16 @@
   // 権限判定・スナップショット保存はサーバー側で行う）。
   async function submitCouponIssueForm(e) {
     e.preventDefault();
-    if (!isAdmin()) { alert('クーポンの配布は管理者のみ可能です。'); return; }
+    if (!isAdmin()) { adminAlert('クーポンの配布は管理者のみ可能です。'); return; }
     var code = $('cpIssueCode').value.trim().toUpperCase();
     var email = $('cpIssueEmail').value.trim();
     var uid = $('cpIssueUid').value.trim();
-    if (!code) { alert('クーポンコードをご入力ください。'); return; }
+    if (!code) { adminAlert('クーポンコードをご入力ください。'); return; }
     if (!email && !uid) {
-      alert('配布先のメールアドレスまたはユーザーIDをご入力ください。');
+      adminAlert('配布先のメールアドレスまたはユーザーIDをご入力ください。');
       return;
     }
-    if (!confirm('クーポン「' + code + '」を ' + (email || uid) + ' へ配布しますか？')) return;
+    if (!await adminConfirm('クーポン「' + code + '」を ' + (email || uid) + ' へ配布しますか？')) return;
     var btn = $('cpIssueSubmit');
     btn.disabled = true;
     try {
@@ -1092,10 +1092,10 @@
       var result = await issueCouponToUser({ code: code, email: email, uid: uid });
       var data = result.data || {};
       A.writeAdminLog('クーポン配布', code, data.email || data.uid || '');
-      alert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。');
+      adminAlert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。');
       $('couponIssueForm').reset();
     } catch (err) {
-      alert('クーポンを配布できませんでした。' + ((err && err.message) || permissionHint(err)));
+      adminAlert('クーポンを配布できませんでした。' + ((err && err.message) || permissionHint(err)));
     } finally {
       btn.disabled = false;
     }
@@ -1540,7 +1540,7 @@
         : (Array.isArray(data.payouts) ? data.payouts : []);
       renderReconciliation();
     } catch (e) {
-      alert('payout を取得できませんでした。getStripePayouts 関数のデプロイ状況と管理者権限をご確認ください。' +
+      adminAlert('payout を取得できませんでした。getStripePayouts 関数のデプロイ状況と管理者権限をご確認ください。' +
         ((e && e.message) ? '\n' + e.message : ''));
     } finally {
       btn.disabled = false;
@@ -1556,7 +1556,7 @@
       return key === month;
     });
     if (!rows.length) {
-      alert('出力対象のStripe注文がありません。対象月をご確認ください。');
+      adminAlert('出力対象のStripe注文がありません。対象月をご確認ください。');
       return;
     }
     var csv = [['注文日', '注文番号', '顧客名', 'メールアドレス', '金額（円）',
@@ -1647,10 +1647,10 @@
   }
   async function setAdminActive(email, active, btn) {
     if (!active && email.toLowerCase() === actorEmail().toLowerCase()) {
-      alert('ログイン中のご自身のアカウントは無効化できません。');
+      adminAlert('ログイン中のご自身のアカウントは無効化できません。');
       return;
     }
-    if (!confirm(email + ' を' + (active ? '有効化' : '無効化') + 'しますか？')) return;
+    if (!await adminConfirm(email + ' を' + (active ? '有効化' : '無効化') + 'しますか？')) return;
     btn.disabled = true;
     try {
       await db.collection('admins').doc(email).set({
@@ -1660,25 +1660,25 @@
       await loadAdminMembers();
     } catch (e) {
       btn.disabled = false;
-      alert('管理者メンバーを更新できませんでした。' + permissionHint(e));
+      adminAlert('管理者メンバーを更新できませんでした。' + permissionHint(e));
     }
   }
   async function submitAdminMemberForm(e) {
     e.preventDefault();
-    if (!isAdmin()) { alert('管理者メンバーの管理は管理者のみ可能です。'); return; }
+    if (!isAdmin()) { adminAlert('管理者メンバーの管理は管理者のみ可能です。'); return; }
     var email = $('amEmail').value.trim().toLowerCase();
     var role = $('amRole').value;
     var active = $('amActive').checked;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      alert('メールアドレスの形式が正しくありません。ご確認ください。');
+      adminAlert('メールアドレスの形式が正しくありません。ご確認ください。');
       return;
     }
     if (email === actorEmail().toLowerCase() && (role !== 'admin' || !active)) {
-      alert('ログイン中のご自身のロール変更・無効化はできません。');
+      adminAlert('ログイン中のご自身のロール変更・無効化はできません。');
       return;
     }
     var existing = adminMembers.find(function (x) { return x._email === email; });
-    if (!confirm(email + ' を「' + ROLE_LABELS[role] + '」として' +
+    if (!await adminConfirm(email + ' を「' + ROLE_LABELS[role] + '」として' +
       (existing ? '更新' : '追加') + 'しますか？\n' +
       '対象者は、同じメールアドレスで Firebase Authentication に登録済みである必要があります。')) return;
     var btn = $('amSubmit');
@@ -1691,12 +1691,12 @@
       if (!existing) data.createdAt = serverTs();
       await db.collection('admins').doc(email).set(data, { merge: true });
       A.writeAdminLog(existing ? '管理者メンバー更新' : '管理者メンバー追加', email, ROLE_LABELS[role]);
-      alert(email + ' を「' + ROLE_LABELS[role] + '」として' + (existing ? '更新' : '追加') + 'いたしました。');
+      adminAlert(email + ' を「' + ROLE_LABELS[role] + '」として' + (existing ? '更新' : '追加') + 'いたしました。');
       $('adminMemberForm').reset();
       $('amActive').checked = true;
       await loadAdminMembers();
     } catch (err) {
-      alert('管理者メンバーを保存できませんでした。' + permissionHint(err));
+      adminAlert('管理者メンバーを保存できませんでした。' + permissionHint(err));
     } finally {
       btn.disabled = false;
     }
@@ -1805,10 +1805,10 @@
     });
   }
   async function moderateReview(id, status, btn) {
-    if (isAccountant()) { alert('経理権限ではレビューを審査できません。'); return; }
+    if (isAccountant()) { adminAlert('経理権限ではレビューを審査できません。'); return; }
     var r = adminReviews.find(function (x) { return x._id === id; });
     var label = status === 'published' ? '公開' : '非公開';
-    if (!confirm('このレビューを' + label + 'にしますか？\n商品：' +
+    if (!await adminConfirm('このレビューを' + label + 'にしますか？\n商品：' +
       ((r && (r.productName || r.productId)) || '—'))) return;
     btn.disabled = true;
     try {
@@ -1822,13 +1822,13 @@
       await loadAdminReviews();
     } catch (e) {
       btn.disabled = false;
-      alert('レビューを更新できませんでした。' + permissionHint(e));
+      adminAlert('レビューを更新できませんでした。' + permissionHint(e));
     }
   }
   async function deleteReview(id, btn) {
-    if (!isAdmin()) { alert('レビューの削除は管理者のみ可能です。'); return; }
+    if (!isAdmin()) { adminAlert('レビューの削除は管理者のみ可能です。'); return; }
     var r = adminReviews.find(function (x) { return x._id === id; });
-    if (!confirm('このレビューを削除しますか？この操作は取り消せません。\n商品：' +
+    if (!await adminConfirm('このレビューを削除しますか？この操作は取り消せません。\n商品：' +
       ((r && (r.productName || r.productId)) || '—'))) return;
     btn.disabled = true;
     try {
@@ -1837,7 +1837,7 @@
       await loadAdminReviews();
     } catch (e) {
       btn.disabled = false;
-      alert('レビューを削除できませんでした。' + permissionHint(e));
+      adminAlert('レビューを削除できませんでした。' + permissionHint(e));
     }
   }
 
@@ -1952,30 +1952,30 @@
   }
   async function submitAnnouncementForm(e) {
     e.preventDefault();
-    if (isAccountant()) { alert('経理権限ではお知らせを変更できません。'); return; }
+    if (isAccountant()) { adminAlert('経理権限ではお知らせを変更できません。'); return; }
     var title = $('anTitle').value.trim();
     var body = $('anBody').value.trim();
     var linkUrl = $('anLinkUrl').value.trim();
     var priority = Number($('anPriority').value);
     var startsRaw = $('anStartsAt').value;
     var endsRaw = $('anEndsAt').value;
-    if (!title || !body) { alert('タイトルと本文をご入力ください。'); return; }
+    if (!title || !body) { adminAlert('タイトルと本文をご入力ください。'); return; }
     if (!validAnnouncementLink(linkUrl)) {
-      alert('リンクURLは https:// から始まるURL、または help.html のようなサイト内ページでご入力ください。');
+      adminAlert('リンクURLは https:// から始まるURL、または help.html のようなサイト内ページでご入力ください。');
       return;
     }
     if (!Number.isInteger(priority) || priority < 0 || priority > 999) {
-      alert('優先度は0〜999の整数でご入力ください。');
+      adminAlert('優先度は0〜999の整数でご入力ください。');
       return;
     }
     var startsAt = startsRaw ? new Date(startsRaw + 'T00:00:00') : new Date();
     var endsAt = endsRaw ? new Date(endsRaw + 'T23:59:59') : new Date(2100, 11, 31, 23, 59, 59);
     if (endsAt.getTime() < startsAt.getTime()) {
-      alert('表示終了日は表示開始日以降の日付をお選びください。');
+      adminAlert('表示終了日は表示開始日以降の日付をお選びください。');
       return;
     }
     var published = $('anPublished').checked;
-    if (!confirm('お知らせ「' + title + '」を' +
+    if (!await adminConfirm('お知らせ「' + title + '」を' +
       (editingAnnouncementId ? '更新' : '作成') + 'しますか？\n状態：' +
       (published ? '公開' : '下書き'))) return;
     var btn = $('anSubmit');
@@ -1998,21 +1998,21 @@
         var ref = await db.collection('announcements').add(data);
         A.writeAdminLog('お知らせを作成', ref.id, title);
       }
-      alert('お知らせを保存いたしました。');
+      adminAlert('お知らせを保存いたしました。');
       resetAnnouncementForm();
       await loadAnnouncements();
     } catch (err) {
-      alert('お知らせを保存できませんでした。' + permissionHint(err));
+      adminAlert('お知らせを保存できませんでした。' + permissionHint(err));
     } finally {
       btn.disabled = false;
     }
   }
   async function toggleAnnouncement(id, btn) {
-    if (isAccountant()) { alert('経理権限ではお知らせを変更できません。'); return; }
+    if (isAccountant()) { adminAlert('経理権限ではお知らせを変更できません。'); return; }
     var a = announcements.find(function (x) { return x._id === id; });
     if (!a) return;
     var next = !a.published;
-    if (!confirm('お知らせ「' + (a.title || '') + '」を' +
+    if (!await adminConfirm('お知らせ「' + (a.title || '') + '」を' +
       (next ? '公開しますか？' : '下書きに戻しますか？'))) return;
     btn.disabled = true;
     try {
@@ -2023,13 +2023,13 @@
       await loadAnnouncements();
     } catch (e) {
       btn.disabled = false;
-      alert('お知らせを更新できませんでした。' + permissionHint(e));
+      adminAlert('お知らせを更新できませんでした。' + permissionHint(e));
     }
   }
   async function deleteAnnouncement(id, btn) {
-    if (!isAdmin()) { alert('お知らせの削除は管理者のみ可能です。'); return; }
+    if (!isAdmin()) { adminAlert('お知らせの削除は管理者のみ可能です。'); return; }
     var a = announcements.find(function (x) { return x._id === id; });
-    if (!confirm('お知らせ「' + ((a && a.title) || '') + '」を削除しますか？この操作は取り消せません。')) return;
+    if (!await adminConfirm('お知らせ「' + ((a && a.title) || '') + '」を削除しますか？この操作は取り消せません。')) return;
     btn.disabled = true;
     try {
       await db.collection('announcements').doc(id).delete();
@@ -2038,7 +2038,7 @@
       await loadAnnouncements();
     } catch (e) {
       btn.disabled = false;
-      alert('お知らせを削除できませんでした。' + permissionHint(e));
+      adminAlert('お知らせを削除できませんでした。' + permissionHint(e));
     }
   }
 
@@ -2133,7 +2133,7 @@
     };
   }
   async function runBackup(kind, btn) {
-    if (!isAdmin()) { alert('バックアップは管理者のみ実行できます。'); return; }
+    if (!isAdmin()) { adminAlert('バックアップは管理者のみ実行できます。'); return; }
     if (btn && btn.disabled) return;
     var buttons = document.querySelectorAll('#backupSection button');
     buttons.forEach(function (b) { b.disabled = true; });
@@ -2186,7 +2186,7 @@
         ', products=' + data.products.length);
     } catch (e) {
       if (status) status.textContent = 'バックアップに失敗しました。';
-      alert('バックアップを作成できませんでした。' + permissionHint(e) +
+      adminAlert('バックアップを作成できませんでした。' + permissionHint(e) +
         ((e && e.message) ? '\n' + e.message : ''));
     } finally {
       buttons.forEach(function (b) { b.disabled = false; });
@@ -2252,7 +2252,7 @@
     var ids = Object.keys(selectedOrderIds);
     var orders = A.getOrders().filter(function (o) { return selectedOrderIds[o._id]; });
     if (!orders.length) {
-      alert('配送伝票を印刷する注文を選択してください。');
+      adminAlert('配送伝票を印刷する注文を選択してください。');
       return;
     }
     var carrier = $('shippingCarrier').value;
@@ -2332,7 +2332,7 @@
     });
     $('pfIdAutoBtn').addEventListener('click', function () {
       if (editingProductId) {
-        alert('既存商品の編集中は商品IDを変更できません。新規登録の際に自動採番されます。');
+        adminAlert('既存商品の編集中は商品IDを変更できません。新規登録の際に自動採番されます。');
         return;
       }
       autoFillProductId(true);

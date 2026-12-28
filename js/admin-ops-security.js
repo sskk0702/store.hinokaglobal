@@ -188,7 +188,7 @@
       hotp(secretBase32, counter + 1)
     ]).then(function (codes) {
       return codes.some(function (c) { return safeEqual(c, clean); });
-    }).catch(function () { return false; });
+    }).catch(async function () { return false; });
   }
   function sha256Hex(text) {
     var data = new TextEncoder().encode(text);
@@ -500,7 +500,7 @@
       if (!doc.exists || doc.data.totpEnabled !== true) return;
       if (isVerified(user) || compensationDone) return;
       compensationDone = true;
-      alert('二要素認証の確認が完了していないため、再度ログインしてください。');
+      adminAlert('二要素認証の確認が完了していないため、再度ログインしてください。');
       var a = bridge();
       var signOut = a && a.auth ? a.auth.signOut() : Promise.resolve();
       signOut.then(function () { location.reload(); })
@@ -521,7 +521,7 @@
       '&issuer=' + encodeURIComponent(issuer) +
       '&algorithm=SHA1&digits=6&period=30';
   }
-  function copyText(text, btn) {
+  async function copyText(text, btn) {
     function done() {
       if (!btn) return;
       var original = btn.textContent;
@@ -529,11 +529,11 @@
       setTimeout(function () { btn.textContent = original; }, 2000);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done).catch(function () {
-        window.prompt('下記をコピーしてください。', text);
+      navigator.clipboard.writeText(text).then(done).catch(async function () {
+        await adminPrompt('下記をコピーしてください。', text);
       });
     } else {
-      window.prompt('下記をコピーしてください。', text);
+      await adminPrompt('下記をコピーしてください。', text);
     }
   }
 
@@ -695,7 +695,7 @@
 
   function setupError(message) {
     var el = $('ops2faSetupError') || $('ops2faDisableError');
-    if (!el) { alert(message); return; }
+    if (!el) { adminAlert(message); return; }
     el.innerHTML = '<div class="error-box">' + esc(message) + '</div>';
     el.style.display = 'block';
   }
@@ -752,14 +752,14 @@
     });
   }
 
-  function disableTwoFactor(btn) {
+  async function disableTwoFactor(btn) {
     var email = actorEmail();
     var code = (($('ops2faDisableCode') || {}).value || '').trim();
     if (!code) {
       setupError('現在のコードをご入力ください。');
       return;
     }
-    if (!confirm('二要素認証を無効化いたします。よろしいですか。')) return;
+    if (!await adminConfirm('二要素認証を無効化いたします。よろしいですか。')) return;
     btn.disabled = true;
     fetchAdminDoc(email).then(function (doc) {
       var d = doc.data;
@@ -783,7 +783,7 @@
       }, { merge: true }).then(function () {
         clearVerified();
         log('二要素認証を無効化', email, '');
-        alert('二要素認証を無効化いたしました。');
+        adminAlert('二要素認証を無効化いたしました。');
         renderTwoFactorSection();
       });
     }).catch(function (e) {
@@ -905,8 +905,8 @@
     });
   }
 
-  function sendWeeklyReportTest(btn) {
-    if (!confirm('前週分の週次レポートを info@hinokaglobal.com へ' +
+  async function sendWeeklyReportTest(btn) {
+    if (!await adminConfirm('前週分の週次レポートを info@hinokaglobal.com へ' +
         'テスト送信いたします。よろしいですか。')) return;
     btn.disabled = true;
     weeklyStatus('送信中です...');
