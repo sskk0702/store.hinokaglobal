@@ -3559,27 +3559,8 @@ async function ownReturn(uid, returnId) {
 }
 
 // 発送日から4日未確認の注文を自動で受け取り確認にする。
-// Cloud Scheduler 未有効のため、admin ボタン／GitHub Actions cron
-// （CRON_SECRET）から実行する。フロント・返品判定は実行前でも
-// 「発送日+4日」を起算日として扱うため、期限は実行遅延で延びない。
-exports.processAutoConfirmReceipts = onCall(
-  { secrets: [BREVO_API_KEY], cors: [SITE],
-    memory: '512MiB', timeoutSeconds: 300 },
-  async (request) => {
-    const data = request.data || {};
-    let via = '';
-    if (request.auth) {
-      const role = await resolveAdminRole(request);
-      if (role === 'admin' || role === 'staff') via = 'admin';
-    }
-    if (!via && data.cronSecret) {
-      const expected = await fetchCronSecret();
-      if (secretMatches(data.cronSecret, expected)) via = 'cron';
-    }
-    if (!via) {
-      throw new HttpsError('permission-denied',
-        'この操作を実行する権限がありません。');
-    }
+// 毎日9:00（Asia/Tokyo）に onSchedule で自動実行。
+async function runAutoConfirmReceipts(via) {
     const summary = { ok: true, via, scanned: 0, confirmed: 0, errors: 0 };
     for (const status of ['発送済み', '受け取り待ち']) {
       const snap = await db.collection('orders')
@@ -3640,7 +3621,30 @@ exports.processAutoConfirmReceipts = onCall(
       }
     }
     return summary;
+}
+async function authorizeCronCall(request) {
+  const data = request.data || {};
+  if (request.auth) {
+    const role = await resolveAdminRole(request);
+    if (role === 'admin' || role === 'staff') return 'admin';
   }
+  if (data.cronSecret) {
+    const expected = await fetchCronSecret();
+    if (secretMatches(data.cronSecret, expected)) return 'cron';
+  }
+  throw new HttpsError('permission-denied',
+    'この操作を実行する権限がありません。');
+}
+exports.processAutoConfirmReceipts = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async (request) => runAutoConfirmReceipts(await authorizeCronCall(request))
+);
+exports.dailyAutoConfirmReceipts = onSchedule(
+  { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
+    region: 'asia-northeast1', secrets: [BREVO_API_KEY],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async () => { await runAutoConfirmReceipts('schedule'); }
 );
 exports.cancelReturnRequest = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
@@ -3849,25 +3853,7 @@ async function notifyAdminPaymentTimeout(order, deadline) {
       { autoNotice: false }));
 }
 
-exports.processBankTransferDeadlines = onCall(
-  { secrets: [BREVO_API_KEY], cors: [SITE],
-    memory: '512MiB', timeoutSeconds: 300 },
-  async (request) => {
-    const data = request.data || {};
-    let via = '';
-    if (request.auth) {
-      const role = await resolveAdminRole(request);
-      if (role === 'admin' || role === 'staff') via = 'admin';
-    }
-    if (!via && data.cronSecret) {
-      const expected = await fetchCronSecret();
-      if (secretMatches(data.cronSecret, expected)) via = 'cron';
-    }
-    if (!via) {
-      throw new HttpsError('permission-denied',
-        'この操作を実行する権限がありません。管理者としてログインするか、' +
-        '定期実行用のシークレットをご確認ください。');
-    }
+async function runBankTransferDeadlines(via) {
 
     const nowMs = Date.now();
     const summary = {
@@ -4066,7 +4052,17 @@ exports.processBankTransferDeadlines = onCall(
       }
     }
     return summary;
-  }
+}
+exports.processBankTransferDeadlines = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async (request) => runBankTransferDeadlines(await authorizeCronCall(request))
+);
+exports.dailyBankTransferDeadlines = onSchedule(
+  { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
+    region: 'asia-northeast1', secrets: [BREVO_API_KEY],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async () => { await runBankTransferDeadlines('schedule'); }
 );
 
 // ════════════════════════════════════════════════════════════

@@ -618,10 +618,7 @@
             <strong>銀行振込（未入金・入金待ち）の確認手順</strong><br>
             ① GMOあおぞらネット銀行の会社口座で入金を確認　② 金額・振込依頼人名（注文番号＋注文者名／会社名）を注文と照合　③ 一致したら注文詳細の「入金を確認する」を押す（入金確認メール自動送信→発送待ちへ移動）<br>
             ※未入金の注文は発送しないでください。お振込期限は注文日より3営業日以内です。金額不一致・名義不明の場合は入金確認を押さず、お客様へご連絡ください。<br>
-            <button type="button" id="autoConfirmBtn" class="toolbar-btn" style="margin-top:8px;">自動受け取り確認を実行（発送後4日未確認）</button>
-            <span id="autoConfirmResult" style="font-size:12px;color:#666;margin-left:8px;"></span><br>
-            <button type="button" id="bankDeadlineBtn" class="toolbar-btn" style="margin-top:8px;">期限チェックを実行（提醒メール送信・期限超過の自動キャンセル）</button>
-            <span id="bankDeadlineResult" style="margin-left:10px;font-size:12px;"></span>
+            <span style="font-size:11px;color:#8a7a4a;">自動受け取り確認（発送後4日）と銀行振込の期限チェックは、毎日9:00に自動実行されます。</span>
           </div>
           <div class="filter-bar">
             <select id="filterStatus">
@@ -1899,56 +1896,6 @@
 
     document.getElementById('filterStatus').addEventListener('change', renderOrders);
     document.getElementById('filterSearch').addEventListener('input', renderOrders);
-    document.getElementById('bankDeadlineBtn').addEventListener('click', async function() {
-      var btn = this;
-      var resultEl = document.getElementById('bankDeadlineResult');
-      if (!confirm('銀行振込の期限チェックを実行します。\n・期限まで1営業日以内の注文へ提醒メールを送信\n・期限を過ぎた未入金注文を自動キャンセル（お客様・店舗へ通知）\nよろしいですか？')) return;
-      btn.disabled = true;
-      resultEl.textContent = '実行中...';
-      try {
-        var callable = firebase.app().functions('asia-northeast1')
-          .httpsCallable('processBankTransferDeadlines');
-        var result = await callable({});
-        var d = (result && result.data) || {};
-        resultEl.textContent = '完了：対象 ' + (d.scanned || 0) + '件／提醒 ' +
-          (d.reminded || 0) + '件／自動キャンセル ' + (d.cancelled || 0) +
-          '件' + (d.errors ? '／エラー ' + d.errors + '件' : '');
-        loadOrders();
-      } catch(e) {
-        var code = (e && e.code) || '';
-        resultEl.textContent = '';
-        if (code.indexOf('not-found') !== -1 || code.indexOf('internal') !== -1 ||
-            code.indexOf('unavailable') !== -1) {
-          alert('期限チェック機能はまだデプロイされていません。\n' +
-            'GitHub の .github/workflows/deploy-functions.yml の FUNCTIONS リストへ\n' +
-            'functions:processBankTransferDeadlines\n' +
-            'を追加して保存すると、自動デプロイ後にこのボタンが使えるようになります。');
-        } else {
-          alert('期限チェックに失敗しました。\n' + ((e && e.message) || code));
-        }
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    document.getElementById('autoConfirmBtn').addEventListener('click', async function() {
-      var btn = this;
-      var resultEl = document.getElementById('autoConfirmResult');
-      if (!confirm('発送日から4日経過し未確認の注文を自動で受け取り確認にします。お客様へメール・メッセージで通知されます。よろしいですか？')) return;
-      btn.disabled = true; resultEl.textContent = '実行中...';
-      try {
-        var result = await firebase.app().functions('asia-northeast1')
-          .httpsCallable('processAutoConfirmReceipts')({});
-        var d = (result && result.data) || {};
-        resultEl.textContent = '完了：自動確認 ' + (d.confirmed || 0) + '件' +
-          (d.errors ? '／エラー ' + d.errors + '件' : '');
-        loadOrders();
-      } catch(e) {
-        resultEl.textContent = '';
-        alert('自動受け取り確認に失敗しました。\n' + ((e && e.message) || (e && e.code) || ''));
-      } finally { btn.disabled = false; }
-    });
-
     document.getElementById('refreshBtn').addEventListener('click', function() {
       if (this.disabled) return;
       loadOrders();
