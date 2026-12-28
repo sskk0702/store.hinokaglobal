@@ -550,6 +550,8 @@
       email: o.email || '',
       transferNotifiedAt: orderTimestampRaw(o.transferNotifiedAt),
       expediteRequestedAt: orderTimestampRaw(o.expediteRequestedAt),
+      cancelReason: o.cancelReason || '',
+      cancelReasonDetail: o.cancelReasonDetail || '',
       receivedConfirmed: !!o.receivedConfirmed,
       receivedAt: orderTimestampRaw(o.receivedAt) ||
         orderTimestampRaw(o.receivedDate),
@@ -1365,12 +1367,15 @@
        (order.remote && order.rawStatus === '注文完了'));
     if (preShipment) {
       extra += '<div style="margin-top:8px;padding:8px 12px;background:#f8f8f6;border:1px solid #e5e0d5;font-size:11px;line-height:1.9;color:var(--muted);">' +
-        'キャンセルをご希望の場合は、発送手続き開始前に注文番号を明記のうえ ' +
-        '<a href="mailto:info@hinokaglobal.com" style="color:#8b6f47;">info@hinokaglobal.com</a> までご連絡ください。' +
+        '未発送のため、下の「注文をキャンセル」からキャンセルいただけます。' +
         '返品・返金の条件は<a href="help.html#cancel-return" style="color:#8b6f47;">こちら</a>をご確認ください。</div>';
     }
     if (order.status === 'receive') {
-      extra += '<div class="soft-note">商品が届いていたら「受け取りを確認」を押してください。</div>';
+      extra += '<div class="soft-note">発送済みのためキャンセルできません。到着後、受け取り確認のうえ返品申請をお願いいたします。<br>商品が届いていたら「受け取りを確認」を押してください。</div>';
+    }
+    if (order.status === 'cancel' && order.cancelReason) {
+      extra += '<div class="soft-note">キャンセル理由：' + esc(order.cancelReason) +
+        (order.cancelReasonDetail ? '（' + esc(order.cancelReasonDetail) + '）' : '') + '</div>';
     }
     if (order.status === 'review') {
       extra += '<div class="soft-note">受け取り確認済みです。よろしければ匿名でレビューをお願いいたします（表示名は「購入者」）。</div>';
@@ -1697,7 +1702,7 @@
     if (isBankAwaiting(order)) {
       var open = state.expandedBankOrderId === String(order.id);
       actions = [[open ? 'お振込手続きを閉じる' : 'お振込先・お支払い手続き', 'bank-panel']];
-      if (!order.remote) actions.push(['注文をキャンセル','cancel-order']);
+      actions.push(['注文をキャンセル','cancel-order','subtle']);
       actions.push(['お問い合わせ','contact-support']);
     } else if (order.remote) {
       // Firestore の実注文は端末内だけの操作で状態を変えられないため、
@@ -1713,6 +1718,11 @@
       if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
       if (isPaidOrder(order)) actions.push(['領収書をダウンロード','download-receipt']);
       actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
+      // 未発送（お支払い待ち／発送待ち）のみキャンセル可。発送後は返品のみ。
+      if (!order.trackingNumber &&
+          (order.status === 'pay' || order.status === 'ship')) {
+        actions.push(['注文をキャンセル','cancel-order','subtle']);
+      }
       // 返品は最後に低調な次級スタイルで（返金を促す見た目にしない）
       if (openReturnForOrder(order)) actions.push(['返品申請状況','return-status','subtle']);
       else if (canRequestReturn(order)) actions.push(['返品・返金申請','return-request','subtle']);
@@ -1792,6 +1802,7 @@
       gotoAfterCartSync('checkout.html');
 
     } else if (action === 'cancel-order') {
+      if (order && order.remote) { openCancelModal(orderId); return; }
       if (!await uiConfirm('キャンセル後は元に戻せません。', { title: '注文をキャンセルしますか？', okText: 'キャンセルする', danger: true })) return;
       var stored = getLS('hinoka_orders', []);
       stored.forEach(function (o) {
@@ -1909,6 +1920,120 @@
     var rg = e.target.closest && e.target.closest('[data-return-status-go]');
     if (rg) { state.orderFilter = 'refund'; switchView('orders'); }
   });
+
+
+  // ══════════════════════════════════
+  //  注文キャンセル（未発送のみ：理由選択→確認→完了）
+  //  発送済みはキャンセル不可。到着・受け取り確認後の返品申請のみ。
+  // ══════════════════════════════════
+  var CANCEL_REASONS = [
+    '気が変わった', '間違えて注文した', '他で購入した',
+    '届くのが遅い', 'その他'
+  ];
+  function openCancelModal(orderId) {
+    var order = getOrders().find(function (o) { return String(o.id) === String(orderId); });
+    if (!order) return;
+    if (!state.user) { showToast('キャンセルにはログインが必要です。'); return; }
+    if (order.trackingNumber || order.status === 'receive' ||
+        order.status === 'review' || order.status === 'done') {
+      showToast('発送済みのためキャンセルできません。到着後、受け取り確認のうえ返品申請をお願いいたします。');
+      return;
+    }
+    if (order.status !== 'pay' && order.status !== 'ship') {
+      showToast('この注文はキャンセルできません。');
+      return;
+    }
+    var existing = document.getElementById('cancelModal');
+    if (existing) existing.remove();
+    var div = document.createElement('div');
+    div.id = 'cancelModal';
+    div.className = 'modal-mask show';
+    div.setAttribute('role', 'dialog');
+    div.setAttribute('aria-modal', 'true');
+    document.body.appendChild(div);
+    var draft = { reason: '', detail: '' };
+    function close() { div.remove(); }
+    function shell(title, bodyHtml) {
+      div.innerHTML = '<div class="modal return-modal">' +
+        '<div class="modal-head"><h3 class="modal-title">' + title + '</h3>' +
+        '<button class="close-btn" type="button" data-cancel-close aria-label="閉じる">&times;</button></div>' +
+        bodyHtml + '</div>';
+      div.querySelector('[data-cancel-close]').addEventListener('click', close);
+    }
+    div.addEventListener('click', function (e) { if (e.target === div) close(); });
+    function renderForm(errorText) {
+      shell('注文をキャンセル',
+        '<p class="return-lead">注文番号：' + esc(order.id) + '／合計 ' + yen(order.total) +
+          '<br>未発送のためキャンセルいただけます。キャンセル後は元に戻せません。' +
+          'お支払い済みの場合は、元の支払い方法へ返金いたします（方法により手続きに時間がかかる場合がございます）。</p>' +
+        (errorText ? '<p class="return-error" role="alert">' + esc(errorText) + '</p>' : '') +
+        '<div class="return-section"><label class="form-label" for="cancelReason">キャンセル理由</label>' +
+          '<select class="form-input" id="cancelReason">' +
+            '<option value="">理由をお選びください</option>' +
+            CANCEL_REASONS.map(function (r) {
+              return '<option value="' + r + '"' + (draft.reason === r ? ' selected' : '') + '>' + r + '</option>';
+            }).join('') +
+          '</select></div>' +
+        '<div class="return-section"><label class="form-label" for="cancelDetail">詳細（任意。「その他」の場合は必須）</label>' +
+          '<textarea class="form-input form-textarea" id="cancelDetail" maxlength="1000" placeholder="理由の詳細をご記入ください。">' + esc(draft.detail) + '</textarea></div>' +
+        '<button class="auth-btn" type="button" id="cancelConfirmBtn">入力内容を確認する</button>');
+      document.getElementById('cancelConfirmBtn').addEventListener('click', function () {
+        draft.reason = document.getElementById('cancelReason').value;
+        draft.detail = document.getElementById('cancelDetail').value.trim();
+        if (!draft.reason) return renderForm('キャンセル理由をお選びください。');
+        if (draft.reason === 'その他' && !draft.detail) {
+          return renderForm('理由「その他」の場合は詳細をご記入ください。');
+        }
+        renderConfirm();
+      });
+    }
+    function renderConfirm(errorText) {
+      shell('キャンセル内容の確認',
+        (errorText ? '<p class="return-error" role="alert">' + esc(errorText) + '</p>' : '') +
+        '<div class="return-confirm">' +
+          '<div class="return-confirm-row"><span>注文番号</span><div>' + esc(order.id) + '</div></div>' +
+          '<div class="return-confirm-row"><span>合計</span><div>' + yen(order.total) + '</div></div>' +
+          '<div class="return-confirm-row"><span>キャンセル理由</span><div>' + esc(draft.reason) + '</div></div>' +
+          '<div class="return-confirm-row"><span>詳細</span><div>' + esc(draft.detail || '—') + '</div></div>' +
+        '</div>' +
+        '<p class="return-note">キャンセルが完了しましたら、確認メールをお送りいたします。キャンセル後は元に戻せません。</p>' +
+        '<div class="return-actions">' +
+          '<button class="mini-btn" type="button" id="cancelBackBtn">戻って修正する</button>' +
+          '<button class="mini-btn primary" type="button" id="cancelSubmitBtn">キャンセルを確定する</button>' +
+        '</div>');
+      document.getElementById('cancelBackBtn').addEventListener('click', function () { renderForm(); });
+      document.getElementById('cancelSubmitBtn').addEventListener('click', submitCancel);
+    }
+    async function submitCancel() {
+      var btn = document.getElementById('cancelSubmitBtn');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = '処理中…';
+      try {
+        if (!window.firebase || !firebase.functions) throw new Error('unavailable');
+        var res = await firebase.app().functions('asia-northeast1')
+          .httpsCallable('cancelOwnOrder')({
+            orderId: order.docId || '',
+            orderNumber: String(order.id),
+            reason: draft.reason,
+            detail: draft.detail
+          });
+        var data = (res && res.data) || {};
+        close();
+        showToast(data.refundStatus === 'manual-required'
+          ? '注文をキャンセルしました。返金手続きは店舗よりご案内いたします。'
+          : '注文をキャンセルしました。確認メールをお送りしました。');
+        window.dispatchEvent(new Event('orderUpdated'));
+        autoGenerateMessages(); buildNavigation(); renderOrders();
+      } catch (err) {
+        var msg = err && err.message ? String(err.message) : '';
+        renderConfirm(msg && msg.indexOf('INTERNAL') === -1 && msg !== 'unavailable'
+          ? msg
+          : 'キャンセルできませんでした。時間をおいて再度お試しいただくか、info@hinokaglobal.com へご連絡ください。');
+      }
+    }
+    renderForm();
+  }
 
   // ══════════════════════════════════
   //  返品・返金申請（大手EC形式：選択→確認→完了）

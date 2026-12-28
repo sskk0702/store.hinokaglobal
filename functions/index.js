@@ -2705,6 +2705,265 @@ exports.requestExpeditedShipping = onCall(
   }
 );
 
+
+// ════════════════════════════════════════════════════════════
+// お客様自身の注文キャンセル（マイページ・未発送のみ）
+// お支払い待ち／発送待ちのみ可。発送済み（追跡番号あり）は不可で、
+// 到着・受け取り確認後の返品申請へ案内する。理由必須。
+// Stripe 支払い済みは自動返金、非Stripe入金済みは手動返金対象、
+// 在庫は実際に差し引いた分のみ回補。info@ へ理由付き通知し、
+// お客様へは onOrderStatusChange のキャンセルメールが送られる。
+// ════════════════════════════════════════════════════════════
+const CANCEL_REASONS = [
+  '気が変わった', '間違えて注文した', '他で購入した',
+  '届くのが遅い', 'その他',
+];
+exports.cancelOwnOrder = onCall(
+  { secrets: [BREVO_API_KEY, STRIPE_SECRET_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 120 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const data = request.data || {};
+    const orderId = String(data.orderId || '').trim();
+    const orderNumber = String(data.orderNumber || '').trim();
+    const reason = String(data.reason || '').trim();
+    const detail = String(data.detail || '').trim().slice(0, 1000);
+    if ((!orderId && !orderNumber) || orderId.includes('/') ||
+        orderNumber.length > 64) {
+      throw new HttpsError('invalid-argument', '注文情報の形式が正しくありません。');
+    }
+    if (!CANCEL_REASONS.includes(reason) ||
+        (reason === 'その他' && !detail)) {
+      throw new HttpsError('invalid-argument',
+        'キャンセル理由をお選びください（「その他」の場合は詳細もご記入ください）。');
+    }
+    const { orderRef, order } = await findOwnOrder(uid, orderId, orderNumber);
+    if (!order || !orderRef) {
+      throw new HttpsError('not-found',
+        'ご注文が見つかりませんでした。注文履歴を再読み込みしてお試しください。');
+    }
+    if (order.uid !== uid && order.userId !== uid) {
+      throw new HttpsError('permission-denied',
+        'この注文を操作する権限がありません。');
+    }
+    const status = String(order.status || '');
+    if (status === 'キャンセル') {
+      throw new HttpsError('failed-precondition',
+        'この注文はすでにキャンセル済みです。');
+    }
+    const shipped = !!order.trackingNumber || order.receivedConfirmed ||
+      ['発送済み', '受け取り待ち', '配達完了', '完了', 'レビュー待ち']
+        .includes(status);
+    if (shipped) {
+      throw new HttpsError('failed-precondition',
+        '発送済みのためキャンセルできません。到着後、受け取り確認のうえ返品申請をお願いいたします。');
+    }
+    if (!['お支払い待ち', '請求書払い', '処理中', '発送待ち', '注文完了']
+      .includes(status)) {
+      throw new HttpsError('failed-precondition',
+        'この注文はキャンセルできません。');
+    }
+    if (order.refundId) {
+      throw new HttpsError('failed-precondition',
+        'この注文はすでに返金済みです。');
+    }
+
+    const kind = paymentKind(order.paymentMethod || '');
+    const isStripeOrder = kind === 'stripe' ||
+      !!order.stripePaymentIntent || !!order.stripeSessionId;
+    const paidByStatus = ['paid', 'overpaid']
+      .includes(String(order.paymentStatus || ''));
+    let refund = null;
+    let refundStatus = 'not-required';
+    let refundAmount = 0;
+    if (isStripeOrder && status !== 'お支払い待ち') {
+      const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+      let paymentIntent = order.stripePaymentIntent || '';
+      if (!paymentIntent && order.stripeSessionId) {
+        try {
+          const session = await stripe.checkout.sessions
+            .retrieve(order.stripeSessionId);
+          paymentIntent = session.payment_intent || '';
+        } catch (err) { /* 下の手動返金扱いへ */ }
+      }
+      if (paymentIntent) {
+        try {
+          refund = await stripe.refunds.create(
+            { payment_intent: paymentIntent, reason: 'requested_by_customer' },
+            { idempotencyKey: 'refund-' + orderRef.id });
+          refundStatus = refund.status || 'succeeded';
+          refundAmount = refund.amount || Number(order.total) || 0;
+        } catch (err) {
+          refundStatus = 'manual-required';
+          refundAmount = Number(order.total) || 0;
+        }
+      } else {
+        refundStatus = 'manual-required';
+        refundAmount = Number(order.total) || 0;
+      }
+    } else if (!isStripeOrder) {
+      const paidLikely = paidByStatus || kind === 'paypal' ||
+        (kind === 'bank' && status !== 'お支払い待ち');
+      if (paidLikely) {
+        refundStatus = 'manual-required';
+        refundAmount = Number(order.total) || 0;
+      }
+    }
+
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    let cancelled = false;
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(orderRef);
+      if (!fresh.exists) return;
+      const d = fresh.data() || {};
+      // 返金処理中に発送された場合はキャンセルを確定しない
+      // （Stripe 返金済みなら店舗が手動で整合する。要 info@ 通知）。
+      if (d.status === 'キャンセル' || d.trackingNumber ||
+          d.receivedConfirmed ||
+          ['発送済み', '受け取り待ち', '配達完了', '完了', 'レビュー待ち']
+            .includes(String(d.status || ''))) return;
+      if (d.inventoryDeducted === true && !d.inventoryRestoredAt) {
+        const shortageIds = new Set(
+          (Array.isArray(d.shortages) ? d.shortages : [])
+            .map((x) => x && x.id));
+        const qtyById = new Map();
+        for (const item of (Array.isArray(d.items) ? d.items : [])) {
+          if (!item || !isValidProductId(item.id)) continue;
+          if (shortageIds.has(item.id)) continue;
+          const qty = Number(item.qty != null ? item.qty
+            : item.quantity) || 0;
+          if (qty <= 0) continue;
+          qtyById.set(item.id, (qtyById.get(item.id) || 0) + qty);
+        }
+        const reads = [];
+        for (const [id, qty] of qtyById) {
+          const ref = db.collection('inventory').doc(id);
+          const invSnap = await tx.get(ref);
+          let seedStock = null;
+          if (!(invSnap.exists &&
+                typeof invSnap.data().stock === 'number')) {
+            const staticProduct = BY_ID.get(id);
+            if (staticProduct) {
+              seedStock = staticProduct.stock;
+            } else {
+              const pSnap = await tx.get(db.collection('products').doc(id));
+              const stock = pSnap.exists ? Number(pSnap.data().stock) : NaN;
+              seedStock = Number.isFinite(stock)
+                ? Math.max(0, Math.floor(stock)) : 0;
+            }
+          }
+          reads.push({ qty, ref, invSnap, seedStock });
+        }
+        for (const r of reads) {
+          const current = r.invSnap.exists &&
+            typeof r.invSnap.data().stock === 'number'
+            ? r.invSnap.data().stock : r.seedStock;
+          tx.set(r.ref, { stock: current + r.qty, updatedAt: now },
+            { merge: true });
+        }
+        // 累計消費・ポイント巻き戻し（webhook 加算分のみ）
+        const goodsPaid = Math.max(0,
+          (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+        const userRef = db.collection('users').doc(uid);
+        const userSnap = await tx.get(userRef);
+        if (userSnap.exists) {
+          const ud = userSnap.data() || {};
+          const earnedBack = Math.max(0,
+            Math.floor(Number(d.pointsEarned) || 0));
+          const usedBack = Math.max(0,
+            Math.floor(Number(d.pointsUsed) || 0));
+          const curPts = availablePoints(ud);
+          const deducted = Math.min(curPts, earnedBack);
+          tx.set(userRef, {
+            totalSpent: Math.max(0,
+              (Number(ud.totalSpent) || 0) - goodsPaid),
+            points: curPts - deducted + usedBack,
+            ...((deducted > 0 || usedBack > 0)
+              ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+            updatedAt: now,
+          }, { merge: true });
+          if (deducted > 0) {
+            tx.set(db.collection('points_log').doc(), {
+              uid, type: 'refund-cancel-earn', points: -deducted,
+              orderId: orderRef.id, createdAt: now,
+            });
+          }
+          if (usedBack > 0) {
+            tx.set(db.collection('points_log').doc(), {
+              uid, type: 'refund-restore-use', points: usedBack,
+              orderId: orderRef.id, createdAt: now,
+            });
+          }
+        }
+      }
+      tx.update(orderRef, {
+        status: 'キャンセル',
+        cancelledReason: 'customer_request',
+        cancelReason: reason,
+        cancelReasonDetail: detail,
+        cancelledBy: 'customer',
+        cancelledAt: now,
+        statusUpdatedAt: now,
+        refundStatus,
+        refundAmount,
+        ...(refund ? { refundId: refund.id, refundedAt: now } : {}),
+        ...(d.inventoryDeducted === true && !d.inventoryRestoredAt
+          ? { inventoryRestoredAt: now } : {}),
+      });
+      cancelled = true;
+    });
+    if (!cancelled) {
+      throw new HttpsError('failed-precondition',
+        '発送済みのためキャンセルできません。到着後、受け取り確認のうえ返品申請をお願いいたします。');
+    }
+
+    // info@ へ理由付き通知（失敗してもキャンセル自体は確定済み）
+    try {
+      const row = (label, value) =>
+        '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' +
+        label + '</td><td style="padding:6px 0;">' +
+        escHtml(value || '—') + '</td></tr>';
+      await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【注文キャンセル】注文番号：' +
+          (order.orderNumber || orderNumber) + '（理由：' + reason + '）',
+        mailLayout(
+          '<p>お客様がマイページから未発送のご注文をキャンセルしました。</p>' +
+          '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+          row('注文番号', order.orderNumber || orderNumber) +
+          row('お客様', order.companyName || order.name) +
+          row('メール', order.email) +
+          row('合計金額', '¥' +
+            (Number(order.total) || 0).toLocaleString('ja-JP')) +
+          row('キャンセル理由', reason) +
+          row('詳細', detail) +
+          row('返金', refundStatus === 'manual-required'
+            ? '手動返金が必要です（¥' +
+              refundAmount.toLocaleString('ja-JP') + '）'
+            : refund
+              ? 'Stripe自動返金済み（¥' +
+                refundAmount.toLocaleString('ja-JP') + '）'
+              : '返金不要（未入金）') +
+          row('キャンセル日時', formatJst(new Date())) +
+          '</table>' +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" ' +
+          'style="color:#101623;">' + SITE + '/admin.html</a></p>',
+          { autoNotice: false }));
+      await orderRef.update({
+        cancelAdminNotifiedAt:
+          admin.firestore.FieldValue.serverTimestamp(),
+      }).catch(() => {});
+    } catch (err) {
+      console.error('cancelOwnOrder admin mail failed:',
+        err && err.message);
+    }
+    return { ok: true, refundStatus, refundAmount };
+  }
+);
+
 // ════════════════════════════════════════════════════════════
 // レビュー投稿（購入＋受け取り確認のサーバー検証）
 // 実注文（本人）で受け取り確認済み、かつ対象商品を含む注文のみ
@@ -4072,6 +4331,8 @@ function normalizeOrder(orderId, data) {
     refundAmount: Number(d.refundAmount) || 0,
     refundStatus: String(d.refundStatus || ''),
     cancelledReason: String(d.cancelledReason || ''),
+    cancelReason: String(d.cancelReason || ''),
+    cancelReasonDetail: String(d.cancelReasonDetail || ''),
     needsReview: d.needsReview === true,
     items,
     subtotal,
@@ -4417,7 +4678,12 @@ function cancelEmail(order) {
       '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
       (order.cancelledReason === 'payment_timeout'
         ? '<p>お振込み期限内にご入金が確認できなかったため、下記のご注文をキャンセルさせていただきました。すでにお振込みいただいている場合は、注文番号とあわせて info@hinokaglobal.com までご連絡ください。</p>'
-        : '<p>下記のご注文につきまして、キャンセル手続きが完了いたしましたので、お知らせいたします。</p>') +
+        : '<p>下記のご注文につきまして、キャンセル手続きが完了いたしましたので、お知らせいたします。</p>' +
+          (order.cancelReason
+            ? '<p>キャンセル理由：' + escHtml(order.cancelReason) +
+              (order.cancelReasonDetail
+                ? '（' + escHtml(order.cancelReasonDetail) + '）' : '') + '</p>'
+            : '')) +
       orderMetaTable(order) +
       orderItemsTable(order) +
       refundHtml +

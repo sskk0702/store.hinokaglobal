@@ -1529,7 +1529,12 @@
       var labels = ['受付', '入金確認・発送準備', '発送済み', '完了'];
       var step = orderFlowStep(o);
       if (step === -1) {
-        return '<div class="flow-steps"><span class="flow-step cancelled">キャンセル済み</span></div>';
+        return '<div class="flow-steps"><span class="flow-step cancelled">キャンセル済み</span></div>' +
+          (o.cancelReason
+            ? '<div style="font-size:11.5px;color:#b3261e;background:#fdecea;border:1px solid #f0b8b3;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;"><strong>キャンセル理由：' + esc(o.cancelReason) + '</strong>' +
+              (o.cancelReasonDetail ? '<br>詳細：' + esc(o.cancelReasonDetail) : '') +
+              (o.cancelledBy === 'customer' ? '<br>お客様がマイページからキャンセルしました。' : '') + '</div>'
+            : '');
       }
       return '<div class="flow-steps">' + labels.map(function(label, i) {
         var cls = i < step ? 'done' : (i === step ? 'current' : '');
