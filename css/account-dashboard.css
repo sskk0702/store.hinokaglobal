@@ -1561,3 +1561,26 @@ body{padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px))!important}
  #accountShell .overview-hello{font-size:18px}
  #accountShell .asset-panel,#accountShell .rules-block{padding:20px 18px}
 }
+
+/* acct-apple2-20261228: 小胶囊分段/紧凑规则/淡金按钮/紧凑サポート */
+#accountShell .tabs{border-bottom:0!important;gap:7px!important;margin-bottom:12px;padding:2px 1px;scrollbar-width:none}
+#accountShell .tab-btn{flex:none;padding:7px 14px!important;min-height:32px;border:1px solid rgba(221,210,189,.9)!important;border-radius:999px!important;background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:12px!important;letter-spacing:.03em;color:#6f675c!important;white-space:nowrap;transition:.18s}
+#accountShell .tab-btn::after{display:none!important}
+#accountShell .tab-btn:active{transform:scale(.96)}
+#accountShell .tab-btn.active{background:linear-gradient(160deg,rgba(247,238,219,.95),rgba(231,211,172,.7))!important;border-color:rgba(201,169,110,.6)!important;color:#2c3852!important;font-weight:700;box-shadow:0 4px 14px rgba(201,169,110,.22)}
+#accountShell .rules-block{padding:16px 18px!important;margin-bottom:12px;border-radius:18px!important}
+#accountShell .rules-title{font-size:13.5px!important;margin:0 0 4px}
+#accountShell .rules-title::after{margin-top:7px;width:24px}
+#accountShell .rules-table{font-size:11.5px!important}
+#accountShell .rules-table th,#accountShell .rules-table td{padding:8px 6px!important;line-height:1.65!important}
+#accountShell .rules-table tbody th{width:76px!important;font-size:11.5px}
+#accountShell .rules-notes{margin-top:9px;font-size:11px;line-height:1.7}
+#accountShell .view-action-btn,#accountShell .add-action-btn,#accountShell .view-action-link,#accountShell .asset-cta,#accountShell .outline-btn,#accountShell .lx-btn-primary,#accountShell .biz-btn-primary{display:inline-flex!important;align-items:center;justify-content:center;min-height:36px!important;height:36px;padding:0 18px!important;border-radius:999px!important;background:linear-gradient(160deg,rgba(247,238,219,.9),rgba(231,211,172,.65))!important;border:1px solid rgba(201,169,110,.55)!important;color:#2c3852!important;font-size:12px!important;font-weight:600;letter-spacing:.04em;text-decoration:none;box-shadow:0 4px 14px rgba(201,169,110,.18)!important;white-space:nowrap;transition:.18s}
+#accountShell .view-action-btn:active,#accountShell .view-action-link:active,#accountShell .asset-cta:active,#accountShell .outline-btn:active,#accountShell .lx-btn-primary:active{transform:scale(.96)}
+#accountShell .lx-apply-form .lx-btn-primary,#accountShell .lx-doc-row .lx-btn-primary,#accountShell .biz-apply-form .biz-btn-primary{width:auto!important;min-width:0!important}
+#accountShell .service-card-v2{padding:16px 18px!important;gap:5px!important;border-radius:18px!important}
+#accountShell .service-card-v2 svg,#accountShell .service-card-v2 .service-icon{width:22px!important;height:22px!important}
+#accountShell .service-card-v2 h3{font-size:13.5px!important}
+#accountShell .service-card-v2 p{font-size:11.5px!important;line-height:1.65!important}
+#accountShell .service-card-v2 .outline-btn,#accountShell .service-card-v2 a{min-height:32px!important;height:32px;padding:0 14px!important;font-size:11.5px!important;align-self:flex-start}
+@media(max-width:640px){#accountShell .rules-block{padding:14px 15px!important}#accountShell .rules-table tbody th{width:64px!important}}
