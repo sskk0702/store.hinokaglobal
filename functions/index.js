@@ -3161,17 +3161,26 @@ exports.submitReturnRequest = onCall(
       throw new HttpsError('permission-denied',
         'この注文を操作する権限がありません。');
     }
+    const shippedMs = tsMs(order.shippedAt);
+    const autoConfirmMs = shippedMs ? shippedMs + 7 * 864e5 : 0;
     const completed = !!order.receivedConfirmed ||
       order.status === '完了' ||
-      (order.status === '注文完了' && order.trackingNumber);
+      (order.status === '注文完了' && order.trackingNumber) ||
+      (autoConfirmMs && Date.now() >= autoConfirmMs &&
+        (order.trackingNumber || order.status === '発送済み' ||
+         order.status === '受け取り待ち'));
     if (!completed || order.status === 'キャンセル') {
       throw new HttpsError('failed-precondition',
         '返品申請の前に、まず受け取り確認をお願いいたします。商品の受け取りが完了した注文のみお手続きいただけます。');
     }
-    const arrivalBase = tsMs(order.receivedAt) || tsMs(order.deliveredAt) ||
+    // 起算日＝受け取り確認日と「発送日+7日（自動確認）」の早い方
+    const manualBase = tsMs(order.receivedAt) || tsMs(order.deliveredAt) ||
       tsMs(order.completedAt) ||
       ((order.status === '完了' || order.status === '注文完了')
         ? tsMs(order.statusUpdatedAt) : 0);
+    const arrivalBase = manualBase && autoConfirmMs
+      ? Math.min(manualBase, autoConfirmMs)
+      : (manualBase || autoConfirmMs);
     if (arrivalBase && Date.now() > arrivalBase + 7 * 864e5) {
       throw new HttpsError('failed-precondition',
         '返品申請期限（到着後7日以内）を過ぎています。ご不明な点は info@hinokaglobal.com（電話：06-7166-9902）へご連絡ください。');
@@ -3548,6 +3557,91 @@ async function ownReturn(uid, returnId) {
   }
   return { ref, data: snap.data() };
 }
+
+// 発送日から7日未確認の注文を自動で受け取り確認にする。
+// Cloud Scheduler 未有効のため、admin ボタン／GitHub Actions cron
+// （CRON_SECRET）から実行する。フロント・返品判定は実行前でも
+// 「発送日+7日」を起算日として扱うため、期限は実行遅延で延びない。
+exports.processAutoConfirmReceipts = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async (request) => {
+    const data = request.data || {};
+    let via = '';
+    if (request.auth) {
+      const role = await resolveAdminRole(request);
+      if (role === 'admin' || role === 'staff') via = 'admin';
+    }
+    if (!via && data.cronSecret) {
+      const expected = await fetchCronSecret();
+      if (secretMatches(data.cronSecret, expected)) via = 'cron';
+    }
+    if (!via) {
+      throw new HttpsError('permission-denied',
+        'この操作を実行する権限がありません。');
+    }
+    const summary = { ok: true, via, scanned: 0, confirmed: 0, errors: 0 };
+    for (const status of ['発送済み', '受け取り待ち']) {
+      const snap = await db.collection('orders')
+        .where('status', '==', status).limit(500).get();
+      for (const doc of snap.docs) {
+        const raw = doc.data() || {};
+        const shippedMs = tsMs(raw.shippedAt);
+        if (!shippedMs || raw.receivedConfirmed) continue;
+        const autoMs = shippedMs + 7 * 864e5;
+        if (Date.now() < autoMs) continue;
+        summary.scanned++;
+        try {
+          let done = false;
+          await db.runTransaction(async (tx) => {
+            const fresh = await tx.get(doc.ref);
+            const d = fresh.data() || {};
+            if (d.receivedConfirmed || d.status === 'キャンセル') return;
+            tx.update(doc.ref, {
+              status: '完了',
+              receivedConfirmed: true,
+              receivedAt: admin.firestore.Timestamp.fromMillis(autoMs),
+              autoReceivedConfirmed: true,
+              statusUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+            done = true;
+          });
+          if (!done) continue;
+          summary.confirmed++;
+          const order = normalizeOrder(doc.id, raw);
+          const deadlineText = formatJstDate(autoMs + 7 * 864e5);
+          const body = '発送日から7日が経過したため、注文番号 ' +
+            order.orderNumber + ' は自動で受け取り確認となりました。' +
+            '返品申請期限は ' + deadlineText + ' までです。' +
+            '商品が届いていない場合や内容に問題がある場合は ' +
+            'info@hinokaglobal.com へご連絡ください。';
+          if (order.email) {
+            await sendBrevoMail(order.email, order.name || order.email,
+              '【HINOKA】自動受け取り確認のお知らせ（注文番号：' +
+                order.orderNumber + '）',
+              mailLayout('<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+                '<p>' + escHtml(body) + '</p>' +
+                '<p><a href="' + SITE + '/account.html#orders" ' +
+                'style="color:#101623;">' + SITE + '/account.html#orders</a></p>'))
+              .catch((e) => console.error('auto confirm mail', e && e.message));
+          }
+          const uid = raw.uid || raw.userId;
+          if (uid) {
+            await appendReturnMessage(
+              { uid, returnNumber: order.orderNumber,
+                orderNumber: order.orderNumber },
+              'auto-received', '自動受け取り確認のお知らせ', body)
+              .catch((e) => console.error('auto confirm message', e && e.message));
+          }
+        } catch (e) {
+          summary.errors++;
+          console.error('processAutoConfirmReceipts', doc.id, e && e.message);
+        }
+      }
+    }
+    return summary;
+  }
+);
 exports.cancelReturnRequest = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
@@ -4787,6 +4881,11 @@ function shippingEmail(order, deliveryPdfAttached) {
       '追跡番号が配送業者のシステムに反映されるまで、数時間かかる場合がございます。</p>' +
       (deliveryPdfAttached
         ? '<p>※納品書PDFを添付しております。あわせてご確認ください。</p>' : '') +
+      '<p>商品が届きましたら、マイアカウントの注文履歴から' +
+      '「受け取りを確認」を押してください。発送日から7日以内に' +
+      '確認いただけない場合は、自動で受け取り確認となります。' +
+      '返品申請は、受け取り確認日（自動確認日を含む）から' +
+      '7日以内にお願いいたします。</p>' +
       '<p>商品到着後、内容に誤りや破損がございましたら、' +
       'お早めに info@hinokaglobal.com までご連絡ください。</p>' +
       '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'

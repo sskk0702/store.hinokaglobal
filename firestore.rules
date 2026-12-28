@@ -833,9 +833,17 @@ service cloud.firestore {
         return oid is string && oid.size() > 0
           && (('uid' in o && o.uid == request.auth.uid)
               || ('userId' in o && o.userId == request.auth.uid))
-          && 'receivedConfirmed' in o && o.receivedConfirmed == true
-          && 'receivedAt' in o && o.receivedAt is timestamp
-          && request.time <= o.receivedAt + duration.value(7, 'd');
+          && ((('receivedConfirmed' in o && o.receivedConfirmed == true
+                && 'receivedAt' in o && o.receivedAt is timestamp
+                && request.time <= o.receivedAt + duration.value(7, 'd'))
+               || ('shippedAt' in o && o.shippedAt is timestamp
+                && request.time >= o.shippedAt + duration.value(7, 'd')
+                && request.time <= o.shippedAt + duration.value(14, 'd')))
+              // 手動確認が自動確認より早い場合は手動起算が優先（上記
+              // 第一条件で判定）。自動確認後の手動確認で期限は延びない
+              // よう、shippedAt がある場合は発送+14日を上限とする。
+              && (!('shippedAt' in o && o.shippedAt is timestamp)
+                  || request.time <= o.shippedAt + duration.value(14, 'd')));
       }
       // 本人は自分の返品申請の状況のみ閲覧可。作成は
       // submitReturnRequest（Admin SDK）または staff 以上。

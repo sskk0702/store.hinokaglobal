@@ -473,6 +473,12 @@
     if (st === 'キャンセル' || st === 'cancelled' || st === 'canceled') return 'cancel';
     if (st === '返品・返金' || st === '返金') return 'refund';
     if (order.receivedConfirmed) return 'review';
+    // 発送日から7日経過で自動受け取り確認（返品期限の起算日）
+    var shippedMs = orderTimestampRaw(order.shippedAt);
+    if (shippedMs && Date.now() >= shippedMs + 7 * 864e5 &&
+        (st === '発送済み' || st === '受け取り待ち' || order.trackingNumber)) {
+      return 'review';
+    }
     if (st === '配達完了' || st === '完了' || st === 'completed') return 'done';
     if (st === '注文完了' && order.trackingNumber) return 'done';
     if (st === '発送済み' || st === '受け取り待ち' || order.trackingNumber) return 'receive';
@@ -690,11 +696,18 @@
   }
   // 到着日時の基準：受け取り確認日時を最優先し、完了注文は
   // 完了・ステータス更新日時で代用する（サーバー判定と一致）。
+  function autoConfirmAt(order) {
+    return order && order.shippedAt ? order.shippedAt + 7 * 864e5 : 0;
+  }
+  // 起算日＝受け取り確認日と「発送日+7日（自動確認）」の早い方。
   function returnArrivalBase(order) {
     if (!order) return 0;
-    return order.receivedAt || order.deliveredAt || order.completedAt ||
+    var manual = order.receivedAt || order.deliveredAt || order.completedAt ||
       ((order.rawStatus === '完了' || order.rawStatus === '注文完了')
         ? order.statusUpdatedAt : 0) || 0;
+    var auto = autoConfirmAt(order);
+    if (manual && auto) return Math.min(manual, auto);
+    return manual || auto || 0;
   }
   function returnDeadline(order) {
     var base = returnArrivalBase(order);
@@ -702,7 +715,11 @@
   }
   function isReturnCompleted(order) {
     if (!order) return false;
-    return !!(order.receivedConfirmed ||
+    var auto = autoConfirmAt(order);
+    return !!((auto && Date.now() >= auto &&
+        (order.trackingNumber || order.status === 'receive' ||
+         order.status === 'review')) ||
+      order.receivedConfirmed ||
       order.rawStatus === '完了' ||
       (order.rawStatus === '注文完了' && order.trackingNumber) ||
       order.status === 'done' || order.status === 'review');
@@ -723,16 +740,29 @@
   }
   function returnDeadlineNoteHtml(order) {
     if (!order || !order.remote || order.status === 'cancel' ||
-        order.status === 'refund' || !isReturnCompleted(order)) return '';
+        order.status === 'refund') return '';
+    var auto = autoConfirmAt(order);
     var deadline = returnDeadline(order);
+    if (!isReturnCompleted(order)) {
+      if (!auto || order.status !== 'receive') return '';
+      return '<div class="soft-note">発送日から7日（' +
+        esc(orderDateText(null, auto)) +
+        '）に自動で受け取り確認となります。返品申請期限は' +
+        esc(orderDateText(null, deadline)) +
+        'までです。商品が届いたら「受け取りを確認」を押してください。</div>';
+    }
     if (!deadline) return '';
     var dateText = orderDateText(null, deadline);
+    var autoNote = (!order.receivedConfirmed && auto && Date.now() >= auto)
+      ? '発送日から7日経過のため自動で受け取り確認となりました（' +
+        esc(orderDateText(null, auto)) + '）。<br>' : '';
     if (returnExpired(order)) {
-      return '<div class="soft-note">返品申請期限（到着後7日以内）を過ぎています（期限：' +
+      return '<div class="soft-note">' + autoNote +
+        '返品申請期限（到着後7日以内）を過ぎています（期限：' +
         esc(dateText) + 'まで）。</div>';
     }
-    return '<div class="soft-note">返品申請期限：' + esc(dateText) +
-      'まで（到着後7日以内）</div>';
+    return '<div class="soft-note">' + autoNote + '返品申請期限：' +
+      esc(dateText) + 'まで（到着後7日以内）</div>';
   }
   function openReturnsCount() {
     return (state.returns || []).filter(function (r) {
