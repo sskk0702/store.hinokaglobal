@@ -1841,12 +1841,12 @@
     var unread  = msgs.filter(function (m) { return m.unread; }).length;
 
     // ── 挨拶＋会員種別バッジ（登録定型・控えめ表示） ──
-    var modeChip = '<span class="mode-chip' + (state.b2bEligible ? ' mode-chip-b2b' : '') + '">' +
-      (state.b2bEligible ? '法人会員' : '個人会員') + '</span>';
     var bizTier = getB2BTier(spend);
-    var tierChip = state.b2bEligible
-      ? '<span class="overview-tier">現在の法人区分：' + esc(bizTier.name) + '（' + bizTier.discount + '% OFF）</span>'
-      : '<span class="overview-tier">現在のランク：' + esc(rank.name) + '（付与率 ' + rank.pointRate + '）</span>';
+    var modeChip = '<span class="mode-chip mode-chip-single' + (state.b2bEligible ? ' mode-chip-b2b' : '') + '">' +
+      (state.b2bEligible
+        ? '法人会員&nbsp;&nbsp;' + esc(bizTier.name) + '&nbsp;&nbsp;' + bizTier.discount + '%OFF'
+        : '個人会員&nbsp;&nbsp;' + esc(rank.label) + '会員&nbsp;&nbsp;付与率 ' + esc(rank.pointRate)) + '</span>';
+    var tierChip = '';
     var modeControl = state.b2bEligible ? ''
       : '<button type="button" class="biz-link-btn" data-go="business">' +
         (state.b2bPending ? '法人会員：審査中' : '法人会員について') +
@@ -1855,7 +1855,7 @@
       '<div class="overview-greeting">' +
         '<div><h2 class="overview-hello">ようこそ、' + esc(name) + ' 様</h2>' +
         '<div class="overview-sub">' + modeChip +
-        '<span class="overview-rank">' + esc(rank.label) + '会員</span>' + tierChip + '</div></div>' +
+        tierChip + '</div></div>' +
         '<div class="overview-mode">' + modeControl + '</div>' +
       '</div>' +
       (state.b2bPending
@@ -2214,11 +2214,11 @@
   }
   function cartActionLabel(p, fallback) {
     var master = masterProduct(p && p.id);
-    return productNeedsVariant(master) ? 'カラー・<wbr>サイズを選ぶ' : fallback;
+    return productNeedsVariant(master) ? 'サイズを選ぶ' : fallback;
   }
 
   function productCard(p, meta) {
-    return '<article class="product-card"><div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div><div class="product-body"><p class="product-name">' + esc(p.name) + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div></div></article>';
+    return '<article class="product-card"><div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div><div class="product-body"><p class="product-name">' + esc(p.name) + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細</button></div></div></article>';
   }
 
   function wishlistCard(p, idx) {
@@ -2229,7 +2229,7 @@
       (p.spec ? '<div style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0;">' + esc(p.spec) + '</div>' : '') +
       '<div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div>' +
       '<div class="stock">' + esc(p.stock || '在庫あり') + '</div>' +
-      '<div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart" data-wish-idx="' + idx + '">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細を見る</button></div>' +
+      '<div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart" data-wish-idx="' + idx + '">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細</button></div>' +
       '</div></article>';
   }
 
@@ -2582,7 +2582,7 @@
       '</div></div>' +
       '<label class="form-label" for="reviewBody">レビュー内容</label>' +
       '<textarea class="form-input form-textarea" id="reviewBody" placeholder="商品の使い心地、品質などをご記入ください。">' + esc(r.body || '') + '</textarea>' +
-      '<button class="auth-btn" id="submitReviewBtn">レビューを投稿する</button></div>';
+      '<button class="auth-btn review-submit-btn" id="submitReviewBtn">投稿する</button></div>';
     document.body.appendChild(div);
     var selectedRating = r.rating || 0;
     div.querySelectorAll('[data-star]').forEach(function (s) {
