@@ -486,7 +486,7 @@
     <div class="product-info">
       <p class="product-code" id="productCode"></p>
       <h1 class="product-name" id="productName">商品情報を読み込んでおります…</h1>
-      <button type="button" class="title-review-summary" id="titleReviewSummary" style="display:none;" aria-label="カスタマーレビューを見る"></button>
+      <button type="button" class="title-review-summary" id="titleReviewSummary" style="display:none;" aria-label="カスタマーレビューを見る"></button><p id="purchasedBadge" style="display:none;font-size:11px;color:#8a6420;margin:0 0 10px;letter-spacing:.03em;"></p>
       <div class="price-main-row">
         <p class="product-price" id="productPrice" aria-live="polite">—</p>
         <span class="price-original" id="priceOriginal" style="display:none;"></span>
@@ -1866,6 +1866,7 @@
       let publishedReviews = [];
       let purchaseState = 'unknown'; // unknown | yes | no
       let ownReviewExists = false;
+      let purchaseCount = 0;
 
       function isLoggedIn() {
         return typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser;
@@ -1892,7 +1893,7 @@
         if (!user) { purchaseState = 'no'; ownReviewExists = false; return; }
         if (localHasPurchased(user)) purchaseState = 'yes';
         try {
-          if (purchaseState !== 'yes' && firebase.firestore) {
+          if (firebase.firestore) {
             var snap = await firebase.firestore().collection('orders')
               .where('uid', '==', user.uid).limit(100).get();
             snap.forEach(function (doc) {
@@ -1900,8 +1901,10 @@
               if (o.status === 'キャンセル') return;
               if ((o.items || []).some(function (item) {
                 return item.id === product.id || item.productId === product.id;
-              })) purchaseState = 'yes';
+              })) { purchaseState = 'yes'; purchaseCount++; }
             });
+            var badge = document.getElementById('purchasedBadge');
+            if (badge && purchaseCount > 0) { badge.textContent = '購入済み・' + purchaseCount + '回購入'; badge.style.display = 'block'; }
           }
           if (purchaseState !== 'yes') purchaseState = 'no';
           if (firebase.firestore) {
@@ -1969,7 +1972,7 @@
                 <span class="verified-badge">購入者レビュー</span>
                 <span style="margin-left:auto;font-size:10px;color:#aaa;">${escHtml(date)}</span>
               </div>
-              ${r.displayName ? `<p style="font-size:11px;color:#888;margin-bottom:4px;">${escHtml(r.displayName)}</p>` : ''}
+              <p style="font-size:11px;color:#888;margin-bottom:4px;">購入者</p>
               ${r.text ? `<p style="font-size:13px;color:#444;line-height:1.9;overflow-wrap:anywhere;">${escHtml(r.text)}</p>` : ''}
             </div>`;
           }).join('');
@@ -2054,7 +2057,7 @@
               productName: product.name || '',
               rating: selectedRating,
               text: text,
-              displayName: isLoggedIn().displayName || 'お客様'
+              displayName: '購入者'
             });
             ownReviewExists = true;
             selectedRating = 0;

@@ -402,6 +402,7 @@
     // 注文完了＋追跡番号ありは管理側の「完了」操作後＝配達完了扱い。
     if (st === 'キャンセル' || st === 'cancelled' || st === 'canceled') return 'cancel';
     if (st === '返品・返金' || st === '返金') return 'refund';
+    if (order.receivedConfirmed) return 'review';
     if (st === '配達完了' || st === '完了' || st === 'completed') return 'done';
     if (st === '注文完了' && order.trackingNumber) return 'done';
     if (st === '発送済み' || st === '受け取り待ち' || order.trackingNumber) return 'receive';
@@ -479,6 +480,7 @@
       email: o.email || '',
       transferNotifiedAt: orderTimestampRaw(o.transferNotifiedAt),
       expediteRequestedAt: orderTimestampRaw(o.expediteRequestedAt),
+      receivedConfirmed: !!o.receivedConfirmed,
       shippedAt: orderTimestampRaw(o.shippedAt),
       total: Number(o.total != null ? o.total : (o.amount || 0)) || 0,
       subtotal: Number(o.subtotal || 0) || 0,
@@ -521,6 +523,7 @@
         // 同一注文はサーバー記録を正としつつ、時刻は新しい方を採用する
         if (n.timestamp > prev.timestamp) { prev.timestamp = n.timestamp; prev.date = n.date; }
         if (n.transferNotifiedAt > (prev.transferNotifiedAt || 0)) prev.transferNotifiedAt = n.transferNotifiedAt;
+        if (n.status === 'review' && prev.status === 'receive') { prev.status = 'review'; prev.statusText = statusText('review'); prev.receivedConfirmed = true; }
         if (!prev.name && n.name) prev.name = n.name;
         if (!prev.companyName && n.companyName) prev.companyName = n.companyName;
         return;
@@ -621,8 +624,15 @@
     var stored = getLS('hinoka_reviews', []);
     var orders = getLS('hinoka_orders', []);
     var reviewIds = stored.map(function (r) { return r.id; });
+    var seenOrders = {};
+    orders.forEach(function (o) { seenOrders[String(o.ref || o.id)] = true; });
+    (state.remoteOrders || []).forEach(function (ro, ri) {
+      var n = normalizeOrder(ro, ri, true);
+      if (!seenOrders[String(n.id)]) orders.push(n);
+    });
     orders.forEach(function (o) {
-      if (o.status !== 'review') return;
+      if (o.status !== 'review' && o.status !== 'done') return;
+      if (o.status === 'done' && !o.receivedConfirmed && !o.remote) return;
       (o.items || []).forEach(function (item, i) {
         var rid = 'rev-' + (o.ref || o.id) + '-' + i;
         if (reviewIds.indexOf(rid) !== -1) return;
@@ -1026,12 +1036,17 @@
       return '<div style="margin-top:8px;font-size:11px;color:var(--muted);">' + label + '　追跡番号：' + esc(order.trackingNumber) + '</div>';
     }
     var url = CARRIER_URLS[carrier] + encodeURIComponent(order.trackingNumber);
-    return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#2b6cb0;padding:6px 12px;border:1px solid #bee3f8;background:#ebf8ff;margin-top:8px;text-decoration:none;">' + label + '　追跡番号：' + esc(order.trackingNumber) + '　配送状況を確認する →</a>';
+    return '<a class="soft-note soft-note-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + label + '　追跡番号：' + esc(order.trackingNumber) + '　配送状況を確認する →</a>';
   }
 
   function orderCard(order) {
     var items = (order.items || []).map(function (item) {
-      return '<div class="order-item"><img class="thumb" src="' + esc(item.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"><div><div class="item-name">' + esc(item.name) + '</div><div class="item-spec">' + esc(item.spec || '') + '</div></div><div class="item-price">' + yen(item.price) + '<br>×' + Number(item.qty || 1) + '</div></div>';
+      var pid = item.id || '';
+      var link = pid ? 'product-detail.html?id=' + encodeURIComponent(pid) : '';
+      var imgHtml = '<img class="thumb" src="' + esc(item.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'">';
+      var nameHtml = '<div class="item-name">' + esc(item.name) + '</div><div class="item-spec">' + esc(item.spec || '') + '</div>';
+      if (link) { imgHtml = '<a class="order-item-link" href="' + link + '">' + imgHtml + '</a>'; nameHtml = '<a class="order-item-link" href="' + link + '">' + nameHtml + '</a>'; }
+      return '<div class="order-item">' + imgHtml + '<div>' + nameHtml + '</div><div class="item-price">' + yen(item.price) + ' <span class="item-qty">×' + Number(item.qty || 1) + '</span></div></div>';
     }).join('');
     if (!items) items = '<div style="padding:4px 0;font-size:12px;color:var(--muted);">商品明細は確認中です。ご不明な点はカスタマーサービスまでお問い合わせください。</div>';
     var extra = '';
@@ -1062,11 +1077,11 @@
         '<a href="mailto:info@hinokaglobal.com" style="color:#8b6f47;">info@hinokaglobal.com</a> までご連絡ください。' +
         '返品・返金の条件は<a href="help.html#cancel-return" style="color:#8b6f47;">こちら</a>をご確認ください。</div>';
     }
-    if (order.status === 'receive' && isOver24h(order.shipDate || order.date)) {
-      extra += '<div style="margin-top:8px;padding:8px 12px;background:#fffaf0;border:1px solid #ffe0b2;font-size:11px;color:#b7791f;">商品が届いていたら「受け取りを確認」ボタンを押してください。ご不明な点はカスタマーサポートへ。</div>';
+    if (order.status === 'receive') {
+      extra += '<div class="soft-note">商品が届いていたら「受け取りを確認」を押してください。</div>';
     }
     if (order.status === 'review') {
-      extra += '<div style="margin-top:8px;padding:8px 12px;background:#f0fff4;border:1px solid #9ae6b4;font-size:11px;color:#276749;">' + (order.items || []).length + '点の商品のレビューをお待ちしています。レビューへのご協力をお願いいたします。</div>';
+      extra += '<div class="soft-note">受け取り確認済みです。よろしければ匿名でレビューをお願いいたします（表示名は「購入者」）。</div>';
     }
     if (extra) extra = '<div style="padding:0 16px 12px;">' + extra + '</div>';
     extra += bankPanelHtml(order);
@@ -1306,17 +1321,26 @@
         var bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         var blob = new Blob([bytes], { type: 'application/pdf' });
+        var fileName = data.fileName || ('領収書_' + order.id + '.pdf');
+        var file = null;
+        try { file = new File([blob], fileName, { type: 'application/pdf' }); } catch (e) {}
+        if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          return navigator.share({ files: [file], title: '領収書' }).then(function () {
+            showToast('領収書PDFを共有しました。「ファイルに保存」を選ぶとファイルアプリに保存されます。');
+          }).catch(function (e) {
+            if (e && e.name === 'AbortError') { showToast('保存をキャンセルしました。もう一度お試しいただけます。'); return; }
+            throw e;
+          });
+        }
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url;
-        a.download = data.fileName || ('領収書_' + order.id + '.pdf');
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        // iOS Safari 等で download 属性が効かない場合の保険として
-        // 少し待ってから解放する（即時 revoke すると保存できない端末がある）
         setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-        showToast('領収書PDFをダウンロードしました。');
+        showToast('領収書PDFをダウンロードしました。ダウンロードフォルダをご確認ください。');
       }).catch(function (err) {
         var code = err && err.code ? String(err.code) : '';
         var msg = err && err.message ? String(err.message) : '';
@@ -1356,6 +1380,8 @@
           (Date.now() - order.expediteRequestedAt) < 12 * 36e5;
         actions.push([expedited ? '発送催促済み' : '発送を急ぐ', 'expedite-shipping']);
       }
+      if (order.status === 'receive') actions.push(['受け取りを確認','confirm-received']);
+      if (order.status === 'review') actions.push(['レビューを書く','write-review']);
       if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
       if (isPaidOrder(order)) actions.push(['領収書をダウンロード','download-receipt']);
       actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
@@ -1454,14 +1480,31 @@
       showToast('注文をキャンセルしました。');
 
     } else if (action === 'confirm-received') {
-      var stored2 = getLS('hinoka_orders', []);
-      stored2.forEach(function (o) {
-        if ((o.ref || o.id) === orderId) { o.status = 'review'; o.statusText = 'レビュー待ち'; o.receivedDate = new Date().toLocaleString('ja-JP'); }
-      });
-      setLS('hinoka_orders', stored2);
-      showToast('受け取りを確認しました。ポイントは決済完了時に付与済みです。');
-      window.dispatchEvent(new Event('orderUpdated'));
-      autoGenerateMessages(); buildNavigation(); renderOrders();
+      if (!await uiConfirm('商品を受け取りましたか？', { title: '受け取りを確認', okText: '受け取りました' })) return;
+      var markLocal = function () {
+        var stored2 = getLS('hinoka_orders', []);
+        var found = false;
+        stored2.forEach(function (o) {
+          if ((o.ref || o.id) === orderId) { found = true; o.status = 'review'; o.statusText = 'レビュー待ち'; o.receivedConfirmed = true; o.receivedDate = new Date().toLocaleString('ja-JP'); }
+        });
+        if (!found && order) stored2.unshift({ id: order.id, ref: order.id, status: 'review', statusText: 'レビュー待ち', receivedConfirmed: true, receivedDate: new Date().toLocaleString('ja-JP'), items: order.items || [], total: order.total || 0, date: order.date || '' });
+        setLS('hinoka_orders', stored2);
+      };
+      var finish = function () {
+        markLocal();
+        showToast('受け取りを確認しました。匿名でレビューを書けます。');
+        window.dispatchEvent(new Event('orderUpdated'));
+        autoGenerateMessages(); buildNavigation(); renderOrders();
+      };
+      if (order && order.remote && order.docId && window.firebase && firebase.firestore) {
+        try {
+          await firebase.firestore().collection('orders').doc(order.docId).update({
+            status: '完了', receivedConfirmed: true,
+            receivedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (e) { /* ルール未反映時は端末＋アカウント同期に記録 */ }
+      }
+      finish();
 
     } else if (action === 'write-review') {
       state.reviewFilter = 'pending'; switchView('reviews');
@@ -2532,7 +2575,7 @@
     div.id = 'reviewModal';
     div.className = 'modal-mask show';
     div.innerHTML = '<div class="modal"><div class="modal-head"><h3 class="modal-title">レビューを書く</h3><button class="close-btn" id="closeReviewModal">&times;</button></div>' +
-      '<p style="font-size:13px;margin-bottom:16px;color:#555;">' + esc(r.product) + '</p>' +
+      '<p style="font-size:13px;margin-bottom:6px;color:#2c3852;">' + esc(r.product) + '</p><p style="font-size:11px;margin-bottom:14px;color:#8a8175;">匿名で公開されます（表示名：購入者）。審査後に商品ページへ表示されます。</p>' +
       '<div style="margin-bottom:14px;"><label class="form-label">評価</label>' +
       '<div id="reviewStars" style="display:flex;gap:6px;font-size:28px;cursor:pointer;">' +
       [1,2,3,4,5].map(function(i){ return '<span data-star="'+i+'" style="color:'+(i<=(r.rating||0)?'#8b6f47':'#ddd')+'">★</span>'; }).join('') +
@@ -2583,12 +2626,14 @@
         if (!window.HINOKA_PUBLIC || !productId) {
           throw new Error('product not found');
         }
+        var already = getLS('hinoka_reviews', []).some(function (x) { return x.id === reviewId && x.status === 'done'; });
+        if (already) { submitBtn.disabled = false; showToast('この商品のレビューは投稿済みです。'); div.remove(); return; }
         await window.HINOKA_PUBLIC.submitReview({
           productId: productId,
           productName: r.product || '',
           rating: selectedRating,
           text: body,
-          displayName: (auth.currentUser && auth.currentUser.displayName) || 'お客様',
+          displayName: '購入者',
           orderId: r.orderId || ''
         });
       } catch (e) {

@@ -28,6 +28,7 @@ var PERSONAL_RANKS = [
 var viewer = { loggedIn: false, isB2B: false, tier: B2B_TIERS[0], rank: PERSONAL_RANKS[0]};
 var reviewAgg = {}; // productId -> {avg, count}
 var restockDone = {}; // productId -> true（登録済み表示用）
+var purchasedCounts = {}; // productId -> 購入回数（ログイン中のみ）
 
 function esc(v) {
 return String(v == null? '': v).replace(/[&<>"']/g, function (c) {
@@ -285,6 +286,7 @@ stockBadge(p) +
 '<p class="product-name"><a class="pc-detail-link" href="' + detailUrl + '">' + esc(p.name) + '</a></p>' +
 (compact ? '' : '<p class="pc-code">商品コード：' + esc(p.id) + '</p>') +
 colorsHtml +
+(purchasedCounts[p.id] ? '<p class="pc-purchased">購入済み・' + purchasedCounts[p.id] + '回購入</p>' : '') +
 reviewHtml +
 priceHtml + wholeBoxHtml +
 (compact ? sellLineHtml : (metaParts.length? '<p class="pc-price-meta">' + esc(metaParts.join(' ・ ')) + '</p>': '')) +
@@ -430,7 +432,11 @@ try {
 firebase.auth().onAuthStateChanged(function (user) {
 viewer.loggedIn =!!user;
 viewer.isB2B = false; viewer.tier = B2B_TIERS[0]; viewer.rank = PERSONAL_RANKS[0];
+purchasedCounts = {};
 if (user && firebase.firestore) {
+firebase.firestore().collection('orders').where('uid','==',user.uid).limit(100).get()
+.then(function(snap){ var counts={}; snap.forEach(function(doc){ var o=doc.data()||{}; if(o.status==='キャンセル') return; var seen={}; (o.items||[]).forEach(function(it){ var pid=String(it.id||it.productId||''); if(pid && !seen[pid]){seen[pid]=1;counts[pid]=(counts[pid]||0)+1;} }); }); purchasedCounts=counts; notifyDataUpdated(); })
+.catch(function(){});
 firebase.firestore().collection('users').doc(user.uid).get()
 .then(function (snap) {
 var d = snap.exists? (snap.data() || {}): {};
@@ -516,6 +522,7 @@ style.textContent = [
 '.product-card .product-name a{color:inherit;text-decoration:none}',
 '.product-card .product-name a:hover{text-decoration:underline}',
 '.pc-code{font-size:9.5px;letter-spacing:.08em;color:#bdb09a;margin:0 2px 3px}',
+'.pc-purchased{font-size:10px;color:#8a6420;margin:0 2px 3px;letter-spacing:.03em}',
 '.pc-review{font-size:11px;margin:0 0 4px;display:flex;align-items:center;gap:5px}',
 '.pc-star-on{color:#c9a96e}.pc-star-off{color:#ddd2bd}',
 '.pc-review-num{color:#6b6252;letter-spacing:.03em}',
@@ -580,6 +587,7 @@ colorImageOf: colorImageOf,
 reviewAgg: function () { return reviewAgg;},
 viewer: function () { return viewer;},
 _setViewerForTest: function (v) { viewer = v;},
-_setReviewAggForTest: function (a) { reviewAgg = a || {};}
+_setReviewAggForTest: function (a) { reviewAgg = a || {};},
+_setPurchasedForTest: function (a) { purchasedCounts = a || {};}
 };
 })();

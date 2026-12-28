@@ -503,7 +503,13 @@ service cloud.firestore {
       // paymentStatus 等の追加フィールドも staff 以上の更新で書ける。
       // 一方、作成時の白名单には含めない（顧客が入金済みを自己申告
       // できないようにするため）。paidAmount の正しさは業務側で担保する。
-      allow update: if isStaffOrAbove();
+      allow update: if isStaffOrAbove()
+                    || (isSignedIn() && 'uid' in resource.data
+                        && resource.data.uid == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['status', 'receivedConfirmed', 'receivedAt'])
+                        && request.resource.data.status == '完了'
+                        && request.resource.data.receivedConfirmed == true);
       allow delete: if isFullAdmin();
     }
 
