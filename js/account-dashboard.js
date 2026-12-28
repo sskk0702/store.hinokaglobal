@@ -3977,6 +3977,7 @@
         '<div class="section-title-row"><h3 class="section-title">プロフィール・セキュリティ</h3></div>' +
         '<div class="info-table">' +
           infoRow('ニックネーム',   esc(user.displayName || '未設定'), '') +
+          infoRow('会員ID', '<span id="memberCodeValue">発行中…</span>', '') +
           infoRow('メールアドレス', esc(user.email || ''), '') +
           infoRow('メール確認',     user.emailVerified ? '確認済み' : '未確認（確認メール内のリンクをクリックしてください）', user.emailVerified ? '' : '<button id="resendVerifyBtn" style="' + premBtn + '" type="button">確認メールを再送信</button>') +
           infoRow('パスワード',     '再設定メールを送信します', '<button id="changePwBtn" style="' + premBtn + '" type="button">変更</button>') +
@@ -4027,6 +4028,15 @@
     var mktLabel  = document.getElementById('marketingLabel');
     db.collection('users').doc(user.uid).get().then(function (snap) {
       if (snap.exists && snap.data().marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する'; }
+      var codeEl = document.getElementById('memberCodeValue');
+      var existing = snap.exists ? (snap.data().customerCode || '') : '';
+      if (existing) { if (codeEl) codeEl.textContent = existing; return; }
+      // 存量补齐：服务端採番（HNK-C000001形式）
+      try {
+        firebase.app().functions('asia-northeast1').httpsCallable('ensureOwnCustomerCode')({})
+          .then(function (r) { if (codeEl && r.data && r.data.customerCode) codeEl.textContent = r.data.customerCode; })
+          .catch(function () { if (codeEl) codeEl.textContent = '—'; });
+      } catch (e) { if (codeEl) codeEl.textContent = '—'; }
     }).catch(function () {});
     mktToggle.addEventListener('change', function () {
       var checked = this.checked;

@@ -1078,18 +1078,19 @@
     var code = $('cpIssueCode').value.trim().toUpperCase();
     var email = $('cpIssueEmail').value.trim();
     var uid = $('cpIssueUid').value.trim();
+    var customerCode = ($('cpIssueCustomerCode') ? $('cpIssueCustomerCode').value.trim().toUpperCase() : '');
     if (!code) { adminAlert('クーポンコードをご入力ください。'); return; }
-    if (!email && !uid) {
-      adminAlert('配布先のメールアドレスまたはユーザーIDをご入力ください。');
+    if (!email && !uid && !customerCode) {
+      adminAlert('配布先の会員ID（HNK-C000001形式）・メールアドレス・ユーザーIDのいずれかをご入力ください。');
       return;
     }
-    if (!await adminConfirm('クーポン「' + code + '」を ' + (email || uid) + ' へ配布しますか？')) return;
+    if (!await adminConfirm('クーポン「' + code + '」を ' + (customerCode || email || uid) + ' へ配布しますか？')) return;
     var btn = $('cpIssueSubmit');
     btn.disabled = true;
     try {
       var issueCouponToUser = firebase.app().functions('asia-northeast1')
         .httpsCallable('issueCouponToUser');
-      var result = await issueCouponToUser({ code: code, email: email, uid: uid });
+      var result = await issueCouponToUser({ code: code, email: email, uid: uid, customerCode: customerCode });
       var data = result.data || {};
       A.writeAdminLog('クーポン配布', code, data.email || data.uid || '');
       adminAlert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。');

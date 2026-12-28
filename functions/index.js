@@ -1907,6 +1907,50 @@ exports.claimCoupon = onCall(
   }
 );
 
+
+// ── 客人专属ID（会員ID）HNK-C000001 顺序採番 ──────────────
+// 规则：HNK-C + 6桁ゼロ埋め連番（登録順）。settings/customerCounter
+// で一元採番し、users/{uid}.customerCode に保存。一度発行したら不変。
+async function assignCustomerCode(uid) {
+  const userRef = db.collection('users').doc(uid);
+  const counterRef = db.collection('settings').doc('customerCounter');
+  return db.runTransaction(async (tx) => {
+    const userSnap = await tx.get(userRef);
+    if (!userSnap.exists) return '';
+    const existing = String((userSnap.data() || {}).customerCode || '');
+    if (/^HNK-C\d{6,}$/.test(existing)) return existing;
+    const counterSnap = await tx.get(counterRef);
+    const next = (counterSnap.exists
+      ? Number((counterSnap.data() || {}).next) || 1 : 1);
+    const customerCode = 'HNK-C' + String(next).padStart(6, '0');
+    tx.set(counterRef, { next: next + 1 }, { merge: true });
+    tx.update(userRef, {
+      customerCode,
+      customerCodeIssuedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return customerCode;
+  });
+}
+// 登録時（usersドキュメント作成時）に自動発行
+exports.onUserDocCreated = onDocumentCreated(
+  'users/{uid}',
+  async (event) => {
+    try { await assignCustomerCode(event.params.uid); }
+    catch (err) { console.error('assignCustomerCode failed', err); }
+  }
+);
+// 存量补齐：ログイン済み本人が自分の会員IDを取得（無ければ発行）
+exports.ensureOwnCustomerCode = onCall(
+  { cors: [SITE] },
+  async (request) => {
+    if (!request.auth || !request.auth.uid) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const customerCode = await assignCustomerCode(request.auth.uid);
+    return { customerCode };
+  }
+);
+
 // 管理者が指定ユーザーへ既存コードのクーポンを配布する。
 // 入参 { code, uid? , email? }（uid / email のどちらか必須）。
 // 配布分は自動IDで毎回新規発行される（同一コードの複数枚配布可）。
@@ -1923,6 +1967,13 @@ exports.issueCouponToUser = onCall(
     let targetUid = String((request.data && request.data.uid) || '').trim();
     const targetEmail = String((request.data && request.data.email) || '')
       .trim();
+    const targetCustomerCode = String(
+      (request.data && request.data.customerCode) || '').trim().toUpperCase();
+    if (!targetUid && targetCustomerCode) {
+      const q = await db.collection('users')
+        .where('customerCode', '==', targetCustomerCode).limit(1).get();
+      if (!q.empty) targetUid = q.docs[0].id;
+    }
     if (!targetUid && targetEmail) {
       // メールからユーザーを引く（保存時の大小文字の揺れに備え2通り試す）
       for (const candidate of [targetEmail, targetEmail.toLowerCase()]) {
@@ -1958,6 +2009,7 @@ exports.issueCouponToUser = onCall(
     await heldRef.set(held);
     return {
       uid: targetUid,
+      customerCode: (userSnap.data() || {}).customerCode || targetCustomerCode || '',
       email: (userSnap.data() || {}).email || targetEmail || '',
       coupon: heldCouponSummary(heldRef.id, held),
     };
