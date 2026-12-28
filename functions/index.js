@@ -907,7 +907,7 @@ async function computeCheckoutAmounts(request, ctx) {
     ctx.stage = 'coupon';
     let couponDiscount = 0;
     if (!userCouponId && couponCode) {
-      userCouponId = await claimCouponForUser(uid, couponCode);
+      userCouponId = (await claimCouponForUser(uid, couponCode)).heldId;
     }
     if (userCouponId) {
       const heldRef = db.collection('users').doc(uid)
@@ -1867,17 +1867,39 @@ async function claimCouponForUser(uid, rawCode) {
   const snapshot = validateMasterCoupon(
     code, masterSnap.exists ? (masterSnap.data() || {}) : null, null);
   const heldId = 'code_' + code;
-  const heldRef = db.collection('users').doc(uid)
-    .collection('coupons').doc(heldId);
+  const heldCol = db.collection('users').doc(uid).collection('coupons');
+  const heldRef = heldCol.doc(heldId);
+  // 同一コードはお一人様1枚まで：コード受け取り分だけでなく、
+  // 当店から配布済みの同一コード保有分も含めて二重受け取りを防ぐ。
+  const sameCodeSnap = await heldCol.where('code', '==', code).get();
+  let alreadyClaimed = false;
+  let existingHeldId = '';
   await db.runTransaction(async (tx) => {
     const existing = await tx.get(heldRef);
     if (existing.exists) {
       const held = existing.data() || {};
       if (held.status === 'used') {
         throw new HttpsError('failed-precondition',
-          `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません。`);
+          `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません（同一コードの受け取りはお一人様1枚まで）。`);
       }
-      return; // 保有中（未使用）— 冪等に成功扱い
+      alreadyClaimed = true; // 保有中（未使用）— 新規発行しない
+      return;
+    }
+    if (!sameCodeSnap.empty) {
+      const anyUsed = sameCodeSnap.docs.some(
+        (d) => (d.data() || {}).status === 'used');
+      const anyUnused = sameCodeSnap.docs.some(
+        (d) => (d.data() || {}).status !== 'used');
+      if (anyUnused) {
+        alreadyClaimed = true;
+        existingHeldId = sameCodeSnap.docs.find(
+          (d) => (d.data() || {}).status !== 'used').id;
+        return;
+      }
+      if (anyUsed) {
+        throw new HttpsError('failed-precondition',
+          `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません（同一コードの受け取りはお一人様1枚まで）。`);
+      }
     }
     tx.set(heldRef, {
       ...snapshot,
@@ -1888,7 +1910,7 @@ async function claimCouponForUser(uid, rawCode) {
       usedOrderId: null,
     });
   });
-  return heldId;
+  return { heldId: existingHeldId || heldId, alreadyClaimed };
 }
 
 // コード入力でクーポンを受け取る（結帳画面・マイページ用）
@@ -1899,11 +1921,28 @@ exports.claimCoupon = onCall(
       throw new HttpsError('unauthenticated', 'ログインが必要です。');
     }
     const uid = request.auth.uid;
-    const heldId = await claimCouponForUser(
+    const claim = await claimCouponForUser(
       uid, request.data && request.data.code);
     const heldSnap = await db.collection('users').doc(uid)
-      .collection('coupons').doc(heldId).get();
-    return { coupon: heldCouponSummary(heldId, heldSnap.data() || {}) };
+      .collection('coupons').doc(claim.heldId).get();
+    // 配布済み同一コード保有時は heldSnap が無い場合があるため、
+    // その場合は保有中クーポンのIDを返す
+    let couponId = claim.heldId;
+    let couponData = heldSnap.exists ? (heldSnap.data() || {}) : null;
+    if (!couponData) {
+      const code = String(request.data && request.data.code || '')
+        .trim().toUpperCase();
+      const same = await db.collection('users').doc(uid)
+        .collection('coupons').where('code', '==', code).limit(1).get();
+      if (!same.empty) {
+        couponId = same.docs[0].id;
+        couponData = same.docs[0].data() || {};
+      } else couponData = {};
+    }
+    return {
+      coupon: heldCouponSummary(couponId, couponData),
+      alreadyClaimed: !!claim.alreadyClaimed,
+    };
   }
 );
 

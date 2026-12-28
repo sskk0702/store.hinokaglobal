@@ -183,6 +183,19 @@
     .postal-hint.ok   { color: #2e7d32; }
     .postal-hint.err  { color: #c0392b; }
     .postal-hint.loading { color: var(--co-gold); }
+    /* 住所保存チェック（Apple風・左端揃え 20261228checkout5） */
+    .save-addr-box{margin:14px 0 0;padding:12px 14px;border:1px solid rgba(201,169,110,.35);border-radius:16px;background:rgba(255,255,255,.55);backdrop-filter:blur(8px)}
+    .save-addr-row{display:flex;align-items:center;gap:10px;min-height:34px;font-size:12.5px;line-height:1.55;color:var(--co-text);cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .save-addr-row + .save-addr-row{margin-top:2px;padding-top:8px;border-top:1px solid rgba(139,111,71,.14)}
+    .save-addr-row input[type="checkbox"]{flex:0 0 auto;width:22px;height:22px;margin:0;border-radius:7px}
+    .save-addr-row .save-addr-sub{display:block;font-size:10.5px;color:var(--co-text-sub);line-height:1.5}
+    .save-addr-row.is-disabled{opacity:.42;cursor:default}
+    .phone-error{display:none;font-size:11px;line-height:1.6;color:#b3261e;margin-top:5px}
+    .form-input[aria-invalid="true"]{border-color:#c0392b!important;box-shadow:0 0 0 3px rgba(192,57,43,.10)}
+    .postal-candidates{display:none;flex-direction:column;gap:6px;margin-top:8px}
+    .postal-candidates.open{display:flex}
+    .postal-candidate{text-align:left;font-family:inherit;font-size:12px;line-height:1.6;color:var(--co-text);background:rgba(255,255,255,.72);border:1px solid rgba(201,169,110,.45);border-radius:12px;padding:9px 12px;cursor:pointer}
+    .postal-candidate:active{background:#f7efe0}
 
     /* ═══════════════════════════
        支払い方法タブ
@@ -1319,7 +1332,8 @@
 
         <div class="form-group">
           <label class="form-label" for="phone">電話番号 <span class="required">*</span></label>
-          <input type="tel" inputmode="tel" class="form-input" id="phone" required aria-describedby="form-error" placeholder="090-0000-0000" autocomplete="tel">
+          <input type="tel" inputmode="tel" class="form-input" id="phone" required aria-describedby="phoneError form-error" placeholder="090-0000-0000" autocomplete="tel" maxlength="13">
+          <p class="phone-error" id="phoneError" role="alert"></p>
         </div>
         </div>
 
@@ -1329,7 +1343,8 @@
             <input type="text" inputmode="numeric" class="form-input" id="postal" required aria-describedby="form-error" placeholder="000-0000" maxlength="8" autocomplete="postal-code">
             <button class="postal-lookup-btn" id="postalLookupBtn" type="button">住所を自動入力</button>
           </div>
-          <p class="postal-hint" id="postalHint">7桁の郵便番号を入力すると住所が自動で入力されます</p>
+          <p class="postal-hint" id="postalHint">7桁の郵便番号を入力すると、都道府県・市区町村・町名まで自動で入力されます</p>
+          <div class="postal-candidates" id="postalCandidates" role="listbox" aria-label="住所候補"></div>
         </div>
 
         <div class="form-row">
@@ -1367,15 +1382,16 @@
           <input type="text" class="form-input" id="address2" placeholder="〇〇マンション 101号室" autocomplete="address-line2">
         </div>
         </div>
-        <div class="form-group" id="saveAddressRow" style="margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(139,111,71,.18);">
-          <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.7;cursor:pointer;">
-            <input type="checkbox" id="saveAddressCheck" style="margin-top:3px;">
-            <span>このお届け先を住所録に保存する（マイアカウントのお届け先住所にも表示されます）</span>
+        <div class="form-group save-addr-box" id="saveAddressRow">
+          <label class="save-addr-row" for="saveAddressCheck">
+            <input type="checkbox" id="saveAddressCheck">
+            <span>このお届け先を住所録に保存する<span class="save-addr-sub">マイアカウントのお届け先住所にも表示されます</span></span>
           </label>
-          <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin:6px 0 0 24px;cursor:pointer;">
-            <input type="checkbox" id="saveAddressDefaultCheck"> 既定のお届け先にする
+          <label class="save-addr-row" id="saveAddressDefaultRow" for="saveAddressDefaultCheck">
+            <input type="checkbox" id="saveAddressDefaultCheck">
+            <span>既定のお届け先にする<span class="save-addr-sub">次回からこの住所が自動で入力されます</span></span>
           </label>
-          <p class="postal-hint" id="saveAddressHint" style="min-height:0;"></p>
+          <p class="postal-hint" id="saveAddressHint" style="min-height:0;margin:0;"></p>
         </div>
         </div><!-- /#addressFields -->
       </div>
@@ -1408,7 +1424,7 @@
             <p style="font-size:11px;color:var(--co-text-sub);margin:0;">クーポンを読み込んでおります…</p>
           </div>
           <div class="coupon-claim-row">
-            <label class="discount-label" for="couponCodeInput">コードをお持ちの方</label>
+            <label class="discount-label" for="couponCodeInput">コードをお持ちの方（同一コードの受け取りはお一人様1枚まで）</label>
             <div class="discount-input-row">
               <input class="discount-input" type="text" id="couponCodeInput" placeholder="クーポンコードをご入力ください" autocomplete="off" autocapitalize="characters" spellcheck="false">
               <button type="button" class="discount-apply-btn" id="couponClaimBtn">受け取る</button>
@@ -1425,7 +1441,7 @@
             <span id="pointsAvailLabel" class="discount-avail" style="font-size:11px;"></span>
             <button type="button" class="discount-apply-btn" id="pointsApplyBtn">適用</button>
           </div>
-          <p style="font-size:11px;line-height:1.8;margin:8px 0 0;color:var(--co-text-sub);">ご利用上限は、ポイント残高と商品小計の50%のうち小さい方です。</p>
+          <p style="font-size:11px;line-height:1.8;margin:8px 0 0;color:var(--co-text-sub);">保有ポイントは上限まで自動で適用されます。利用数を変更する場合は、数字を書き換えてください（上限は残高と割引後小計の50%のうち小さい方です）。</p>
           <p id="pointsMsg" role="status" aria-live="polite" style="font-size:11px;line-height:1.8;margin:4px 0 0;color:var(--co-text-sub);"></p>
         </div>
 
@@ -1978,6 +1994,73 @@
         if (el) el.addEventListener('input', function () { addressFormTouched = true; });
         if (el) el.addEventListener('change', function () { addressFormTouched = true; });
       });
+    // 住所保存と既定の連動：既定は保存が前提。保存を外すと既定も自動で外れ、
+    // 既定は選択不可（グレー）になる。既定を付けると保存も自動で付く。
+    function syncSaveAddressChecks() {
+      var chk = document.getElementById('saveAddressCheck');
+      var def = document.getElementById('saveAddressDefaultCheck');
+      var row = document.getElementById('saveAddressDefaultRow');
+      if (!chk || !def) return;
+      if (!chk.checked) def.checked = false;
+      def.disabled = !chk.checked;
+      if (row) row.classList.toggle('is-disabled', !chk.checked);
+    }
+    window.HINOKA_SYNC_SAVE_ADDRESS = syncSaveAddressChecks;
+    (function bindSaveAddressChecks() {
+      var chk = document.getElementById('saveAddressCheck');
+      var def = document.getElementById('saveAddressDefaultCheck');
+      if (chk) chk.addEventListener('change', syncSaveAddressChecks);
+      if (def) def.addEventListener('change', function () {
+        if (def.checked && chk) chk.checked = true;
+        syncSaveAddressChecks();
+      });
+      syncSaveAddressChecks();
+    })();
+    // 電話番号：自動入力分もハイフン整形し、形式エラーは欄下に赤字表示
+    function phoneDigitsOf(v) {
+      var d = String(v || '').replace(/\D/g, '');
+      if (d.length === 12 && d.indexOf('81') === 0) d = '0' + d.slice(2);
+      return d;
+    }
+    function phoneFormatError(v) {
+      var d = phoneDigitsOf(v);
+      if (!d) return '';
+      if (d[0] !== '0') return '電話番号は0から始まる番号をご入力ください（例：090-1234-5678）。';
+      var mobile = /^(070|080|090|050)/.test(d) && !/^0800/.test(d);
+      var expected = (mobile || /^0800/.test(d)) ? 11 : 10;
+      if (d.length !== expected) {
+        return '電話番号の桁数が正しくありません。' +
+          (expected === 11 ? '携帯電話は11桁（例：090-1234-5678）' : '固定電話は10桁（例：06-0000-0000）') +
+          'でご入力ください。現在' + d.length + '桁です。';
+      }
+      return '';
+    }
+    function formatPhoneField(showError) {
+      var el = document.getElementById('phone');
+      if (!el) return true;
+      if (el.value && window.HinokaPhone && HinokaPhone.format) {
+        el.value = HinokaPhone.format(el.value);
+      }
+      var err = showError ? phoneFormatError(el.value) : '';
+      var errEl = document.getElementById('phoneError');
+      if (errEl) { errEl.textContent = err; errEl.style.display = err ? 'block' : 'none'; }
+      if (err) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
+      return !err;
+    }
+    window.HINOKA_FORMAT_PHONE = formatPhoneField;
+    (function bindPhoneField() {
+      var el = document.getElementById('phone');
+      if (!el) return;
+      el.addEventListener('input', function () {
+        // nav.js がハイフン整形する。入力中はエラーだけ消す
+        var errEl = document.getElementById('phoneError');
+        if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+        el.removeAttribute('aria-invalid');
+      });
+      el.addEventListener('blur', function () { formatPhoneField(true); });
+      if (el.value) formatPhoneField(false);
+    })();
     function applySavedAddress(def) {
       if (!def) return;
       selectedAddressId = def.id || null;
@@ -1988,6 +2071,7 @@
       document.getElementById('department-name').value = def.departmentName || def.department || '';
       document.getElementById('contact-name').value    = def.contactName || def.contact || '';
       document.getElementById('phone').value = def.phone || '';
+      formatPhoneField(false);
       var z = String(def.zip || '').replace(/\D/g, '');
       document.getElementById('postal').value = z.length > 3 ? z.slice(0,3)+'-'+z.slice(3,7) : z;
       var sel = document.getElementById('prefecture');
@@ -2002,6 +2086,7 @@
       document.getElementById('address2').value = def.line2 || (sp >= 0 ? detail.slice(sp + 1) : '');
       var chk = document.getElementById('saveAddressCheck');
       if (chk) chk.checked = false;
+      syncSaveAddressChecks();
       renderAddressBook();
       renderSummary();
     }
@@ -2012,6 +2097,7 @@
       document.getElementById('prefecture').selectedIndex = 0;
       var chk = document.getElementById('saveAddressCheck');
       if (chk) chk.checked = true;
+      syncSaveAddressChecks();
       renderAddressBook();
       renderSummary();
     }
@@ -2057,7 +2143,7 @@
       var addresses = savedAddresses();
       if (!addresses.length) {
         var chk = document.getElementById('saveAddressCheck');
-        if (chk && !addressFormTouched) chk.checked = true;
+        if (chk && !addressFormTouched) { chk.checked = true; syncSaveAddressChecks(); }
         return;
       }
       var def = addresses.find(function (a) { return a.isDefault; }) || addresses[0];
@@ -2112,6 +2198,7 @@
       set('department-name', d.departmentName || d.department);
       set('contact-name', d.contactName);
       set('phone', d.phone || d.phoneNumber);
+      formatPhoneField(false);
       var z = String(d.postal || '').replace(/\D/g, '');
       if (z) document.getElementById('postal').value = z.length > 3 ? z.slice(0,3)+'-'+z.slice(3,7) : z;
       if (d.prefecture) {
@@ -2168,6 +2255,7 @@
         var hint = document.getElementById('saveAddressHint');
         if (hint) hint.textContent = '住所録に保存しました。次回からワンタップで入力できます。';
         chk.checked = false;
+        syncSaveAddressChecks();
         renderAddressBook();
       }
     };
@@ -2213,6 +2301,43 @@
     const lookupBtn     = document.getElementById('postalLookupBtn');
     const postalHint    = document.getElementById('postalHint');
 
+    // 郵便番号は町名までが原則（番地は郵便番号だけでは特定できない）。
+    // 町名に丁目・番地が含まれる場合は番地欄へ切り分けて入力し、
+    // 候補が複数ある場合は客人自身に選んでもらう。
+    function splitTownBanchi(address3) {
+      var town = String(address3 || '').trim();
+      if (!town || town.indexOf('以下に掲載がない場合') !== -1) {
+        return { town: '', banchi: '' };
+      }
+      var m = town.match(/^(.*?)([0-9０-９]+(?:丁目|番地|番|号).*)$/);
+      if (m && m[1]) return { town: m[1], banchi: m[2] };
+      return { town: town, banchi: '' };
+    }
+    function applyPostalResult(r) {
+      var prefSelect = document.getElementById('prefecture');
+      for (const opt of prefSelect.options) {
+        if (opt.value === r.address1) { opt.selected = true; break; }
+      }
+      var parts = splitTownBanchi(r.address3);
+      document.getElementById('city').value = r.address2 + parts.town;
+      document.getElementById('city').classList.add('filled');
+      prefSelect.classList.add('filled');
+      var addrEl = document.getElementById('address');
+      if (parts.banchi) {
+        addrEl.value = parts.banchi;
+        addrEl.classList.add('filled');
+      }
+      var box = document.getElementById('postalCandidates');
+      if (box) { box.innerHTML = ''; box.classList.remove('open'); }
+      postalHint.textContent = '住所を入力いたしました：' +
+        r.address1 + r.address2 + parts.town +
+        (parts.banchi
+          ? '（番地：' + parts.banchi + '）番地・号をご確認ください'
+          : '　続けて番地・号をご入力ください');
+      postalHint.className = 'postal-hint ok';
+      renderSummary();
+      addrEl.focus();
+    }
     async function lookupPostal() {
       const raw = postalInput.value.replace(/\D/g, '');
       if (raw.length !== 7) {
@@ -2223,28 +2348,40 @@
       postalHint.textContent = '検索中です…';
       postalHint.className = 'postal-hint loading';
       lookupBtn.disabled = true;
-
       try {
         const res  = await fetch(`https://zipcloud.ibsnet.co.jp/api/search?zipcode=${raw}`);
         const data = await res.json();
-        if (data.results && data.results.length > 0) {
-          const r = data.results[0];
-          // 都道府県を自動選択
-          const prefSelect = document.getElementById('prefecture');
-          for (const opt of prefSelect.options) {
-            if (opt.value === r.address1) { opt.selected = true; break; }
-          }
-          // 市区町村と番地を自動入力
-          document.getElementById('city').value    = r.address2 + r.address3;
-          document.getElementById('city').classList.add('filled');
-          prefSelect.classList.add('filled');
-          postalHint.textContent = `住所を入力いたしました：${r.address1}${r.address2}${r.address3}`;
+        var results = (data.results || []).filter(function (r, i, arr) {
+          var key = r.address1 + '|' + r.address2 + '|' + r.address3;
+          return arr.findIndex(function (x) {
+            return (x.address1 + '|' + x.address2 + '|' + x.address3) === key;
+          }) === i;
+        });
+        if (results.length === 1) {
+          applyPostalResult(results[0]);
+        } else if (results.length > 1) {
+          // 同じ郵便番号に複数の町名・番地候補がある場合は客人が選択
+          var box = document.getElementById('postalCandidates');
+          postalHint.textContent = 'この郵便番号には' + results.length +
+            '件の住所候補がございます。お届け先に合う住所をお選びください。';
           postalHint.className = 'postal-hint ok';
-          // 送料再計算
-          renderSummary();
-          document.getElementById('address').focus();
+          if (box) {
+            box.innerHTML = '';
+            results.forEach(function (r) {
+              var parts = splitTownBanchi(r.address3);
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'postal-candidate';
+              btn.setAttribute('role', 'option');
+              btn.textContent = r.address1 + r.address2 + parts.town +
+                (parts.banchi ? '（' + parts.banchi + '）' : '');
+              btn.addEventListener('click', function () { applyPostalResult(r); });
+              box.appendChild(btn);
+            });
+            box.classList.add('open');
+          }
         } else {
-          postalHint.textContent = '該当する住所が見つかりませんでした';
+          postalHint.textContent = '該当する住所が見つかりませんでした。郵便番号をご確認のうえ、手動でご入力ください。';
           postalHint.className = 'postal-hint err';
         }
       } catch(e) {
@@ -2366,6 +2503,7 @@
     var appliedCoupon = null;      // { id, code, data } 選択中の保有クーポン
     var lastCouponCalcError = '';
     var appliedPoints = 0;
+    var pointsTouched = false; // 客人が手動変更したら自動全額適用を止める
     var pointsBalance = null;      // users/{uid}.points（未取得・未ログインはnull）
     var discountLoggedIn = false;
     var useBalance = false;
@@ -2517,6 +2655,11 @@
       return Math.max(0, cap);
     }
     function clampAppliedPoints() {
+      // 既定は保有ポイントを上限まで全額適用。客人が手動で変更した
+      // 後は、その値を上限内に収めるだけにする。
+      if (!pointsTouched && typeof pointsBalance === 'number') {
+        appliedPoints = pointsCapFor();
+      }
       appliedPoints = Math.max(0, Math.min(Number(appliedPoints) || 0, pointsCapFor()));
       return appliedPoints;
     }
@@ -2546,6 +2689,7 @@
       appliedCoupon = null;
       lastCouponCalcError = '';
       appliedPoints = 0;
+      pointsTouched = false;
       var codeInput = document.getElementById('couponCodeInput');
       if (codeInput) codeInput.value = '';
       var ptsInput = document.getElementById('pointsInput');
@@ -2907,7 +3051,11 @@
           var result = await claimCoupon({ code: code });
           var coupon = result.data && result.data.coupon;
           if (codeInput) codeInput.value = '';
-          setCouponMsg('クーポンを受け取りました。保有クーポンから選択中です。', false);
+          if (result.data && result.data.alreadyClaimed) {
+            setCouponMsg('このクーポンコードはすでに受け取り済みです（同一コードの受け取りはお一人様1枚まで）。保有クーポンから選択中です。', false);
+          } else {
+            setCouponMsg('クーポンを受け取りました。保有クーポンから選択中です。', false);
+          }
           loadHeldCoupons(user, coupon && coupon.userCouponId);
         } catch (e) {
           setCouponMsg((e && e.message) ||
@@ -2921,6 +3069,7 @@
       // 上限は残高と（法人割引・クーポン割引後の50%）の小さい方。
       if (pointsInput) {
         pointsInput.addEventListener('input', function () {
+          pointsTouched = true;
           appliedPoints = Math.max(0, parseInt(pointsInput.value, 10) || 0);
           renderSummary();
           if (appliedPoints > 0) {
@@ -2929,12 +3078,14 @@
           } else setPointsMsg('', false);
         });
         pointsInput.addEventListener('change', function () {
+          pointsTouched = true;
           appliedPoints = clampAppliedPoints();
           pointsInput.value = appliedPoints > 0 ? appliedPoints : '';
           renderSummary();
         });
       }
       if (pointsApplyBtn) pointsApplyBtn.addEventListener('click', function () {
+        pointsTouched = true;
         var cap = pointsCapFor();
         var v = pointsInput ? (parseInt(pointsInput.value, 10) || 0) : 0;
         appliedPoints = Math.max(0, Math.min(v, cap));
@@ -3003,7 +3154,7 @@
             if (!document.getElementById('last-name').value) document.getElementById('last-name').value = contactParts[0];
           }
           if (!document.getElementById('email').value) document.getElementById('email').value = info.email || ud.email || '';
-          if (!document.getElementById('phone').value) document.getElementById('phone').value = ud.phone || ud.phoneNumber || '';
+          if (!document.getElementById('phone').value) { document.getElementById('phone').value = ud.phone || ud.phoneNumber || ''; if (window.HINOKA_FORMAT_PHONE) window.HINOKA_FORMAT_PHONE(false); }
           if (!document.getElementById('postal').value && ud.postal) document.getElementById('postal').value = ud.postal;
           if (!document.getElementById('prefecture').value && ud.prefecture) document.getElementById('prefecture').value = ud.prefecture;
           if (!document.getElementById('city').value && ud.city) document.getElementById('city').value = ud.city;
@@ -3071,6 +3222,10 @@
               : _ptsExp && _ptsExp.seconds ? _ptsExp.seconds * 1000 : null;
             if (_ptsExpMs && _ptsExpMs <= Date.now()) pointsBalance = 0; // 失効済み
             renderSummary();
+            if (!pointsTouched && appliedPoints > 0) {
+              setPointsMsg('保有ポイント' + appliedPoints.toLocaleString() +
+                ' ptを自動で適用中です。変更する場合は数字を書き換えてください。', false);
+            }
           })
           .catch(function () {
             pointsBalance = null;
@@ -3252,9 +3407,12 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return fail('email', 'メールアドレスの形式をご確認ください。');
       }
-      const phoneDigits = document.getElementById('phone').value.replace(/[\s\-()]/g, '');
-      if (!/^0\d{9,10}$/.test(phoneDigits)) {
-        return fail('phone', '電話番号は、0から始まる10桁または11桁の数字でご入力ください（ハイフンは省略可能です）。');
+      if (window.HINOKA_FORMAT_PHONE) window.HINOKA_FORMAT_PHONE(false);
+      var phoneErr = (typeof phoneFormatError === 'function')
+        ? phoneFormatError(document.getElementById('phone').value) : '';
+      if (phoneErr) {
+        if (window.HINOKA_FORMAT_PHONE) window.HINOKA_FORMAT_PHONE(true);
+        return fail('phone', phoneErr);
       }
       const postalDigits = document.getElementById('postal').value.replace(/\D/g, '');
       if (!/^\d{7}$/.test(postalDigits)) {
