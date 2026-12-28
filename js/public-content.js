@@ -44,20 +44,20 @@
          これが無いと公告文とロゴが重なる（2026-12-27 ユーザー指摘）。 */
       '[data-announcement-bar]{position:fixed;top:0;left:0;right:0;z-index:1001}' +
       '#main-nav{top:var(--hinoka-announce-h,0px)}' +
-      '.hinoka-announcement{position:relative;background:linear-gradient(90deg,#070d18,#0d1526 50%,#070d18);color:#f7f2e7;' +
-      'border-bottom:1px solid rgba(201,169,110,.65);padding:9px 52px;text-align:center;' +
-      'font-size:12.5px;line-height:1.65;letter-spacing:.02em}' +
-      '.hinoka-announcement strong{color:#e8d5a8;margin-right:10px;letter-spacing:.08em;white-space:nowrap}' +
-      '.hinoka-announcement a{color:#fff;font-weight:700;text-decoration:underline;' +
-      'text-underline-offset:3px;margin-left:12px;white-space:nowrap}' +
-      '.hinoka-announcement a.hinoka-announcement-sub{font-weight:400;font-size:.92em;' +
-      'color:rgba(247,242,231,.72);text-decoration-color:rgba(201,169,110,.6)}' +
-      '.hinoka-announcement-close{position:absolute;right:4px;top:50%;transform:translateY(-50%);' +
-      'width:44px;height:44px;border:none;background:transparent;color:#f7f2e7;' +
-      'font-size:20px;cursor:pointer;font-family:inherit}' +
-      '@media(max-width:640px){.hinoka-announcement{padding:8px 48px 8px 14px;font-size:11.5px;line-height:1.6;text-align:left}' +
-      '.hinoka-announcement strong{margin-right:6px}' +
-      '.hinoka-announcement a{margin-left:6px}}';
+      '.hinoka-announcement{position:relative;background:#f6efe0;color:#5c5344;' +
+      'border-bottom:1px solid #ece3d2;padding:7px 48px;display:flex;align-items:center;' +
+      'justify-content:center;gap:10px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;' +
+      'font-size:11.5px;line-height:1.5;letter-spacing:.02em}' +
+      '.hinoka-announcement strong{color:#a8843f;letter-spacing:.04em;white-space:nowrap}' +
+      '.hinoka-announcement span{overflow:hidden;text-overflow:ellipsis}' +
+      '.hinoka-announcement a{color:#2c3852;font-weight:600;text-decoration:underline;' +
+      'text-underline-offset:3px;white-space:nowrap}' +
+      '.hinoka-announcement a.hinoka-announcement-sub{font-weight:400;' +
+      'color:#6b6252;text-decoration-color:rgba(201,169,110,.6)}' +
+      '.hinoka-announcement-close{position:absolute;right:2px;top:50%;transform:translateY(-50%);' +
+      'width:36px;height:36px;border:none;background:transparent;color:#8a8175;' +
+      'font-size:17px;cursor:pointer;font-family:inherit}' +
+      '@media(max-width:640px){.hinoka-announcement{padding:7px 40px 7px 12px;font-size:11px;justify-content:flex-start}}';
     document.head.appendChild(style);
   }
 
@@ -96,7 +96,7 @@
     host.hidden = false;
     host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
       '<strong>ポイント最大5%還元</strong>' +
-      '<span>会員ランクに応じて付与。送料は全国550円（北海道・沖縄・離島は1,500円）。</span>' +
+      '<span>送料は全国550円</span>' +
       '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a>' +
       '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
     watchAnnouncementOffset(host);
