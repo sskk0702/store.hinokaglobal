@@ -17,21 +17,20 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <style>
     *{margin:0;padding:0;box-sizing:border-box}
-    body{min-height:100svh;display:flex;align-items:center;justify-content:center;background:#faf6ee;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased}
+    body{min-height:100svh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;background-color:#faf6ee;background-image:radial-gradient(ellipse 90% 60% at 50% 42%,rgba(255,255,255,.95),rgba(250,246,238,0) 70%),repeating-linear-gradient(45deg,rgba(201,169,110,.07) 0 1px,transparent 1px 56px),repeating-linear-gradient(-45deg,rgba(201,169,110,.07) 0 1px,transparent 1px 56px)}
+    body::before{content:"";position:fixed;inset:14px;border:1px solid rgba(201,169,110,.28);pointer-events:none}
     .gate{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px;animation:fade .9s ease both}
     @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
     @media (prefers-reduced-motion:reduce){.gate{animation:none}}
     h1{font-family:"Cormorant Garamond","Times New Roman",serif;font-weight:500;font-size:clamp(44px,11vw,76px);letter-spacing:.34em;text-indent:.34em;color:#1c2740;line-height:1}
-    .sub{margin-top:18px;font-size:12px;letter-spacing:.22em;text-indent:.22em;color:#9a8a68}
-    .btn{margin-top:38px;display:inline-flex;align-items:center;gap:8px;padding:12px 30px;border-radius:999px;background:linear-gradient(135deg,rgba(244,233,210,.9),rgba(226,205,164,.85));border:1px solid rgba(201,169,110,.45);color:#1c2740;font-size:13px;font-weight:600;letter-spacing:.08em;text-decoration:none;box-shadow:0 8px 24px rgba(160,130,80,.18);transition:transform .2s ease}
+    .btn{margin-top:42px;display:inline-flex;align-items:center;gap:8px;padding:12px 30px;border-radius:999px;background:linear-gradient(135deg,rgba(244,233,210,.9),rgba(226,205,164,.85));border:1px solid rgba(201,169,110,.45);color:#1c2740;font-size:13px;font-weight:600;letter-spacing:.08em;text-decoration:none;box-shadow:0 8px 24px rgba(160,130,80,.18);transition:transform .2s ease}
     .btn:active{transform:scale(.96)}
   </style>
 </head>
 <body>
   <main class="gate">
     <h1>HINOKA</h1>
-    <p class="sub">OFFICIAL STORE</p>
-    <a class="btn" href="store.html">ストアへ</a>
+    <a class="btn" href="store.html">ENTER STORE</a>
   </main>
 </body>
 </html>
