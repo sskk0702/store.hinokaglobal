@@ -96,7 +96,7 @@
     host.hidden = false;
     host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
       '<strong>ポイント最大5%還元</strong>' +
-      '<span>送料は全国550円</span>' +
+      '<span>全国配送対応</span>' +
       '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a>' +
       '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
     watchAnnouncementOffset(host);
