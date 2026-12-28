@@ -1060,7 +1060,7 @@
   function setLoading(btnId, loading) {
     var btn = document.getElementById(btnId);
     if (!btn) return;
-    if (loading) { btn.dataset.originalText = btn.textContent; btn.textContent = '処理中...'; btn.disabled = true; }
+    if (loading) { btn.dataset.originalText = btn.textContent; var _t=btn.textContent||''; btn.textContent = /ログイン|サインイン/.test(_t)?'ログイン中…':/登録|アカウント作成/.test(_t)?'登録中…':/送信|再設定/.test(_t)?'送信中…':'処理中…'; btn.disabled = true; }
     else { btn.textContent = btn.dataset.originalText || btn.textContent; btn.disabled = false; }
   }
   // Promise にタイムアウトを付ける。Firebase Auth は Safari プライベート

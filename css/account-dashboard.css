@@ -1849,7 +1849,7 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 
 /* dialog-apple-20261229: iOS alert 毛玻璃弹窗统一 */
 .modal-mask{background:rgba(7,13,24,.24)!important;backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25)}
-.modal-mask .modal{background:rgba(252,249,243,.88)!important;backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);border:1px solid rgba(255,255,255,.7);box-shadow:0 24px 64px rgba(7,13,24,.32),inset 0 1px 0 rgba(255,255,255,.8);animation:hnkDialogIn .34s cubic-bezier(.3,1.28,.36,1)}
+.modal-mask .modal{background:linear-gradient(150deg,rgba(255,255,255,.62),rgba(252,249,243,.4) 42%,rgba(255,255,255,.24))!important;backdrop-filter:blur(42px) saturate(2.1) brightness(1.07);-webkit-backdrop-filter:blur(42px) saturate(2.1) brightness(1.07);border:1px solid rgba(255,255,255,.9);border-radius:28px!important;box-shadow:0 24px 64px rgba(7,13,24,.26),inset 0 1px 0 rgba(255,255,255,1),inset 0 -1px 0 rgba(255,255,255,.4);animation:hnkDialogIn .34s cubic-bezier(.3,1.28,.36,1)}
 @keyframes hnkDialogIn{from{transform:scale(1.06);opacity:0}to{transform:scale(1);opacity:1}}
 @media(max-width:640px){.modal-mask{align-items:center!important;padding:18px}.modal-mask .modal{border-radius:22px!important;max-height:88vh}}
 @media(prefers-reduced-motion:reduce){.modal-mask .modal{animation-duration:.01s}}
