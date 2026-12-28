@@ -112,6 +112,8 @@ function injectStyles() {
     '.hui-sheet-menu .hui-option:focus,.hui-sheet-menu .hui-option:focus-visible{outline:none;box-shadow:none}',
     '.hui-sheet-menu .hui-option .hui-opt-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.hui-sheet-menu .hui-option:active{background:rgba(201,169,110,.16)}',
+    '.hui-sheet-menu .hui-option.hui-option-danger{color:#d92d20}',
+    '.hui-sheet-menu .hui-option.hui-option-danger:active{background:rgba(217,45,32,.08)}',
     '.hui-sheet-menu .hui-option .hui-opt-icon{width:18px;height:18px}',
     '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:18px;height:18px;stroke-width:1.6}',
     '.hui-sheet-menu .hui-check{display:none}',
@@ -171,7 +173,7 @@ function sheet(opts) {
     '<div class="hui-options" role="listbox">' +
     options.map(function (o, i) {
       var on = String(o.value) === String(opts.value);
-      return '<button type="button" class="hui-option' + (o.icon ? ' hui-option-icon' : '') + '" role="option" data-hui-idx="' + i +
+      return '<button type="button" class="hui-option' + (o.icon ? ' hui-option-icon' : '') + (o.danger ? ' hui-option-danger' : '') + '" role="option" data-hui-idx="' + i +
         '" aria-checked="' + on + '" aria-label="' + esc(o.label) + '" title="' + esc(o.label) + '">' + (o.icon ? '<span class="hui-opt-icon" aria-hidden="true">' + o.icon + '</span>' : '') + '<span class="hui-opt-label">' + esc(o.label) +
         (o.sub ? '<span class="hui-opt-sub">' + esc(o.sub) + '</span>' : '') +
         '</span><span class="hui-check" aria-hidden="true">' + CHECK_SVG + '</span></button>';

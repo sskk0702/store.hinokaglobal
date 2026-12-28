@@ -239,11 +239,44 @@
   // アカウントアイコン: 直接ジャンプではなく Apple式小 popover（入口は全部残す）。
   // HinokaUI 未読込ページ（checkout 等）では通常リンクとして account.html へ。
   var accountBtn = document.getElementById('navAccountBtn');
+  // ログイン状態を追跡（firebase は nav.js より後に読まれるページがあるため待つ）
+  var navAuthUser = null, navAuthReady = false;
+  (function watchAuth(tries) {
+    if (window.firebase && firebase.auth) {
+      try {
+        firebase.auth().onAuthStateChanged(function (u) { navAuthUser = u; navAuthReady = true; });
+        return;
+      } catch (e) {}
+    }
+    if (tries < 50) setTimeout(function () { watchAuth(tries + 1); }, 200);
+  })(0);
+  function doLogout() {
+    var auth = window.firebase && firebase.auth ? firebase.auth() : null;
+    if (!auth || !auth.currentUser) { location.href = 'store.html'; return; }
+    var flush = (typeof window.hinokaSyncFlush === 'function')
+      ? window.hinokaSyncFlush() : Promise.resolve();
+    var timeout = new Promise(function (r) { setTimeout(r, 3000); });
+    Promise.race([flush, timeout])
+      .then(function () { return auth.signOut(); })
+      .then(function () {
+        // firebase-sync の onAuthStateChanged が本人カート/お気に入りを分離削除する
+        if (window.HinokaUI && HinokaUI.toast) HinokaUI.toast('ログアウトしました');
+        setTimeout(function () { location.href = 'store.html'; }, 700);
+      })
+      .catch(function () {
+        if (window.HinokaUI && HinokaUI.toast) HinokaUI.toast('ログアウトに失敗しました。もう一度お試しください');
+      });
+  }
   if (accountBtn) {
     accountBtn.addEventListener('click', function (e) {
       if (!window.HinokaUI || !window.HinokaUI.sheet) return;
       e.preventDefault();
       closeAll(); closeSearch();
+      var loggedIn = !!(navAuthReady && navAuthUser) ||
+        !!(window.firebase && firebase.auth && firebase.auth().currentUser);
+      var last = loggedIn
+        ? { value: '__logout__', label: 'ログアウト', danger: true, icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>' }
+        : { value: 'account.html#login', label: 'ログイン・新規登録', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>' };
       window.HinokaUI.sheet({
         variant: 'menu',
         title: '',
@@ -254,9 +287,18 @@
           { value: 'account.html#orders', label: '注文履歴', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>' },
           { value: 'wishlist.html', label: 'お気に入り', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>' },
           { value: 'cart.html', label: 'ショッピングバッグ', icon: ICONS.bag },
-          { value: 'account.html#login', label: 'ログイン・新規登録', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>' }
+          last
         ],
-        onPick: function (v) { location.href = v; }
+        onPick: function (v) {
+          if (v === '__logout__') {
+            if (window.HinokaUI && HinokaUI.confirm) {
+              HinokaUI.confirm({ title: 'ログアウトしますか？', okText: 'ログアウト', cancelText: 'キャンセル', danger: true })
+                .then(function (ok) { if (ok) doLogout(); });
+            } else doLogout();
+            return;
+          }
+          location.href = v;
+        }
       });
     });
   }
