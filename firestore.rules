@@ -704,7 +704,7 @@ service cloud.firestore {
            ])
         && d.keys().hasOnly([
              'productId', 'productName', 'rating', 'text',
-             'displayName', 'uid', 'orderId', 'status',
+             'displayName', 'uid', 'orderId', 'orderDocId', 'status',
              'createdAt', 'updatedAt'
            ])
         && d.uid == request.auth.uid
@@ -716,6 +716,11 @@ service cloud.firestore {
         && d.text is string && d.text.size() <= 2000
         && d.displayName is string && d.displayName.size() <= 100
         && optStr(d, 'orderId', 100)
+        && 'orderDocId' in d && d.orderDocId is string
+        && d.orderDocId.size() > 0 && d.orderDocId.size() <= 100
+        && exists(/databases/$(database)/documents/orders/$(d.orderDocId))
+        && get(/databases/$(database)/documents/orders/$(d.orderDocId)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(d.orderDocId)).data.receivedConfirmed == true
         && d.createdAt == request.time
         && d.updatedAt == request.time;
     }
@@ -818,7 +823,11 @@ service cloud.firestore {
       allow delete: if isFullAdmin();
     }
     match /returns/{docId} {
-      allow read:   if isAdmin();
+      // 本人は自分の返品申請の状況のみ閲覧可。作成は
+      // submitReturnRequest（Admin SDK）または staff 以上。
+      allow read:   if isAdmin()
+                    || (isSignedIn() && 'uid' in resource.data
+                        && resource.data.uid == request.auth.uid);
       allow create, update: if isStaffOrAbove();
       allow delete: if isFullAdmin();
     }

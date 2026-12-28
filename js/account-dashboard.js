@@ -152,6 +152,12 @@
     ordersLoadedUid: null,
     ordersLoadedAt: 0,
     ordersUnsub: null,
+    remoteReviews: [],    // Firestore reviews（uid 一致・本人の投稿）
+    reviewsLoadedUid: null,
+    reviewsUnsub: null,
+    returns: [],          // Firestore returns（uid 一致・本人の返品申請）
+    returnsLoadedUid: null,
+    returnsUnsub: null,
     expandedBankOrderId: '' // お支払い待ち（銀行振込）の手続きパネルを開いている注文
   };
 
@@ -261,6 +267,70 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[c];
     });
   }
+  // 商品画像の占位（実ファイルに依存しない data URI。旧
+  // assets/images/placeholder.jpg は存在せず破図になっていた）。
+  var PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
+  window.__hinokaPlaceholder = PLACEHOLDER_IMG;
+  function isPlaceholderImg(v) {
+    return !v || String(v).indexOf('placeholder.jpg') !== -1;
+  }
+  function catalogProduct(id, name) {
+    var products = window.HINOKA_PRODUCTS || [];
+    if (id) {
+      var byId = products.find(function (x) { return String(x.id) === String(id); });
+      if (byId) return byId;
+    }
+    if (name) return products.find(function (x) { return x.name === name; }) || null;
+    return null;
+  }
+  // 注文・カート等の商品画像：記録画像 → SKU で商品目録の主図
+  // （カラー対応図優先）→ 占位図、の順で必ず表示できる画像を返す。
+  function productImageFor(item) {
+    if (!item) return PLACEHOLDER_IMG;
+    if (!isPlaceholderImg(item.img || item.image)) return item.img || item.image;
+    var master = catalogProduct(item.id || item.productId || item.sku, item.name);
+    if (master) {
+      var co = (master.colorOptions || []).find(function (c) {
+        return (item.color && c.hex === item.color) ||
+          (item.colorName && c.name === item.colorName);
+      });
+      var mapped = co && (co.img || co.image ||
+        (typeof co.imgIndex === 'number' && master.images && master.images[co.imgIndex]));
+      if (mapped && !isPlaceholderImg(mapped)) return mapped;
+      if (master.images && master.images[0] && !isPlaceholderImg(master.images[0])) {
+        return master.images[0];
+      }
+      if (master.mainImg && !isPlaceholderImg(master.mainImg)) return master.mainImg;
+    }
+    return PLACEHOLDER_IMG;
+  }
+  function productDetailId(item) {
+    if (!item) return '';
+    var id = item.id || item.productId || item.sku || '';
+    if (id) return String(id);
+    var master = catalogProduct('', item.name);
+    return master ? String(master.id) : '';
+  }
+  function productDetailUrl(item) {
+    var id = productDetailId(item);
+    return id ? 'product-detail.html?id=' + encodeURIComponent(id) : '';
+  }
+  function productImgTag(item, cls, style) {
+    return '<img' + (cls ? ' class="' + cls + '"' : '') +
+      ' src="' + esc(productImageFor(item)) + '" alt="' + esc((item && item.name) || '') + '"' +
+      (style ? ' style="' + style + '"' : '') +
+      ' loading="lazy" decoding="async"' +
+      ' onerror="this.onerror=null;this.src=window.__hinokaPlaceholder">';
+  }
+  // 商品図・商品名を詳細ページへのリンクで包む（id 不明時は素のまま）
+  function productLinkWrap(item, innerHtml, cls) {
+    var url = productDetailUrl(item);
+    if (!url) return innerHtml;
+    return '<a class="' + (cls || 'order-item-link') + '" href="' + esc(url) +
+      '" aria-label="' + esc((item && item.name) || '商品') + 'の商品詳細を見る">' +
+      innerHtml + '</a>';
+  }
+
   // ── localStorage の uid 分離 ─────────────────────────────────
   // アカウント系データは全て <base>_<uid> キーで保存する
   // （例: hinoka_orders_<uid>）。firebase-sync.js と同じ規約。
@@ -481,6 +551,11 @@
       transferNotifiedAt: orderTimestampRaw(o.transferNotifiedAt),
       expediteRequestedAt: orderTimestampRaw(o.expediteRequestedAt),
       receivedConfirmed: !!o.receivedConfirmed,
+      receivedAt: orderTimestampRaw(o.receivedAt) ||
+        orderTimestampRaw(o.receivedDate),
+      deliveredAt: orderTimestampRaw(o.deliveredAt),
+      completedAt: orderTimestampRaw(o.completedAt),
+      statusUpdatedAt: orderTimestampRaw(o.statusUpdatedAt),
       shippedAt: orderTimestampRaw(o.shippedAt),
       total: Number(o.total != null ? o.total : (o.amount || 0)) || 0,
       subtotal: Number(o.subtotal || 0) || 0,
@@ -491,7 +566,7 @@
       carrier: o.carrier || '',
       items: (o.items || []).map(function (item) {
         return {
-          id: item.id || item.productId || '',
+          id: item.id || item.productId || item.sku || '',
           name: item.name || '商品',
           spec: item.spec || [item.colorName || item.color, item.size].filter(Boolean).join(' / '),
           size: item.size || '',
@@ -500,11 +575,149 @@
           moq: Number(item.moq || 0) || 0,
           price: Number(item.price || 0) || 0,
           qty: Number(item.qty || 1) || 1,
-          img: item.img || item.image || 'assets/images/placeholder.jpg'
+          img: isPlaceholderImg(item.img || item.image) ? '' : (item.img || item.image)
         };
       })
     };
   }
+
+  // ── レビュー待ち・返品申請の判定 ─────────────────────────────
+  // 投稿済みレビュー（端末記録＋Firestore 本人分）。重複は
+  // 注文番号＋商品IDで寄せる。注文番号の無い旧投稿は商品単位で数える。
+  function reviewedReviewEntries() {
+    var out = [];
+    var seen = {};
+    (state.remoteReviews || []).forEach(function (r) {
+      var key = (r.orderId || '') + '|' + (r.productId || '');
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({
+        id: r._docId || ('remote-' + key), orderId: r.orderId || '',
+        productId: r.productId || '', product: r.productName || r.product || '',
+        rating: Number(r.rating) || 0, body: r.text || r.body || '',
+        moderationStatus: r.status || 'pending',
+        time: r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : (r.time || '')
+      });
+    });
+    getLS('hinoka_reviews', []).forEach(function (r) {
+      if (r.status !== 'done') return;
+      var pid = r.productId || productDetailId({ name: r.product });
+      var key = (r.orderId || '') + '|' + pid;
+      if (seen[key]) return;
+      // 注文番号なしのサーバー投稿と同一商品なら二重表示しない
+      if (seen['|' + pid]) return;
+      seen[key] = true;
+      out.push({
+        id: r.id, orderId: r.orderId || '', productId: pid,
+        product: r.product || '', rating: Number(r.rating) || 0,
+        body: r.body || '', moderationStatus: r.moderationStatus || 'pending',
+        time: r.time || ''
+      });
+    });
+    return out;
+  }
+  // レビュー待ち＝実注文（Firestore）で受け取り確認済み、かつ
+  // 未投稿の商品を1件ずつ。未購入・未確認の商品は含めない。
+  function pendingReviewItems(orders) {
+    orders = orders || getOrders();
+    var orderIds = {};
+    orders.forEach(function (o) { orderIds[String(o.id)] = true; });
+    var exactLeft = {};
+    var productOnlyLeft = {};
+    reviewedReviewEntries().forEach(function (r) {
+      if (!r.productId) return;
+      if (r.orderId && orderIds[String(r.orderId)]) {
+        var k = r.orderId + '|' + r.productId;
+        exactLeft[k] = (exactLeft[k] || 0) + 1;
+      } else {
+        productOnlyLeft[r.productId] = (productOnlyLeft[r.productId] || 0) + 1;
+      }
+    });
+    var candidates = [];
+    orders.forEach(function (o) {
+      if (!o.receivedConfirmed || !o.docId) return;
+      if (o.status === 'cancel' || o.status === 'refund') return;
+      (o.items || []).forEach(function (item, i) {
+        var pid = productDetailId(item);
+        if (!pid) return;
+        var k = o.id + '|' + pid;
+        if (exactLeft[k] > 0) { exactLeft[k]--; return; }
+        candidates.push({
+          id: 'rev-' + o.id + '-' + i, orderId: o.id, orderDocId: o.docId,
+          productId: pid, product: item.name || pid, itemIndex: i,
+          img: productImageFor(item), spec: item.spec || '',
+          price: item.price || 0, qty: item.qty || 1,
+          orderDate: o.date || '', status: 'pending', rating: 0, body: '',
+          hasPhoto: false
+        });
+      });
+    });
+    // 注文番号の無い旧投稿分だけ、古い候補から差し引く
+    var byProduct = {};
+    candidates.forEach(function (c) {
+      (byProduct[c.productId] = byProduct[c.productId] || []).push(c);
+    });
+    Object.keys(productOnlyLeft).forEach(function (pid) {
+      var list = (byProduct[pid] || []).slice().sort(function (a, b) {
+        return String(a.orderDate).localeCompare(String(b.orderDate));
+      });
+      for (var i = 0; i < Math.min(productOnlyLeft[pid], list.length); i++) {
+        list[i]._reviewedLegacy = true;
+      }
+    });
+    return candidates.filter(function (c) { return !c._reviewedLegacy; });
+  }
+  function pendingReviewCount() { return pendingReviewItems().length; }
+
+  var RETURN_OPEN_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '検品中'];
+  function openReturnForOrder(order) {
+    if (!order) return null;
+    return (state.returns || []).find(function (r) {
+      return RETURN_OPEN_STATUSES.indexOf(r.status) !== -1 &&
+        (String(r.orderNumber || '') === String(order.id) ||
+         (order.docId && String(r.orderId || '') === String(order.docId)));
+    }) || null;
+  }
+  function latestReturnForOrder(order) {
+    if (!order) return null;
+    var list = (state.returns || []).filter(function (r) {
+      return String(r.orderNumber || '') === String(order.id) ||
+        (order.docId && String(r.orderId || '') === String(order.docId));
+    });
+    return list[0] || null;
+  }
+  // 到着日時の基準：受け取り確認日時を最優先し、完了注文は
+  // 完了・ステータス更新日時で代用する（サーバー判定と一致）。
+  function returnArrivalBase(order) {
+    if (!order) return 0;
+    return order.receivedAt || order.deliveredAt || order.completedAt ||
+      ((order.rawStatus === '完了' || order.rawStatus === '注文完了')
+        ? order.statusUpdatedAt : 0) || 0;
+  }
+  function returnDeadline(order) {
+    var base = returnArrivalBase(order);
+    return base ? base + 7 * 864e5 : 0;
+  }
+  function canRequestReturn(order) {
+    if (!order || !order.remote || !order.docId) return false;
+    if (order.status === 'cancel' || order.status === 'refund') return false;
+    var completed = order.receivedConfirmed ||
+      order.rawStatus === '完了' ||
+      (order.rawStatus === '注文完了' && order.trackingNumber) ||
+      order.status === 'done' || order.status === 'review';
+    if (!completed) return false;
+    var deadline = returnDeadline(order);
+    // 到着日時が記録されていない旧完了注文は申請を受け付け、
+    // 店舗側で到着日を確認する（ボタンだけ消えて連絡手段が
+    // 無くなる状態を避ける）。
+    return !deadline || Date.now() <= deadline;
+  }
+  function openReturnsCount() {
+    return (state.returns || []).filter(function (r) {
+      return RETURN_OPEN_STATUSES.indexOf(r.status) !== -1;
+    }).length;
+  }
+
   // ご注文履歴は Firestore orders（uid 一致の実注文）を正とし、
   // 端末内の記録と注文番号で重複排除して統合する。
   // ※ list ルールは uid フィールド一致が必須のため、uid の無い
@@ -523,7 +736,11 @@
         // 同一注文はサーバー記録を正としつつ、時刻は新しい方を採用する
         if (n.timestamp > prev.timestamp) { prev.timestamp = n.timestamp; prev.date = n.date; }
         if (n.transferNotifiedAt > (prev.transferNotifiedAt || 0)) prev.transferNotifiedAt = n.transferNotifiedAt;
-        if (n.status === 'review' && prev.status === 'receive') { prev.status = 'review'; prev.statusText = statusText('review'); prev.receivedConfirmed = true; }
+        if (n.receivedConfirmed && !prev.receivedConfirmed) {
+          prev.receivedConfirmed = true;
+          if (n.receivedAt) prev.receivedAt = n.receivedAt;
+          if (prev.status === 'receive') { prev.status = 'review'; prev.statusText = statusText('review'); }
+        }
         if (!prev.name && n.name) prev.name = n.name;
         if (!prev.companyName && n.companyName) prev.companyName = n.companyName;
         return;
@@ -535,6 +752,20 @@
       return (orderDateValue(b) - orderDateValue(a)) ||
         ((b.remote ? 1 : 0) - (a.remote ? 1 : 0)) ||
         String(b.id).localeCompare(String(a.id));
+    });
+    // 受け取り確認済み注文の表示状態：未投稿商品が残れば
+    // 「レビュー待ち」、全件投稿済みなら「完了」。
+    var pendingByOrder = {};
+    state._pendingReviews = pendingReviewItems(out);
+    state._pendingReviews.forEach(function (r) {
+      pendingByOrder[String(r.orderId)] = (pendingByOrder[String(r.orderId)] || 0) + 1;
+    });
+    out.forEach(function (o) {
+      o.pendingReviewCount = pendingByOrder[String(o.id)] || 0;
+      if (o.receivedConfirmed && o.status !== 'cancel' && o.status !== 'refund') {
+        o.status = o.pendingReviewCount > 0 ? 'review' : 'done';
+        o.statusText = statusText(o.status);
+      }
     });
     return out;
   }
@@ -582,6 +813,46 @@
     });
   }
 
+  function loadRemoteReviews(uid) {
+    if (!uid || (state.reviewsUnsub && state.reviewsLoadedUid === uid)) return;
+    if (state.reviewsUnsub) { state.reviewsUnsub(); state.reviewsUnsub = null; }
+    state.reviewsLoadedUid = uid;
+    state.reviewsUnsub = db.collection('reviews').where('uid', '==', uid)
+      .limit(200).onSnapshot(function (snap) {
+        if (!state.user || state.user.uid !== uid) return;
+        var list = [];
+        snap.forEach(function (doc) {
+          var d = doc.data() || {}; d._docId = doc.id; list.push(d);
+        });
+        state.remoteReviews = list;
+        buildNavigation();
+        if (['orders', 'overview', 'reviews'].indexOf(state.activeView) !== -1) {
+          renderCurrentView();
+        }
+      }, function () { /* 端末記録で表示を継続する */ });
+  }
+  function loadReturns(uid) {
+    if (!uid || (state.returnsUnsub && state.returnsLoadedUid === uid)) return;
+    if (state.returnsUnsub) { state.returnsUnsub(); state.returnsUnsub = null; }
+    state.returnsLoadedUid = uid;
+    state.returnsUnsub = db.collection('returns').where('uid', '==', uid)
+      .limit(100).onSnapshot(function (snap) {
+        if (!state.user || state.user.uid !== uid) return;
+        var list = [];
+        snap.forEach(function (doc) {
+          var d = doc.data() || {}; d._docId = doc.id; list.push(d);
+        });
+        list.sort(function (a, b) {
+          return orderTimestampRaw(b.createdAt) - orderTimestampRaw(a.createdAt);
+        });
+        state.returns = list;
+        buildNavigation();
+        if (['orders', 'overview'].indexOf(state.activeView) !== -1) {
+          renderCurrentView();
+        }
+      }, function () { /* ルール未反映時は申請状況を表示しない */ });
+  }
+
   function getWishlistProducts() {
     var raw = getLS('hinoka_wishlist', []);
     var entries = (Array.isArray(raw) ? raw : []).map(function (e) {
@@ -598,7 +869,7 @@
       var price = (p.priceBySize && e.size && p.priceBySize[e.size] !== undefined) ? p.priceBySize[e.size] : p.price;
       return {
         id: p.id, name: p.name, price: price, oldPrice: p.oldPrice || null,
-        img: e.img || mapped || (p.images && p.images[0]) || p.mainImg || 'assets/images/placeholder.jpg',
+        img: (!isPlaceholderImg(e.img) && e.img) || mapped || (p.images && p.images[0]) || p.mainImg || PLACEHOLDER_IMG,
         stock: '在庫あり', entry: e,
         spec: window.HinokaUI ? HinokaUI.wishlist.variantLabel(e) : ''
       };
@@ -621,26 +892,18 @@
   function getMessages()  { return getLS('hinoka_messages', []); }
 
   function getReviews() {
-    var stored = getLS('hinoka_reviews', []);
-    var orders = getLS('hinoka_orders', []);
-    var reviewIds = stored.map(function (r) { return r.id; });
-    var seenOrders = {};
-    orders.forEach(function (o) { seenOrders[String(o.ref || o.id)] = true; });
-    (state.remoteOrders || []).forEach(function (ro, ri) {
-      var n = normalizeOrder(ro, ri, true);
-      if (!seenOrders[String(n.id)]) orders.push(n);
+    var orders = getOrders();
+    var pending = pendingReviewItems(orders);
+    var done = reviewedReviewEntries().map(function (r) {
+      return {
+        id: r.id, orderId: r.orderId, productId: r.productId,
+        product: r.product, rating: r.rating, body: r.body,
+        status: 'done', moderationStatus: r.moderationStatus,
+        time: r.time, hasPhoto: false,
+        img: productImageFor({ id: r.productId, name: r.product })
+      };
     });
-    orders.forEach(function (o) {
-      if (o.status !== 'review' && o.status !== 'done') return;
-      if (o.status === 'done' && !o.receivedConfirmed && !o.remote) return;
-      (o.items || []).forEach(function (item, i) {
-        var rid = 'rev-' + (o.ref || o.id) + '-' + i;
-        if (reviewIds.indexOf(rid) !== -1) return;
-        stored.push({ id: rid, orderId: o.ref || o.id, productId: item.id || item.productId || '', status: 'pending', product: item.name || item.id, rating: 0, body: '', hasPhoto: false });
-        reviewIds.push(rid);
-      });
-    });
-    return stored;
+    return pending.concat(done);
   }
 
   function getHistory() { return getLS('hinoka_browsing_history', []); }
@@ -860,7 +1123,7 @@
       ordersTodo: orders.filter(function (o) { return ['pay','ship','receive','review','refund'].indexOf(o.status) !== -1; }).length,
       wishlist:   getWishlistProducts().length,
       cart:       getCartItems().reduce(function (s, i) { return s + Number(i.qty || 1); }, 0),
-      reviews:    getReviews().filter(function (r) { return r.status === 'pending'; }).length,
+      reviews:    pendingReviewCount(),
       messages:   getMessages().filter(function (m) { return m.unread; }).length,
       coupons:    unclaimedCoupons.length
     };
@@ -958,6 +1221,36 @@
     B2B_TABLE.forEach(function (t) { if (spend >= t.min) tier = t; });
     return tier;
   }
+  // 会員ランク別テーマ：タブ選択色・主要ボタン・会員カード地色を
+  // 現在ランク（個人 MEMBER/SILVER/GOLD/PLATINUM、法人
+  // STANDARD/GOLD/PLATINUM）で統一する。CSS 変数で全画面へ反映。
+  var RANK_THEMES = {
+    MEMBER:   { grad: 'linear-gradient(150deg,#f8f2e7,#e7dbc4)', accent: '#8a7a5c', ink: '#4a4234', border: 'rgba(160,140,105,.55)', shadow: 'rgba(138,122,92,.25)', shimmer: 'linear-gradient(100deg,#6f6250 20%,#c9b48a 42%,#fff6e0 50%,#c9b48a 58%,#6f6250 80%)' },
+    STANDARD: { grad: 'linear-gradient(150deg,#fbf6ea,#ecdfc2)', accent: '#a8843f', ink: '#54451f', border: 'rgba(201,169,110,.6)', shadow: 'rgba(168,132,63,.25)', shimmer: 'linear-gradient(100deg,#8a6d35 20%,#d9bc7a 42%,#fff8e2 50%,#d9bc7a 58%,#8a6d35 80%)' },
+    SILVER:   { grad: 'linear-gradient(150deg,#f6f9fb,#d3dde7)', accent: '#71808f', ink: '#33414f', border: 'rgba(140,158,175,.6)', shadow: 'rgba(110,125,145,.3)', shimmer: 'linear-gradient(100deg,#5d6d7c 20%,#b9c9dc 42%,#ffffff 50%,#b9c9dc 58%,#5d6d7c 80%)' },
+    GOLD:     { grad: 'linear-gradient(150deg,#fdf3d7,#eccd85)', accent: '#a87c1f', ink: '#5c430a', border: 'rgba(196,155,62,.65)', shadow: 'rgba(180,140,60,.35)', shimmer: 'linear-gradient(100deg,#7a5510 20%,#e9cf8a 42%,#fffbe9 50%,#e9cf8a 58%,#7a5510 80%)' },
+    PLATINUM: { grad: 'linear-gradient(150deg,#26365a,#0d1526 70%)', accent: '#b9c9dc', ink: '#ffffff', border: 'rgba(185,201,220,.6)', shadow: 'rgba(13,21,38,.45)', shimmer: 'linear-gradient(100deg,#9fb2c9 20%,#eef2f7 42%,#c9a96e 50%,#eef2f7 58%,#9fb2c9 80%)' }
+  };
+  function currentRankName() {
+    var spend = calcTotalSpend();
+    return state.b2bEligible ? getB2BTier(spend).name : getMemberRank(spend).name;
+  }
+  function applyRankTheme() {
+    var name = currentRankName();
+    var theme = RANK_THEMES[name] || RANK_THEMES.MEMBER;
+    var shell = document.getElementById('accountShell');
+    [shell, document.body].forEach(function (el) {
+      if (!el) return;
+      el.dataset.rank = name.toLowerCase();
+      el.style.setProperty('--rank-grad', theme.grad);
+      el.style.setProperty('--rank-accent', theme.accent);
+      el.style.setProperty('--rank-ink', theme.ink);
+      el.style.setProperty('--rank-border', theme.border);
+      el.style.setProperty('--rank-shadow', theme.shadow);
+      el.style.setProperty('--rank-shimmer', theme.shimmer);
+    });
+    return name;
+  }
   function nextRankOf(rank) {
     var i = RANK_TABLE.findIndex(function (r) { return r.name === rank.name; });
     return RANK_TABLE[i + 1] || null;
@@ -1041,11 +1334,10 @@
 
   function orderCard(order) {
     var items = (order.items || []).map(function (item) {
-      var pid = item.id || '';
-      var link = pid ? 'product-detail.html?id=' + encodeURIComponent(pid) : '';
-      var imgHtml = '<img class="thumb" src="' + esc(item.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'">';
-      var nameHtml = '<div class="item-name">' + esc(item.name) + '</div><div class="item-spec">' + esc(item.spec || '') + '</div>';
-      if (link) { imgHtml = '<a class="order-item-link" href="' + link + '">' + imgHtml + '</a>'; nameHtml = '<a class="order-item-link" href="' + link + '">' + nameHtml + '</a>'; }
+      var imgHtml = productLinkWrap(item, productImgTag(item, 'thumb'));
+      var nameHtml = productLinkWrap(item,
+        '<div class="item-name">' + esc(item.name) + '</div>' +
+        '<div class="item-spec">' + esc(item.spec || '') + '</div>');
       return '<div class="order-item">' + imgHtml + '<div>' + nameHtml + '</div><div class="item-price">' + yen(item.price) + ' <span class="item-qty">×' + Number(item.qty || 1) + '</span></div></div>';
     }).join('');
     if (!items) items = '<div style="padding:4px 0;font-size:12px;color:var(--muted);">商品明細は確認中です。ご不明な点はカスタマーサービスまでお問い合わせください。</div>';
@@ -1065,7 +1357,7 @@
         (waitedH >= 24
           ? 'ご注文から24時間以上経過しております。発送が完了しましたら追跡番号をメールとこちらでお知らせいたします。'
           : '通常1〜2営業日以内に発送いたします。発送後は追跡番号をこちらに表示いたします。') +
-        (expedited ? '<br>発送催促を受け付け済みです。店舗へ通知済みです。' : '') +
+        (expedited ? '<br>発送リマインドを受け付け済みです。店舗へ通知済みです。' : '') +
         '</div>';
     }
     var preShipment = !order.trackingNumber &&
@@ -1084,8 +1376,44 @@
       extra += '<div class="soft-note">受け取り確認済みです。よろしければ匿名でレビューをお願いいたします（表示名は「購入者」）。</div>';
     }
     if (extra) extra = '<div style="padding:0 16px 12px;">' + extra + '</div>';
+    extra += pendingReviewSectionHtml(order);
+    extra += returnStatusNoteHtml(order);
     extra += bankPanelHtml(order);
     return '<article class="order-card"><div class="order-head"><span class="order-id">注文番号：' + esc(order.id) + '</span><span class="order-time">' + esc(order.date) + '</span><span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div><div class="order-body">' + items + '</div>' + extra + '<div class="order-foot"><div class="order-total">合計 <strong>' + yen(order.total) + '</strong></div><div class="action-row">' + orderActions(order) + '</div></div></article>';
+  }
+
+  // レビュー待ち商品を注文カード内に1件ずつ列挙する
+  // （注文履歴「レビュー待ち」絞り込みでも同じ表示になる）。
+  function pendingReviewSectionHtml(order) {
+    if (!order.pendingReviewCount) return '';
+    var rows = (state._pendingReviews || pendingReviewItems())
+      .filter(function (r) { return String(r.orderId) === String(order.id); })
+      .map(function (r) {
+      var item = { id: r.productId, name: r.product, img: r.img };
+      return '<div class="pending-review-row">' +
+        productLinkWrap(item, productImgTag(item, 'thumb pending-review-thumb')) +
+        '<div class="pending-review-main">' +
+          productLinkWrap(item, '<div class="item-name">' + esc(r.product) + '</div>') +
+          (r.spec ? '<div class="item-spec">' + esc(r.spec) + '</div>' : '') +
+          '<div class="pending-review-meta">注文番号：' + esc(r.orderId) +
+            (r.orderDate ? '／' + esc(r.orderDate) : '') + '</div>' +
+        '</div>' +
+        '<button class="mini-btn primary" type="button" data-review-write="' +
+          esc(r.id) + '">レビューを書く</button>' +
+      '</div>';
+    }).join('');
+    if (!rows) return '';
+    return '<div class="pending-review-box"><div class="pending-review-title">' +
+      'レビュー待ち（' + order.pendingReviewCount + '件）</div>' + rows + '</div>';
+  }
+  function returnStatusNoteHtml(order) {
+    var r = latestReturnForOrder(order);
+    if (!r) return '';
+    return '<div class="return-status-note">' +
+      '<span>返品・返金申請 ' + esc(r.returnNumber || '') + '：<strong>' +
+      esc(r.status || '申請受付') + '</strong></span>' +
+      '<button class="text-btn" type="button" data-return-status-go="1">申請状況を見る</button>' +
+      '</div>';
   }
 
   var BANK_INFO = {
@@ -1378,10 +1706,12 @@
       if (order.status === 'ship') {
         var expedited = order.expediteRequestedAt &&
           (Date.now() - order.expediteRequestedAt) < 12 * 36e5;
-        actions.push([expedited ? '発送催促済み' : '発送を急ぐ', 'expedite-shipping']);
+        actions.push([expedited ? '発送リマインド済み' : '発送リマインド', 'expedite-shipping']);
       }
       if (order.status === 'receive') actions.push(['受け取りを確認','confirm-received']);
-      if (order.status === 'review') actions.push(['レビューを書く','write-review']);
+      if (order.pendingReviewCount > 0) actions.push(['レビューを書く','write-review']);
+      if (openReturnForOrder(order)) actions.push(['返品申請状況','return-status']);
+      else if (canRequestReturn(order)) actions.push(['返品・返金申請','return-request']);
       if (order.trackingNumber) actions.push(['配送状況を確認する','track-order']);
       if (isPaidOrder(order)) actions.push(['領収書をダウンロード','download-receipt']);
       actions.push(['もう一度購入','rebuy'], ['お問い合わせ','contact-support']);
@@ -1419,9 +1749,7 @@
           id: id,
           name: (master && master.name) || item.name,
           price: Number((master && master.price) || item.price || 0) || 0,
-          img: item.img && item.img !== 'assets/images/placeholder.jpg'
-            ? item.img
-            : ((master && master.images && master.images[0]) || master && master.mainImg || 'assets/images/placeholder.jpg'),
+          img: productImageFor(item),
           qty: qty, color: color, colorName: item.colorName || '',
           size: size, moq: moq
         });
@@ -1509,6 +1837,12 @@
     } else if (action === 'write-review') {
       state.reviewFilter = 'pending'; switchView('reviews');
 
+    } else if (action === 'return-request') {
+      openReturnModal(orderId);
+
+    } else if (action === 'return-status') {
+      state.orderFilter = 'refund'; switchView('orders');
+
     } else if (action === 'rebuy') {
       if (!addOrderItemsToCart(order, 'add')) {
         showToast('この注文の商品は現在ご購入いただけません。');
@@ -1519,10 +1853,10 @@
     } else if (action === 'expedite-shipping') {
       if (order.expediteRequestedAt &&
           (Date.now() - order.expediteRequestedAt) < 12 * 36e5) {
-        showToast('発送催促はすでに受け付けています。店舗へ通知済みです。');
+        showToast('発送リマインドはすでに受け付けています。店舗へ通知済みです。');
         return;
       }
-      if (!await uiConfirm('', { title: '店舗へ発送を急ぐよう通知しますか？', okText: '通知する' })) return;
+      if (!await uiConfirm('', { title: '店舗へ発送リマインドを送信しますか？', okText: '通知する' })) return;
       if (btn) { btn.disabled = true; btn.textContent = '送信中…'; }
       firebase.app().functions('asia-northeast1')
         .httpsCallable('requestExpeditedShipping')({
@@ -1531,11 +1865,11 @@
         }).then(function (res) {
           var data = (res && res.data) || {};
           showToast(data.alreadyRequested
-            ? '発送催促はすでに受け付けています。'
-            : '店舗へ発送催促を通知しました。');
+            ? '発送リマインドはすでに受け付けています。'
+            : '店舗へ発送リマインドを通知しました。');
           // onSnapshot が expediteRequestedAt を反映して再描画する
         }).catch(function (err) {
-          if (btn) { btn.disabled = false; btn.textContent = '発送を急ぐ'; }
+          if (btn) { btn.disabled = false; btn.textContent = '発送リマインド'; }
           var msg = err && err.message ? String(err.message) : '';
           showToast(msg && msg.indexOf('INTERNAL') === -1 ? msg
             : '通知を送信できませんでした。info@hinokaglobal.com へご連絡ください。');
@@ -1566,6 +1900,258 @@
       renderOrders();
       showToast('注文を削除しました');
     }
+  }
+
+  document.addEventListener('click', function (e) {
+    var rw = e.target.closest && e.target.closest('[data-review-write]');
+    if (rw) { openReviewModal(rw.dataset.reviewWrite); return; }
+    var rg = e.target.closest && e.target.closest('[data-return-status-go]');
+    if (rg) { state.orderFilter = 'refund'; switchView('orders'); }
+  });
+
+  // ══════════════════════════════════
+  //  返品・返金申請（大手EC形式：選択→確認→完了）
+  // ══════════════════════════════════
+  var RETURN_REASONS = [
+    '不良・故障', '破損・汚れ', '誤配送',
+    'イメージと違う', 'サイズが合わない', 'その他'
+  ];
+  function returnShippingPayer(reason) {
+    return ['不良・故障', '破損・汚れ', '誤配送'].indexOf(reason) !== -1
+      ? '当店負担' : 'お客様負担';
+  }
+  function openReturnModal(orderId) {
+    var order = getOrders().find(function (o) { return String(o.id) === String(orderId); });
+    if (!order) return;
+    if (!state.user) { showToast('返品申請にはログインが必要です。'); return; }
+    if (openReturnForOrder(order)) {
+      state.orderFilter = 'refund'; switchView('orders');
+      showToast('この注文の返品申請は受付中です。申請状況をご確認ください。');
+      return;
+    }
+    if (!canRequestReturn(order)) {
+      showToast('この注文は返品申請の対象外です（完了注文・到着後7日以内が対象です）。');
+      return;
+    }
+    var existing = document.getElementById('returnModal');
+    if (existing) existing.remove();
+    var div = document.createElement('div');
+    div.id = 'returnModal';
+    div.className = 'modal-mask show';
+    div.setAttribute('role', 'dialog');
+    div.setAttribute('aria-modal', 'true');
+    document.body.appendChild(div);
+    var deadline = returnDeadline(order);
+    var draft = { items: [], reason: '', detail: '', refundMethod: 'original', files: [] };
+
+    function close() { div.remove(); }
+    function shell(title, bodyHtml) {
+      div.innerHTML = '<div class="modal return-modal">' +
+        '<div class="modal-head"><h3 class="modal-title">' + title + '</h3>' +
+        '<button class="close-btn" type="button" data-return-close aria-label="閉じる">&times;</button></div>' +
+        bodyHtml + '</div>';
+      div.querySelector('[data-return-close]').addEventListener('click', close);
+    }
+    div.addEventListener('click', function (e) { if (e.target === div) close(); });
+
+    function renderForm(errorText) {
+      var itemsHtml = (order.items || []).map(function (item, i) {
+        var qtyOptions = '';
+        for (var q = 1; q <= Number(item.qty || 1); q++) {
+          qtyOptions += '<option value="' + q + '"' +
+            (q === Number(item.qty || 1) ? ' selected' : '') + '>' + q + '</option>';
+        }
+        return '<div class="return-item-row">' +
+          '<label class="return-item-check"><input type="checkbox" data-return-item="' + i + '" checked></label>' +
+          productLinkWrap(item, productImgTag(item, 'thumb')) +
+          '<div class="return-item-main">' +
+            productLinkWrap(item, '<div class="item-name">' + esc(item.name) + '</div>', 'product-name-link') +
+            (item.spec ? '<div class="item-spec">' + esc(item.spec) + '</div>' : '') +
+            '<div class="item-spec">' + yen(item.price) + '／購入数量 ' + Number(item.qty || 1) + '</div>' +
+          '</div>' +
+          '<label class="return-qty"><span>返品数量</span>' +
+            '<select data-return-qty="' + i + '">' + qtyOptions + '</select></label>' +
+        '</div>';
+      }).join('');
+      shell('返品・返金申請',
+        '<p class="return-lead">注文番号：' + esc(order.id) +
+          (deadline ? '／申請期限：' + esc(orderDateText(null, deadline)) + ' まで（到着後7日以内）' : '') +
+          '<br>返品する商品と理由をお選びください。申請後、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
+        (errorText ? '<p class="return-error" role="alert">' + esc(errorText) + '</p>' : '') +
+        '<div class="return-section"><div class="return-section-title">返品する商品</div>' + itemsHtml + '</div>' +
+        '<div class="return-section"><label class="form-label" for="returnReason">返品理由</label>' +
+          '<select class="form-input" id="returnReason">' +
+            '<option value="">理由をお選びください</option>' +
+            RETURN_REASONS.map(function (r) {
+              return '<option value="' + r + '"' + (draft.reason === r ? ' selected' : '') + '>' + r + '</option>';
+            }).join('') +
+          '</select>' +
+          '<p class="return-shipping-note" id="returnShippingNote"></p></div>' +
+        '<div class="return-section"><label class="form-label" for="returnDetail">詳細（任意。「その他」の場合は必須）</label>' +
+          '<textarea class="form-input form-textarea" id="returnDetail" maxlength="1000" placeholder="商品の状態や理由の詳細をご記入ください。">' + esc(draft.detail) + '</textarea></div>' +
+        '<div class="return-section"><div class="return-section-title">返金方法</div>' +
+          '<label class="return-radio"><input type="radio" name="returnRefundMethod" value="original"' +
+            (draft.refundMethod === 'original' ? ' checked' : '') + '> 元の支払い方法へ返金</label>' +
+          '<label class="return-radio"><input type="radio" name="returnRefundMethod" value="bank"' +
+            (draft.refundMethod === 'bank' ? ' checked' : '') + '> 銀行振込</label>' +
+          '<p class="return-note">銀行振込をご希望の場合、返金先口座は受付後にメールで確認いたします。</p></div>' +
+        '<div class="return-section"><label class="form-label" for="returnPhotos">写真（任意・最大3枚・各5MBまで）</label>' +
+          '<input class="form-input" type="file" id="returnPhotos" accept="image/jpeg,image/png,image/webp" multiple>' +
+          '<p class="return-note" id="returnPhotoNames">' +
+            (draft.files.length ? esc(draft.files.map(function (f) { return f.name; }).join('、')) : '不良・破損の場合は写真があると確認がスムーズです。') +
+          '</p></div>' +
+        '<button class="auth-btn" type="button" id="returnConfirmBtn">入力内容を確認する</button>');
+
+      var reasonSel = document.getElementById('returnReason');
+      var note = document.getElementById('returnShippingNote');
+      function syncShippingNote() {
+        if (!reasonSel.value) {
+          note.textContent = '返送料：不良・故障／破損・汚れ／誤配送は当店負担、自己都合（イメージと違う／サイズが合わない／その他）はお客様負担です。';
+          return;
+        }
+        var payer = returnShippingPayer(reasonSel.value);
+        note.innerHTML = '返送料は<strong>' + payer + '</strong>です。' +
+          (payer === '当店負担'
+            ? '着払い等の方法は受付後にメールでご案内いたします。'
+            : '返送時の送料はお客様のご負担となります（着払い不可）。');
+      }
+      reasonSel.addEventListener('change', syncShippingNote);
+      syncShippingNote();
+      document.getElementById('returnPhotos').addEventListener('change', function () {
+        draft.files = Array.prototype.slice.call(this.files || []);
+        document.getElementById('returnPhotoNames').textContent =
+          draft.files.length ? draft.files.map(function (f) { return f.name; }).join('、') : '';
+      });
+      document.getElementById('returnConfirmBtn').addEventListener('click', function () {
+        draft.items = [];
+        div.querySelectorAll('[data-return-item]').forEach(function (cb) {
+          if (!cb.checked) return;
+          var i = Number(cb.dataset.returnItem);
+          var qtySel = div.querySelector('[data-return-qty="' + i + '"]');
+          draft.items.push({ index: i, returnQty: Number(qtySel && qtySel.value) || 1 });
+        });
+        draft.reason = reasonSel.value;
+        draft.detail = document.getElementById('returnDetail').value.trim();
+        var method = div.querySelector('input[name="returnRefundMethod"]:checked');
+        draft.refundMethod = method ? method.value : 'original';
+        if (!draft.items.length) return renderForm('返品する商品を1つ以上お選びください。');
+        if (!draft.reason) return renderForm('返品理由をお選びください。');
+        if (draft.reason === 'その他' && !draft.detail) {
+          return renderForm('理由「その他」の場合は詳細をご記入ください。');
+        }
+        if (draft.files.length > 3) return renderForm('写真は最大3枚までです。');
+        var badFile = draft.files.find(function (f) {
+          return f.size > 5 * 1024 * 1024 ||
+            ['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) === -1;
+        });
+        if (badFile) return renderForm('写真はJPG/PNG/WebP形式・各5MBまでです（' + badFile.name + '）。');
+        renderConfirm();
+      });
+    }
+
+    function draftSummaryRows() {
+      var amount = 0;
+      var itemLines = draft.items.map(function (sel) {
+        var item = order.items[sel.index] || {};
+        amount += (Number(item.price) || 0) * sel.returnQty;
+        return esc(item.name || '商品') + ' ×' + sel.returnQty;
+      }).join('<br>');
+      var rows = [
+        ['注文番号', esc(order.id)],
+        ['返品商品', itemLines],
+        ['返品理由', esc(draft.reason)],
+        ['詳細', esc(draft.detail || '—')],
+        ['返金方法', draft.refundMethod === 'bank' ? '銀行振込' : '元の支払い方法へ返金'],
+        ['返送料', returnShippingPayer(draft.reason)],
+        ['返金予定額', yen(amount) + '（検品後に確定いたします）'],
+        ['写真', draft.files.length ? draft.files.length + '枚' : 'なし']
+      ];
+      return rows.map(function (r) {
+        return '<div class="return-confirm-row"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>';
+      }).join('');
+    }
+
+    function renderConfirm(errorText) {
+      shell('申請内容の確認',
+        (errorText ? '<p class="return-error" role="alert">' + esc(errorText) + '</p>' : '') +
+        '<div class="return-confirm">' + draftSummaryRows() + '</div>' +
+        '<p class="return-note">送信後、受付番号と返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。検品の結果、返品条件を満たさない場合は返金できない場合がございます。</p>' +
+        '<div class="return-actions">' +
+          '<button class="mini-btn" type="button" id="returnBackBtn">戻って修正する</button>' +
+          '<button class="mini-btn primary" type="button" id="returnSubmitBtn">申請を送信する</button>' +
+        '</div>');
+      document.getElementById('returnBackBtn').addEventListener('click', function () { renderForm(); });
+      document.getElementById('returnSubmitBtn').addEventListener('click', submitReturn);
+    }
+
+    async function submitReturn() {
+      var btn = document.getElementById('returnSubmitBtn');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = '送信中…';
+      try {
+        var photoUrls = [];
+        var photoPaths = [];
+        for (var i = 0; i < draft.files.length; i++) {
+          var f = draft.files[i];
+          if (!window.firebase || !firebase.storage) throw new Error('写真をアップロードできませんでした。写真を外して再度お試しください。');
+          var path = 'return-photos/' + state.user.uid + '/' + Date.now() + '_' + i + '_' +
+            f.name.replace(/[^\w.\-]/g, '_');
+          var ref = firebase.storage().ref(path);
+          await ref.put(f, { contentType: f.type });
+          photoPaths.push(path);
+          photoUrls.push(await ref.getDownloadURL());
+        }
+        if (!window.firebase || !firebase.functions) {
+          throw new Error('申請を送信できませんでした。時間をおいて再度お試しください。');
+        }
+        var res = await firebase.app().functions('asia-northeast1')
+          .httpsCallable('submitReturnRequest')({
+            orderId: order.docId || '',
+            orderNumber: String(order.id),
+            items: draft.items,
+            reason: draft.reason,
+            reasonDetail: draft.detail,
+            refundMethod: draft.refundMethod,
+            photoUrls: photoUrls,
+            photoPaths: photoPaths
+          });
+        var data = (res && res.data) || {};
+        state.returns = [{
+          returnNumber: data.returnNumber || '', orderId: order.docId,
+          orderNumber: String(order.id), status: data.status || '申請受付',
+          reason: draft.reason,
+          refundMethodLabel: draft.refundMethod === 'bank' ? '銀行振込' : '元の支払い方法へ返金',
+          shippingPayer: returnShippingPayer(draft.reason),
+          refundAmount: data.refundAmount || 0,
+          items: draft.items.map(function (sel) {
+            var item = order.items[sel.index] || {};
+            return { id: item.id, name: item.name, img: item.img, returnQty: sel.returnQty };
+          }),
+          createdAt: Date.now()
+        }].concat(state.returns || []);
+        shell('申請を受け付けました',
+          '<div class="return-done">' +
+            '<div class="return-done-icon">' + svgIcon(ICONS.check, 34) + '</div>' +
+            '<p>返品・返金申請を受け付けました。</p>' +
+            '<p class="return-done-number">受付番号：<strong>' + esc(data.returnNumber || '—') + '</strong></p>' +
+            '<p class="return-note">確認メールをお送りいたしました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。<br>申請状況は注文履歴の「返品・返金」からご確認いただけます。</p>' +
+            '<button class="auth-btn" type="button" id="returnDoneBtn">申請状況を見る</button>' +
+          '</div>');
+        document.getElementById('returnDoneBtn').addEventListener('click', function () {
+          close();
+          state.orderFilter = 'refund';
+          switchView('orders');
+        });
+        buildNavigation();
+      } catch (e) {
+        var msg = e && e.message ? String(e.message) : '';
+        renderConfirm(msg && msg.indexOf('INTERNAL') === -1 && msg.length < 200
+          ? msg : '申請を送信できませんでした。時間をおいて再度お試しいただくか、info@hinokaglobal.com へご連絡ください。');
+      }
+    }
+
+    renderForm();
   }
 
   // ══════════════════════════════════
@@ -1844,8 +2430,8 @@
     var bizTier = getB2BTier(spend);
     var modeChip = '<span class="mode-chip mode-chip-single' + (state.b2bEligible ? ' mode-chip-b2b' : '') + '">' +
       (state.b2bEligible
-        ? '法人会員&nbsp;&nbsp;' + esc(bizTier.name) + '&nbsp;&nbsp;' + bizTier.discount + '%OFF'
-        : '個人会員&nbsp;&nbsp;' + esc(rank.label) + '会員&nbsp;&nbsp;付与率 ' + esc(rank.pointRate)) + '</span>';
+        ? '法人会員&nbsp;&nbsp;<span class="rank-shimmer">' + esc(bizTier.name) + '</span>&nbsp;&nbsp;' + bizTier.discount + '%OFF'
+        : '個人会員&nbsp;&nbsp;<span class="rank-shimmer">' + esc(rank.name) + '</span>（' + esc(rank.label) + '）&nbsp;&nbsp;付与率 ' + esc(rank.pointRate)) + '</span>';
     var tierChip = '';
     var modeControl = state.b2bEligible ? ''
       : '<button type="button" class="biz-link-btn" data-go="business">' +
@@ -1875,7 +2461,7 @@
       '<section class="member-card member-card-' + (state.b2bEligible ? bizTier.name : rank.name).toLowerCase() + '">' +
         '<div class="member-card-top">' +
           '<div class="member-card-brand">HINOKA<span>MEMBERSHIP</span></div>' +
-          '<div class="member-card-rank">' + esc(state.b2bEligible ? bizTier.name : rank.name) + '</div>' +
+          '<div class="member-card-rank"><span class="rank-shimmer">' + esc(state.b2bEligible ? bizTier.name : rank.name) + '</span></div>' +
         '</div>' +
         '<div class="member-card-person">' +
           '<div class="member-card-avatar">' + esc(initial) + '</div>' +
@@ -1916,7 +2502,10 @@
         '<button class="text-btn" type="button" data-go="orders">注文履歴を見る</button></div>' +
         '<div class="order-status-grid">' +
         statusRows.map(function (q) {
-          var cnt = orders.filter(function (o) { return o.status === q[0]; }).length;
+          var cnt = q[0] === 'review' ? pendingReviewCount()
+            : q[0] === 'refund' ? (openReturnsCount() ||
+                orders.filter(function (o) { return o.status === 'refund'; }).length)
+            : orders.filter(function (o) { return o.status === q[0]; }).length;
           return '<button class="order-status-item" type="button" data-order-filter="' + q[0] + '">' +
             '<span class="order-status-icon">' + svgIcon(q[2], 24) + (cnt ? '<span class="order-status-badge">' + cnt + '</span>' : '') + '</span>' +
             '<span class="order-status-label">' + q[1] + '</span>' +
@@ -1970,7 +2559,8 @@
 
   function tabsHtml(tabs, active, attr) {
     return '<div class="tabs">' + tabs.map(function (t) {
-      return '<button class="tab-btn ' + (active === t[0] ? 'active' : '') + '" type="button" ' + attr + '="' + t[0] + '">' + t[1] + '</button>';
+      var badge = t[2] ? '<span class="tab-count">' + t[2] + '</span>' : '';
+      return '<button class="tab-btn ' + (active === t[0] ? 'active' : '') + '" type="button" ' + attr + '="' + t[0] + '">' + t[1] + badge + '</button>';
     }).join('') + '</div>';
   }
 
@@ -1984,13 +2574,69 @@
     if (period === 'year') return new Date(now.getFullYear(), 0, 1).getTime();
     return 0;
   }
+  function returnItemsText(r) {
+    if (Array.isArray(r.items) && r.items.length) {
+      return r.items.map(function (it) {
+        return (it.name || it.id || '商品') + ' ×' + (Number(it.returnQty || it.qty) || 1);
+      }).join('、');
+    }
+    return r.targetItems || '';
+  }
+  function returnsListHtml() {
+    if (!state.returns.length) {
+      return '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">' +
+        '返品・返金申請はまだございません。完了したご注文（到着後7日以内）の' +
+        '「返品・返金申請」ボタンからお手続きいただけます。</div>';
+    }
+    return '<div class="return-list">' + state.returns.map(function (r) {
+      var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
+      var imgHtml = firstItem
+        ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb'))
+        : '';
+      return '<article class="order-card return-card"><div class="order-head">' +
+        '<span class="order-id">受付番号：' + esc(r.returnNumber || '—') + '</span>' +
+        '<span class="order-time">' +
+          esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '') + '</span>' +
+        '<span class="status refund">' + esc(r.status || '申請受付') + '</span></div>' +
+        '<div class="order-body"><div class="order-item">' + imgHtml +
+        '<div><div class="item-name">' + esc(returnItemsText(r)) + '</div>' +
+        '<div class="item-spec">注文番号：' + esc(r.orderNumber || '—') +
+          '／理由：' + esc(r.reason || '—') + '</div>' +
+        '<div class="item-spec">返金方法：' +
+          esc(r.refundMethodLabel || r.refundMethod || '—') +
+          (r.shippingPayer ? '／返送料：' + esc(r.shippingPayer) : '') + '</div>' +
+        '</div><div class="item-price">' +
+          (r.refundAmount ? yen(r.refundAmount) : '') + '</div></div></div>' +
+        '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>' +
+        '</article>';
+    }).join('') + '</div>';
+  }
+  function returnStatusGuide(status) {
+    return ({
+      '申請受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。',
+      '受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。',
+      '承認': '申請を承認いたしました。メールでご案内する返送方法に従って商品をご返送ください。',
+      '返送待ち': '商品の返送をお待ちしております。メールでご案内した方法でご返送ください。',
+      '検品中': '返送商品を確認しております。検品完了後に返金手続きへ進みます。',
+      '返金済': '返金手続きが完了いたしました。反映時期はお支払い方法により異なります。',
+      '却下': '恐れ入りますが、今回の申請は返品条件を満たさないため承れませんでした。詳細はメールをご確認ください。',
+      '完了': '返品・返金手続きが完了いたしました。'
+    })[status] || '申請状況はメールでもご案内いたします。';
+  }
+
   function renderOrders() {
-    if (state.user) loadRemoteOrders(state.user.uid);
+    if (state.user) {
+      loadRemoteOrders(state.user.uid);
+      loadRemoteReviews(state.user.uid);
+      loadReturns(state.user.uid);
+    }
     var all = getOrders();
     var periodStart = orderPeriodStart(state.orderPeriod);
     var q = state.orderQuery.trim().toLowerCase();
     var list = all.filter(function (o) {
-      if (state.orderFilter !== 'all' && o.status !== state.orderFilter) return false;
+      if (state.orderFilter === 'review') {
+        if (!o.pendingReviewCount) return false;
+      } else if (state.orderFilter !== 'all' && o.status !== state.orderFilter) return false;
       if (periodStart && o.timestamp && o.timestamp < periodStart) return false;
       if (q) {
         var hay = (o.id + ' ' + (o.items || []).map(function (i) { return i.name; }).join(' ')).toLowerCase();
@@ -2040,11 +2686,18 @@
     }
     document.getElementById('view-orders').innerHTML =
       head(biHead('ORDERS', '注文履歴'), 'ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。') +
-      tabsHtml(orderTabs, state.orderFilter, 'data-order-tab') + toolbar + notice +
+      tabsHtml(orderTabs.map(function (t) {
+        if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
+        if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
+        return t;
+      }), state.orderFilter, 'data-order-tab') + toolbar + notice +
+      (state.orderFilter === 'refund' ? returnsListHtml() : '') +
       '<div class="order-list">' + (list.length ? listHtml :
-        (state.ordersLoading ? '' : empty(all.length === 0
+        (state.ordersLoading ? '' : (state.orderFilter === 'refund' && state.returns.length ? '' : empty(all.length === 0
           ? 'ご注文履歴はまだございません。<br>ご注文後、こちらに履歴が表示されます。'
-          : '条件に該当するご注文はありません。期間・検索条件をご確認ください。'))) + '</div>';
+          : state.orderFilter === 'review'
+            ? 'レビュー待ちの商品はありません。受け取り確認が完了した商品がこちらに表示されます。'
+            : '条件に該当するご注文はありません。期間・検索条件をご確認ください。')))) + '</div>';
     document.querySelectorAll('[data-order-tab]').forEach(function (b) { b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); }); });
     var periodSel = document.getElementById('orderPeriodSel');
     if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
@@ -2218,14 +2871,14 @@
   }
 
   function productCard(p, meta) {
-    return '<article class="product-card"><div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div><div class="product-body"><p class="product-name">' + esc(p.name) + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細</button></div></div></article>';
+    return '<article class="product-card"><div class="product-img-wrap">' + productLinkWrap(p, productImgTag(p)) + '</div><div class="product-body"><p class="product-name">' + productLinkWrap(p, esc(p.name), 'product-name-link') + '</p><div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div><div class="stock">' + esc(meta || p.stock || '在庫あり') + '</div><div class="action-row"><button class="mini-btn primary" type="button" data-product-id="' + esc(p.id) + '" data-product-action="cart">' + cartActionLabel(p, 'バッグに追加') + '</button><button class="mini-btn" type="button" data-product-id="' + esc(p.id) + '" data-product-action="detail">詳細</button></div></div></article>';
   }
 
   function wishlistCard(p, idx) {
     return '<article class="product-card" style="position:relative;">' +
       '<button type="button" class="hui-trash-btn" data-wishlist-remove="' + idx + '" style="position:absolute;top:8px;right:8px;z-index:2;" title="削除" aria-label="お気に入りから削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>' +
-      '<div class="product-img-wrap"><img src="' + esc(p.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'"></div>' +
-      '<div class="product-body"><p class="product-name">' + esc(p.name) + '</p>' +
+      '<div class="product-img-wrap">' + productLinkWrap(p, productImgTag(p)) + '</div>' +
+      '<div class="product-body"><p class="product-name">' + productLinkWrap(p, esc(p.name), 'product-name-link') + '</p>' +
       (p.spec ? '<div style="font-size:11px;color:#8a6420;letter-spacing:.04em;margin:2px 0;">' + esc(p.spec) + '</div>' : '') +
       '<div class="product-price">' + yen(p.price) + (p.oldPrice ? '<span class="old-price">' + yen(p.oldPrice) + '</span>' : '') + '</div>' +
       '<div class="stock">' + esc(p.stock || '在庫あり') + '</div>' +
@@ -2276,7 +2929,7 @@
               '<div class="product-grid">' + group.items.map(function(p) {
                 return '<article class="product-card" style="position:relative;">' +
                   '<a href="product-detail.html?id=' + esc(p.id) + '" style="text-decoration:none;color:inherit;">' +
-                    '<div class="product-img-wrap"><img src="' + esc(p.img || '') + '" alt="' + esc(p.name) + '" onerror="this.src=\'assets/images/placeholder.jpg\'"></div>' +
+                    '<div class="product-img-wrap">' + productImgTag(p) + '</div>' +
                     '<div class="product-body">' +
                       '<div class="product-name">' + esc(p.name) + '</div>' +
                       '<div class="product-price">¥' + Number(p.price).toLocaleString() + '</div>' +
@@ -2343,7 +2996,7 @@
           found.moq = moq; found.price = unitPrice; found.name = p.name; if (wishItem) found.img = wishItem.img;
         } else {
           items.push({ id: id, name: p.name, price: unitPrice,
-            img: (wishItem && wishItem.img) || (function(){ var co=(p.colorOptions||[])[0]; return (co&&(co.img||co.image||(typeof co.imgIndex==='number'&&p.images&&p.images[co.imgIndex])))||(p.images&&p.images[0])||p.mainImg||'assets/images/placeholder.jpg'; })(),
+            img: (wishItem && wishItem.img) || productImageFor(p),
             qty: moq, color: color, colorName: colorName, size: size, moq: moq });
         }
         setCartItems(items);
@@ -2369,11 +3022,11 @@
     var items = getCartItems();
     var total = items.reduce(function (s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
     var cartRows = items.length ? items.map(function (item, idx) {
-      var detailUrl = 'product-detail.html?id=' + esc(item.id || '');
+      var detailUrl = esc(productDetailUrl(item) || 'product-list.html');
       return '<div style="position:relative;display:grid;grid-template-columns:72px 1fr;gap:14px;padding:14px 44px 14px 14px;margin-bottom:10px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.6);border-radius:18px;box-shadow:0 6px 18px rgba(7,13,24,.06),inset 0 1px 0 rgba(255,255,255,.65);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);">' +
         '<button type="button" class="hui-trash-btn" data-cart-del="' + idx + '" title="削除" aria-label="' + esc(item.name) + 'をショッピングバッグから削除" style="position:absolute;top:10px;right:10px;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>' +
         '<a href="' + detailUrl + '" style="display:block;border-radius:8px;overflow:hidden;">' +
-          '<img src="' + esc(item.img || 'assets/images/placeholder.jpg') + '" alt="" onerror="this.src=\'assets/images/placeholder.jpg\'" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;">' +
+          productImgTag(item, '', 'width:100%;aspect-ratio:3/4;object-fit:cover;display:block;') +
         '</a>' +
         '<div style="display:flex;flex-direction:column;justify-content:space-between;">' +
           '<div>' +
@@ -2539,6 +3192,7 @@
   //  レビュー管理
   // ══════════════════════════════════
   function renderReviews() {
+    if (state.user) { loadRemoteOrders(state.user.uid); loadRemoteReviews(state.user.uid); }
     var allReviews = getReviews();
     var pendingCnt = allReviews.filter(function(r){ return r.status === 'pending'; }).length;
     var doneCnt = allReviews.filter(function(r){ return r.status === 'done'; }).length;
@@ -2554,28 +3208,59 @@
     var list = allReviews.filter(function (r) {
       return state.reviewFilter === 'pending' ? r.status === 'pending' : state.reviewFilter === 'photo' ? r.hasPhoto : r.status === 'done';
     });
-    document.getElementById('view-reviews').innerHTML = head(biHead('REVIEWS', 'レビュー'), 'レビュー待ち、投稿済み、写真付きレビューを管理します。') +
+    document.getElementById('view-reviews').innerHTML = head(biHead('REVIEWS', 'レビュー'), '受け取り確認が完了したご購入商品のみレビューを投稿いただけます。') +
       tabsHtml(reviewTabs, state.reviewFilter, 'data-review-tab') +
       '<div class="review-list">' + (list.length ? list.map(function (r) {
         var actionBtn = r.status === 'pending'
-          ? '<button style="background:linear-gradient(135deg,#c9a96e,#8b6f47);border:none;cursor:pointer;font-size:11px;letter-spacing:0.1em;color:#fff;font-family:inherit;padding:8px 20px;border-radius:20px;box-shadow:0 3px 10px rgba(139,111,71,.3),inset 0 1px 0 rgba(255,255,255,.2);transition:box-shadow .2s,transform .15s;" type="button" data-review-id="' + esc(r.id) + '">レビューを書く</button>'
-          : '<span style="font-size:11px;color:#8b6f47;letter-spacing:0.06em;">投稿済み（' + esc(r.time || '') + '）</span>';
-        return '<article class="review-card"><div class="review-top"><div class="review-product">' + esc(r.product) + '</div><div class="rating">' + (r.rating ? '★'.repeat(r.rating) : 'レビュー待ち') + '</div></div><div class="review-body">' + esc(r.body || '') + '</div><div class="action-row" style="margin-top:12px;">' + actionBtn + '</div></article>';
-      }).join('') : empty('レビューはありません。')) + '</div>';
+          ? '<button class="mini-btn primary" type="button" data-review-id="' + esc(r.id) + '">レビューを書く</button>'
+          : '<span style="font-size:11px;color:#8b6f47;letter-spacing:0.06em;">投稿済み' +
+            (r.moderationStatus === 'published' ? '（公開中）' : r.moderationStatus === 'hidden' ? '（非公開）' : '（審査中）') +
+            (r.time ? ' ' + esc(r.time) : '') + '</span>';
+        var item = { id: r.productId, name: r.product, img: r.img };
+        return '<article class="review-card"><div class="review-row">' +
+          productLinkWrap(item, productImgTag(item, 'thumb')) +
+          '<div class="review-main"><div class="review-top"><div class="review-product">' +
+            productLinkWrap(item, esc(r.product), 'product-name-link') + '</div>' +
+            '<div class="rating">' + (r.rating ? '★'.repeat(r.rating) : 'レビュー待ち') + '</div></div>' +
+          '<div class="pending-review-meta">注文番号：' + esc(r.orderId || '—') +
+            (r.orderDate ? '／' + esc(r.orderDate) : '') +
+            (r.spec ? '／' + esc(r.spec) : '') + '</div>' +
+          (r.body ? '<div class="review-body">' + esc(r.body) + '</div>' : '') +
+          '<div class="action-row" style="margin-top:12px;">' + actionBtn + '</div>' +
+          '</div></div></article>';
+      }).join('') : empty(state.reviewFilter === 'pending'
+        ? 'レビュー待ちの商品はありません。<br>受け取り確認が完了したご購入商品がこちらに表示されます。'
+        : 'レビューはありません。')) + '</div>';
     document.querySelectorAll('[data-review-tab]').forEach(function (b) { b.addEventListener('click', function () { state.reviewFilter = b.dataset.reviewTab; renderReviews(); }); });
     document.querySelectorAll('[data-review-id]').forEach(function (b) { b.addEventListener('click', function () { openReviewModal(b.dataset.reviewId); }); });
   }
 
   function openReviewModal(reviewId) {
+    if (!state.user) {
+      showToast('レビューを投稿するにはログインが必要です。');
+      return;
+    }
     var reviews = getReviews();
-    var r = reviews.find(function (x) { return x.id === reviewId; }) || { id: reviewId, product: '', rating: 0, body: '' };
+    var r = reviews.find(function (x) { return x.id === reviewId; });
+    // 投稿資格：実注文で受け取り確認済み・未投稿の商品のみ。
+    // 条件を満たさない場合はフォーム自体を表示しない。
+    if (!r || r.status !== 'pending' || !r.orderDocId) {
+      showToast('この商品はレビューを投稿いただけません。ご購入と受け取り確認が完了した商品のみ投稿いただけます。');
+      return;
+    }
     var existing = document.getElementById('reviewModal');
     if (existing) existing.remove();
     var div = document.createElement('div');
     div.id = 'reviewModal';
     div.className = 'modal-mask show';
     div.innerHTML = '<div class="modal"><div class="modal-head"><h3 class="modal-title">レビューを書く</h3><button class="close-btn" id="closeReviewModal">&times;</button></div>' +
-      '<p style="font-size:13px;margin-bottom:6px;color:#2c3852;">' + esc(r.product) + '</p><p style="font-size:11px;margin-bottom:14px;color:#8a8175;">匿名で公開されます（表示名：購入者）。審査後に商品ページへ表示されます。</p>' +
+      '<div class="review-modal-product">' +
+        productLinkWrap({ id: r.productId, name: r.product, img: r.img },
+          productImgTag({ id: r.productId, name: r.product, img: r.img }, 'thumb')) +
+        '<div><p style="font-size:13px;margin-bottom:4px;color:#2c3852;">' +
+          productLinkWrap({ id: r.productId, name: r.product }, esc(r.product), 'product-name-link') + '</p>' +
+        '<p style="font-size:11px;color:#8a8175;">注文番号：' + esc(r.orderId) + '</p></div></div>' +
+      '<p style="font-size:11px;margin-bottom:14px;color:#8a8175;">匿名で公開されます（表示名：購入者）。審査後に商品ページへ表示されます。</p>' +
       '<div style="margin-bottom:14px;"><label class="form-label">評価</label>' +
       '<div id="reviewStars" style="display:flex;gap:6px;font-size:28px;cursor:pointer;">' +
       [1,2,3,4,5].map(function(i){ return '<span data-star="'+i+'" style="color:'+(i<=(r.rating||0)?'#8b6f47':'#ddd')+'">★</span>'; }).join('') +
@@ -2603,6 +3288,12 @@
       var submitBtn = this;
       if (submitBtn.disabled) return;
       var body = document.getElementById('reviewBody').value.trim();
+      var stillPending = pendingReviewItems().some(function (x) { return x.id === reviewId; });
+      if (!state.user || !stillPending) {
+        showToast('この商品はレビューを投稿いただけません。ご購入と受け取り確認が完了した商品のみ投稿いただけます。');
+        div.remove(); renderReviews(); buildNavigation();
+        return;
+      }
       if (!selectedRating) return showToast('評価を選択してください');
       if (!body) return showToast('レビュー内容を入力してください');
 
@@ -2634,11 +3325,14 @@
           rating: selectedRating,
           text: body,
           displayName: '購入者',
-          orderId: r.orderId || ''
+          orderId: r.orderId || '',
+          orderDocId: r.orderDocId || ''
         });
       } catch (e) {
         submitBtn.disabled = false;
-        showToast('レビューを投稿できませんでした。時間をおいて再度お試しください。');
+        var em = e && e.message ? String(e.message) : '';
+        showToast(em && em.indexOf('INTERNAL') === -1 && em.length < 120
+          ? em : 'レビューを投稿できませんでした。時間をおいて再度お試しください。');
         return;
       }
       var list = getLS('hinoka_reviews', []);
@@ -2646,6 +3340,12 @@
       var updated = { id: reviewId, orderId: r.orderId, productId: r.productId || '', product: r.product, moderationStatus: 'pending', rating: selectedRating, body: body, status: 'done', hasPhoto: false, time: new Date().toLocaleString('ja-JP') };
       if (idx >= 0) list[idx] = updated; else list.push(updated);
       setLS('hinoka_reviews', list);
+      state.remoteReviews = (state.remoteReviews || []).concat([{
+        _docId: 'local-' + reviewId, orderId: r.orderId || '',
+        productId: r.productId || '', productName: r.product || '',
+        rating: selectedRating, text: body, status: 'pending',
+        createdAt: Date.now()
+      }]);
       window.dispatchEvent(new Event('reviewUpdated'));
 
       if (r.orderId) {
@@ -2780,7 +3480,7 @@
     var done = achievedFn(r);
     return '<div class="lx-tier-row lx-tier-' + r.name.toLowerCase() + (cur? ' is-current': '') + (done? ' is-done': '') + '">' +
     '<span class="lx-tier-mark">' + (done? svgIcon(ICONS.check, 14): '') + '</span>' +
-    '<span class="lx-tier-name">' + r.name + '<small>' + r.label + '</small>' +
+    '<span class="lx-tier-name"><span class="rank-shimmer">' + r.name + '</span><small>' + r.label + '</small>' +
     (cur? '<em>現在</em>': '') + '</span>' +
     '<span class="lx-tier-cond">' + yen(r.min) + ' 以上</span>' +
     '<span class="lx-tier-value">' + valueFn(r) + '</span></div>';
@@ -2793,7 +3493,7 @@
     '<section class="lx-rank-hero lx-rank-' + rank.name.toLowerCase() + '">' +
     '<div class="lx-rank-hero-main">' +
     '<div class="lx-eyebrow lx-eyebrow-light">PERSONAL MEMBERSHIP</div>' +
-    '<div class="lx-rank-name">' + rank.name + '</div>' +
+    '<div class="lx-rank-name"><span class="rank-shimmer">' + rank.name + '</span></div>' +
     '<div class="lx-rank-sub">' + rank.label + '会員 ／ ポイント付与率 ' + rank.pointRate + '</div>' +
     '</div>' +
     '<div class="lx-rank-hero-stats">' +
@@ -2906,7 +3606,9 @@
         '<div class="settings-profile-info">' +
           '<div class="settings-profile-name">' + esc(name) + '</div>' +
           '<div class="settings-profile-email">' + esc(user.email || '') + '</div>' +
-          '<div class="settings-profile-badge" style="color:' + rankColor + ';">' + rankMedals[rank.name] + ' ' + rank.label.toUpperCase() + ' MEMBER</div>' +
+          '<div class="settings-profile-badge" style="color:' + rankColor + ';"><span class="rank-shimmer">' +
+            esc(state.b2bEligible ? getB2BTier(spend).name : rank.name) + '</span> ' +
+            esc(state.b2bEligible ? '法人会員' : rank.label + '会員') + '</div>' +
         '</div>' +
       '</div>';
 
@@ -2999,6 +3701,7 @@
   });
 
   function renderCurrentView() {
+    applyRankTheme();
     if      (state.activeView === 'overview')  renderOverview();
     else if (state.activeView === 'orders')    renderOrders();
     else if (state.activeView === 'assets')    renderAssets();
@@ -3263,7 +3966,7 @@
   // 統一アカウント: ログイン後は常にマイアカウントを表示する。
   // 会員種別は登録定型（accountType === 'b2b' が法人会員）。切替なし。
   function _showAccountUI(user) {
-    function done() { _renderAccountUI(user); loadRemoteOrders(user.uid); }
+    function done() { _renderAccountUI(user); loadRemoteOrders(user.uid); loadRemoteReviews(user.uid); loadReturns(user.uid); }
     if (typeof firebase !== 'undefined' && firebase.firestore) {
       withTimeout(firebase.firestore().collection('users').doc(user.uid).get(), 8000).then(function(doc) {
         var data = doc.exists ? doc.data() : {};
@@ -3293,6 +3996,7 @@
     window.scrollTo(0, 0);
 
 
+    applyRankTheme();
     recordLogin();
     checkBirthdayCoupon();
     checkRankUpgradeCoupon();

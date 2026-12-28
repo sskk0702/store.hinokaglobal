@@ -739,9 +739,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261227apple1"></script>
-  <script src="js/firestore-products.js?v=20261227home1"></script>
-  <script src="js/public-content.js?v=20261227hero2"></script>
+  <script src="js/firestore-products.js?v=20261228big1"></script>
+  <script src="js/public-content.js?v=20261228big1"></script>
   <script>
   // 商品詳細の初期化。静的マスターにある商品は即時表示し、Firestore
   // マージ完了後に価格・在庫等を更新する。静的マスターに無いIDは
@@ -854,7 +855,7 @@
       var bn = document.getElementById('breadName'); if (bn) bn.textContent = '商品が見つかりませんでした';
       return;
     }
-    if (!Array.isArray(product.images) || product.images.length === 0) product.images = ['assets/images/placeholder.jpg'];
+    if (!Array.isArray(product.images) || product.images.length === 0) product.images = ['data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'];
     if (!Array.isArray(product.sizes)) product.sizes = [];
 
     // ── ページ情報セット ──
@@ -1228,7 +1229,7 @@
       const u = co && (co.img || co.image);
       if (u && !galleryImages.includes(u)) galleryImages.push(u);
     });
-    if (!galleryImages.length) galleryImages.push('assets/images/placeholder.jpg');
+    if (!galleryImages.length) galleryImages.push('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E');
     function colorImageIndex(co) {
       if (!co) return -1;
       const u = co.img || co.image;
@@ -1246,7 +1247,7 @@
       const img = document.createElement('img');
       img.src = src; img.alt = product.name;
       img.className = i === 0 ? 'active' : '';
-      img.onerror = () => { img.onerror = null; img.src = 'assets/images/placeholder.jpg'; };
+      img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'; };
       galleryMain.insertBefore(img, document.getElementById('galleryPrev'));
 
       const thumb = document.createElement('img');
@@ -1254,7 +1255,7 @@
       thumb.className = i === 0 ? 'active' : '';
       thumb.tabIndex = 0; thumb.setAttribute('role', 'button');
       thumb.setAttribute('aria-label', product.name + 'の画像' + (i + 1) + 'を表示');
-      thumb.onerror = () => { thumb.onerror = null; thumb.src = 'assets/images/placeholder.jpg'; };
+      thumb.onerror = () => { thumb.onerror = null; thumb.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'; };
       thumb.addEventListener('click', () => goTo(i));
       thumb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(i); } });
       galleryThumbs.appendChild(thumb);
@@ -1544,19 +1545,21 @@
             : item.price;
           const lineTotal = (Number(unitPrice) || 0) * (Number(item.qty) || 1);
           subtotal += lineTotal;
-          let itemImg = item.img || 'assets/images/placeholder.jpg';
+          let itemImg = item.img || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
           if (pd && pd.images && pd.colorOptions) {
             const co = pd.colorOptions.find(c => c.hex === item.color || c.name === item.colorName);
             const mapped = co && (co.img || co.image ||
               (typeof co.imgIndex === 'number' && pd.images[co.imgIndex]));
             if (mapped) itemImg = mapped;
+          } else if ((!item.img || item.img.indexOf('placeholder.jpg') !== -1) && pd && pd.images && pd.images[0]) {
+            itemImg = pd.images[0];
           }
           const el = document.createElement('div');
           el.className = 'cart-sidebar-item';
           const detailUrl = 'product-detail.html?id=' + encodeURIComponent(item.id);
           el.innerHTML = `
             <a href="${detailUrl}" aria-label="${escHtml(item.name)}の商品詳細を見る"><img src="${escHtml(itemImg)}" alt="${escHtml(item.name)}"
-                 onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'"></a>
+                 onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'"></a>
             <div class="cart-sidebar-item-info">
               <div class="cart-sidebar-item-name"><a href="${detailUrl}" style="color:inherit;">${escHtml(item.name)}</a></div>
               <div class="cart-sidebar-item-opts">${item.colorName && item.colorName !== item.color ? `カラー：${escHtml(item.colorName)}` : ''}${item.size ? `　サイズ：${escHtml(item.size)}` : ''}</div>
@@ -1805,11 +1808,11 @@
 
     // ── 関連商品・最近チェックした商品 ──
     function relatedCard(p) {
-      const img = (p.images && p.images[0]) || p.img || 'assets/images/placeholder.jpg';
+      const img = (p.images && p.images[0]) || p.img || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
       const stockTxt = p.madeToOrder ? '受注生産'
         : (typeof p.stock === 'number' ? (p.stock > 0 ? '在庫あり' : '在庫なし') : '');
       return '<a class="related-card" href="product-detail.html?id=' + encodeURIComponent(p.id) + '">' +
-        '<img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" onerror="this.onerror=null;this.src=\'assets/images/placeholder.jpg\'">' +
+        '<img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E\'">' +
         '<div class="related-card-body"><p class="related-card-name">' + escHtml(p.name) + '</p>' +
         '<p class="related-card-price">' + (Number(p.price) > 0 ? yen(p.price) + '（税込）' : '価格はお問い合わせください') + '</p>' +
         (stockTxt ? '<p class="related-card-stock">' + stockTxt + (p.moq > 1 ? '／最低注文数量 ' + Number(p.moq) + '点' : '') + '</p>' : '') +
@@ -1864,9 +1867,10 @@
     // ── レビュー（Firestore reviews：公開済みのみ表示） ──
     (function initReviews() {
       let publishedReviews = [];
-      let purchaseState = 'unknown'; // unknown | yes | no
+      let purchaseState = 'unknown'; // unknown | yes | no | not-received | already
       let ownReviewExists = false;
       let purchaseCount = 0;
+      let eligibleReviewOrder = null; // {orderId, orderDocId, itemIndex}
 
       function isLoggedIn() {
         return typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser;
@@ -1874,24 +1878,35 @@
       function renderStars(n, filled) {
         return [1,2,3,4,5].map(i => `<span style="color:${i<=n ? (filled||'#c9a96e') : '#ddd'}">★</span>`).join('');
       }
-      function localHasPurchased(user) {
+      function localPurchaseInfo(user) {
+        var info = { purchased: false, received: false };
         try {
-          var keys = ['hinoka_orders'];
+          var keys = [];
           if (user && user.uid) keys.push('hinoka_orders_' + user.uid);
-          return keys.some(function (key) {
+          keys.forEach(function (key) {
             var orders = JSON.parse(localStorage.getItem(key) || '[]');
-            return Array.isArray(orders) && orders.some(function (o) {
-              return o.status !== 'キャンセル' && (o.items || []).some(function (item) {
+            if (!Array.isArray(orders)) return;
+            orders.forEach(function (o) {
+              if (o.status === 'キャンセル' || o.status === 'cancel') return;
+              var hit = (o.items || []).some(function (item) {
                 return item.id === product.id || item.productId === product.id;
               });
+              if (!hit) return;
+              info.purchased = true;
+              if (o.receivedConfirmed || o.status === 'review') info.received = true;
             });
           });
-        } catch (e) { return false; }
+        } catch (e) {}
+        return info;
       }
       async function refreshPurchaseState() {
         var user = isLoggedIn();
+        eligibleReviewOrder = null;
         if (!user) { purchaseState = 'no'; ownReviewExists = false; return; }
-        if (localHasPurchased(user)) purchaseState = 'yes';
+        var local = localPurchaseInfo(user);
+        var purchased = local.purchased;
+        var candidates = [];
+        purchaseCount = 0;
         try {
           if (firebase.firestore) {
             var snap = await firebase.firestore().collection('orders')
@@ -1899,26 +1914,53 @@
             snap.forEach(function (doc) {
               var o = doc.data() || {};
               if (o.status === 'キャンセル') return;
-              if ((o.items || []).some(function (item) {
-                return item.id === product.id || item.productId === product.id;
-              })) { purchaseState = 'yes'; purchaseCount++; }
+              (o.items || []).forEach(function (item, idx) {
+                if (item.id !== product.id && item.productId !== product.id) return;
+                purchased = true;
+                purchaseCount++;
+                if (o.receivedConfirmed) {
+                  candidates.push({
+                    orderId: o.orderNumber || o.ref || doc.id,
+                    orderDocId: doc.id, itemIndex: idx
+                  });
+                }
+              });
             });
             var badge = document.getElementById('purchasedBadge');
             if (badge && purchaseCount > 0) { badge.textContent = '購入済み・' + purchaseCount + '回購入'; badge.style.display = 'block'; }
-          }
-          if (purchaseState !== 'yes') purchaseState = 'no';
-          if (firebase.firestore) {
             var ownSnap = await firebase.firestore().collection('reviews')
               .where('uid', '==', user.uid).limit(100).get();
-            ownReviewExists = false;
+            var reviewedOrderIds = {};
+            var reviewedNoOrder = 0;
             ownSnap.forEach(function (doc) {
               var r = doc.data() || {};
-              if (String(r.productId || '') === String(product.id) &&
-                  r.status !== 'hidden') ownReviewExists = true;
+              if (String(r.productId || '') !== String(product.id) ||
+                  r.status === 'hidden') return;
+              if (r.orderId) reviewedOrderIds[String(r.orderId)] = true;
+              else reviewedNoOrder++;
             });
+            var hadReceived = candidates.length > 0;
+            candidates = candidates.filter(function (c) {
+              return !reviewedOrderIds[String(c.orderId)];
+            });
+            ownReviewExists = hadReceived && candidates.length === 0;
+            if (reviewedNoOrder > 0) candidates = candidates.slice(reviewedNoOrder);
           }
         } catch (e) {
-          if (purchaseState === 'unknown') purchaseState = localHasPurchased(user) ? 'yes' : 'no';
+          // サーバー確認できない場合は投稿を許可しない（実購入・
+          // 受け取り確認が確認できた場合のみ投稿可）。
+          purchaseState = purchased ? 'not-received' : 'no';
+          return;
+        }
+        if (candidates.length) {
+          eligibleReviewOrder = candidates[0];
+          purchaseState = 'yes';
+        } else if (!purchased) {
+          purchaseState = 'no';
+        } else if (ownReviewExists) {
+          purchaseState = 'already';
+        } else {
+          purchaseState = 'not-received';
         }
       }
       function renderReviewList() {
@@ -1990,11 +2032,15 @@
           formInner.style.display = 'none';
           loginNotice.style.display = 'block';
           loginNotice.textContent = 'ご購入履歴を確認しております。少々お待ちください。';
-        } else if (purchaseState !== 'yes') {
+        } else if (purchaseState === 'no') {
           formInner.style.display = 'none';
           loginNotice.style.display = 'block';
-          loginNotice.textContent = '当該商品のご購入履歴が確認できないため、レビューを投稿いただけません。';
-        } else if (ownReviewExists) {
+          loginNotice.textContent = '当該商品のご購入履歴が確認できないため、レビューを投稿いただけません。レビューはご購入いただいたお客様のみ投稿いただけます。';
+        } else if (purchaseState === 'not-received') {
+          formInner.style.display = 'none';
+          loginNotice.style.display = 'block';
+          loginNotice.innerHTML = 'レビューは商品の受け取り確認後に投稿いただけます。商品が届きましたら、<a href="account.html#orders" style="color:#8b6f47;text-decoration:underline;">マイアカウントの注文履歴</a>で「受け取りを確認」を押してください。投稿済みの場合は再度投稿いただけません。';
+        } else if (purchaseState === 'already' || ownReviewExists) {
           formInner.style.display = 'none';
           loginNotice.style.display = 'block';
           loginNotice.textContent = 'この商品のレビューは投稿済みです。審査後に公開いたします。';
@@ -2046,8 +2092,10 @@
         submitBtn.addEventListener('click', async () => {
           if (submitBtn.disabled) return;
           if (!isLoggedIn()) { HinokaUI.confirm({message:'レビューを投稿するにはログインが必要です。',okText:'ログインする',cancelText:'キャンセル'}).then(function(ok){ if(ok) location.href='account.html?redirect=' + encodeURIComponent(location.pathname.split('/').pop() + location.search); }); return; }
-          if (purchaseState !== 'yes') { HinokaUI.alert('この商品のご購入履歴がないため、レビューを投稿できません。'); return; }
-          if (ownReviewExists) { HinokaUI.alert('この商品のレビューは投稿済みです。'); return; }
+          await refreshPurchaseState();
+          renderReviewForm();
+          if (purchaseState === 'no') { HinokaUI.alert('当該商品のご購入履歴が確認できないため、レビューを投稿できません。'); return; }
+          if (purchaseState !== 'yes' || !eligibleReviewOrder) { HinokaUI.alert('レビューは商品の受け取り確認後に投稿いただけます。マイアカウントの注文履歴で「受け取りを確認」を押してからお試しください。'); return; }
           if (!selectedRating) { HinokaUI.alert('評価（星の数）をお選びください。'); return; }
           const text = (document.getElementById('reviewText').value || '').trim();
           submitBtn.disabled = true;
@@ -2057,8 +2105,24 @@
               productName: product.name || '',
               rating: selectedRating,
               text: text,
-              displayName: '購入者'
+              displayName: '購入者',
+              orderId: eligibleReviewOrder.orderId,
+              orderDocId: eligibleReviewOrder.orderDocId
             });
+            try {
+              var uid = firebase.auth().currentUser.uid;
+              var key = 'hinoka_reviews_' + uid;
+              var stored = JSON.parse(localStorage.getItem(key) || '[]');
+              if (!Array.isArray(stored)) stored = [];
+              stored.push({
+                id: 'rev-' + eligibleReviewOrder.orderId + '-' + eligibleReviewOrder.itemIndex,
+                orderId: eligibleReviewOrder.orderId, productId: product.id,
+                product: product.name || '', rating: selectedRating, body: text,
+                status: 'done', moderationStatus: 'pending',
+                time: new Date().toLocaleString('ja-JP')
+              });
+              localStorage.setItem(key, JSON.stringify(stored));
+            } catch (e) {}
             ownReviewExists = true;
             selectedRating = 0;
             starEls.forEach(el => el.style.color = '#ddd');
@@ -2070,7 +2134,8 @@
             }
             renderReviewForm();
           } catch (e) {
-            HinokaUI.alert('レビューを投稿できませんでした。時間をおいて再度お試しください。');
+            HinokaUI.alert((e && e.message && String(e.message).length < 160)
+              ? e.message : 'レビューを投稿できませんでした。時間をおいて再度お試しください。');
           } finally {
             submitBtn.disabled = false;
           }

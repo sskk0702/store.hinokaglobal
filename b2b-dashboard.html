@@ -196,6 +196,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .b2b-hero.is-tier-platinum .hero-info-rank{background:linear-gradient(92deg,#eef2f7,#b9c9dc 45%,#e9dcc0);color:#0d1526;border-color:transparent}
 .b2b-hero.is-tier-platinum .hero-avatar-ring{border-color:rgba(238,242,247,.8);box-shadow:0 0 18px rgba(205,220,242,.45)}
 @media(prefers-reduced-motion:reduce){.tier-grid .tier-col.current{transform:none}}
+/* ランク字流光（STANDARD/GOLD/PLATINUM） */
+.tier-grid .tier-name,.hero-info-rank{background-size:220% 100%;animation:tierShimmer 5.5s ease-in-out infinite}
+.tier-grid .tier-standard .tier-name{background-image:linear-gradient(100deg,#8a8175 20%,#d9c69a 42%,#fff8e2 50%,#d9c69a 58%,#8a8175 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tier-grid .tier-gold .tier-name{background-image:linear-gradient(100deg,#7a5510 20%,#e9cf8a 42%,#fffbe9 50%,#e9cf8a 58%,#7a5510 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes tierShimmer{0%{background-position:110% 0}55%{background-position:-10% 0}100%{background-position:-10% 0}}
+@media(prefers-reduced-motion:reduce){.tier-grid .tier-name,.hero-info-rank{animation:none}}
 /* Hero地色は現在区分に従う */
 .b2b-hero.is-tier-standard{background:linear-gradient(150deg,#fffdf9,#faf3e7);border:1px solid #e7ddcb;color:#0d1526;box-shadow:0 18px 44px rgba(13,21,38,.07)}
 .b2b-hero.is-tier-gold{background:linear-gradient(135deg,#fdf6dd,#f3dfae 52%,#fff8e2);color:#4a3808}
@@ -844,8 +850,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
           var detailTr = document.createElement('tr');
           detailTr.style.display = 'none';
           var itemsHtml = (o.items || []).map(function(it) {
+            var itId = it.id || it.productId || it.sku || '';
+            var itName = itId
+              ? '<a href="product-detail.html?id=' + encodeURIComponent(itId) + '" style="color:inherit;">' + esc(it.name || '—') + '</a>'
+              : esc(it.name || '—');
             return '<div style="display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px;">' +
-              '<span style="overflow-wrap:anywhere;">' + esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) + '</span>' +
+              '<span style="overflow-wrap:anywhere;">' + itName + ' × ' + (Number(it.qty) || 1) + '</span>' +
               '<span style="white-space:nowrap;">' + fmtCurrency((Number(it.price) || 0) * (Number(it.qty) || 1)) + '</span></div>';
           }).join('');
           if (!itemsHtml) itemsHtml = '<div style="font-size:12px;color:var(--muted);">商品明細は確認中です。ご不明な点はお問い合わせください。</div>';
@@ -1304,11 +1314,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
       var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;">';
       _bsFavorites.forEach(function(fav) {
         html += '<div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;display:flex;gap:12px;align-items:center;">';
+        var favId = fav.productId || fav.id || '';
+        var favUrl = favId ? 'product-detail.html?id=' + encodeURIComponent(favId) : '';
         if (fav.image && /^(https?:\/\/|assets\/|\.\/)/.test(String(fav.image))) {
-          html += '<img src="' + esc(fav.image) + '" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" onerror="this.style.display=\'none\'">';
+          var favImg = '<img src="' + esc(fav.image) + '" alt="' + esc(fav.name || '商品') + '" style="width:50px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" onerror="this.style.display=\'none\'">';
+          html += favUrl ? '<a href="' + favUrl + '" aria-label="' + esc(fav.name || '商品') + 'の商品詳細を見る">' + favImg + '</a>' : favImg;
         }
         html += '<div style="flex:1;min-width:0;">';
-        html += '<div style="font-size:12px;font-weight:500;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(fav.name || '商品') + '</div>';
+        html += '<div style="font-size:12px;font-weight:500;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+          (favUrl ? '<a href="' + favUrl + '" style="color:inherit;">' + esc(fav.name || '商品') + '</a>' : esc(fav.name || '商品')) + '</div>';
         html += '<div style="font-size:13px;color:var(--gold-dark);font-weight:500;">' + fmtCurrency(fav.price) + '</div>';
         html += '</div>';
         html += '<button class="fav-cart-btn" data-fav-id="' + esc(fav.id) + '" style="flex-shrink:0;background:#0d1526;color:#fff;border:none;border-radius:999px;padding:6px 10px;font-size:10px;cursor:pointer;">カートへ</button>';

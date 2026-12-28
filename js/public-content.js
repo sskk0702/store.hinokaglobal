@@ -215,6 +215,30 @@
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+    data.orderDocId = String((input && input.orderDocId) || '').trim().slice(0, 100);
+    // サーバー側でも購入・受け取り確認を検証する callable を優先する。
+    // 未デプロイ期間（not-found）のみ、ルールで注文所有・受け取り
+    // 確認を検証する直接投稿へ切り替える。
+    if (typeof firebase !== 'undefined' && firebase.functions) {
+      try {
+        var res = await firebase.app().functions('asia-northeast1')
+          .httpsCallable('submitReviewRequest')({
+            productId: data.productId, productName: data.productName,
+            rating: data.rating, text: data.text,
+            displayName: data.displayName, orderId: data.orderId,
+            orderDocId: data.orderDocId
+          });
+        return (res && res.data && res.data.reviewId) || '';
+      } catch (e) {
+        var code = String((e && e.code) || '');
+        if (code.indexOf('not-found') === -1 && code.indexOf('unavailable') === -1) {
+          throw new Error((e && e.message) || 'レビューを投稿できませんでした。');
+        }
+        if (!data.orderDocId) {
+          throw new Error('ご購入と受け取り確認が完了した商品のみレビューを投稿いただけます。');
+        }
+      }
+    }
     var ref = await db().collection('reviews').add(data);
     return ref.id;
   }

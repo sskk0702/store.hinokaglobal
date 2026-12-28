@@ -32,7 +32,7 @@
   if (window.HINOKA_FS) return; // 二重読み込み防止
 
   var LOAD_TIMEOUT_MS = 6000;
-  var PLACEHOLDER_IMG = 'assets/images/placeholder.jpg';
+  var PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
 
   // 静的マスターの原本（マージ前の状態）。再読み込み時はここから
   // マージし直すことで、Firestore側で削除・変更された内容が残らない。

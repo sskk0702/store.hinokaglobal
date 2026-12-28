@@ -672,7 +672,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
         // カラーに対応した画像を取得
         const allP = window.HINOKA_PRODUCTS || [];
         const pd   = allP.find(p => p.id === item.id);
-        let itemImg = item.img || 'assets/images/placeholder.jpg';
+        let itemImg = (item.img && item.img.indexOf('placeholder.jpg') === -1) ? item.img : ((pd && pd.images && pd.images[0]) || (pd && pd.mainImg) || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E');
         if (pd && pd.images && pd.colorOptions) {
           const co = pd.colorOptions.find(c => c.hex === item.color || c.name === item.colorName);
           const mapped = co && (co.img || co.image ||
@@ -688,7 +688,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
           <div class="cart-item-img-wrap">
             <a href="product-detail.html?id=${encodeURIComponent(item.id)}" aria-label="${escHtml(item.name)}の商品詳細を見る">
               <img class="cart-item-img" src="${escHtml(itemImg)}" alt="${escHtml(item.name)}" loading="eager" decoding="async"
-                   onerror="this.onerror=null;this.src='assets/images/placeholder.jpg'">
+                   onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'">
             </a>
           </div>
           <div class="cart-item-body">

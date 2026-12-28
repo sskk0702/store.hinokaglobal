@@ -207,7 +207,11 @@
       (order.items || []).forEach(function(item) {
         var row = document.createElement('div');
         row.className = 'order-item-row';
-        row.innerHTML = '<span style="text-align:left;">'+escHtml(item.name)+(item.size?' ['+escHtml(item.size)+']':'')+(item.colorName && item.colorName !== item.color ? '（'+escHtml(item.colorName)+'）':'')+' × '+(Number(item.qty)||0)+'点</span><span>¥'+(Number(item.price)*Number(item.qty)).toLocaleString()+'</span>';
+        var itemId = item.id || item.productId || item.sku || '';
+        var itemNameHtml = itemId
+          ? '<a href="product-detail.html?id=' + encodeURIComponent(itemId) + '" style="color:inherit;">' + escHtml(item.name) + '</a>'
+          : escHtml(item.name);
+        row.innerHTML = '<span style="text-align:left;">'+itemNameHtml+(item.size?' ['+escHtml(item.size)+']':'')+(item.colorName && item.colorName !== item.color ? '（'+escHtml(item.colorName)+'）':'')+' × '+(Number(item.qty)||0)+'点</span><span>¥'+(Number(item.price)*Number(item.qty)).toLocaleString()+'</span>';
         itemsEl.appendChild(row);
       });
 

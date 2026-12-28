@@ -2569,9 +2569,9 @@ exports.notifyBankTransfer = onCall(
 // 祝日は考慮しない）の終わり。マイページのカウントダウンと同一算法。
 
 // ════════════════════════════════════════════════════════════
-// 発送催促（マイページ「発送を急ぐ」）
+// 発送リマインド（マイページ）
 // 本人の支払い完了・未発送注文のみ。12時間に1回まで、info@ へ通知し
-// expediteRequestedAt を刻む（管理画面に「発送催促あり」バッジ表示）。
+// expediteRequestedAt を刻む（管理画面に「発送リマインドあり」バッジ表示）。
 // ════════════════════════════════════════════════════════════
 exports.requestExpeditedShipping = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE],
@@ -2619,7 +2619,7 @@ exports.requestExpeditedShipping = onCall(
       throw new HttpsError('failed-precondition',
         order.trackingNumber || order.status === '発送済み'
           ? 'このご注文はすでに発送済みです。追跡番号をご確認ください。'
-          : 'このご注文は発送催促の対象ではありません。');
+          : 'このご注文は発送リマインドの対象ではありません。');
     }
     const lastMs = order.expediteRequestedAt &&
       typeof order.expediteRequestedAt.toMillis === 'function'
@@ -2651,9 +2651,9 @@ exports.requestExpeditedShipping = onCall(
     try {
       const messageId = await sendBrevoMail(
         ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
-        '【発送催促】注文番号：' + (order.orderNumber || orderNumber),
+        '【発送リマインド】注文番号：' + (order.orderNumber || orderNumber),
         mailLayout(
-          '<p>お客様より、発送を急ぐようご連絡がありました。</p>' +
+          '<p>お客様より、発送リマインドのご連絡がありました。</p>' +
           '<p>支払い完了・未発送の注文です。優先して発送手続きを' +
           'お願いいたします。</p>' +
           '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
@@ -2688,6 +2688,395 @@ exports.requestExpeditedShipping = onCall(
         '通知を送信できませんでした。少し時間をおいて再度お試しください。');
     }
     return { alreadyRequested: false, requestedAt: claimAt };
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// レビュー投稿（購入＋受け取り確認のサーバー検証）
+// 実注文（本人）で受け取り確認済み、かつ対象商品を含む注文のみ
+// 投稿可。投稿は reviews に審査中（pending）で保存し、
+// onReviewCreated が info@ へ通知する。
+// ════════════════════════════════════════════════════════════
+async function findOwnOrder(uid, orderId, orderNumber) {
+  let orderRef = null;
+  let order = null;
+  if (orderId) {
+    orderRef = db.collection('orders').doc(orderId);
+    const snap = await orderRef.get();
+    if (snap.exists) order = snap.data() || {};
+  }
+  if (!order && orderNumber) {
+    const q = await db.collection('orders')
+      .where('orderNumber', '==', orderNumber).limit(5).get();
+    for (const doc of q.docs) {
+      const d = doc.data() || {};
+      if (d.uid === uid || d.userId === uid) {
+        orderRef = doc.ref; order = d; break;
+      }
+    }
+  }
+  return { orderRef, order };
+}
+function tsMs(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === 'number') return v > 1e12 ? v : v * 1000;
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  const t = Date.parse(String(v));
+  return Number.isFinite(t) ? t : 0;
+}
+
+exports.submitReviewRequest = onCall(
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const data = request.data || {};
+    const productId = String(data.productId || '').trim();
+    const rating = Number(data.rating);
+    const text = String(data.text || '').trim().slice(0, 2000);
+    const orderId = String(data.orderDocId || '').trim();
+    const orderNumber = String(data.orderId || '').trim();
+    if (!productId || productId.length > 100 ||
+        !Number.isInteger(rating) || rating < 1 || rating > 5 ||
+        !orderId || orderId.includes('/')) {
+      throw new HttpsError('invalid-argument',
+        'レビューの入力内容が正しくありません。');
+    }
+    const { order } = await findOwnOrder(uid, orderId, orderNumber);
+    if (!order || (order.uid !== uid && order.userId !== uid)) {
+      throw new HttpsError('permission-denied',
+        'ご購入履歴が確認できないため、レビューを投稿いただけません。');
+    }
+    if (!order.receivedConfirmed) {
+      throw new HttpsError('failed-precondition',
+        'レビューは商品の受け取り確認後に投稿いただけます。');
+    }
+    const item = (order.items || []).find((it) =>
+      String(it.id || it.productId || it.sku || '') === productId);
+    if (!item) {
+      throw new HttpsError('failed-precondition',
+        'この注文に当該商品が含まれていないため、レビューを投稿いただけません。');
+    }
+    const resolvedOrderNumber = String(order.orderNumber || orderNumber || orderId);
+    const own = await db.collection('reviews')
+      .where('uid', '==', uid).limit(200).get();
+    const duplicate = own.docs.some((doc) => {
+      const r = doc.data() || {};
+      return String(r.productId || '') === productId &&
+        String(r.orderId || '') === resolvedOrderNumber &&
+        r.status !== 'hidden';
+    });
+    if (duplicate) {
+      throw new HttpsError('already-exists',
+        'この商品のレビューは投稿済みです。');
+    }
+    const ref = await db.collection('reviews').add({
+      productId,
+      productName: String(item.name || data.productName || '').slice(0, 200),
+      rating,
+      text,
+      displayName: '購入者',
+      uid,
+      orderId: resolvedOrderNumber,
+      orderDocId: orderId,
+      status: 'pending',
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return { reviewId: ref.id };
+  }
+);
+
+// レビュー投稿時の店舗通知（info@）。商品名・星・内容・注文番号入り。
+exports.onReviewCreated = onDocumentCreated(
+  { document: 'reviews/{reviewId}', secrets: [BREVO_API_KEY],
+    retry: true, memory: '512MiB', timeoutSeconds: 120 },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const r = snap.data() || {};
+    if (r.adminNotifiedAt) return;
+    let claimed = false;
+    await db.runTransaction(async (tx) => {
+      const cur = await tx.get(snap.ref);
+      const d = cur.data() || {};
+      if (d.adminNotifiedAt) return;
+      const claimMs = tsMs(d.adminNotifyClaimAt);
+      if (claimMs && Date.now() - claimMs < 5 * 60 * 1000) return;
+      tx.update(snap.ref, {
+        adminNotifyClaimAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      claimed = true;
+    });
+    if (!claimed) return;
+    const stars = '★'.repeat(Math.max(0, Math.min(5, Number(r.rating) || 0))) +
+      '☆'.repeat(Math.max(0, 5 - (Number(r.rating) || 0)));
+    try {
+      const messageId = await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【レビュー投稿】' + (r.productName || r.productId || '商品') +
+          '（★' + (Number(r.rating) || 0) + '）注文番号：' + (r.orderId || '—'),
+        mailLayout(
+          '<p>お客様よりレビューが投稿されました。管理画面で審査（公開／非公開）をお願いいたします。</p>' +
+          '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">商品</td>' +
+          '<td style="padding:6px 0;">' + escHtml(r.productName || r.productId || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">評価</td>' +
+          '<td style="padding:6px 0;">' + escHtml(stars) + '（' + (Number(r.rating) || 0) + ' / 5）</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td>' +
+          '<td style="padding:6px 0;">' + escHtml(r.orderId || '—') + '</td></tr>' +
+          '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">投稿日時</td>' +
+          '<td style="padding:6px 0;">' + escHtml(formatJst(new Date())) + '</td></tr>' +
+          '</table>' +
+          '<p style="white-space:pre-line;background:#f8f8f6;border:1px solid #e5e0d5;padding:14px 16px;">' +
+          escHtml(r.text || '（コメントなし）') + '</p>' +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
+          SITE + '/admin.html</a></p>',
+          { autoNotice: false }));
+      await snap.ref.update({
+        adminNotifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        adminNotifyMessageId: messageId || '',
+        adminNotifyClaimAt: admin.firestore.FieldValue.delete(),
+      });
+    } catch (err) {
+      await snap.ref.update({
+        adminNotifyClaimAt: admin.firestore.FieldValue.delete(),
+      }).catch(() => {});
+      console.error('onReviewCreated mail failed:', err && err.message);
+      throw err;
+    }
+  }
+);
+
+// ════════════════════════════════════════════════════════════
+// 返品・返金申請（マイページ）
+// 完了／受け取り確認済み注文・到着後7日以内のみ。returns へ
+// 申請受付として保存し、info@ とお客様へメール通知する。
+// 承認・却下・返金済み等の状態変更は管理画面（返品受付）で行う。
+// ════════════════════════════════════════════════════════════
+const RETURN_REASONS = [
+  '不良・故障', '破損・汚れ', '誤配送',
+  'イメージと違う', 'サイズが合わない', 'その他',
+];
+const RETURN_OPEN_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '検品中'];
+exports.submitReturnRequest = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE],
+    memory: '512MiB', timeoutSeconds: 120 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const uid = request.auth.uid;
+    const data = request.data || {};
+    const orderId = String(data.orderId || '').trim();
+    const orderNumber = String(data.orderNumber || '').trim();
+    const reason = String(data.reason || '').trim();
+    const reasonDetail = String(data.reasonDetail || '').trim().slice(0, 1000);
+    const refundMethodKey = data.refundMethod === 'bank' ? 'bank' : 'original';
+    if ((!orderId && !orderNumber) || orderId.includes('/') ||
+        RETURN_REASONS.indexOf(reason) === -1 ||
+        (reason === 'その他' && !reasonDetail)) {
+      throw new HttpsError('invalid-argument',
+        '申請内容が正しくありません。理由と詳細をご確認ください。');
+    }
+    const { orderRef, order } = await findOwnOrder(uid, orderId, orderNumber);
+    if (!order || !orderRef || (order.uid !== uid && order.userId !== uid)) {
+      throw new HttpsError('permission-denied',
+        'この注文を操作する権限がありません。');
+    }
+    const completed = !!order.receivedConfirmed ||
+      order.status === '完了' ||
+      (order.status === '注文完了' && order.trackingNumber);
+    if (!completed || order.status === 'キャンセル') {
+      throw new HttpsError('failed-precondition',
+        '返品申請は、商品の受け取りが完了した注文のみお手続きいただけます。');
+    }
+    const arrivalBase = tsMs(order.receivedAt) || tsMs(order.deliveredAt) ||
+      tsMs(order.completedAt) ||
+      ((order.status === '完了' || order.status === '注文完了')
+        ? tsMs(order.statusUpdatedAt) : 0);
+    if (arrivalBase && Date.now() > arrivalBase + 7 * 864e5) {
+      throw new HttpsError('failed-precondition',
+        '返品申請の期限（到着後7日以内）を過ぎております。ご不明な点は info@hinokaglobal.com へご連絡ください。');
+    }
+    const selections = Array.isArray(data.items) ? data.items : [];
+    if (!selections.length || selections.length > 20) {
+      throw new HttpsError('invalid-argument',
+        '返品する商品を1つ以上お選びください。');
+    }
+    const orderItems = Array.isArray(order.items) ? order.items : [];
+    const items = [];
+    let refundAmount = 0;
+    const seenIndex = new Set();
+    for (const sel of selections) {
+      const index = Number(sel && sel.index);
+      const returnQty = Number(sel && sel.returnQty);
+      const item = orderItems[index];
+      if (!item || seenIndex.has(index) ||
+          !Number.isInteger(returnQty) || returnQty < 1 ||
+          returnQty > (Number(item.qty) || 1)) {
+        throw new HttpsError('invalid-argument',
+          '返品する商品・数量が注文内容と一致しません。');
+      }
+      seenIndex.add(index);
+      const price = Number(item.price) || 0;
+      refundAmount += price * returnQty;
+      items.push({
+        id: String(item.id || item.productId || item.sku || ''),
+        name: String(item.name || '商品').slice(0, 200),
+        spec: String(item.spec ||
+          [item.colorName || item.color, item.size].filter(Boolean).join(' / ')).slice(0, 200),
+        img: String(item.img || item.image || '').slice(0, 1000),
+        price,
+        qty: Number(item.qty) || 1,
+        returnQty,
+      });
+    }
+    const photoUrls = (Array.isArray(data.photoUrls) ? data.photoUrls : [])
+      .slice(0, 3).map((u) => String(u || '').slice(0, 1000))
+      .filter((u) => /^https:\/\//.test(u));
+    const photoPaths = (Array.isArray(data.photoPaths) ? data.photoPaths : [])
+      .slice(0, 3).map((p) => String(p || '').slice(0, 500))
+      .filter((p) => p.startsWith('return-photos/' + uid + '/'));
+    const resolvedOrderNumber = String(order.orderNumber || orderNumber || orderRef.id);
+    const ownReturns = await db.collection('returns')
+      .where('uid', '==', uid).limit(100).get();
+    const duplicate = ownReturns.docs.some((doc) => {
+      const r = doc.data() || {};
+      return RETURN_OPEN_STATUSES.indexOf(r.status) !== -1 &&
+        (String(r.orderNumber || '') === resolvedOrderNumber ||
+         String(r.orderId || '') === orderRef.id);
+    });
+    if (duplicate) {
+      throw new HttpsError('already-exists',
+        'この注文の返品申請はすでに受け付けております。申請状況をご確認ください。');
+    }
+    const shippingPayer = ['不良・故障', '破損・汚れ', '誤配送'].indexOf(reason) !== -1
+      ? '当店負担' : 'お客様負担';
+    const refundMethod = refundMethodKey === 'bank' ? '銀行振込' : '原路返金';
+    const refundMethodLabel = refundMethodKey === 'bank'
+      ? '銀行振込' : '元の支払い方法へ返金';
+    const jstDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date()).replace(/-/g, '');
+    let returnNumber = '';
+    for (let attempt = 0; attempt < 10 && !returnNumber; attempt++) {
+      const candidate = 'RTN-' + jstDate + '-' +
+        String(Math.floor(1000 + Math.random() * 9000));
+      const exists = await db.collection('returns')
+        .where('returnNumber', '==', candidate).limit(1).get();
+      if (exists.empty) returnNumber = candidate;
+    }
+    if (!returnNumber) {
+      throw new HttpsError('unavailable',
+        '申請を受け付けられませんでした。時間をおいて再度お試しください。');
+    }
+    const targetItems = items.map((it) =>
+      it.name + (it.spec ? '（' + it.spec + '）' : '') + ' ×' + it.returnQty).join('、');
+    const customerEmail = String(order.email ||
+      (request.auth.token && request.auth.token.email) || '');
+    const docData = {
+      returnNumber,
+      orderId: orderRef.id,
+      orderNumber: resolvedOrderNumber,
+      uid,
+      customerName: String(order.companyName || order.name || '').slice(0, 200),
+      email: customerEmail.slice(0, 200),
+      orderTotal: Number(order.total) || 0,
+      paymentMethod: String(order.paymentMethod || '').slice(0, 100),
+      reason,
+      reasonDetail,
+      targetItems,
+      items,
+      itemCondition: '',
+      refundMethod,
+      refundMethodLabel,
+      refundAmount,
+      shippingPayer,
+      photoUrls,
+      photoPaths,
+      note: '',
+      status: '申請受付',
+      source: 'customer',
+      refundId: '',
+      manualRefund: false,
+      createdBy: customerEmail || uid,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedBy: customerEmail || uid,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    const ref = await db.collection('returns').add(docData);
+    const summaryHtml =
+      '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">受付番号</td>' +
+      '<td style="padding:6px 0;">' + escHtml(returnNumber) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td>' +
+      '<td style="padding:6px 0;">' + escHtml(resolvedOrderNumber) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">返品商品</td>' +
+      '<td style="padding:6px 0;">' + escHtml(targetItems) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">理由</td>' +
+      '<td style="padding:6px 0;">' + escHtml(reason) +
+      (reasonDetail ? '<br>' + escHtml(reasonDetail) : '') + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">返金方法</td>' +
+      '<td style="padding:6px 0;">' + escHtml(refundMethodLabel) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">返送料</td>' +
+      '<td style="padding:6px 0;">' + escHtml(shippingPayer) + '</td></tr>' +
+      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">返金予定額</td>' +
+      '<td style="padding:6px 0;">¥' + refundAmount.toLocaleString('ja-JP') +
+      '（検品後に確定）</td></tr>' +
+      (photoUrls.length
+        ? '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">写真</td>' +
+          '<td style="padding:6px 0;">' + photoUrls.map((u, i) =>
+            '<a href="' + escHtml(u) + '" style="color:#101623;">写真' + (i + 1) + '</a>'
+          ).join('／') + '</td></tr>'
+        : '') +
+      '</table>';
+    const mailResults = {};
+    try {
+      mailResults.adminMessageId = await sendBrevoMail(
+        ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+        '【返品・返金申請】受付番号：' + returnNumber +
+          ' 注文番号：' + resolvedOrderNumber,
+        mailLayout(
+          '<p>お客様より返品・返金申請がありました。管理画面「返品受付」で内容を確認し、承認・返送方法のご案内をお願いいたします。</p>' +
+          '<p>お客様：' + escHtml(docData.customerName || '—') +
+          '／メール：' + escHtml(customerEmail || '—') + '</p>' +
+          summaryHtml +
+          '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
+          SITE + '/admin.html</a></p>',
+          { autoNotice: false }));
+    } catch (err) {
+      mailResults.adminMailError = String(err && err.message || err).slice(0, 300);
+      console.error('submitReturnRequest admin mail failed:', err && err.message);
+    }
+    if (customerEmail) {
+      try {
+        mailResults.customerMessageId = await sendBrevoMail(
+          customerEmail, docData.customerName || customerEmail,
+          '【返品・返金申請を受け付けました】受付番号：' + returnNumber,
+          mailLayout(
+            '<p>' + escHtml(docData.customerName || 'お客様') + ' 様</p>' +
+            '<p>返品・返金申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
+            summaryHtml +
+            '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
+            '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
+            SITE + '/account.html#orders</a></p>'));
+      } catch (err) {
+        mailResults.customerMailError = String(err && err.message || err).slice(0, 300);
+        console.error('submitReturnRequest customer mail failed:', err && err.message);
+      }
+    }
+    await ref.update(Object.assign({}, mailResults, {
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    })).catch(() => {});
+    return {
+      returnId: ref.id, returnNumber, status: '申請受付', refundAmount,
+      mailWarning: !!(mailResults.adminMailError || mailResults.customerMailError),
+    };
   }
 );
 

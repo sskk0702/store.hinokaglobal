@@ -33,6 +33,17 @@ service firebase.storage {
         && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
       allow delete: if canWriteProductImages();
     }
+    // 返品申請の写真：本人アップロード（JPG/PNG/WebP 5MBまで）、
+    // 本人と管理者／スタッフのみ閲覧。
+    match /return-photos/{uid}/{file} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || canWriteProductImages());
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+      allow delete: if request.auth != null
+        && (request.auth.uid == uid || isAdmin());
+    }
     match /{allPaths=**} { allow read, write: if false; }
   }
 }

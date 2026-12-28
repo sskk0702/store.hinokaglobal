@@ -1037,10 +1037,11 @@
   // ══════════════════════════════════════════════════════════
   var returnsList = [];
   var returnsLoaded = false;
-  var RET_REASONS = ['不良品', '破損', '誤配送', 'サイズ違い', 'お客様都合', 'その他'];
+  var RET_REASONS = ['不良・故障', '破損・汚れ', '誤配送', 'イメージと違う', 'サイズが合わない', '不良品', '破損', 'サイズ違い', 'お客様都合', 'その他'];
   var RET_METHODS = ['原路返金', '銀行振込', '返金なし（交換）'];
-  var RET_STATUSES = ['受付', '返送待ち', '検品中', '返金済', '却下', '完了'];
-  var RET_NEXT = { '受付': '返送待ち', '返送待ち': '検品中' };
+  var RET_STATUSES = ['申請受付', '受付', '承認', '返送待ち', '検品中', '返金済', '却下', '完了'];
+  var RET_NEXT = { '承認': '返送待ち', '受付': '返送待ち', '返送待ち': '検品中' };
+  var retDetailId = '';
 
   OPS.addNav('returns', '返品受付', 'navReturnsBadge');
   OPS.addView('returns',
@@ -1103,7 +1104,8 @@
       });
   }
   function retStatusBadge(s) {
-    var cls = { '受付': 'pay', '返送待ち': 'processing', '検品中': 'invoice',
+    var cls = { '申請受付': 'pay', '受付': 'pay', '承認': 'processing',
+      '返送待ち': 'processing', '検品中': 'invoice',
       '返金済': 'paid', '却下': 'cancel', '完了': 'done' }[s] || 'pay';
     return badge(cls, s || '受付');
   }
@@ -1136,7 +1138,14 @@
     }
     var rows = list.map(function (r) {
       var actions = '';
+      actions += '<button type="button" class="toolbar-btn" data-ret-act="detail" data-id="' +
+        esc(r._id) + '"' + btnStyle() + '>' +
+        (retDetailId === r._id ? '詳細を閉じる' : '詳細') + '</button>';
       if (OPS.canWrite()) {
+        if (r.status === '申請受付' || r.status === '受付') {
+          actions += '<button type="button" class="toolbar-btn" data-ret-act="approve" data-id="' +
+            esc(r._id) + '"' + btnStyle() + '>承認する</button>';
+        }
         if (RET_NEXT[r.status]) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="advance" data-id="' +
             esc(r._id) + '"' + btnStyle() + '>' + esc(RET_NEXT[r.status]) + 'にする</button>';
@@ -1159,13 +1168,40 @@
           actions += '<button type="button" class="toolbar-btn" data-ret-act="complete" data-id="' +
             esc(r._id) + '"' + btnStyle() + '>完了にする</button>';
         }
-        if (['受付', '返送待ち', '検品中'].indexOf(r.status) !== -1) {
+        if (['申請受付', '受付', '承認', '返送待ち', '検品中'].indexOf(r.status) !== -1) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="reject" data-id="' +
             esc(r._id) + '"' + btnStyle().replace(';"', ';color:#c00;border-color:#e5b4b4;"') + '>却下</button>';
         }
       }
+      var detailRow = '';
+      if (retDetailId === r._id) {
+        var photoLinks = (Array.isArray(r.photoUrls) ? r.photoUrls : []).map(function (u, i) {
+          return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">写真' + (i + 1) + '</a>';
+        }).join('／');
+        var itemLines = (Array.isArray(r.items) && r.items.length)
+          ? r.items.map(function (it) {
+              return esc(it.name || it.id || '商品') +
+                (it.spec ? '（' + esc(it.spec) + '）' : '') +
+                ' ×' + (Number(it.returnQty || it.qty) || 1) +
+                '／' + yen((Number(it.price) || 0) * (Number(it.returnQty || it.qty) || 1));
+            }).join('<br>')
+          : esc(r.targetItems || '—');
+        detailRow = '<tr><td colspan="6" style="white-space:normal;background:#fdfaf3;line-height:1.9;font-size:12px;">' +
+          '<strong>申請詳細</strong>（' + (r.source === 'customer' ? 'お客様申請' : '店舗受付') + '）<br>' +
+          'お客様：' + esc(r.customerName || '—') + '／' + esc(r.email || '—') + '<br>' +
+          '対象商品：<br>' + itemLines + '<br>' +
+          '理由：' + esc(r.reason || '—') +
+            (r.reasonDetail ? '<br>詳細：' + esc(r.reasonDetail) : '') + '<br>' +
+          '返金方法：' + esc(r.refundMethodLabel || r.refundMethod || '—') +
+            '／返送料：' + esc(r.shippingPayer || '—') +
+            '／返金予定額：' + yen(r.refundAmount) +
+          (photoLinks ? '<br>写真：' + photoLinks : '') +
+          (r.note ? '<br>備考：' + esc(r.note) : '') +
+          '</td></tr>';
+      }
       return '<tr>' +
         '<td style="font-weight:500;">' + esc(r.returnNumber || '—') +
+          (r.source === 'customer' ? '<br><span class="seed-label" style="color:#b3261e;font-weight:700;">お客様申請</span>' : '') +
           '<br><span class="seed-label">受付 ' + esc(OPS.fmtDate(r.createdAt)) + '</span></td>' +
         '<td>' + esc(r.orderNumber || '—') +
           '<br><span class="seed-label">' + esc(r.customerName || '—') + '／' +
@@ -1177,12 +1213,13 @@
           (r.refundId ? '<br><span class="seed-label">返金ID：' + esc(r.refundId) + '</span>' : '') +
           (r.manualRefund ? '<br><span class="seed-label">手動返金</span>' : '') + '</td>' +
         '<td>' + retStatusBadge(r.status) + '</td>' +
-        '<td style="white-space:normal;min-width:210px;"><span data-accountant-hide>' + actions + '</span></td></tr>';
+        '<td style="white-space:normal;min-width:210px;"><span data-accountant-hide>' + actions + '</span></td></tr>' + detailRow;
     }).join('');
     area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:920px;">' +
       '<thead><tr><th>受付番号</th><th>注文／お客様</th><th>理由・対象商品</th><th>返金方法・予定額</th><th>状態</th><th>操作</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">流れ：受付 → 返送待ち → 検品中 → 返金処理（返金済）→ 完了。' +
+      'お客様申請は「申請受付」→「承認」→「返送待ち」の順に進めてください。' +
       '検品の結果、返品条件を満たさない場合は「却下」としてお客様へご案内ください。</p>';
   }
   function renderReturnOrderOptions() {
@@ -1502,7 +1539,14 @@
         if (!act) return;
         var r = returnById(t.dataset.id);
         if (!r) return;
-        if (act === 'advance') {
+        if (act === 'detail') {
+          retDetailId = retDetailId === r._id ? '' : r._id;
+          renderReturns();
+        } else if (act === 'approve') {
+          if (confirm('受付番号 ' + (r.returnNumber || '') + ' の返品申請を承認いたします。お客様へ返送方法のご案内をお願いいたします。よろしいですか。')) {
+            updateReturnStatus(r, '承認', t, { approvedAt: OPS.serverTs() });
+          }
+        } else if (act === 'advance') {
           var next = RET_NEXT[r.status];
           if (next && confirm('受付番号 ' + (r.returnNumber || '') + ' を「' + next + '」に進めます。よろしいですか。')) {
             updateReturnStatus(r, next, t);
