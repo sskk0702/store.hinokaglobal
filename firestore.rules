@@ -823,6 +823,20 @@ service cloud.firestore {
       allow delete: if isFullAdmin();
     }
     match /returns/{docId} {
+      // 本人直書き兜底でも期限を绕过できないよう、注文の
+      // 受け取り確認日時（到着後7日以内）をルール側でも検証する。
+      // receivedAt が無い旧注文の直書きは不可（通常は
+      // submitReturnRequest 経由でサーバー判定する）。
+      function returnDirectOrderOk() {
+        let oid = request.resource.data.orderId;
+        let o = get(/databases/$(database)/documents/orders/$(oid)).data;
+        return oid is string && oid.size() > 0
+          && (('uid' in o && o.uid == request.auth.uid)
+              || ('userId' in o && o.userId == request.auth.uid))
+          && 'receivedConfirmed' in o && o.receivedConfirmed == true
+          && 'receivedAt' in o && o.receivedAt is timestamp
+          && request.time <= o.receivedAt + duration.value(7, 'd');
+      }
       // 本人は自分の返品申請の状況のみ閲覧可。作成は
       // submitReturnRequest（Admin SDK）または staff 以上。
       allow read:   if isAdmin()
@@ -835,7 +849,8 @@ service cloud.firestore {
                         && request.resource.data.status == '申請受付'
                         && request.resource.data.source == 'customer-direct'
                         && request.resource.data.reason is string
-                        && request.resource.data.orderNumber is string);
+                        && request.resource.data.orderNumber is string
+                        && returnDirectOrderOk());
       allow update: if isStaffOrAbove();
       allow delete: if isFullAdmin();
     }

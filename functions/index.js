@@ -3166,7 +3166,7 @@ exports.submitReturnRequest = onCall(
       (order.status === '注文完了' && order.trackingNumber);
     if (!completed || order.status === 'キャンセル') {
       throw new HttpsError('failed-precondition',
-        '返品申請は、商品の受け取りが完了した注文のみお手続きいただけます。');
+        '返品申請の前に、まず受け取り確認をお願いいたします。商品の受け取りが完了した注文のみお手続きいただけます。');
     }
     const arrivalBase = tsMs(order.receivedAt) || tsMs(order.deliveredAt) ||
       tsMs(order.completedAt) ||
@@ -3174,7 +3174,7 @@ exports.submitReturnRequest = onCall(
         ? tsMs(order.statusUpdatedAt) : 0);
     if (arrivalBase && Date.now() > arrivalBase + 7 * 864e5) {
       throw new HttpsError('failed-precondition',
-        '返品申請の期限（到着後7日以内）を過ぎております。ご不明な点は info@hinokaglobal.com へご連絡ください。');
+        '返品申請期限（到着後7日以内）を過ぎています。ご不明な点は info@hinokaglobal.com（電話：06-7166-9902）へご連絡ください。');
     }
     const selections = Array.isArray(data.items) ? data.items : [];
     if (!selections.length || selections.length > 20) {

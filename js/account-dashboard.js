@@ -700,19 +700,39 @@
     var base = returnArrivalBase(order);
     return base ? base + 7 * 864e5 : 0;
   }
+  function isReturnCompleted(order) {
+    if (!order) return false;
+    return !!(order.receivedConfirmed ||
+      order.rawStatus === '完了' ||
+      (order.rawStatus === '注文完了' && order.trackingNumber) ||
+      order.status === 'done' || order.status === 'review');
+  }
+  function returnExpired(order) {
+    var deadline = returnDeadline(order);
+    return !!(deadline && Date.now() > deadline);
+  }
   function canRequestReturn(order) {
     if (!order || !order.remote || !order.docId) return false;
     if (order.status === 'cancel' || order.status === 'refund') return false;
-    var completed = order.receivedConfirmed ||
-      order.rawStatus === '完了' ||
-      (order.rawStatus === '注文完了' && order.trackingNumber) ||
-      order.status === 'done' || order.status === 'review';
-    if (!completed) return false;
-    var deadline = returnDeadline(order);
+    if (!isReturnCompleted(order)) return false;
     // 到着日時が記録されていない旧完了注文は申請を受け付け、
     // 店舗側で到着日を確認する（ボタンだけ消えて連絡手段が
-    // 無くなる状態を避ける）。
-    return !deadline || Date.now() <= deadline;
+    // 無くなる状態を避ける）。期限切れはボタン表示のまま
+    // クリック時に弹窗で案内する（openReturnModal）。
+    return !returnExpired(order);
+  }
+  function returnDeadlineNoteHtml(order) {
+    if (!order || !order.remote || order.status === 'cancel' ||
+        order.status === 'refund' || !isReturnCompleted(order)) return '';
+    var deadline = returnDeadline(order);
+    if (!deadline) return '';
+    var dateText = orderDateText(null, deadline);
+    if (returnExpired(order)) {
+      return '<div class="soft-note">返品申請期限（到着後7日以内）を過ぎています（期限：' +
+        esc(dateText) + 'まで）。</div>';
+    }
+    return '<div class="soft-note">返品申請期限：' + esc(dateText) +
+      'まで（到着後7日以内）</div>';
   }
   function openReturnsCount() {
     return (state.returns || []).filter(function (r) {
@@ -1377,6 +1397,7 @@
       extra += '<div class="soft-note">キャンセル理由：' + esc(order.cancelReason) +
         (order.cancelReasonDetail ? '（' + esc(order.cancelReasonDetail) + '）' : '') + '</div>';
     }
+    extra += returnDeadlineNoteHtml(order);
     if (order.status === 'review') {
       extra += '<div class="soft-note">受け取り確認済みです。よろしければ匿名でレビューをお願いいたします（表示名は「購入者」）。</div>';
     }
@@ -1725,7 +1746,10 @@
       }
       // 返品は最後に低調な次級スタイルで（返金を促す見た目にしない）
       if (openReturnForOrder(order)) actions.push(['返品申請状況','return-status','subtle']);
-      else if (canRequestReturn(order)) actions.push(['返品・返金申請','return-request','subtle']);
+      // 期限切れ／未確認でもボタンは残し、クリック時に弹窗で理由を案内する。
+      else if (isReturnCompleted(order) || order.status === 'receive') {
+        actions.push(['返品・返金申請','return-request','subtle']);
+      }
     }
     return actions.map(function (a, i) {
       return '<button class="mini-btn ' + (a[2] === 'subtle' ? 'subtle-btn' : (i === 0 ? 'primary' : '')) + '" type="button" data-order-action="' + a[1] + '" data-order-id="' + esc(order.id) + '">' + a[0] + '</button>';
@@ -2053,6 +2077,21 @@
     if (openReturnForOrder(order)) {
       state.orderFilter = 'refund'; switchView('orders');
       showToast('この注文の返品申請は受付中です。申請状況をご確認ください。');
+      return;
+    }
+    if (!isReturnCompleted(order)) {
+      var msg1 = '返品申請の前に、まず「受け取りを確認」を押して受け取り確認をお願いいたします。' +
+        '商品がまだ届いていない場合は、到着後に受け取り確認のうえ申請してください。';
+      if (window.HinokaUI && HinokaUI.alert) HinokaUI.alert(msg1, '受け取り確認が必要です');
+      else showToast(msg1);
+      return;
+    }
+    if (returnExpired(order)) {
+      var msg2 = '返品申請期限（到着後7日以内）を過ぎています。' +
+        '（期限：' + orderDateText(null, returnDeadline(order)) + 'まで）' +
+        'ご不明な点は info@hinokaglobal.com（電話：06-7166-9902）へご連絡ください。';
+      if (window.HinokaUI && HinokaUI.alert) HinokaUI.alert(msg2, '返品申請期限');
+      else showToast(msg2);
       return;
     }
     if (!canRequestReturn(order)) {
