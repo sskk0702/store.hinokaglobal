@@ -1854,9 +1854,9 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 @media(max-width:640px){.modal-mask{align-items:center!important;padding:18px}.modal-mask .modal{border-radius:22px!important;max-height:88vh}}
 @media(prefers-reduced-motion:reduce){.modal-mask .modal{animation-duration:.01s}}
 
-.modal-mask .modal{background:linear-gradient(160deg,rgba(110,110,118,.30),rgba(64,64,72,.20));backdrop-filter:blur(26px) saturate(1.9) brightness(1.14);-webkit-backdrop-filter:blur(26px) saturate(1.9) brightness(1.14);border:1px solid rgba(255,255,255,.55);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(255,255,255,.28),inset 1px 0 0 rgba(255,255,255,.22)!important;border-radius:48px!important;color:#fff}
-.modal-mask .modal h1,.modal-mask .modal h2,.modal-mask .modal h3,.modal-mask .modal h4,.modal-mask .modal label,.modal-mask .modal p,.modal-mask .modal span,.modal-mask .modal div{color:#fff}
-.modal-mask .modal input,.modal-mask .modal select,.modal-mask .modal textarea{background:rgba(255,255,255,.13)!important;border:1px solid rgba(255,255,255,.28)!important;color:#fff!important}
-.modal-mask .modal input::placeholder,.modal-mask .modal textarea::placeholder{color:rgba(255,255,255,.55)}
-.msg-detail-modal{background:linear-gradient(160deg,rgba(110,110,118,.30),rgba(64,64,72,.20))!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:44px!important;color:#fff}
-.msg-detail-modal *{color:#fff!important}
+.modal-mask .modal{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(252,249,243,.34));backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);border:1px solid rgba(255,255,255,.88);box-shadow:0 22px 54px rgba(7,13,24,.22),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(201,169,110,.45),inset 1px 0 0 rgba(255,255,255,.22)!important;border-radius:48px!important;color:#1d2a44}
+.modal-mask .modal h1,.modal-mask .modal h2,.modal-mask .modal h3,.modal-mask .modal h4,.modal-mask .modal label,.modal-mask .modal p,.modal-mask .modal span,.modal-mask .modal div{color:#1d2a44}
+.modal-mask .modal input,.modal-mask .modal select,.modal-mask .modal textarea{background:rgba(255,255,255,.55)!important;border:1px solid rgba(201,169,110,.45)!important;color:#1d2a44!important}
+.modal-mask .modal input::placeholder,.modal-mask .modal textarea::placeholder{color:rgba(29,42,68,.45)}
+.msg-detail-modal{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(252,249,243,.34))!important;border:1px solid rgba(255,255,255,.88)!important;border-radius:44px!important;color:#1d2a44}
+.msg-detail-modal *{color:#1d2a44!important}
