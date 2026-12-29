@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229orderrt1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229refreshglass1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -644,7 +644,7 @@
     .adm-modal-btns button:active{background:rgba(201,169,110,.16)}
     .adm-modal-btns .adm-ok{color:#1d2a44}.adm-modal-btns .adm-danger{color:#d92d20}
 
-    /* 数字/配送伝票/更新ボタン修正 20261229orderrt1 */
+    /* 数字/配送伝票/更新ボタン修正 20261229refreshglass1 */
     #adminBody .count-badge,#shipPendingCount{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif!important;font-size:13px!important;font-weight:700;line-height:1.45;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;align-items:center;vertical-align:middle}
     #view-orders .filter-bar{overflow:visible;position:relative}
     #view-orders #refreshBtn{min-height:44px;padding:0 24px!important;font-size:13px!important;font-weight:700;border-radius:999px;white-space:nowrap;position:relative;z-index:2;flex:0 0 auto}
@@ -665,6 +665,19 @@
     .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
     .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
     @keyframes admspin{to{transform:rotate(360deg)}}
+    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229refreshglass1 */
+    .adm-btn-spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:currentColor;animation:admspin .7s linear infinite}
+    button[data-refreshing="1"]{opacity:.75;pointer-events:none}
+    .admin-view{transition:opacity .25s ease}
+    .admin-view.adm-refreshing-view{opacity:.5}
+    @keyframes admRefreshFlash{0%{opacity:.35;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
+    .admin-view.adm-refresh-flash{animation:admRefreshFlash .45s cubic-bezier(.3,1.2,.36,1)}
+    @media (prefers-reduced-motion:reduce){.admin-view.adm-refresh-flash{animation:none}.adm-btn-spin{animation-duration:1.6s}}
+    #view-reports .report-summary .stat-card{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(252,249,243,.34));backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);border:1px solid rgba(255,255,255,.88);box-shadow:0 18px 44px rgba(7,13,24,.16),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(201,169,110,.45),inset 1px 0 0 rgba(255,255,255,.22);border-radius:28px;color:#1d2a44}
+    #view-reports .report-summary .stat-label{color:#6b6256;word-break:keep-all;overflow-wrap:normal}
+    #view-reports .report-summary .stat-val{color:#1d2a44;overflow-wrap:normal;word-break:keep-all;font-variant-numeric:lining-nums tabular-nums}
+    #view-reports .report-summary .kpi-sub{color:#6b6256;word-break:keep-all}
+    #view-reports .nb{white-space:nowrap}
 
     /* 発注管理 Apple compact */
     #view-purchase .view-heading{font-size:16px}
@@ -1082,6 +1095,35 @@
         if(/^(保存|.*を保存|.*情報を更新する|.*を登録する|.*を発行する|.*を配布する|.*に反映する|.*を追加・更新する|閾値を保存)$/.test(t)||/保存する$|更新する$/.test(t))
           window.adminToast('保存中…','loading');
       },true);
+      // 更新ボタン刷新反馈：转圈+更新中→画面闪动→更新完了（全admin更新按钮共通）
+      var REFRESH_IDS={refreshBtn:1,customerRefreshBtn:1,couponRefreshBtn:1,analyticsRefreshBtn:1,reviewRefreshBtn:1,announcementRefreshBtn:1,adminMembersRefreshBtn:1,adminLogRefreshBtn:1,productRefreshBtn:1};
+      document.addEventListener('click',function(e){
+        var b=e.target.closest&&e.target.closest('button');if(!b||b.disabled)return;
+        if(!REFRESH_IDS[b.id]||b.dataset.refreshing)return;
+        var view=b.closest('.admin-view');
+        var orig=b.innerHTML;
+        b.dataset.refreshing='1';b.setAttribute('aria-busy','true');
+        b.style.minWidth=b.offsetWidth+'px';
+        b.innerHTML='<span class="adm-btn-spin" aria-hidden="true"></span>更新中…';
+        if(view)view.classList.add('adm-refreshing-view');
+        window.adminToast('更新中…','loading');
+        var started=Date.now();
+        (function finish(){
+          var elapsed=Date.now()-started;
+          // 最低900ms让刷新感可见；読み込み中(disabled)なら完了まで待つ（最大8秒）
+          if(elapsed<900||(b.disabled&&elapsed<8000)){setTimeout(finish,120);return;}
+          delete b.dataset.refreshing;b.removeAttribute('aria-busy');
+          b.innerHTML=orig;b.style.minWidth='';
+          if(view){
+            view.classList.remove('adm-refreshing-view');
+            view.classList.remove('adm-refresh-flash');void view.offsetWidth;
+            view.classList.add('adm-refresh-flash');
+            setTimeout(function(){view.classList.remove('adm-refresh-flash');},520);
+          }
+          var failed=view&&/読み込めませんでした/.test(view.textContent||'');
+          window.adminToast(failed?'更新できませんでした':'更新完了',failed?'err':'ok');
+        })();
+      },true);
       document.addEventListener('invalid',function(e){
         var el=e.target;if(!el)return;
         var d=el.closest&&el.closest('details');if(d)d.open=true;
@@ -1149,10 +1191,10 @@
           <button type="button" class="ship-alert-banner" id="shipAlertBanner" data-goto="orders" data-order-filter="__ship_pending__" aria-live="polite"></button>
           <button type="button" class="ship-alert-banner" id="bankPendingBanner" data-goto="orders" data-order-filter="お支払い待ち" aria-live="polite" style="display:none;background:#fff8e6;border-color:#e5cf9d;color:#7a5510;"></button>
           <div class="kpi-row">
-            <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">本日の売上（税込）</div><div class="stat-val" id="kpiTodaySales">¥0</div><div class="kpi-sub" id="kpiTodayOrders">注文 0件</div></button>
-            <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">今月の売上（税込）</div><div class="stat-val" id="statMonthSales">¥0</div><div class="kpi-sub"><span id="statMonthOrders">0</span>件／全注文 <span id="statTotal">0</span>件</div></button>
+            <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">本日の売上<span class="nb">（税込）</span></div><div class="stat-val" id="kpiTodaySales">¥0</div><div class="kpi-sub" id="kpiTodayOrders">注文 0件</div></button>
+            <button type="button" class="kpi-card" data-goto="reports"><div class="stat-label">今月の売上<span class="nb">（税込）</span></div><div class="stat-val" id="statMonthSales">¥0</div><div class="kpi-sub"><span id="statMonthOrders">0</span>件／全注文 <span id="statTotal">0</span>件</div></button>
             <button type="button" class="kpi-card alert" data-goto="orders" data-order-filter="お支払い待ち"><div class="stat-label">入金待ち</div><div class="stat-val" id="statPending">0</div><div class="kpi-sub">銀行振込・未入金（発送前）</div></button>
-            <button type="button" class="kpi-card alert ship-pending" id="kpiShipPendingCard" data-goto="orders" data-order-filter="__ship_pending__"><div class="stat-label">発送待ち（支払い完了・未発送）</div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub" id="kpiShipPendingSub">未発送の注文はありません</div></button>
+            <button type="button" class="kpi-card alert ship-pending" id="kpiShipPendingCard" data-goto="orders" data-order-filter="__ship_pending__"><div class="stat-label">発送待ち<span class="nb">（支払い完了・未発送）</span></div><div class="stat-val" id="kpiShipPending">0</div><div class="kpi-sub" id="kpiShipPendingSub">未発送の注文はありません</div></button>
             <button type="button" class="kpi-card alert" data-goto="products"><div class="stat-label">要補充</div><div class="stat-val" id="kpiLowStock">—</div><div class="kpi-sub">補充閾値以下の商品</div></button>
             <button type="button" class="kpi-card alert" data-goto="b2b"><div class="stat-label">法人申請（審査中）</div><div class="stat-val" id="kpiB2BPending">—</div><div class="kpi-sub">承認・却下をお願いいたします</div></button>
           </div>
@@ -1179,7 +1221,7 @@
           </div>
           <div class="filter-bar">
             <select id="filterStatus">
-              <option value="__ship_pending__" selected>発送待ち（支払い完了・未発送）</option>
+              <option value="__ship_pending__" selected>発送待ち<span class="nb">（支払い完了・未発送）</span></option>
               <option value="">全ステータス</option>
               <option value="お支払い待ち">お支払い待ち</option>
               <option value="処理中">処理中</option>
@@ -1574,7 +1616,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261229orderrt1"></script>
+  <script src="js/admin-charts.js?v=20261229refreshglass1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -1801,7 +1843,7 @@
     function renderTodo(pending, shipPending, shipOverdue) {
       var rows = [
         { label: '入金待ちの注文', count: pending, view: 'orders', filter: 'お支払い待ち', action: '注文を確認する' },
-        { label: '発送待ち（支払い完了・未発送）の注文' + (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + '件）' : ''), count: shipPending, view: 'orders', filter: '__ship_pending__', action: '発送手続きへ' },
+        { label: '発送待ち<span class="nb">（支払い完了・未発送）</span>の注文' + (shipOverdue > 0 ? '（うち24時間超 ' + shipOverdue + '件）' : ''), count: shipPending, view: 'orders', filter: '__ship_pending__', action: '発送手続きへ' },
         { label: '要補充の商品', count: kpiState.lowStock, view: 'products', filter: null, action: '在庫を確認する' },
         { label: '法人申請（審査中）', count: kpiState.b2bPending, view: 'b2b', filter: null, action: '審査する' }
       ];
@@ -2798,7 +2840,7 @@
     }
     function deltaHtml(rate) {
       if (rate == null || !isFinite(rate)) {
-        return '<span class="delta flat">—（比較対象なし）</span>';
+        return '<span class="delta flat">—<span class="nb">（比較対象なし）</span></span>';
       }
       var cls = rate > 0.05 ? 'up' : rate < -0.05 ? 'down' : 'flat';
       var arrow = rate > 0.05 ? '▲' : rate < -0.05 ? '▼' : '―';
@@ -2820,7 +2862,7 @@
       var periodLabel = salesPeriod === '12m' ? '直近12か月'
         : salesPeriod === '30d' ? '直近30日' : '直近7日';
       document.getElementById('salesSummary').innerHTML =
-        '<div class="stat-card"><div class="stat-label">' + periodLabel + 'の売上（税込）</div>' +
+        '<div class="stat-card"><div class="stat-label">' + periodLabel + 'の売上<span class="nb">（税込）</span></div>' +
           '<div class="stat-val">¥' + totalSales.toLocaleString('ja-JP') + '</div>' +
           '<div class="kpi-sub">注文 ' + totalCount.toLocaleString('ja-JP') + '件</div></div>' +
         '<div class="stat-card"><div class="stat-label">平均客単価</div>' +
@@ -2849,7 +2891,7 @@
           '<td>' + deltaHtml(b.changeRate) + '</td></tr>';
       }).join('');
       area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>' + (salesPeriod === '12m' ? '年月' : '日付') + '</th><th>注文件数</th><th>売上（税込）</th>' +
+        '<th>' + (salesPeriod === '12m' ? '年月' : '日付') + '</th><th>注文件数</th><th>売上<span class="nb">（税込）</span></th>' +
         '<th>平均客単価</th><th>累計売上</th><th>' + changeLabel + '</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>';
     }
@@ -3941,11 +3983,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229orderrt1"></script>
-  <script src="js/admin-ops-common.js?v=20261229orderrt1"></script>
-  <script src="js/admin-ops-sales.js?v=20261229orderrt1"></script>
-  <script src="js/admin-ops-operations.js?v=20261229orderrt1"></script>
-  <script src="js/admin-ops-security.js?v=20261229orderrt1"></script>
+  <script src="js/admin-extras.js?v=20261229refreshglass1"></script>
+  <script src="js/admin-ops-common.js?v=20261229refreshglass1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229refreshglass1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229refreshglass1"></script>
+  <script src="js/admin-ops-security.js?v=20261229refreshglass1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
