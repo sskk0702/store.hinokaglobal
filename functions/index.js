@@ -2225,6 +2225,22 @@ exports.stripeWebhook = onRequest(
       res.status(200).send('async payment failed recorded');
       return;
     }
+    if (event.type && event.type.indexOf('charge.dispute.') === 0) {
+      const d = event.data.object || {};
+      try {
+        await db.collection('disputes').doc(String(d.id || event.id)).set({
+          id: d.id || '', reason: d.reason || '', amount: d.amount || 0,
+          currency: d.currency || 'jpy', status: d.status || '',
+          charge: typeof d.charge === 'string' ? d.charge : '',
+          evidenceDueBy: d.evidence_details && d.evidence_details.due_by
+            ? new Date(d.evidence_details.due_by * 1000) : null,
+          eventType: event.type,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+      } catch (e) { console.error('dispute record failed:', e && e.message); }
+      res.status(200).send('dispute recorded');
+      return;
+    }
     if (event.type !== 'checkout.session.completed' &&
         event.type !== 'checkout.session.async_payment_succeeded') {
       res.status(200).send('ignored');
@@ -5471,6 +5487,26 @@ exports.onInventoryChange = onDocumentWritten(
     if (prevStock === nextStock) return; // 刻印更新等では送らない
     if (event.id && after.lastLowStockAlertEventId === event.id) return;
 
+    if (prevStock <= 0 && nextStock > 0) {
+      try {
+        const regs = await db.collectionGroup('restock_notifications')
+          .where('productId', '==', product.id).limit(200).get();
+        for (const doc of regs.docs) {
+          const r = doc.data() || {};
+          if (!r.email || r.notifiedAt) continue;
+          await sendBrevoMail(r.email, r.email,
+            '【HINOKA】再入荷のお知らせ（' + product.name + '）',
+            mailLayout('<p>お待たせいたしました。下記商品が再入荷いたしました。</p>' +
+              '<p><strong>' + escHtml(product.name) + '</strong></p>' +
+              '<p><a href="' + SITE + '/product-detail.html?id=' +
+              encodeURIComponent(product.id) + '">商品ページを見る</a></p>'));
+          await doc.ref.set({
+            notifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+            status: 'notified',
+          }, { merge: true });
+        }
+      } catch (e) { console.error('restock notify failed:', e && e.message); }
+    }
     const threshold = await lowStockThresholdFor(product);
     // 閾値を上から下へ跨いだ時のみ（既に閾値以下での増減では送らない）
     if (!(prevStock > threshold && nextStock <= threshold)) return;
@@ -7184,3 +7220,87 @@ exports.lineLoginExchange = onCall(
   }
 );
 // retry 1797827519
+
+
+// ════════════════════════════════════════════════════════════
+// 拡張・連携センター自動タスク（毎日9:00 Asia/Tokyo）
+// 自動バックアップ要約 / 予約公開・価格改定 / 法人請求督促
+// ════════════════════════════════════════════════════════════
+async function runGrowthAutomation() {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
+  // 1) 自動バックアップ（settings/integrations.autoBackup が有効な場合のみ）
+  try {
+    const intSnap = await db.collection('settings').doc('integrations').get();
+    if (intSnap.exists && intSnap.data().autoBackup === true) {
+      const [ordersSnap, usersSnap, productsSnap] = await Promise.all([
+        db.collection('orders').limit(1000).get(),
+        db.collection('users').limit(1000).get(),
+        db.collection('products').limit(1000).get(),
+      ]);
+      let sales = 0;
+      ordersSnap.forEach((d) => {
+        const o = d.data() || {};
+        if (o.status !== 'キャンセル' && o.status !== 'お支払い待ち') {
+          sales += Number(o.total || o.amount || o.grandTotal || 0) || 0;
+        }
+      });
+      await db.collection('backups').add({
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        orders: ordersSnap.size, customers: usersSnap.size,
+        products: productsSnap.size, salesTotal: sales, source: 'auto',
+      });
+    }
+  } catch (e) { console.error('auto backup failed:', e && e.message); }
+  // 2) 予約公開・価格改定
+  try {
+    const snap = await db.collection('settings').doc('scheduledChanges').get();
+    const items = snap.exists ? (snap.data().items || []) : [];
+    let changed = false;
+    for (const it of items) {
+      if (it.appliedAt || !it.date || it.date > today || !it.productId) continue;
+      const patch = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+      if (it.action === 'publish') patch.hidden = false;
+      if (it.action === 'hide') patch.hidden = true;
+      if (it.action === 'price' && Number(it.price) > 0) patch.price = Number(it.price);
+      await db.collection('products').doc(String(it.productId)).set(patch, { merge: true });
+      it.appliedAt = new Date().toISOString();
+      changed = true;
+    }
+    if (changed) {
+      await db.collection('settings').doc('scheduledChanges')
+        .set({ items }, { merge: true });
+    }
+  } catch (e) { console.error('scheduled changes failed:', e && e.message); }
+  // 3) 法人請求書払い督促（期限超過・未入金、1注文につき3日に1回まで）
+  try {
+    const snap = await db.collection('orders').limit(500).get();
+    for (const doc of snap.docs) {
+      const o = doc.data() || {};
+      const isInvoice = o.paymentMethod === 'invoice' || o.paymentMethod === '請求書払い';
+      if (!isInvoice || o.status === 'キャンセル' || o.paidAt ||
+          o.paymentStatus === 'paid' || !o.email) continue;
+      const due = o.paymentDueDate && o.paymentDueDate.toDate
+        ? o.paymentDueDate.toDate()
+        : (o.paymentDueDate ? new Date(o.paymentDueDate) : null);
+      if (!due || isNaN(due.getTime()) || due.getTime() > Date.now()) continue;
+      const last = o.lastDunningAt && o.lastDunningAt.toMillis
+        ? o.lastDunningAt.toMillis() : 0;
+      if (last && Date.now() - last < 3 * 24 * 60 * 60 * 1000) continue;
+      await sendBrevoMail(o.email, o.companyName || o.name || o.email,
+        '【HINOKA】お支払い期限のご案内（注文番号：' + (o.orderNumber || doc.id) + '）',
+        mailLayout('<p>いつもお世話になっております。下記ご注文のお支払い期限が過ぎております。' +
+          'ご確認のうえ、お振込みをお願いいたします。</p>' +
+          '<p>注文番号：' + escHtml(o.orderNumber || doc.id) + '<br>金額：¥' +
+          (Number(o.total || o.amount || 0)).toLocaleString('ja-JP') + '</p>'));
+      await doc.ref.set({
+        lastDunningAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+  } catch (e) { console.error('dunning failed:', e && e.message); }
+}
+exports.dailyGrowthAutomation = onSchedule(
+  { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
+    region: 'asia-northeast1', secrets: [BREVO_API_KEY],
+    memory: '512MiB', timeoutSeconds: 300 },
+  async () => { await runGrowthAutomation(); }
+);

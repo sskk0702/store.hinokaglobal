@@ -552,7 +552,18 @@ service cloud.firestore {
     // 週次レポートの送信記録（lastSentAt 等）は Cloud Functions が
     // Admin SDK で書くため、ルールの対象外。
     match /settings/{docId} {
-      allow read:  if isAdmin();
+      // integrationsPublic は GA4 ID・言語・通貨のみ（契約コード含まず）公開読み取り可
+      allow read:  if isAdmin() || docId == 'integrationsPublic';
+      allow write: if isFullAdmin();
+    }
+    // 拡張・連携：バックアップ要約・異議申立て記録（管理者のみ）
+    match /backups/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isFullAdmin();
+    }
+    match /disputes/{docId} {
+      allow read: if isAdmin();
       allow write: if isFullAdmin();
     }
     // 商品上書き（上下架・価格）：公開読み取り、書き込みは admin のみ。
