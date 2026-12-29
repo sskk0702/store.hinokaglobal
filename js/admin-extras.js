@@ -1177,69 +1177,107 @@
         '\nマイアカウントのメッセージ：' + (nt.message ? '送信済み' : '未送信') +
         '\nメール通知：' + (nt.email ? '送信済み' : '未送信（メールアドレス未登録等）'));
       $('couponIssueForm').reset();
+      renderCpIssueCustomerList();
+      renderCpIssueCouponList();
     } catch (err) {
       adminAlert('クーポンを配布できませんでした。' + ((err && err.message) || permissionHint(err)));
     } finally {
       btn.disabled = false;
     }
   }
-  // 配布先会員ID：登録済み会員をスクロール選択（Firestoreリアルタイム同期。
-  // 新規登録・会員ID発行は自動で候補に追加され、選択でメール/uidを自動入力）
-  var cpIssueCustomers = {};
-  var cpIssueWatching = false;
+  // 配布先会員：登録済み会員をスクロール選択。
+  // データ源は顧客管理一覧と同一の A.getCustomers()（admin.html 本体が
+  // users を onSnapshot でリアルタイム購読し、新規登録は自動反映）。
+  // 会員ID（customerCode）未発行の会員も候補に含める：選択時は
+  // uid／メールを自動入力し、配布は uid で行う（サーバー側も uid 優先）。
+  // 以前は独自購読で customerCode のある会員だけに絞っていたため、
+  // 顧客一覧 5名に対し候補が 1名しか出なかった。
+  var cpIssueCustomers = {}; // uid -> customer
   function cpCustomerName(c) {
     return c.companyName || c.company || c.displayName ||
       (((c.lastName || '') + ' ' + (c.firstName || '')).trim()) || '';
   }
+  function cpCustomerLabel(c) {
+    var head = c.customerCode ? String(c.customerCode).toUpperCase() : '会員ID未発行';
+    return [head, cpCustomerName(c), c.email || ''].filter(Boolean).join(' / ');
+  }
   function renderCpIssueCustomerList() {
+    var uids = Object.keys(cpIssueCustomers).sort(function (a, b) {
+      var ca = cpIssueCustomers[a], cb = cpIssueCustomers[b];
+      var ka = (ca.customerCode || 'ZZZZ') + (ca.email || '');
+      var kb = (cb.customerCode || 'ZZZZ') + (cb.email || '');
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
     var list = $('cpIssueCustomerList');
-    if (!list) return;
-    var codes = Object.keys(cpIssueCustomers).sort();
-    list.innerHTML = codes.map(function (code) {
-      var c = cpIssueCustomers[code];
-      var label = [cpCustomerName(c), c.email || ''].filter(Boolean).join(' / ');
-      return '<option value="' + code + '"' + (label ? ' label="' + label.replace(/"/g, '&quot;') + '"' : '') + '></option>';
-    }).join('');
+    if (list) {
+      // 手入力候補は会員ID発行済みのみ（入力欄は会員ID用）
+      list.innerHTML = uids.filter(function (uid) {
+        return cpIssueCustomers[uid].customerCode;
+      }).map(function (uid) {
+        var c = cpIssueCustomers[uid];
+        var code = String(c.customerCode).toUpperCase();
+        var label = [cpCustomerName(c), c.email || ''].filter(Boolean).join(' / ');
+        return '<option value="' + esc(code) + '"' +
+          (label ? ' label="' + esc(label) + '"' : '') + '></option>';
+      }).join('');
+    }
     var sel = $('cpIssueCustomerSelect');
     if (sel) {
       var cur = sel.value;
-      sel.innerHTML = '<option value="">会員を選択（スクロール・' + codes.length + '名）</option>' + codes.map(function (code) {
-        var c = cpIssueCustomers[code];
-        var label = code + ' ' + cpCustomerName(c) + (c.email ? ' / ' + c.email : '');
-        return '<option value="' + code + '">' + label.replace(/</g, '&lt;') + '</option>';
-      }).join('');
-      sel.value = cur;
+      sel.innerHTML = '<option value="">会員を選択（スクロール・' + uids.length + '名）</option>' +
+        uids.map(function (uid) {
+          return '<option value="' + esc(uid) + '">' +
+            esc(cpCustomerLabel(cpIssueCustomers[uid])) + '</option>';
+        }).join('');
+      sel.value = cpIssueCustomers[cur] ? cur : '';
     }
     var hint = $('cpIssueCustomerHint');
-    if (hint && !$('cpIssueCustomerCode').value.trim()) {
-      hint.textContent = codes.length
-        ? '登録済み会員 ' + codes.length + '名をスクロールで選択できます（新規登録は自動で追加されます）'
-        : '会員ID発行済みの登録会員はまだありません';
+    if (hint && !$('cpIssueCustomerCode').value.trim() &&
+        !($('cpIssueUid') && $('cpIssueUid').value.trim())) {
+      hint.textContent = uids.length
+        ? '登録済み会員 ' + uids.length + '名をスクロールで選択できます（新規登録は自動で追加されます）'
+        : '登録済み会員はまだありません';
     }
   }
-  function watchCpIssueCustomers() {
-    if (cpIssueWatching || !db) return;
-    cpIssueWatching = true;
-    db.collection('users').limit(500).onSnapshot(function (snap) {
-      cpIssueCustomers = {};
-      snap.forEach(function (doc) {
-        var d = doc.data() || {};
-        if (!d.customerCode) return;
-        d._uid = doc.id;
-        cpIssueCustomers[String(d.customerCode).toUpperCase()] = d;
-      });
-      renderCpIssueCustomerList();
-    }, function () { cpIssueWatching = false; });
+  function syncCpIssueCustomers() {
+    var list = (A.getCustomers && A.getCustomers()) || [];
+    cpIssueCustomers = {};
+    list.forEach(function (c) {
+      if (c && c._uid) cpIssueCustomers[c._uid] = c;
+    });
+    renderCpIssueCustomerList();
+  }
+  function applyCpIssueCustomer(c) {
+    var hint = $('cpIssueCustomerHint');
+    if (c.email) $('cpIssueEmail').value = c.email;
+    $('cpIssueUid').value = c._uid || '';
+    var sel = $('cpIssueCustomerSelect');
+    if (sel && sel.value !== c._uid) sel.value = c._uid || '';
+    if (hint) hint.textContent = '選択中：' + cpCustomerLabel(c);
   }
   function onCpIssueCustomerPick() {
     var input = $('cpIssueCustomerCode');
     var code = input.value.trim().toUpperCase();
-    var c = cpIssueCustomers[code];
     var hint = $('cpIssueCustomerHint');
-    if (!c) { if (hint) hint.textContent = code ? '該当する会員が見つかりません' : ''; renderCpIssueCustomerList(); return; }
-    if (c.email) $('cpIssueEmail').value = c.email;
-    $('cpIssueUid').value = c._uid || '';
-    if (hint) hint.textContent = '選択中：' + code + ' ' + cpCustomerName(c) + (c.email ? '（' + c.email + '）' : '');
+    if (!code) { renderCpIssueCustomerList(); return; }
+    var found = null;
+    Object.keys(cpIssueCustomers).forEach(function (uid) {
+      var c = cpIssueCustomers[uid];
+      if (c.customerCode && String(c.customerCode).toUpperCase() === code) found = c;
+    });
+    if (!found) {
+      if (hint) hint.textContent = '該当する会員IDが見つかりません（上の選択から全会員を選べます）';
+      return;
+    }
+    applyCpIssueCustomer(found);
+  }
+  function onCpIssueCustomerSelect() {
+    var sel = $('cpIssueCustomerSelect');
+    var c = sel && cpIssueCustomers[sel.value];
+    if (!c) return;
+    $('cpIssueCustomerCode').value = c.customerCode
+      ? String(c.customerCode).toUpperCase() : '';
+    applyCpIssueCustomer(c);
   }
   // 配布クーポンコード：発行済みクーポンをスクロール選択（Firestoreリアルタイム同期。
   // 新規発行・編集・無効化は自動で候補に反映され、内容摘要つきで表示）
@@ -2793,7 +2831,7 @@
     $('couponIssueForm').addEventListener('submit', submitCouponIssueForm);
     $('cpIssueCustomerCode').addEventListener('input', onCpIssueCustomerPick);
     $('cpIssueCustomerCode').addEventListener('change', onCpIssueCustomerPick);
-    var cpSel = $('cpIssueCustomerSelect'); if (cpSel) cpSel.addEventListener('change', function () { if (this.value) { $('cpIssueCustomerCode').value = this.value; onCpIssueCustomerPick(); } });
+    var cpSel = $('cpIssueCustomerSelect'); if (cpSel) cpSel.addEventListener('change', onCpIssueCustomerSelect);
     $('cpIssueCode').addEventListener('input', onCpIssueCouponPick);
     $('cpIssueCode').addEventListener('change', onCpIssueCouponPick);
     var cpCouponSel = $('cpIssueCouponSelect'); if (cpCouponSel) cpCouponSel.addEventListener('change', function () { if (this.value) { $('cpIssueCode').value = this.value; onCpIssueCouponPick(); } });
@@ -2826,7 +2864,7 @@
     document.querySelectorAll('#adminNav button[data-view]').forEach(function (b) {
       b.addEventListener('click', function () {
         if (!shown) return;
-        if (b.dataset.view === 'coupons') { loadCoupons(); renderPointsSummary(); }
+        if (b.dataset.view === 'coupons') { loadCoupons(); renderPointsSummary(); syncCpIssueCustomers(); }
         if (b.dataset.view === 'analytics') { renderAnalytics(); loadSearchLogs(); }
         if (b.dataset.view === 'reviews') loadAdminReviews();
         if (b.dataset.view === 'announcements') loadAnnouncements();
@@ -2850,7 +2888,7 @@
     loadAnnouncements();
     renderReconciliation();
     renderPointsSummary();
-    watchCpIssueCustomers();
+    syncCpIssueCustomers();
     watchCpIssueCoupons();
     updateShippingCount();
   };
@@ -2860,6 +2898,7 @@
   };
   window.__adminExtrasOnCustomers = function () {
     renderPointsSummary();
+    syncCpIssueCustomers();
   };
   window.__adminExtrasOnOrdersRendered = function () {
     injectOrderCheckboxes();

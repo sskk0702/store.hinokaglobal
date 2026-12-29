@@ -1616,8 +1616,8 @@ function formatDialogMessage(msg) {
                     <select id="cpIssueCouponSelect" style="margin-bottom:6px;"><option value="">クーポンを選択（スクロール）</option></select><input type="text" id="cpIssueCode" required placeholder="タップしてクーポンを選択（WELCOME10）" style="text-transform:uppercase;" autocomplete="off" list="cpIssueCouponList"><datalist id="cpIssueCouponList"></datalist><span id="cpIssueCouponHint" style="font-size:11px;color:#999;">有効なクーポンのみ選択できます（期限切れ・無効は自動で除外）</span></div>
                   <div class="form-field"><label for="cpIssueEmail">配布先メールアドレス</label>
                     <input type="email" id="cpIssueEmail" placeholder="customer@example.com"></div>
-                  <div class="form-field"><label for="cpIssueCustomerCode">配布先会員ID（専属ID）</label>
-                    <select id="cpIssueCustomerSelect" style="margin-bottom:6px;"><option value="">会員を選択（スクロール）</option></select><input type="text" id="cpIssueCustomerCode" placeholder="タップして会員を選択（HNK-C000001）" style="text-transform:uppercase;" autocomplete="off" list="cpIssueCustomerList"><datalist id="cpIssueCustomerList"></datalist><span id="cpIssueCustomerHint" style="font-size:11px;color:#999;">登録済み会員をスクロールで選択できます（新規登録は自動で追加されます）</span></div>
+                  <div class="form-field"><label for="cpIssueCustomerCode">配布先会員（全会員から選択）</label>
+                    <select id="cpIssueCustomerSelect" style="margin-bottom:6px;"><option value="">会員を選択（スクロール）</option></select><input type="text" id="cpIssueCustomerCode" placeholder="会員IDで検索（HNK-C000001・未発行の会員は上の選択から）" style="text-transform:uppercase;" autocomplete="off" list="cpIssueCustomerList"><datalist id="cpIssueCustomerList"></datalist><span id="cpIssueCustomerHint" style="font-size:11px;color:#999;">登録済み会員をスクロールで選択できます（新規登録は自動で追加されます）</span></div>
                   <div class="form-field"><label for="cpIssueUid">配布先ユーザーID（上記のいずれか）</label>
                     <input type="text" id="cpIssueUid" placeholder="users ドキュメントID"></div>
                 </div>
@@ -4215,7 +4215,7 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229ltvtag1"></script>
+  <script src="js/admin-extras.js?v=20261229couponmember1"></script>
   <script src="js/admin-ops-common.js?v=20261229ltvtag1"></script>
   <script src="js/admin-ops-sales.js?v=20261229ltvtag1"></script>
   <script src="js/admin-ops-operations.js?v=20261229ltvtag1"></script>
