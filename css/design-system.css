@@ -2911,3 +2911,19 @@ body,h1,h2,h3,h4,.page-title,.section-heading,.hero-title,.hui-bag-title{
   font-feature-settings:"lnum" 1,"tnum" 1;
   line-height:1.45;vertical-align:middle;
 }
+
+/* 数量stepper边框露出修正 + Apple左滑删除 (2026-12-29 qtydel1) */
+.qty-stepper,.hnk-stepper,.qty-control{overflow:hidden}
+body .product-info .qty-stepper{border:1px solid #e3d9c4;border-radius:999px;background:#fff;box-sizing:border-box}
+body .product-info .qty-stepper button{border:none!important;border-radius:0!important;box-shadow:none!important}
+body .product-info .qty-stepper #qtyDecBtn{border-right:1px solid #e9e0cd!important}
+body .product-info .qty-stepper #qtyIncBtn{border-left:1px solid #e9e0cd!important}
+body .product-info .qty-stepper input{border:none!important;border-radius:0!important;box-shadow:none!important}
+.hnk-stepper{border-radius:999px}
+.hnk-stepper-btn{border:none!important}
+.hui-swipe-wrap{background:#e9e2d4}
+.hui-swipe-del{width:92px;background:transparent;color:#6b6257;gap:7px;padding:0}
+.hui-swipe-del .hui-del-circle{width:54px;height:54px;border-radius:50%;background:#ff3b30;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(255,59,48,.35)}
+.hui-swipe-del svg{width:24px;height:24px;stroke:#fff;stroke-width:1.8}
+.hui-swipe-del span:last-child{font-size:12px;font-weight:500;letter-spacing:.06em;color:#6b6257}
+.hui-swipe-del:active .hui-del-circle{transform:scale(.94)}

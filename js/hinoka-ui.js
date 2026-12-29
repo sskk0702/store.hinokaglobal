@@ -466,9 +466,9 @@ function attachSwipeReveal(card, onDelete) {
   card.parentNode.insertBefore(wrap, card); wrap.appendChild(card);
   var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hui-swipe-del';
   btn.setAttribute('aria-label', '削除');
-  btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg><span>削除</span>';
+  btn.innerHTML = '<span class="hui-del-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>削除</span>';
   wrap.insertBefore(btn, card);
-  var OPEN = -76, base = 0, startX = null, dx = 0;
+  var OPEN = -92, base = 0, startX = null, dx = 0;
   function set(x, anim) { card.style.transition = anim ? '' : 'none'; card.style.transform = x ? 'translateX(' + x + 'px)' : ''; }
   function close() { base = 0; set(0, true); }
   btn.addEventListener('click', function (e) { e.stopPropagation(); onDelete(); });
