@@ -1291,7 +1291,7 @@
 .hnk-picker-addr{font-size:12.5px;line-height:1.65;color:#2c3852}
 .hnk-picker-addr b{color:#8a6420}
 .hnk-picker-empty{font-size:11.5px;color:#8a8175;line-height:1.7;padding:8px 6px;margin:0}
-.hnk-picker-sheet{background:linear-gradient(160deg,rgba(92,92,96,.80),rgba(54,54,58,.74));backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);border:1px solid rgba(255,255,255,.24);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.10);border-radius:48px;color:#fff;padding:22px 20px 18px}
+.hnk-picker-sheet{background:linear-gradient(160deg,rgba(110,110,118,.30),rgba(64,64,72,.20));backdrop-filter:blur(26px) saturate(1.9) brightness(1.14);-webkit-backdrop-filter:blur(26px) saturate(1.9) brightness(1.14);border:1px solid rgba(255,255,255,.55);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(255,255,255,.28),inset 1px 0 0 rgba(255,255,255,.22);border-radius:48px;color:#fff;padding:22px 20px 18px}
 .hnk-picker-title{color:#fff;font-size:15px;font-weight:600}
 .hnk-picker-close{background:rgba(255,255,255,.16);color:#fff}
 .hnk-picker-item{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);border-radius:999px;padding:13px 20px;color:#fff}
@@ -1677,7 +1677,7 @@
                  複数商品も可。ログイン必須。オンライン決済（Stripe）の唯一の入口。 -->
             <button type="button" class="stripe-pay-btn" id="stripeCartBtn" style="display:block;width:100%;border:none;cursor:pointer;margin-top:12px;">オンライン決済へ進む</button>
             <p class="stripe-pay-note" id="stripeCartNote" role="alert" aria-live="assertive">上記のお届け先と送料を含む合計金額で決済ページへ進みます。決済ページでは、事前入力されたお届け先のご確認とカード情報のご入力のみで完了いたします。決済にはログインが必要です。</p>
-            <a id="stripeLoginBtn" href="account.html?redirect=checkout.html" style="display:none;margin-top:10px;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.85),rgba(226,205,164,.7));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>
+            <a id="stripeLoginBtn" href="account.html?redirect=checkout.html" style="display:none;margin-top:10px;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(110,110,118,.30),rgba(64,64,72,.20));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>
             <div class="security-note" style="margin-top:14px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
@@ -2790,7 +2790,7 @@
         var a = document.createElement('a');
         a.href = 'account.html?redirect=checkout.html';
         a.textContent = 'ログインする';
-        a.style.cssText = 'display:inline-block;margin-left:10px;padding:5px 16px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.75));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12px;font-weight:600;text-decoration:none;vertical-align:middle;';
+        a.style.cssText = 'display:inline-block;margin-left:10px;padding:5px 16px;border-radius:999px;background:linear-gradient(160deg,rgba(110,110,118,.30),rgba(64,64,72,.20));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12px;font-weight:600;text-decoration:none;vertical-align:middle;';
         el.appendChild(a);
       }
     }
@@ -3526,7 +3526,7 @@
           ov.id = 'discountLoginOverlay';
           ov.style.cssText = 'position:absolute;inset:0;background:rgba(253,248,240,0.82);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:2px;z-index:5;text-align:center;padding:20px;';
           ov.innerHTML = '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイントのご利用には、ログインが必要です。</p>'
-            + '<a href="account.html?redirect=checkout.html" style="margin-top:6px;display:inline-block;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.75));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>';
+            + '<a href="account.html?redirect=checkout.html" style="margin-top:6px;display:inline-block;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(110,110,118,.30),rgba(64,64,72,.20));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>';
           section.appendChild(ov);
         } else {
           document.getElementById('discountLoginOverlay').style.display = 'flex';
