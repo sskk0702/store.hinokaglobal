@@ -1,0 +1,48 @@
+name: tmp-unzip-images
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract compressed images over assets/images
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, zipfile
+          target = pathlib.Path('assets/images')
+          exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'}
+          existing = {p.name for p in target.iterdir() if p.is_file() and p.suffix.lower() in exts}
+          print('existing images:', len(existing))
+          with zipfile.ZipFile('hinoka-images-compressed.zip') as z:
+              names = [n for n in z.namelist() if not n.endswith('/') and '__MACOSX' not in n and not pathlib.Path(n).name.startswith('._')]
+              print('zip entries:')
+              for n in names:
+                  print(' ', n)
+              imgs = [n for n in names if pathlib.Path(n).suffix.lower() in exts]
+              basenames = [pathlib.Path(n).name for n in imgs]
+              print('image count in zip:', len(imgs))
+              print('unique basenames:', len(set(basenames)))
+              print('missing from zip:', sorted(existing - set(basenames)))
+              print('extra in zip:', sorted(set(basenames) - existing))
+              assert len(imgs) == 82, 'expected 82 images'
+              assert len(set(basenames)) == 82, 'duplicate basenames'
+              assert set(basenames) == existing, 'zip names do not match existing assets/images names'
+              for n in imgs:
+                  dest = target / pathlib.Path(n).name
+                  with z.open(n) as src, open(dest, 'wb') as out:
+                      shutil.copyfileobj(src, out)
+              print('copied 82 images')
+          PY
+          rm -f hinoka-images-compressed.zip .github/workflows/tmp-unzip-images.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A -- assets/images hinoka-images-compressed.zip .github/workflows/tmp-unzip-images.yml
+          git status --short
+          git diff --cached --stat
+          echo "changed image files: $(git diff --cached --name-only -- assets/images | wc -l)"
+          git commit -m 'Replace assets/images with compressed images (82 files)'
+          git push origin HEAD:main
