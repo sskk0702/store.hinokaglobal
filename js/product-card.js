@@ -162,9 +162,9 @@ t = document.createElement('div');
 t.id = 'hinokaToast';
 t.setAttribute('role', 'status');
 t.style.cssText = 'position:fixed;left:50%;top:50%;' +
-'transform:translate(-50%,-50%) scale(1.06);z-index:3100;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;padding:12px 16px;' +
-'border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));backdrop-filter:blur(12px) saturate(1.35);-webkit-backdrop-filter:blur(12px) saturate(1.35);border:1px solid rgba(255,255,255,.75);color:#1d2a44;font-size:13.5px;font-weight:500;text-shadow:0 1px 10px rgba(255,255,255,.75);white-space:pre-line;' +
-'letter-spacing:.02em;line-height:1.45;text-align:left;' +
+'transform:translate(-50%,-50%) scale(1.06);z-index:3100;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;padding:14px 20px;' +
+'border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.03),rgba(255,255,255,0));backdrop-filter:blur(2px) saturate(1.15) brightness(1.01);-webkit-backdrop-filter:blur(2px) saturate(1.15) brightness(1.01);border:1px solid rgba(255,255,255,.9);color:#1d2a44;font-size:13.5px;font-weight:500;text-shadow:0 0 14px rgba(255,255,255,.95),0 1px 3px rgba(255,255,255,.9);white-space:pre-line;' +
+'letter-spacing:.02em;line-height:1.45;text-align:center;' +
 'box-shadow:0 10px 28px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.85);opacity:0;pointer-events:none;' +
 'transition:opacity .25s,transform .25s';
 document.body.appendChild(t);
