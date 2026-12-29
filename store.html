@@ -20,9 +20,10 @@
   <meta name="theme-color" content="#fdfaf3">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;500;600&family=Shippori+Mincho+B1:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261229toastglass4">
   <style>
+    /* ── Hero (20261229herofont1: Shippori Mincho B1艺术明朝) ── */
     /* ── Hero (20261229heroglass1: chips最透/CTA透香槟区分/标题流光) ── */
     .hero-home{position:relative;height:100svh;min-height:560px;overflow:hidden;background:#e9e2d2;color:#fff;text-align:center}
     .hero-carousel{position:absolute;inset:0;overflow:hidden;touch-action:pan-y}
@@ -36,8 +37,8 @@
       background:linear-gradient(180deg,rgba(20,28,45,.20) 0%,rgba(20,28,45,0) 16%,rgba(20,28,45,0) 64%,rgba(20,28,45,.34) 100%)}
     .hero-inner{position:absolute;z-index:3;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;box-sizing:border-box;
       padding:0 24px calc(28px + env(safe-area-inset-bottom,0px))}
-    .hero-home h1{font-family:'Noto Sans JP',sans-serif;font-size:clamp(16px,4.9vw,30px);white-space:nowrap;text-align:center;
-      font-weight:700;letter-spacing:.03em;line-height:1.4;margin:0;
+    .hero-home h1{font-family:'Shippori Mincho B1','Noto Serif JP','Hiragino Mincho ProN',serif;font-size:clamp(17px,5.2vw,32px);white-space:nowrap;text-align:center;
+      font-weight:800;letter-spacing:.06em;line-height:1.45;margin:0;
       background:linear-gradient(100deg,#fff 20%,#fff 38%,#f6e3b4 47%,#fff8e6 50%,#e9cf96 53%,#fff 62%,#fff 80%);
       background-size:220% 100%;-webkit-background-clip:text;background-clip:text;
       -webkit-text-fill-color:transparent;color:transparent;
@@ -64,7 +65,7 @@
       text-shadow:0 1px 10px rgba(20,28,45,.55)}
     .hero-chips a:active{transform:scale(.96)}
     @media(max-width:860px){
-      .hero-home h1{font-size:clamp(16px,4.9vw,23px)}
+      .hero-home h1{font-size:clamp(16px,4.85vw,23px);letter-spacing:.04em}
       .hero-inner{padding-left:20px;padding-right:20px}
     }
     @media(prefers-reduced-motion:reduce){

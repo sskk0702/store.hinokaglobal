@@ -243,7 +243,17 @@
       .page-header { padding: 18px 16px 14px; }
       .products-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 10px; }
     }
-  </style>
+  
+    /* 20261229listhead1 すべての商品: 上方留白减少+全透边框 */
+    .page-header{padding-top:6px!important}
+    body .page-header-inner{padding-top:10px!important;padding-bottom:2px!important}
+    body .page-heading{display:inline-block;padding:7px 26px;border-radius:999px;
+      border:1px solid rgba(180,150,100,.45);
+      background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,0));
+      backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 14px rgba(160,130,70,.08)}
+    @media(max-width:640px){body .page-header-inner{padding-top:8px!important}body .page-heading{padding:6px 22px}}
+</style>
   <link rel="stylesheet" href="css/design-system.css?v=20261229toastglass4">
   <style id="featured-warm">
     body{background:#faf6ee}
