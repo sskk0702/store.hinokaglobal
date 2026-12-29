@@ -76,6 +76,16 @@
       opacity: 0; transition: opacity 0.4s ease;
     }
     .gallery-main img.active { opacity: 1; }
+    /* blur-up（.hui-img.hui-loaded{opacity:1}）が非表示画像まで不透明化し、
+       全画像が重なって最上位の1枚しか見えなくなるのを防ぐ */
+    .gallery-main img.hui-img,
+    .gallery-main img.hui-img.hui-loaded { opacity: 0; filter: none; }
+    .gallery-main img.hui-img.active,
+    .gallery-main img.hui-img.hui-loaded.active { opacity: 1; }
+    .gallery-thumbs img.hui-img,
+    .gallery-thumbs img.hui-img.hui-loaded { opacity: 0.5; filter: none; }
+    .gallery-thumbs img.hui-img.active,
+    .gallery-thumbs img.hui-img.hui-loaded.active { opacity: 1; }
 
     .gallery-arrow {
       position: absolute; top: 50%;
@@ -458,7 +468,7 @@
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261229numfix1">
-  <script src="js/hinoka-ui.js?v=20261229kvconfirm1"></script>
+  <script src="js/hinoka-ui.js?v=20261229gallery1"></script>
 </head>
 <body>
 
@@ -1303,6 +1313,7 @@
       function close(){ lb.classList.remove('open'); document.body.style.overflow=''; }
       galleryMain.addEventListener('click', e => {
         if (e.target.closest('.gallery-arrow')) return;
+        if (galleryMain.dataset.justSwiped) return; // スワイプ直後のclickで拡大しない
         if (e.target.tagName === 'IMG') open();
       });
       document.getElementById('lightboxClose').addEventListener('click', close);
@@ -1334,6 +1345,8 @@
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+          galleryMain.dataset.justSwiped = '1';
+          setTimeout(() => delete galleryMain.dataset.justSwiped, 350);
           goTo(dx < 0 ? (currentImg + 1) % galleryImages.length
                       : (currentImg - 1 + galleryImages.length) % galleryImages.length);
         }
@@ -1344,6 +1357,8 @@
         if (!mDown) return; mDown = false;
         const dx = e.clientX - mStartX;
         if (Math.abs(dx) > 60) {
+          galleryMain.dataset.justSwiped = '1';
+          setTimeout(() => delete galleryMain.dataset.justSwiped, 350);
           goTo(dx < 0 ? (currentImg + 1) % galleryImages.length
                       : (currentImg - 1 + galleryImages.length) % galleryImages.length);
         }

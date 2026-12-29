@@ -440,6 +440,9 @@ function initMotion() {
   try {
     document.querySelectorAll('img').forEach(function (img) {
       if (img.dataset.huiBlur) return;
+      /* 商品ギャラリーは opacity で表示切替するため blur-up 対象外
+         （.hui-loaded{opacity:1} が非表示画像を不透明化してしまう） */
+      if (img.closest && img.closest('.gallery-main, .gallery-thumbs')) return;
       img.dataset.huiBlur = '1';
       img.classList.add('hui-img');
       if (img.complete && img.naturalWidth) img.classList.add('hui-loaded');
