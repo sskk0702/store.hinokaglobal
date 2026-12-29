@@ -1105,7 +1105,7 @@ async function createCheckoutSessionHandler(request, ctx) {
       mode: 'payment',
       // オンライン決済（Stripe）: カード（クレジット／デビット。
       // Apple Pay・Google Pay はカードのウォレットとして決済ページに
-      // 表示される）＋ Alipay（支付宝）＋ WeChat Pay（微信支付）。
+      // 表示される）＋ Alipay＋ WeChat Pay。
       // コンビニ払い・PayPay は導入しない。
       // ※ Alipay / WeChat Pay は Stripe ダッシュボード
       //   （設定＞決済方法）で有効化が必要。未有効のまま指定すると
@@ -2326,8 +2326,8 @@ async function fulfillOrder(stripe, session) {
   }
   const PAYMENT_METHOD_LABELS = {
     card: 'クレジットカード・デビットカード（Stripe）',
-    alipay: 'Alipay（支付宝）',
-    wechat_pay: 'WeChat Pay（微信支付）',
+    alipay: 'Alipay',
+    wechat_pay: 'WeChat Pay',
     link: 'Link（Stripe）',
   };
   if (PAYMENT_METHOD_LABELS[paymentMethodType]) {

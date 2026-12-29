@@ -1,17 +1,17 @@
 {
   "_comment": "由 functions/scripts/sync-products.js 从 js/products.js 生成，勿手工编辑。价格为含税日元。stock 仅为 Firestore inventory 的初始种子值。",
-  "generatedAt": "2026-12-19T15:40:08.690Z",
+  "generatedAt": "2026-12-29T11:20:53.241Z",
   "products": [
     {
       "id": "B029",
-      "name": "気動研削機（風研削ペン）",
+      "name": "エアーグラインダー（ペンシルタイプ）",
       "price": 21970,
       "moq": 5,
       "stock": 50
     },
     {
       "id": "B031",
-      "name": "耐切創手袋 Level5（1双）",
+      "name": "耐切創手袋 Level5（1組）",
       "price": 499,
       "moq": 10,
       "stock": 500
@@ -39,7 +39,7 @@
     },
     {
       "id": "P009",
-      "name": "犬用レインコート（透明四脚防水）",
+      "name": "犬用レインコート（透明・4本脚タイプ）",
       "price": 3455,
       "moq": 5,
       "stock": 200,
@@ -53,14 +53,14 @@
     },
     {
       "id": "P010",
-      "name": "ペット外出用 登機キャリーバッグ",
+      "name": "ペット用 機内持込対応キャリーバッグ",
       "price": 15400,
       "moq": 5,
       "stock": 100
     },
     {
       "id": "P031",
-      "name": "クリスマス コーデュロイ ロープトイ（3款）",
+      "name": "クリスマス コーデュロイ ロープトイ（3種）",
       "price": 186000,
       "moq": 1,
       "stock": 50

@@ -79,6 +79,32 @@
     return (typeof v === 'string' && v.trim() !== '') ? v : null;
   }
 
+  // 旧Firestoreデータに残る中国語表記を、表示時に日本語へ正規化する。
+  var ZH_TO_JA = [
+    ['気動研削機（風研削ペン）', 'エアーグラインダー（ペンシルタイプ）'],
+    ['風動彫刻機/風研削ペン', 'ペンシルタイプ'], ['気動研削機', 'エアーグラインダー'],
+    ['雕刻', '彫刻'], ['塑料', 'プラスチック'], ['砂輪磨頭', '研削砥石'],
+    ['空載回転数', '無負荷回転数'], ['把持能力', '対応軸径'], ['進気継手', 'エアー継手'],
+    ['耐切創手袋 Level5（1双）', '耐切創手袋 Level5（1組）'], ['1双', '1組'],
+    ['防切創', '耐切創'], ['5級耐切創標識', '耐切創レベル5表示'], ['独立包装', '個別包装'],
+    ['包装', '梱包'], ['股部補強', '股部分の補強'], ['胸口', '胸部'],
+    ['柔軟肌触り', '柔らかな肌触り'], ['園林', '造園'], ['環境衛生', '清掃作業'],
+    ['針布', 'ニット'], ['透明四脚防水', '透明・4本脚タイプ'], ['四脚', '4本脚'],
+    ['防雨・透気・快適設計', '防水・通気性に配慮した設計'], ['透気', '通気性'],
+    ['ペット外出用 登機キャリーバッグ', 'ペット用 機内持込対応キャリーバッグ'],
+    ['登機', '機内持込対応'], ['多収納', '収納スペース多数'], ['3面通気', '3面通気窓'],
+    ['自重', '本体重量'], ['（3款）', '（3種）'], ['灯芯绒（コーデュロイ）', 'コーデュロイ'],
+    ['内置発声器', '発声器内蔵'], ['頭部内置発声器', '頭部発声器内蔵'],
+    ['款式', '種類'], ['全款共通', '全種共通'], ['耐引裂', '引っ張りに強い'],
+    ['デジタル直噴', 'ダイレクト印刷'], ['ホットプレス転写', '熱転写']
+  ];
+  function normalizeJapaneseText(v) {
+    var s = nonEmptyString(v);
+    if (!s) return s;
+    ZH_TO_JA.forEach(function (pair) { s = s.split(pair[0]).join(pair[1]); });
+    return s;
+  }
+
   // カラー選択肢の正規化。img（画像URL）が正、imgIndex は互換用。
   // 画像の並び替え・差し替えで imgIndex がずれても img で追従できる。
   function normalizeColorOptions(v) {
@@ -87,7 +113,7 @@
     v.forEach(function (c) {
       if (!c || typeof c !== 'object') return;
       var hex = nonEmptyString(c.hex) || nonEmptyString(c.color);
-      var name = nonEmptyString(c.name) || '';
+      var name = normalizeJapaneseText(c.name) || '';
       if (!hex && !name) return;
       var img = nonEmptyString(c.img) || nonEmptyString(c.image) || nonEmptyString(c.imageUrl);
       var idx = (typeof c.imgIndex === 'number' && isFinite(c.imgIndex)) ? Math.floor(c.imgIndex) : null;
@@ -142,10 +168,10 @@
     var imageList = Array.isArray(data.images)
       ? data.images.filter(function (u) { return nonEmptyString(u); }) : [];
     if (image && imageList.indexOf(image) === -1) imageList.unshift(image);
-    var description = nonEmptyString(data.description) || '';
+    var description = normalizeJapaneseText(data.description) || '';
     var created = {
       id: id,
-      name: nonEmptyString(data.name) || id,
+      name: normalizeJapaneseText(data.name) || id,
       price: (price !== null && price >= 0) ? Math.floor(price) : 0,
       category: category,
       parentCat: parentMap[category] || '',
@@ -172,7 +198,7 @@
 
   // 既存商品へFirestoreの値を上書きする（同一オブジェクトを書き換える）。
   function applyOverride(product, data) {
-    var name = nonEmptyString(data.name);
+    var name = normalizeJapaneseText(data.name);
     if (name) product.name = name;
 
     var price = toFiniteNumber(data.price);
@@ -195,7 +221,7 @@
       product.images = [image].concat(rest);
     }
 
-    var description = nonEmptyString(data.description);
+    var description = normalizeJapaneseText(data.description);
     if (description) {
       product.description = description;
       product.desc = description;

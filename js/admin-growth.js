@@ -42,13 +42,13 @@
     + '<h2 class="view-heading">拡張・連携</h2>' +
     note('無料機能はそのまま使えます。付費連携は契約前でも設定欄を用意してあり、未連携の間はエラーなく待機します。契約後にコード／IDを入力して保存すると有効化されます。') +
     '<div class="filter-bar"><button type="button" class="toolbar-btn" id="growthRefresh">拡張データを更新</button>' +
-    '<button type="button" class="toolbar-btn" id="growthSearchOpen">全局検索（⌘K / Ctrl+K）</button>' +
+    '<button type="button" class="toolbar-btn" id="growthSearchOpen">全体検索（⌘K / Ctrl+K）</button>' +
     '<span id="growthStatus" style="font-size:12px;color:#666;"></span></div>' +
 
     card('連携設定（GA4・配送・会計・プッシュ・多言語/多通貨）',
       '<div id="growthIntegrations">' + OPS.loadingBox() + '</div>') +
 
-    card('全局検索・保存ビュー',
+    card('全体検索・保存ビュー',
       note('注文・顧客・商品・クーポンを横断検索します。よく使う画面はビューとして保存できます。') +
       '<div class="filter-bar"><input type="text" id="growthViewName" placeholder="ビュー名（例：未発送チェック）">' +
       '<button type="button" class="toolbar-btn" id="growthViewSave">現在の画面を保存</button></div>' +
@@ -531,7 +531,7 @@
     renderScheduled(); renderWarehouse(); renderSupportFaq();
   }
 
-  // ── 全局検索 ──
+  // ── 全体検索 ──
   function openSearch() {
     var old = $('growthSearchOverlay'); if (old) old.remove();
     var ov = document.createElement('div');
