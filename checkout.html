@@ -1572,7 +1572,7 @@
         <div class="discount-row" id="pointsRow">
           <label class="discount-label" for="pointsInput">ポイント利用（1ポイント = 1円）</label>
           <div class="discount-input-row">
-            <input class="pts-input" type="number" id="pointsInput" min="0" step="1" inputmode="numeric" placeholder="0">
+            <input class="pts-input" type="text" id="pointsInput" min="0" step="1" inputmode="numeric" placeholder="0">
             <span id="pointsAvailLabel" class="discount-avail" style="font-size:11px;"></span>
             <button type="button" class="discount-apply-btn" id="pointsApplyBtn">適用</button>
           </div>
@@ -2952,6 +2952,12 @@
     // Stripe決済スクリプト（別ブロック）から参照する
     window.HINOKA_CHECKOUT_DISCOUNT = discountSubmitState;
 
+    function formatPointsValue(n) {
+      return n > 0 ? Number(n).toLocaleString('ja-JP') : '';
+    }
+    function parsePointsValue(v) {
+      return parseInt(String(v == null ? '' : v).replace(/[^0-9]/g, ''), 10) || 0;
+    }
     // クーポン・ポイントの適用状態をすべて解除する
     function clearDiscountState() {
       appliedCoupon = null;
@@ -3279,7 +3285,7 @@
         // クーポン選択等で上限が下がった場合は入力欄も表示合計に合わせる
         // （入力中はカーソル位置を乱さないため上書きしない）
         if (document.activeElement !== ptsInputEl) {
-          ptsInputEl.value = appliedPoints > 0 ? appliedPoints : '';
+          ptsInputEl.value = formatPointsValue(appliedPoints);
         }
       }
 
@@ -3395,7 +3401,17 @@
       if (pointsInput) {
         pointsInput.addEventListener('input', function () {
           pointsTouched = true;
-          appliedPoints = Math.max(0, parseInt(pointsInput.value, 10) || 0);
+          var caret = pointsInput.selectionStart == null
+            ? pointsInput.value.length : pointsInput.selectionStart;
+          var digitsBefore = pointsInput.value.slice(0, caret).replace(/[^0-9]/g, '').length;
+          appliedPoints = Math.max(0, parsePointsValue(pointsInput.value));
+          pointsInput.value = formatPointsValue(appliedPoints);
+          var pos = 0, seen = 0;
+          while (pos < pointsInput.value.length && seen < digitsBefore) {
+            if (/[0-9]/.test(pointsInput.value.charAt(pos))) seen++;
+            pos++;
+          }
+          try { pointsInput.setSelectionRange(pos, pos); } catch (_) {}
           renderSummary();
           if (appliedPoints > 0) {
             setPointsMsg(appliedPoints.toLocaleString() + ' pt（¥' +
@@ -3405,16 +3421,16 @@
         pointsInput.addEventListener('change', function () {
           pointsTouched = true;
           appliedPoints = clampAppliedPoints();
-          pointsInput.value = appliedPoints > 0 ? appliedPoints : '';
+          pointsInput.value = formatPointsValue(appliedPoints);
           renderSummary();
         });
       }
       if (pointsApplyBtn) pointsApplyBtn.addEventListener('click', function () {
         pointsTouched = true;
         var cap = pointsCapFor();
-        var v = pointsInput ? (parseInt(pointsInput.value, 10) || 0) : 0;
+        var v = pointsInput ? parsePointsValue(pointsInput.value) : 0;
         appliedPoints = Math.max(0, Math.min(v, cap));
-        if (pointsInput) pointsInput.value = appliedPoints;
+        if (pointsInput) pointsInput.value = formatPointsValue(appliedPoints);
         if (v > cap) {
           setPointsMsg('ご利用上限は' + cap.toLocaleString() + ' ptのため、' +
             appliedPoints.toLocaleString() + ' ptを適用いたしました。', false);
