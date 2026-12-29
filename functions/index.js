@@ -2029,7 +2029,7 @@ async function appendCouponIssueMessage(uid, heldId, held) {
       { merge: true });
   });
 }
-function couponIssueEmailHtml(name, held) {
+function couponIssueEmailHtml(recipient, held) {
   const expiry = couponExpiryTextFn(held);
   const value = couponValueText(held);
   const detailRow = (label, val) =>
@@ -2040,7 +2040,7 @@ function couponIssueEmailHtml(name, held) {
     '<div style="display:none;max-height:0;overflow:hidden;">' +
       escHtml(value) + 'クーポンをお届けしました' +
       (expiry ? '（' + escHtml(expiry) + 'まで）' : '') + '</div>' +
-    '<p>' + escHtml(name || 'お客様') + ' 様</p>' +
+    mailGreetingHtml(recipient) +
     '<p>いつもHINOKAをご利用いただき、誠にありがとうございます。<br>' +
     '日頃のご愛顧に感謝の気持ちを込めまして、お客様へ特別なクーポンを' +
     'お届けいたします。ぜひこの機会にお買い物をお楽しみくださいませ。</p>' +
@@ -2174,7 +2174,7 @@ exports.issueCouponToUser = onCall(
         await sendBrevoMail(notifyEmail, notifyName || notifyEmail,
           '【HINOKA】' + couponValueText(held) + 'クーポンをお届けしました' +
             (expiry ? '（' + expiry + 'まで）' : ''),
-          couponIssueEmailHtml(notifyName, held));
+          couponIssueEmailHtml(userData, held));
         notified.email = true;
       } catch (err) {
         console.error('coupon issue mail failed:', err && err.message);
@@ -3493,6 +3493,10 @@ exports.submitReturnRequest = onCall(
       orderNumber: resolvedOrderNumber,
       uid,
       customerName: String(order.companyName || order.name || '').slice(0, 200),
+      companyName: String(order.companyName || '').slice(0, 200),
+      departmentName: String(order.departmentName || '').slice(0, 100),
+      contactName: String(order.contactName || '').slice(0, 100),
+      name: String(order.name || '').slice(0, 100),
       email: customerEmail.slice(0, 200),
       orderTotal: Number(order.total) || 0,
       paymentMethod: String(order.paymentMethod || '').slice(0, 100),
@@ -3567,7 +3571,7 @@ exports.submitReturnRequest = onCall(
           customerEmail, docData.customerName || customerEmail,
           '【返品・返金申請を受け付けました】受付番号：' + returnNumber,
           mailLayout(
-            '<p>' + escHtml(docData.customerName || 'お客様') + ' 様</p>' +
+            mailGreetingHtml(docData) +
             '<p>返品・返金申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
             summaryHtml +
             '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
@@ -3640,7 +3644,7 @@ exports.onReturnCreated = onDocumentCreated(
           r.email, r.customerName || r.email,
           '【返品・返金申請を受け付けました】受付番号：' + (r.returnNumber || ''),
           mailLayout(
-            '<p>' + escHtml(r.customerName || 'お客様') + ' 様</p>' +
+            mailGreetingHtml(r) +
             '<p>返品・返金申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
             summary +
             '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>'));
@@ -3748,7 +3752,7 @@ exports.onReturnStatusChange = onDocumentWritten(
       '<br>状態：' + escHtml(r.status) + '</p>';
     if (r.email) {
       await sendBrevoMail(r.email, r.customerName || r.email, subject,
-        mailLayout('<p>' + escHtml(r.customerName || 'お客様') + ' 様</p>' +
+        mailLayout(mailGreetingHtml(r) +
           '<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
           summary +
           '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
@@ -3826,7 +3830,7 @@ async function runAutoConfirmReceipts(via) {
             await sendBrevoMail(order.email, order.name || order.email,
               '【HINOKA】自動受け取り確認のお知らせ（注文番号：' +
                 order.orderNumber + '）',
-              mailLayout('<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+              mailLayout(mailGreetingHtml(order) +
                 '<p>' + escHtml(body) + '</p>' +
                 '<p><a href="' + SITE + '/account.html#orders" ' +
                 'style="color:#101623;">' + SITE + '/account.html#orders</a></p>'))
@@ -4020,7 +4024,7 @@ function bankReminderEmail(order, deadline) {
     subject: '【HINOKA】お振込み期限のご案内（注文番号：' +
       order.orderNumber + '）',
     html: mailLayout(
-      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      mailGreetingHtml(order) +
       '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、' +
       '誠にありがとうございます。</p>' +
       '<p>下記のご注文につきまして、お振込み期限が近づいておりますので、' +
@@ -4303,6 +4307,40 @@ function escHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// メール宛名＋挨拶（全お客様向けメール共通）
+// 法人：会社名（部署名）御中／ご担当者様、個人：氏名様。
+// 会社名しか無い旧データ（customerName等）も会社名として判定する。
+function mailGreetingHtml(src) {
+  const d = (src && typeof src === 'object') ? src : { name: src };
+  const clean = (v) => String(v || '').trim().replace(/\s*(御中|様)$/, '');
+  const companyLike = (v) =>
+    /(株式会社|有限会社|合同会社|合資会社|合名会社|一般社団法人|一般財団法人|公益社団法人|公益財団法人|学校法人|医療法人|社会福祉法人|宗教法人|特定非営利活動法人|NPO法人|協同組合|信用金庫|商会|商店|事務所|医院|クリニック|大学|学校|幼稚園|保育園|市役所|区役所|町役場|村役場|団体|組合|協会|財団|社団|法人)/.test(v);
+  let company = clean(d.companyName || d.company);
+  const dept = clean(d.departmentName || d.department);
+  const contact = clean(d.contactName || d.contact);
+  let name = clean(d.name || d.customerName || d.displayName || d.customer);
+  const addressee = clean(d.addressee);
+  if (addressee) {
+    if (companyLike(addressee)) company = addressee;
+    else { name = addressee; company = ''; }
+  }
+  if (!company && name && companyLike(name)) { company = name; name = ''; }
+  const person = contact || (name && name !== company ? name : '');
+  let head = '';
+  if (company) {
+    head = '<p style="margin:0 0 ' + (person ? '2px' : '16px') + ';">' +
+      escHtml(company) + (dept ? ' ' + escHtml(dept) : '') + ' 御中</p>';
+    if (person) {
+      head += '<p style="margin:0 0 16px;">' + escHtml(person) + ' 様</p>';
+    }
+  } else if (person || name) {
+    head = '<p>' + escHtml(person || name) + ' 様</p>';
+  } else {
+    head = '<p>お客様</p>';
+  }
+  return head + '<p>いつもお世話になっております。</p>';
+}
+
 function mailLayout(bodyHtml, options) {
   const autoNotice = !options || options.autoNotice !== false;
   return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;background:#fff;">' +
@@ -4453,7 +4491,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
           info.contact || info.company,
           '【HINOKA】法人会員申請受付のお知らせ',
           mailLayout(
-            '<p>' + escHtml(info.contact || info.company) + ' 様</p>' +
+            mailGreetingHtml(info) +
             '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
             '下記の内容でお申し込みを受け付けました。現在、審査を行っております。</p>' +
             infoTable(info, appliedAtText) +
@@ -4506,7 +4544,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
         info.contact || info.company,
         '【HINOKA】法人会員審査完了のお知らせ',
         mailLayout(
-          '<p>' + escHtml(info.contact || info.company) + ' 様</p>' +
+          mailGreetingHtml(info) +
           '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
           '審査が完了し、法人会員としてご利用いただけるようになりました。</p>' +
           infoTable(info, '') +
@@ -4522,7 +4560,7 @@ exports.onUserB2BStatusChange = onDocumentWritten(
         info.contact || info.company,
         '【HINOKA】法人会員審査結果のお知らせ',
         mailLayout(
-          '<p>' + escHtml(info.contact || info.company) + ' 様</p>' +
+          mailGreetingHtml(info) +
           '<p>この度は、株式会社HINOKA 法人会員へお申し込みいただき、誠にありがとうございます。<br>' +
           '審査の結果、誠に恐れ入りますが、今回は法人会員へのご登録を見送らせていただくこととなりました。</p>' +
           '<p>なお、個人会員としては引き続きご利用いただけます。<br>' +
@@ -4603,17 +4641,14 @@ const B2B_DOCUMENT_REQUEST_TEMPLATES = {
 };
 
 function b2bDocumentRequestBody(info, template, note) {
-  const salutation =
-  (info.company ? '<p>' + escHtml(info.company) + ' 御中</p>': '') +
-  (info.contact ? '<p>' + escHtml(info.contact) + ' 様</p>': '');
+  const salutation = mailGreetingHtml(info);
   const noteHtml = note
   ? '<div style="margin:18px 0;padding:16px 18px;background:#faf8f4;border:1px solid #e7ddcb;">' +
   '<strong>ご提出をお願いする内容</strong><br>' +
   escHtml(note).replace(/\n/g, '<br>') + '</div>'
   : '';
   return salutation +
-  '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
-  '法人会員のお申し込みにつきまして、審査の過程で下記の確認が必要となりました。</p>' +
+  '<p>法人会員のお申し込みにつきまして、審査の過程で下記の確認が必要となりました。</p>' +
   '<p>' + escHtml(template.reason) + '</p>' +
   '<p>' + escHtml(template.request) + '</p>' +
   noteHtml +
@@ -4982,7 +5017,7 @@ exports.onOrderCreated = onDocumentCreated(
           order.name || order.email,
           '【HINOKA】ご注文確認のお知らせ（注文番号：' + order.orderNumber + '）',
           mailLayout(
-            '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+            mailGreetingHtml(order) +
             '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、誠にありがとうございます。<br>' +
             '下記の内容でご注文を承りました。</p>' +
             orderMetaTable(order) +
@@ -5092,7 +5127,7 @@ function shippingEmail(order, deliveryPdfAttached) {
   return {
     subject: '【HINOKA】商品発送のお知らせ（注文番号：' + order.orderNumber + '）',
     html: mailLayout(
-      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      mailGreetingHtml(order) +
       '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、誠にありがとうございます。<br>' +
       'ご注文の商品を発送いたしましたので、お知らせいたします。</p>' +
       orderMetaTable(order) +
@@ -5121,7 +5156,7 @@ function paymentConfirmedEmail(order, receiptPdfAttached) {
   return {
     subject: '【HINOKA】ご入金確認のお知らせ（注文番号：' + order.orderNumber + '）',
     html: mailLayout(
-      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      mailGreetingHtml(order) +
       '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、誠にありがとうございます。<br>' +
       'ご注文代金のご入金を確認いたしましたので、お知らせいたします。</p>' +
       orderMetaTable(order) +
@@ -5175,7 +5210,7 @@ function cancelEmail(order) {
   return {
     subject: '【HINOKA】ご注文キャンセルのお知らせ（注文番号：' + order.orderNumber + '）',
     html: mailLayout(
-      '<p>' + escHtml(order.name || 'お客様') + ' 様</p>' +
+      mailGreetingHtml(order) +
       (order.cancelledReason === 'payment_timeout'
         ? '<p>お振込み期限内にご入金が確認できなかったため、下記のご注文をキャンセルさせていただきました。すでにお振込みいただいている場合は、注文番号とあわせて info@hinokaglobal.com までご連絡ください。</p>'
         : '<p>下記のご注文につきまして、キャンセル手続きが完了いたしましたので、お知らせいたします。</p>' +
@@ -6143,10 +6178,8 @@ exports.sendEstimateMail = onCall(
     const contactName = String(estimate.contactName || '');
     const validUntil = formatDocumentDate(estimate.validUntil);
     const body =
-      '<p>' + escHtml(customerName) + escHtml(documentHonorific(customerName)) + '</p>' +
-      (contactName
-        ? '<p>ご担当者：' + escHtml(contactName) + ' 様</p>' : '') +
-      '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
+      mailGreetingHtml({ addressee: customerName, contactName }) +
+      '<p>' +
       '下記のとおりお見積り申し上げます。ご検討のほど、よろしくお願い申し上げます。</p>' +
       documentMetaTable([
         ['見積番号', estimateNumber],
@@ -6268,9 +6301,10 @@ exports.sendInvoiceMail = onCall(
       total: order.total,
     };
     const body =
-      '<p>' + escHtml(addressee) + escHtml(documentHonorific(addressee)) + '</p>' +
-      '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
-      '下記のとおりご請求申し上げます。お支払期限までにご入金くださいますようお願い申し上げます。</p>' +
+      mailGreetingHtml(String(data.receiptName || '').trim()
+        ? { addressee, contactName: order.contactName, name: order.name }
+        : order) +
+      '<p>下記のとおりご請求申し上げます。お支払期限までにご入金くださいますようお願い申し上げます。</p>' +
       documentMetaTable([
         ['請求書番号', invoiceNumber],
         ['注文番号', order.orderNumber],
@@ -6482,8 +6516,8 @@ async function sendOrderDocumentMail(request, kind) {
   }
   const { order, items, docNumber, addressee, amounts, totalLabel } = doc;
   const body =
-    '<p>' + escHtml(addressee) + escHtml(documentHonorific(addressee)) + '</p>' +
-    '<p>平素より株式会社HINOKAをご利用いただき、誠にありがとうございます。<br>' +
+    mailGreetingHtml(order) +
+    '<p>' +
     (isReceipt
       ? '下記の金額を領収いたしました。ご利用ありがとうございました。</p>'
       : '下記のとおり納品いたしました。ご確認のほど、よろしくお願い申し上げます。</p>') +
@@ -6668,8 +6702,7 @@ exports.sendPurchaseOrderMail = onCall(
     const dueText = po.desiredDeliveryDate
       ? formatDocumentDate(po.desiredDeliveryDate) : '別途ご相談';
     const body =
-      '<p>' + escHtml(supplierName) + escHtml(documentHonorific(supplierName)) + '</p>' +
-      (contactName ? '<p>ご担当者：' + escHtml(contactName) + ' 様</p>' : '') +
+      mailGreetingHtml({ addressee: supplierName, contactName }) +
       '<p>平素は格別のお引き立てを賜り、厚く御礼申し上げます。<br>' +
       '下記のとおり発注いたしますので、納期希望日までに納品先へお届けくださいますようお願い申し上げます。</p>' +
       documentMetaTable([
