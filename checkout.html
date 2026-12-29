@@ -1326,6 +1326,11 @@
 .bp-go input{width:96px;font-family:inherit;font-size:16px;text-align:center;padding:8px;border-radius:10px;border:1px solid rgba(201,169,110,.5);background:#fff;color:#2c3852}
 .bp-preview{margin:10px 2px 2px;font-size:13px;color:#2c3852;background:rgba(250,243,227,.9);border:1px dashed rgba(201,169,110,.6);border-radius:12px;padding:9px 12px;text-align:center;min-height:20px}
 .bp-preview b{color:#8a6420}
+/* 20261229banchiaddr1 弹窗顶部邮编地址+底部完整地址实时确认 */
+.bp-addr-top{margin:2px 2px 8px;font-size:13px;font-weight:700;color:#2c3852;background:rgba(255,255,255,.75);border:1px solid rgba(201,169,110,.45);border-radius:12px;padding:9px 12px;line-height:1.6;word-break:break-all}
+.bp-addr-top .bp-addr-label{display:block;font-size:10px;font-weight:700;color:#8a6420;letter-spacing:.08em;margin-bottom:2px}
+.bp-preview{line-height:1.7;word-break:break-all}
+.bp-preview .bp-addr-label{display:block;font-size:10px;font-weight:700;color:#8a6420;letter-spacing:.08em;margin-bottom:2px}
 .bp-actions{display:flex;gap:8px;margin-top:12px}
 .bp-actions button{flex:1;font-family:inherit;font-size:14px;font-weight:700;border-radius:999px;padding:11px;cursor:pointer}
 .bp-cancel{border:1px solid rgba(16,22,35,.15);background:rgba(255,255,255,.8);color:#4a4438}
@@ -1544,6 +1549,7 @@
                 <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
               </div>
               <div class="hnk-picker-list">
+                <div class="bp-addr-top" id="bpAddrTop" aria-live="polite"></div>
                 <div class="bp-sec"><div class="bp-label">丁目・番</div><div class="bp-native-row"><select class="native-select" id="bpChomeSel" aria-label="丁目を選択"></select><select class="native-select" id="bpBanSel" aria-label="番を選択"></select></div></div>
                 <div class="bp-sec"><div class="bp-label">号（手入力・任意）</div>
                   <div class="bp-go"><input type="text" id="bpGo" inputmode="numeric" placeholder="例：3"><span style="font-size:13px;color:#4a4438">号</span></div>
@@ -2512,14 +2518,37 @@
       if (go) out += go + '号';
       return out;
     }
+    // 郵便番号から自動入力された都道府県・市区町村（町名まで）
+    function bpBaseAddress() {
+      var postal = (document.getElementById('postal').value || '').replace(/\D/g, '');
+      var pref = document.getElementById('prefecture').value || '';
+      var city = (document.getElementById('city').value || '').trim();
+      var head = postal ? '〒' + postal.slice(0, 3) + (postal.length > 3 ? '-' + postal.slice(3) : '') + ' ' : '';
+      return { head: head, body: pref + city };
+    }
     function bpRender() {
       var cs = document.getElementById('bpChomeSel');
       var bs = document.getElementById('bpBanSel');
       if (cs) cs.value = String(bpState.chome);
       if (bs) bs.value = String(bpState.ban);
       var v = bpCompose();
-      document.getElementById('bpPreview').innerHTML = v
-        ? '番地：<b>' + escHtml(v) + '</b>' : '丁目・番をお選びください（号は任意）';
+      var base = bpBaseAddress();
+      var topEl = document.getElementById('bpAddrTop');
+      if (topEl) {
+        topEl.innerHTML = '<span class="bp-addr-label">郵便番号の住所</span>' +
+          (base.body ? escHtml(base.head + base.body)
+                     : '郵便番号を入力すると、市区町村・町名がここに表示されます');
+      }
+      // 底部：完整地址实时显示（邮编+都道府県+市区町村町+丁目番号+建物名）
+      var building = (document.getElementById('address2').value || '').trim();
+      var full = base.head + base.body + v + (building ? ' ' + building : '');
+      document.getElementById('bpPreview').innerHTML =
+        '<span class="bp-addr-label">お届け先住所（確認用）</span>' +
+        (full.trim()
+          ? escHtml(base.head + base.body) + (v ? '<b>' + escHtml(v) + '</b>' : '') +
+            (building ? ' ' + escHtml(building) : '') +
+            (v ? '' : '<br>丁目・番をお選びください（号は任意）')
+          : '丁目・番をお選びください（号は任意）');
     }
     function bpBuildSelect(sel, max, suffix, noneLabel) {
       if (!sel) return;
