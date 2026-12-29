@@ -976,7 +976,7 @@
   function showToast(text) {
     if (window.HinokaUI) { HinokaUI.toast(text); return; }
     var el = document.getElementById('toast');
-    el.textContent = text;
+    el.style.whiteSpace='pre-line'; el.textContent = String(text).replace(/を(ショッピングバッグ|お気に入り)/,'\n$1').replace(/。(?=.)/,'\n');
     el.classList.add('show');
     clearTimeout(showToast._timer);
     showToast._timer = setTimeout(function () { el.classList.remove('show'); }, 2200);

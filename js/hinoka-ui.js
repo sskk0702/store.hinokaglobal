@@ -67,12 +67,14 @@ function injectStyles() {
     '.hui-toast{position:fixed;left:50%;top:50%;z-index:3100;',
     'transform:translate(-50%,-50%) scale(1.06);opacity:0;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;',
     'padding:12px 16px;border-radius:22px;text-align:left;',
-    'background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.06));backdrop-filter:blur(22px) saturate(1.6) brightness(1.03);',
-    '-webkit-backdrop-filter:blur(22px) saturate(1.6) brightness(1.03);',
-    'border:1px solid rgba(255,255,255,.55);box-shadow:0 14px 36px rgba(7,13,24,.14),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.30);',
+    'background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));backdrop-filter:blur(12px) saturate(1.35) brightness(1.02);',
+    '-webkit-backdrop-filter:blur(12px) saturate(1.35) brightness(1.02);',
+    'border:1px solid rgba(255,255,255,.75);box-shadow:0 10px 28px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.35);text-shadow:0 1px 10px rgba(255,255,255,.75),0 0 2px rgba(255,255,255,.6);',
     'color:#1d2a44;font-size:13.5px;font-weight:500;letter-spacing:.02em;line-height:1.45;',
     'transition:transform .34s cubic-bezier(.3,1.28,.36,1),opacity .22s ease;pointer-events:none}',
     '.hui-toast.hui-show{transform:translate(-50%,-50%) scale(1);opacity:1}',
+    '.hui-toast-title{display:block;font-size:13.5px;font-weight:600;line-height:1.4;word-break:break-word}',
+    '.hui-toast-sub{display:block;margin-top:3px;font-size:11.5px;font-weight:400;line-height:1.5;color:rgba(29,42,68,.66);word-break:break-word}',
     /* confirm/alert：iOS alert 毛玻璃小卡（270px、标题/说明、按钮分栏） */
     '.hui-dialog-wrap{justify-content:center;padding:20px;background:rgba(7,13,24,.14);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}',
     '.hui-dialog{width:min(270px,calc(100vw - 40px));box-sizing:border-box;border-radius:30px;overflow:hidden;text-align:center;',
@@ -255,7 +257,9 @@ function toast(msg, opts) {
     t.setAttribute('aria-live', 'polite');
     document.body.appendChild(t);
   }
-  t.textContent = String(msg == null ? '' : msg);
+  var parts = formatToastMessage(msg);
+  t.innerHTML = '<span class="hui-toast-title">' + esc(parts.title) + '</span>' +
+    (parts.sub ? '<span class="hui-toast-sub">' + esc(parts.sub) + '</span>' : '');
   t.classList.remove('hui-show');
   // 連続表示でも滑入アニメーションを再生する
   void t.offsetWidth;
@@ -264,6 +268,23 @@ function toast(msg, opts) {
   toastTimer = setTimeout(function () { t.classList.remove('hui-show'); }, opts.duration || 2800);
 }
 
+
+// toast文案を「見出し／補足」の2行に整える（長い一文をそのまま詰め込まない）
+function formatToastMessage(msg) {
+  var text = String(msg == null ? '' : msg).trim();
+  if (!text) return { title: '', sub: '' };
+  var nl = text.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+  if (nl.length > 1) return { title: nl[0], sub: nl.slice(1).join(' ') };
+  // 「商品名をバッグから削除しました」→ 商品名 / バッグから削除しました
+  var m = /^(.+?)を(ショッピングバッグ|お気に入り)(から|に)(削除|追加)しました$/.exec(text);
+  if (m) return { title: m[1], sub: m[2] + m[3] + m[4] + 'しました' };
+  // 「〜しました。補足」→ 見出し / 補足
+  var dot = text.indexOf('。');
+  if (dot > 0 && dot < text.length - 1) {
+    return { title: text.slice(0, dot), sub: text.slice(dot + 1).trim() };
+  }
+  return { title: text.replace(/。$/, ''), sub: '' };
+}
 
 function formatDialogMessage(msg) {
   var lines = String(msg == null ? '' : msg).split('\n');

@@ -161,21 +161,21 @@ if (!t) {
 t = document.createElement('div');
 t.id = 'hinokaToast';
 t.setAttribute('role', 'status');
-t.style.cssText = 'position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));' +
-'transform:translate(-50%,12px);z-index:2100;max-width:min(92vw,420px);padding:12px 18px;' +
-'border-radius:999px;background:rgba(13,21,38,.94);color:#f3e9d2;font-size:12px;' +
-'letter-spacing:.05em;line-height:1.6;text-align:center;' +
-'box-shadow:0 10px 28px rgba(13,21,38,.3);opacity:0;pointer-events:none;' +
+t.style.cssText = 'position:fixed;left:50%;top:50%;' +
+'transform:translate(-50%,-50%) scale(1.06);z-index:3100;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;padding:12px 16px;' +
+'border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));backdrop-filter:blur(12px) saturate(1.35);-webkit-backdrop-filter:blur(12px) saturate(1.35);border:1px solid rgba(255,255,255,.75);color:#1d2a44;font-size:13.5px;font-weight:500;text-shadow:0 1px 10px rgba(255,255,255,.75);white-space:pre-line;' +
+'letter-spacing:.02em;line-height:1.45;text-align:left;' +
+'box-shadow:0 10px 28px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.85);opacity:0;pointer-events:none;' +
 'transition:opacity .25s,transform .25s';
 document.body.appendChild(t);
 }
-t.textContent = msg;
+t.textContent = String(msg).replace(/を(ショッピングバッグ|お気に入り)/,'\n$1').replace(/。(?=.)/,'\n');
 requestAnimationFrame(function () {
-t.style.opacity = '1'; t.style.transform = 'translate(-50%,0)';
+t.style.opacity = '1'; t.style.transform = 'translate(-50%,-50%) scale(1)';
 });
 clearTimeout(t._h);
 t._h = setTimeout(function () {
-t.style.opacity = '0'; t.style.transform = 'translate(-50%,12px)';
+t.style.opacity = '0'; t.style.transform = 'translate(-50%,-50%) scale(1.06)';
 }, 2600);
 }
 

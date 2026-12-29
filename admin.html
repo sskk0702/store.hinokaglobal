@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229toastglass2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229toastglass3">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -668,10 +668,10 @@
       #view-orders #ordersCsvBtn{justify-self:end}
     }
     @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
-    .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px) scale(1.04);z-index:10001;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;padding:11px 15px;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.06));backdrop-filter:blur(22px) saturate(1.6) brightness(1.03);-webkit-backdrop-filter:blur(22px) saturate(1.6) brightness(1.03);border:1px solid rgba(255,255,255,.55);box-shadow:0 14px 36px rgba(7,13,24,.14),inset 0 1px 0 rgba(255,255,255,.65);font-size:13.5px;font-weight:500;line-height:1.45;color:#1d2a44;opacity:0;pointer-events:none;transition:opacity .22s,transform .34s cubic-bezier(.3,1.28,.36,1)}
+    .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px) scale(1.04);z-index:10001;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;padding:11px 15px;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));backdrop-filter:blur(12px) saturate(1.35) brightness(1.02);-webkit-backdrop-filter:blur(12px) saturate(1.35) brightness(1.02);border:1px solid rgba(255,255,255,.75);box-shadow:0 10px 28px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.35);text-shadow:0 1px 10px rgba(255,255,255,.75),0 0 2px rgba(255,255,255,.6);font-size:13.5px;font-weight:500;line-height:1.45;color:#1d2a44;opacity:0;pointer-events:none;transition:opacity .22s,transform .34s cubic-bezier(.3,1.28,.36,1)}
     .adm-toast.open{opacity:1;transform:translate(-50%,0) scale(1)}
     .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
-    .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
+    .adm-toast .adm-toast-title{display:block;font-weight:600;line-height:1.4}.adm-toast .adm-toast-sub{display:block;margin-top:2px;font-size:11.5px;font-weight:400;line-height:1.5;color:rgba(29,42,68,.66)}.adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
     @keyframes admspin{to{transform:rotate(360deg)}}
     /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229ltvtag1 */
     .adm-btn-spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:currentColor;animation:admspin .7s linear infinite}
@@ -1294,7 +1294,7 @@ function formatDialogMessage(msg) {
         clearTimeout(toastTimer);
         toastEl.className='adm-toast open'+(type==='ok'?' ok':type==='err'?' err':'');
         toastEl.innerHTML=(type==='loading'?'<span class="adm-spin"></span>':'')+'<span></span>';
-        toastEl.lastChild.textContent=String(msg||'');
+        (function(){var tx=String(msg||'').trim();var mm=/^(.+?)を(ショッピングバッグ|お気に入り)(から|に)(削除|追加)しました$/.exec(tx);var ti=tx,su='';if(mm){ti=mm[1];su=mm[2]+mm[3]+mm[4]+'しました';}else{var d=tx.indexOf('。');if(d>0&&d<tx.length-1){ti=tx.slice(0,d);su=tx.slice(d+1).trim();}else ti=tx.replace(/。$/,'');}var sp=toastEl.lastChild;sp.innerHTML='';var b=document.createElement('span');b.className='adm-toast-title';b.textContent=ti;sp.appendChild(b);if(su){var sm=document.createElement('span');sm.className='adm-toast-sub';sm.textContent=su;sp.appendChild(sm);}})();
         toastTimer=setTimeout(function(){toastEl.classList.remove('open');},type==='loading'?12000:2600);
       };
       window.adminToastHide=function(){if(toastEl)toastEl.classList.remove('open');};
