@@ -358,7 +358,7 @@
     .review-dist-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#8a8175}
     .review-dist-bar{flex:1;height:7px;background:#f0eadd;border-radius:99px;overflow:hidden}
     .review-dist-fill{height:100%;background:#c9a96e;border-radius:99px}
-    .verified-badge{display:inline-block;font-size:10px;letter-spacing:.06em;color:#2e7d32;border:1px solid #b9d8bc;background:#eef7ee;border-radius:999px;padding:2px 9px}
+    .verified-badge{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.14em;color:#a8823d;white-space:nowrap}
     .review-form-toggle{padding:11px 26px;background:#fff;color:#0d1526;border:1px solid #0d1526;border-radius:999px;font-size:12px;letter-spacing:.12em;cursor:pointer;font-family:inherit}
     /* モバイル浮現購入カプセル：スクロール停止時のみ浮現、スクロール中は消える */
     .sticky-buy-bar{display:none}
@@ -2013,7 +2013,7 @@
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
                 <span style="font-size:14px;" aria-label="評価 ${rating}点（5点満点）">${renderStars(rating)}</span>
                 <span style="font-size:11px;font-weight:500;color:#2a1c0e;">${rating}.0</span>
-                <span class="verified-badge">✓ 購入確認済み</span>
+                <span class="verified-badge">✓ Verified Purchase</span>
                 <span style="margin-left:auto;font-size:10px;color:#aaa;">${escHtml(date)}</span>
               </div>
               <p style="font-size:11px;color:#888;margin-bottom:4px;">匿名の購入者${r.region ? "（" + escHtml(r.region) + "）" : ""}${r.memberTier ? "・" + escHtml(r.memberTier) + "会員" : ""}／受け取り確認後に投稿</p>
