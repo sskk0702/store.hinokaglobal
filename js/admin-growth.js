@@ -199,8 +199,8 @@
     });
     return customers().filter(function (c) {
       var em = (c.email || '').toLowerCase(), s = byEmail[em] || { count: 0, last: null };
-      if (key === 'corporate') return !!(c.companyName || c.memberType === 'corporate' || c.isCorporate);
-      if (key === 'personal') return !(c.companyName || c.memberType === 'corporate' || c.isCorporate);
+      if (key === 'corporate') return !!(c.companyName || c.company || c.memberType === 'corporate' || c.accountType === 'b2b' || c.b2bStatus === 'approved' || c.isCorporate);
+      if (key === 'personal') return !(c.companyName || c.company || c.memberType === 'corporate' || c.accountType === 'b2b' || c.b2bStatus === 'approved' || c.isCorporate);
       if (key === 'repeat') return s.count >= 2;
       if (key === 'dormant') return s.count > 0 && s.last && (Date.now() - s.last.getTime() > 90 * 864e5);
       return false;
@@ -614,5 +614,16 @@
 
   bind();
   if (OPS.onShow) OPS.onShow(function () { refreshAll(); });
+  // 新規注文・新規登録が来たら拡張ページの集計も自動で再描画
+  var rtTimer = null;
+  function realtimeRender() {
+    if (rtTimer) clearTimeout(rtTimer);
+    rtTimer = setTimeout(function () {
+      renderSegments(); renderProfit(); renderCredit();
+      setStatus('● リアルタイム同期中（新規注文・新規登録は自動反映）');
+    }, 400);
+  }
+  if (OPS.onOrders) OPS.onOrders(realtimeRender);
+  if (OPS.onCustomers) OPS.onCustomers(realtimeRender);
   refreshAll();
 })();
