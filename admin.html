@@ -1158,6 +1158,45 @@
       border:1px solid rgba(255,255,255,.92);border-radius:30px;
       box-shadow:0 20px 48px rgba(7,13,24,.16),inset 0 1px 0 rgba(255,255,255,.95)}
     .admin-login input{background:rgba(255,255,255,.68)!important;border:1px solid rgba(255,255,255,.95)!important}
+
+    /* ===== Apple式ナビ 20261229applenav1 =====
+       大タイトル→スクロールで小タイトル入りガラス吸頂バーに収縮、
+       メニューは横滑りガラスカプセル、選択中は深藍カプセル */
+    #adminBody .view-heading{font-size:26px;font-weight:700;letter-spacing:.01em;color:#16233c;margin:2px 0 16px}
+    #adminBody #adminNav{border-radius:24px;padding:10px;
+      background:linear-gradient(125deg,rgba(255,255,255,.48),rgba(255,255,255,.20) 50%,rgba(255,255,255,.34))!important;
+      backdrop-filter:blur(22px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.06);
+      border:1px solid rgba(255,255,255,.92)!important;
+      box-shadow:0 16px 38px rgba(7,13,24,.13),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.4)!important}
+    #adminBody #adminNav .apple-nav-head{display:none}
+    #adminBody #adminNav .apple-nav-track{display:flex;flex-direction:column;gap:4px}
+    #adminBody #adminNav button{border-radius:14px!important;font-weight:600;color:#2c3852;
+      transition:background .25s ease,color .25s ease,transform .18s ease,box-shadow .25s ease}
+    #adminBody #adminNav button:active{transform:scale(.97)}
+    #adminBody #adminNav button.active{background:linear-gradient(180deg,#22335a,#0d1526)!important;color:#f7f2e7!important;
+      border:1px solid rgba(13,21,38,.9)!important;box-shadow:0 8px 20px rgba(13,21,38,.28),inset 0 1px 0 rgba(255,255,255,.28)!important}
+    @media (max-width:768px){
+      #adminBody .view-heading{font-size:30px;font-weight:800;letter-spacing:-.01em;margin:4px 2px 14px}
+      #adminBody #adminNav{top:8px;border-radius:26px;padding:6px;margin-bottom:12px;
+        transition:transform .28s ease,opacity .28s ease,visibility 0s,box-shadow .3s ease}
+      #adminBody #adminNav .apple-nav-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+        max-height:0;opacity:0;overflow:hidden;padding:0 12px;
+        transition:max-height .32s cubic-bezier(.32,.72,.24,1),opacity .25s ease,padding .32s ease}
+      #adminBody #adminNav.apple-compact .apple-nav-head{max-height:34px;opacity:1;padding:5px 12px 3px}
+      #adminBody #adminNav .apple-nav-title{font-size:15px;font-weight:700;letter-spacing:.02em;color:#16233c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #adminBody #adminNav .apple-nav-brand{font-family:'Cormorant Garamond','Noto Serif JP',serif;font-size:13px;font-weight:700;letter-spacing:.3em;color:#8a6420;white-space:nowrap}
+      #adminBody #adminNav .apple-nav-track{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
+        scrollbar-width:none;scroll-snap-type:x proximity;gap:6px;padding:2px}
+      #adminBody #adminNav .apple-nav-track::-webkit-scrollbar{display:none}
+      #adminBody #adminNav button{flex:0 0 auto;width:auto;min-height:42px;height:42px;padding:0 16px;
+        border-radius:999px!important;font-size:13px;scroll-snap-align:center;justify-content:center;
+        transition:background .25s ease,color .25s ease,transform .18s ease,min-height .3s ease,height .3s ease}
+      #adminBody #adminNav.apple-compact button{min-height:36px;height:36px}
+      #adminBody #adminNav.apple-compact{box-shadow:0 20px 44px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.95)!important}
+    }
+    @media (prefers-reduced-motion:reduce){
+      #adminBody #adminNav,#adminBody #adminNav .apple-nav-head,#adminBody #adminNav button{transition:none}
+    }
     /* 印刷时去玻璃（白底黑字） */
     @media print{
       body{background:#fff}body::before{display:none}
@@ -4352,7 +4391,7 @@ function formatDialogMessage(msg) {
     var nav = document.getElementById('adminNav');
     if (nav) nav.addEventListener('click', function (e) {
       var btn = e.target.closest('button');
-      if (btn && window.innerWidth <= 768) nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
+      var track = nav.querySelector('.apple-nav-track') || nav; if (btn && window.innerWidth <= 768) track.scrollTo({ left: btn.offsetLeft - (track.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
     });
 
     /* 手机导航自动显隐：向下滑隐藏，向上滑或停下来自动显示，不必滑回顶部。
@@ -4398,6 +4437,47 @@ function formatDialogMessage(msg) {
       var onMqChange = function () { clearTimeout(stopTimer); showNav(); };
       if (mq.addEventListener) mq.addEventListener('change', onMqChange);
       else if (mq.addListener) mq.addListener(onMqChange);
+    }
+    /* Apple式ナビ：小タイトル行＋カプセル横滑りトラックへ再構成。
+       動的追加ボタン（拡張・連携等）もトラックへ自動収容、選択中を中央へ。 */
+    if (nav && !nav.querySelector('.apple-nav-track')) {
+      var head = document.createElement('div');
+      head.className = 'apple-nav-head';
+      head.innerHTML = '<span class="apple-nav-title"></span><span class="apple-nav-brand">HINOKA</span>';
+      var track = document.createElement('div');
+      track.className = 'apple-nav-track';
+      Array.prototype.slice.call(nav.querySelectorAll('button[data-view]')).forEach(function (b) { track.appendChild(b); });
+      nav.appendChild(head); nav.appendChild(track);
+      var titleEl = head.querySelector('.apple-nav-title');
+      var lastView = null;
+      function syncAppleNav(center) {
+        Array.prototype.slice.call(nav.querySelectorAll(':scope > button[data-view]')).forEach(function (b) { track.appendChild(b); });
+        var act = track.querySelector('button.active');
+        if (act) {
+          var clone = act.cloneNode(true);
+          clone.querySelectorAll('span').forEach(function (sp) { sp.remove(); });
+          titleEl.textContent = clone.textContent.trim();
+          var viewChanged = act.dataset.view !== lastView; lastView = act.dataset.view;
+          if (center && viewChanged && window.innerWidth <= 768)
+            track.scrollTo({ left: act.offsetLeft - (track.clientWidth - act.offsetWidth) / 2, behavior: 'smooth' });
+        }
+      }
+      syncAppleNav(false);
+      var syncQueued = false;
+      new MutationObserver(function () {
+        if (syncQueued) return; syncQueued = true;
+        requestAnimationFrame(function () { syncQueued = false; syncAppleNav(true); });
+      }).observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      var compactTick = false;
+      function onCompactScroll() {
+        if (compactTick) return; compactTick = true;
+        requestAnimationFrame(function () {
+          compactTick = false;
+          nav.classList.toggle('apple-compact', window.innerWidth <= 768 && (window.scrollY || 0) > 90);
+        });
+      }
+      window.addEventListener('scroll', onCompactScroll, { passive: true });
+      onCompactScroll();
     }
   })();
   </script>
