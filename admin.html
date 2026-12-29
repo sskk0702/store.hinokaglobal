@@ -1870,6 +1870,47 @@ function formatDialogMessage(msg) {
           : '') + '</div>';
     }
 
+    // ── 全admin共通リアルタイム購読 ─────────────────────────
+    // key ごとに1本だけ onSnapshot を張り、エラー時は表示中データを
+    // 消さず指数バックオフ（5秒→最大60秒）で自動再接続する。
+    // queryFn は毎回新しい Query/DocumentReference を返すこと。
+    // opts.force=true（更新ボタン等）で張り直す。
+    var adminWatches = {};
+    function watchAdmin(key, queryFn, onSnap, onError, opts) {
+      var w = adminWatches[key];
+      if (w && w.active && !(opts && opts.force)) return false;
+      if (w) {
+        if (w.unsub) { try { w.unsub(); } catch (e) {} }
+        if (w.timer) clearTimeout(w.timer);
+      }
+      w = adminWatches[key] = { active: true, unsub: null, timer: null,
+        delay: (w && w.delay) || 5000 };
+      try {
+        w.unsub = queryFn().onSnapshot(function(snap) {
+          w.delay = 5000;
+          try { onSnap(snap); } catch (e) { console.error(key, e); }
+        }, function(e) {
+          w.active = false;
+          if (w.unsub) { try { w.unsub(); } catch (err) {} w.unsub = null; }
+          if (onError) { try { onError(e); } catch (err) {} }
+          w.timer = setTimeout(function() {
+            watchAdmin(key, queryFn, onSnap, onError, { force: true });
+          }, w.delay);
+          w.delay = Math.min(w.delay * 2, 60000);
+        });
+      } catch (e) {
+        w.active = false;
+        if (onError) onError(e);
+      }
+      return true;
+    }
+    // リスト再描画で編集中の入力を消さないための判定
+    function editingInside(el) {
+      var a = document.activeElement;
+      return !!(el && a && el.contains(a) &&
+        /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || ''));
+    }
+
     function adminAuthError(code) {
       return ({
         'auth/user-not-found': 'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
@@ -3309,7 +3350,9 @@ function formatDialogMessage(msg) {
         renderCustomers();
         // 法人申請の新規・状態変更も自動反映（件数が変わった時だけ再読込）
         var pendingSig = list.filter(function(c){return c.b2bStatus==='pending';})
-          .map(function(c){return c._uid;}).join(',');
+          .map(function(c){return c._uid + '|' + (c.b2bDocumentPath || '') + '|' +
+            (c.b2bApplicationRound || '') + '|' +
+            ((c.updatedAt && c.updatedAt.toMillis) ? c.updatedAt.toMillis() : '');}).join(',');
         if (window.__b2bPendingSig !== undefined && window.__b2bPendingSig !== pendingSig &&
             typeof loadB2BApplications === 'function') loadB2BApplications();
         window.__b2bPendingSig = pendingSig;
@@ -3431,42 +3474,14 @@ function formatDialogMessage(msg) {
         }).then(function() { adminLogSource = 'settings'; });
       }).catch(function() { /* ログ失敗で本処理は止めない */ });
     }
-    async function loadAdminLogs() {
+    var adminLogsLoaded = false;
+    function renderAdminLogs(entries) {
       var area = document.getElementById('adminLogArea');
       var btn = document.getElementById('adminLogRefreshBtn');
-      if (btn) btn.disabled = true;
-      area.innerHTML = '<div class="loading">読み込み中...</div>';
-      var entries = null;
-      try {
-        var snap = await db.collection('admin_logs')
-          .orderBy('createdAt', 'desc').limit(100).get();
-        entries = [];
-        snap.forEach(function(doc) {
-          var d = doc.data() || {};
-          entries.push({
-            actor: d.actor || '', action: d.action || '',
-            target: d.target || '', detail: d.detail || '',
-            at: (d.createdAt && d.createdAt.toDate)
-              ? d.createdAt.toDate().toISOString() : (d.at || '')
-          });
-        });
-        adminLogSource = 'admin_logs';
-      } catch (e) {
-        try {
-          var doc = await db.collection('settings').doc('adminLogs').get();
-          entries = (doc.exists && Array.isArray(doc.data().entries))
-            ? doc.data().entries : [];
-          adminLogSource = 'settings';
-        } catch (e2) {
-          area.innerHTML = loadErrorHtml('操作ログを読み込めませんでした。', e2);
-          if (btn) btn.disabled = false;
-          return;
-        }
-      }
       document.getElementById('adminLogNote').textContent =
         adminLogSource === 'settings'
           ? '現在の Firestore ルールでは admin_logs コレクションが許可されていないため、settings/adminLogs へ退避保存しています（直近200件）。ルールへ admin_logs の管理者許可を追加すると、本来のコレクションへ自動で切り替わります。'
-          : 'admin_logs コレクションに記録しています。';
+          : 'admin_logs コレクションに記録しています（リアルタイム同期中）。';
       if (!entries.length) {
         area.innerHTML = '<div class="empty" style="padding:32px;">操作ログはまだありません。</div>';
       } else {
@@ -3486,6 +3501,41 @@ function formatDialogMessage(msg) {
       }
       if (btn) btn.disabled = false;
     }
+    function loadAdminLogs() {
+      var area = document.getElementById('adminLogArea');
+      if (!adminLogsLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
+      watchAdmin('adminLogs', function() {
+        return db.collection('admin_logs').orderBy('createdAt', 'desc').limit(100);
+      }, function(snap) {
+        adminLogsLoaded = true;
+        adminLogSource = 'admin_logs';
+        var entries = [];
+        snap.forEach(function(doc) {
+          var d = doc.data() || {};
+          entries.push({
+            actor: d.actor || '', action: d.action || '',
+            target: d.target || '', detail: d.detail || '',
+            at: (d.createdAt && d.createdAt.toDate)
+              ? d.createdAt.toDate().toISOString() : (d.at || '')
+          });
+        });
+        renderAdminLogs(entries);
+      }, function() {
+        // admin_logs が許可されていない環境では退避先を購読する
+        watchAdmin('adminLogsFallback', function() {
+          return db.collection('settings').doc('adminLogs');
+        }, function(doc) {
+          adminLogsLoaded = true;
+          adminLogSource = 'settings';
+          renderAdminLogs((doc.exists && Array.isArray(doc.data().entries))
+            ? doc.data().entries : []);
+        }, function(e2) {
+          if (!adminLogsLoaded) {
+            area.innerHTML = loadErrorHtml('操作ログを読み込めませんでした。', e2);
+          }
+        });
+      });
+    }
     document.getElementById('adminLogRefreshBtn').addEventListener('click', function() {
       if (!this.disabled) loadAdminLogs();
     });
@@ -3494,27 +3544,37 @@ function formatDialogMessage(msg) {
     // 保存先は products/{productId}。保存内容は店舗画面に
     // 反映される。静的マスター商品も products へ保存される。
     // 一覧描画・登録／編集フォームは js/admin-extras.js が担う。
-    async function loadProductOverlays() {
-      var area = document.getElementById('productsArea');
-      area.innerHTML = '<div class="loading">読み込み中...</div>';
-      productOverlays = {};
-      try {
-        var snap = await db.collection('products').get();
-        snap.forEach(function(doc) { productOverlays[doc.id] = doc.data() || {}; });
-        productOverlaySource = 'products';
-      } catch (e) {
-        try {
-          var doc = await db.collection('settings').doc('productOverrides').get();
-          var items = (doc.exists && doc.data().items) || {};
-          productOverlays = items;
-          productOverlaySource = 'settings';
-        } catch (e2) {
-          area.innerHTML = loadErrorHtml('商品データを読み込めませんでした。', e2);
-          return;
-        }
-      }
+    var productOverlaysLoaded = false;
+    function applyProductOverlays(map, source) {
+      productOverlays = map || {};
+      productOverlaySource = source;
+      productOverlaysLoaded = true;
       if (window.__adminExtrasRenderProducts) window.__adminExtrasRenderProducts();
       else renderProducts();
+      if (window.__adminOnProducts) window.__adminOnProducts();
+    }
+    function loadProductOverlays() {
+      var area = document.getElementById('productsArea');
+      if (!productOverlaysLoaded) {
+        area.innerHTML = '<div class="loading">読み込み中...</div>';
+      }
+      watchAdmin('products', function() {
+        return db.collection('products');
+      }, function(snap) {
+        var map = {};
+        snap.forEach(function(doc) { map[doc.id] = doc.data() || {}; });
+        applyProductOverlays(map, 'products');
+      }, function() {
+        watchAdmin('productOverridesFallback', function() {
+          return db.collection('settings').doc('productOverrides');
+        }, function(doc) {
+          applyProductOverlays((doc.exists && doc.data().items) || {}, 'settings');
+        }, function(e2) {
+          if (!productOverlaysLoaded) {
+            area.innerHTML = loadErrorHtml('商品データを読み込めませんでした。', e2);
+          }
+        });
+      });
     }
     function renderProducts() {
       var area = document.getElementById('productsArea');
@@ -3724,8 +3784,11 @@ function formatDialogMessage(msg) {
             : { stock: p.stock, seeded: true };
         });
         if (!invEditing()) renderInventory(warn);
+        if (window.__adminOnInventory) window.__adminOnInventory();
       }, function(e) {
-        area.innerHTML = loadErrorHtml('在庫データを読み込めませんでした。', e);
+        if (!Object.keys(invStock).length) {
+          area.innerHTML = loadErrorHtml('在庫データを読み込めませんでした。', e);
+        }
       });
     }
 
@@ -4020,11 +4083,36 @@ function formatDialogMessage(msg) {
       });
     }
 
-    async function loadB2BApplications() {
+    var b2bLoadedOnce = false;
+    var b2bRenderSeq = 0;
+    function loadB2BApplications() {
       var area = document.getElementById('b2bArea');
-      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      if (!b2bLoadedOnce) area.innerHTML = '<div class="loading">読み込み中...</div>';
+      // 審査書類の追加・差し替えだけでも再描画する
+      watchAdmin('b2bDocuments', function() {
+        return db.collectionGroup('b2b_documents');
+      }, function() {
+        if (b2bLoadedOnce && !editingInside(area)) renderB2BApplications();
+      }, function() { /* 書類履歴の購読不可時は申請本体の購読で追随 */ });
+      watchAdmin('b2bPending', function() {
+        return db.collection('users').where('b2bStatus', '==', 'pending');
+      }, function(snap) {
+        b2bLoadedOnce = true;
+        if (!editingInside(area)) renderB2BApplications(snap);
+        else renderB2BApplications(snap, true);
+      }, function(e) {
+        if (!b2bLoadedOnce) {
+          area.innerHTML = loadErrorHtml('法人申請を読み込めませんでした。', e);
+        }
+      });
+    }
+    async function renderB2BApplications(snap, badgeOnly) {
+      var area = document.getElementById('b2bArea');
+      var seq = ++b2bRenderSeq;
       try {
-        var snap = await db.collection('users').where('b2bStatus', '==', 'pending').get();
+        if (!snap) {
+          snap = await db.collection('users').where('b2bStatus', '==', 'pending').get();
+        }
         var apps = [];
         snap.forEach(function(doc) {
           var d = doc.data();
@@ -4062,6 +4150,7 @@ function formatDialogMessage(msg) {
         kpiState.b2bPending = apps.length;
         document.getElementById('kpiB2BPending').textContent = apps.length + '件';
         updateStats();
+        if (badgeOnly || seq !== b2bRenderSeq) return;
         if (apps.length === 0) {
           area.innerHTML = '<div class="empty" style="padding:32px;">審査中の法人申請はありません</div>';
           return;
@@ -4165,7 +4254,9 @@ function formatDialogMessage(msg) {
           }
         });
       } catch(e) {
-        area.innerHTML = loadErrorHtml('法人申請データを読み込めませんでした。', e);
+        if (!b2bLoadedOnce) {
+          area.innerHTML = loadErrorHtml('法人申請データを読み込めませんでした。', e);
+        }
       }
     }
 
@@ -4202,6 +4293,8 @@ function formatDialogMessage(msg) {
       getRole: function() { return currentAdminRole; },
       switchView: switchAdminView,
       writeAdminLog: writeAdminLog,
+      watch: watchAdmin,
+      editingInside: editingInside,
       downloadCsv: downloadCsv,
       getProductOverlays: function() { return productOverlays; },
       getProductOverlaySource: function() { return productOverlaySource; },
@@ -4215,12 +4308,12 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229couponmember1"></script>
-  <script src="js/admin-ops-common.js?v=20261229ltvtag1"></script>
-  <script src="js/admin-ops-sales.js?v=20261229ltvtag1"></script>
-  <script src="js/admin-ops-operations.js?v=20261229ltvtag1"></script>
-  <script src="js/admin-ops-security.js?v=20261229ltvtag1"></script>
-  <script src="js/admin-growth.js?v=20261229ltvtag1"></script>
+  <script src="js/admin-extras.js?v=20261229rtall1"></script>
+  <script src="js/admin-ops-common.js?v=20261229rtall1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229rtall1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
+  <script src="js/admin-ops-security.js?v=20261229rtall1"></script>
+  <script src="js/admin-growth.js?v=20261229rtall1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>

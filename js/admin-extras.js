@@ -186,19 +186,11 @@
       updatedBy: actorEmail(), updatedAt: serverTs()
     };
   }
-  async function loadFirestoreProducts() {
-    try {
-      var snap = await db.collection('products').get();
-      firestoreProducts = {};
-      snap.forEach(function (doc) { firestoreProducts[doc.id] = doc.data() || {}; });
-      A.setProductOverlays(firestoreProducts, 'products');
-    } catch (e) {
-      var area = $('productsArea');
-      if (area) {
-        area.innerHTML = '<div class="error-box"><strong>商品データを読み込めませんでした。</strong><br>' +
-          esc(permissionHint(e)) + '</div>';
-      }
-      return;
+  function loadFirestoreProducts() {
+    // データ源は admin.html 本体の products リアルタイム購読に統一。
+    // スナップショット到着ごとに __adminExtrasRenderProducts が呼ばれる。
+    if (A.getProductOverlaySource && A.getProductOverlaySource()) {
+      firestoreProducts = A.getProductOverlays() || {};
     }
     renderProductList();
   }
@@ -934,24 +926,32 @@
   }
 
   // ── クーポン・ポイント ──────────────────────────────────
-  async function loadCoupons() {
+  var couponsLoaded = false;
+  function loadCoupons() {
     var area = $('couponsArea');
-    if (!area) return;
-    area.innerHTML = '<div class="loading">読み込み中...</div>';
-    try {
-      var snap = await db.collection('coupons').get();
+    if (area && !couponsLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
+    A.watch('coupons', function () {
+      return db.collection('coupons').limit(500);
+    }, function (snap) {
+      couponsLoaded = true;
       coupons = [];
+      cpIssueCoupons = {};
       snap.forEach(function (doc) {
         var d = doc.data() || {};
         d._code = doc.id;
         coupons.push(d);
+        cpIssueCoupons[String(doc.id).toUpperCase()] = d;
       });
       coupons.sort(function (a, b) { return String(a._code).localeCompare(String(b._code)); });
       renderCoupons();
-    } catch (e) {
-      area.innerHTML = '<div class="error-box"><strong>クーポンを読み込めませんでした。</strong><br>' +
-        esc(permissionHint(e)) + '</div>';
-    }
+      renderCpIssueCouponList();
+      if (window.__adminOnCoupons) window.__adminOnCoupons(cpIssueCoupons);
+    }, function (e) {
+      if (!couponsLoaded && area) {
+        area.innerHTML = '<div class="error-box"><strong>クーポンを読み込めませんでした。</strong><br>' +
+          esc(permissionHint(e)) + '</div>';
+      }
+    });
   }
   function couponExpiry(c) {
     return toDate(c.expiresAt || c.validUntil || c.expiryDate || c.expires);
@@ -1282,7 +1282,6 @@
   // 配布クーポンコード：発行済みクーポンをスクロール選択（Firestoreリアルタイム同期。
   // 新規発行・編集・無効化は自動で候補に反映され、内容摘要つきで表示）
   var cpIssueCoupons = {};
-  var cpIssueCouponWatching = false;
   function cpCouponSummary(c) {
     var type = c.type || c.discountType || 'percent';
     var value = Number(c.value != null ? c.value : c.discountValue) || 0;
@@ -1327,19 +1326,7 @@
         : '配布できる有効なクーポンはありません（期限切れ・無効は除外されます。上のフォームで新規発行してください）';
     }
   }
-  function watchCpIssueCoupons() {
-    if (cpIssueCouponWatching || !db) return;
-    cpIssueCouponWatching = true;
-    db.collection('coupons').limit(500).onSnapshot(function (snap) {
-      cpIssueCoupons = {};
-      snap.forEach(function (doc) {
-        var d = doc.data() || {};
-        d._code = doc.id;
-        cpIssueCoupons[String(doc.id).toUpperCase()] = d;
-      });
-      renderCpIssueCouponList();
-    }, function () { cpIssueCouponWatching = false; });
-  }
+  function watchCpIssueCoupons() { loadCoupons(); }
   function onCpIssueCouponPick() {
     var input = $('cpIssueCode');
     if (!input) return;
@@ -1395,10 +1382,10 @@
   }
   var searchLogs = null; // null=未取得
   var searchLogsError = '';
-  async function loadSearchLogs() {
-    try {
-      var snap = await db.collection('search_logs')
-        .orderBy('createdAt', 'desc').limit(1000).get();
+  function loadSearchLogs() {
+    A.watch('searchLogs', function () {
+      return db.collection('search_logs').orderBy('createdAt', 'desc').limit(1000);
+    }, function (snap) {
       searchLogs = [];
       snap.forEach(function (doc) {
         var d = doc.data() || {};
@@ -1407,11 +1394,15 @@
         searchLogs.push(d);
       });
       searchLogsError = '';
-    } catch (e) {
-      searchLogs = [];
-      searchLogsError = permissionHint(e);
-    }
-    renderAnalytics();
+      renderAnalytics();
+      if (window.__adminOnSearchLogs) window.__adminOnSearchLogs(searchLogs);
+    }, function (e) {
+      if (searchLogs === null) {
+        searchLogs = [];
+        searchLogsError = permissionHint(e);
+        renderAnalytics();
+      }
+    });
   }
   function searchAnalyticsHtml(C) {
     if (searchLogs === null) {
@@ -1829,7 +1820,8 @@
   }
 
   // ── 多管理者（admins）──────────────────────────────────
-  async function loadAdminMembers() {
+  var adminMembersLoaded = false;
+  function loadAdminMembers() {
     var area = $('adminMembersArea');
     if (!area) return;
     if (!isAdmin()) {
@@ -1837,9 +1829,11 @@
         '現在のロールは「' + esc(ROLE_LABELS[currentRole]) + '」です。</p>';
       return;
     }
-    area.innerHTML = '<div class="loading">読み込み中...</div>';
-    try {
-      var snap = await db.collection('admins').get();
+    if (!adminMembersLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
+    A.watch('admins', function () {
+      return db.collection('admins');
+    }, function (snap) {
+      adminMembersLoaded = true;
       adminMembers = [];
       snap.forEach(function (doc) {
         var d = doc.data() || {};
@@ -1848,10 +1842,12 @@
       });
       adminMembers.sort(function (a, b) { return String(a._email).localeCompare(String(b._email)); });
       renderAdminMembers();
-    } catch (e) {
-      area.innerHTML = '<div class="error-box"><strong>管理者メンバーを読み込めませんでした。</strong><br>' +
-        esc(permissionHint(e)) + '</div>';
-    }
+    }, function (e) {
+      if (!adminMembersLoaded) {
+        area.innerHTML = '<div class="error-box"><strong>管理者メンバーを読み込めませんでした。</strong><br>' +
+          esc(permissionHint(e)) + '</div>';
+      }
+    });
   }
   function renderAdminMembers() {
     var area = $('adminMembersArea');
@@ -1960,12 +1956,12 @@
   function reviewStatusLabel(status) {
     return { pending: '審査中', published: '公開中', hidden: '非公開' }[status] || status || '審査中';
   }
-  async function loadAdminReviews() {
+  function loadAdminReviews() {
     var area = $('reviewsAdminArea');
     if (area && !reviewsLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
-    try {
-      var snap = await db.collection('reviews')
-        .orderBy('createdAt', 'desc').limit(500).get();
+    A.watch('reviews', function () {
+      return db.collection('reviews').orderBy('createdAt', 'desc').limit(500);
+    }, function (snap) {
       adminReviews = [];
       snap.forEach(function (doc) {
         var d = doc.data() || {};
@@ -1975,12 +1971,12 @@
       });
       reviewsLoaded = true;
       renderAdminReviews();
-    } catch (e) {
-      if (area) {
+    }, function (e) {
+      if (!reviewsLoaded && area) {
         area.innerHTML = '<div class="error-box"><strong>レビューを読み込めませんでした。</strong><br>' +
           esc(permissionHint(e)) + '</div>';
       }
-    }
+    });
   }
   function renderAdminReviews() {
     var area = $('reviewsAdminArea');
@@ -2186,12 +2182,14 @@
     $('announcementForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('anTitle').focus();
   }
-  async function loadAnnouncements() {
+  var announcementsLoaded = false;
+  function loadAnnouncements() {
     var area = $('announcementsArea');
-    if (area) area.innerHTML = '<div class="loading">読み込み中...</div>';
-    try {
-      var snap = await db.collection('announcements')
-        .orderBy('createdAt', 'desc').limit(200).get();
+    if (area && !announcementsLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
+    A.watch('announcements', function () {
+      return db.collection('announcements').orderBy('createdAt', 'desc').limit(200);
+    }, function (snap) {
+      announcementsLoaded = true;
       announcements = [];
       snap.forEach(function (doc) {
         var d = doc.data() || {};
@@ -2202,12 +2200,12 @@
         announcements.push(d);
       });
       renderAnnouncements();
-    } catch (e) {
-      if (area) {
+    }, function (e) {
+      if (!announcementsLoaded && area) {
         area.innerHTML = '<div class="error-box"><strong>お知らせを読み込めませんでした。</strong><br>' +
           esc(permissionHint(e)) + '</div>';
       }
-    }
+    });
   }
   function announcementState(a) {
     var now = new Date();
@@ -2904,10 +2902,13 @@
     injectOrderCheckboxes();
   };
   window.__adminExtrasRenderProducts = function () {
-    // 本体の products 読み込み完了後に、静的＋Firestore統合一覧を描画する。
-    if (A.getProductOverlaySource && A.getProductOverlaySource() === 'products') {
+    // 本体の products リアルタイム購読に追随（編集中の価格入力は消さない）
+    if (A.getProductOverlaySource && A.getProductOverlaySource()) {
       firestoreProducts = A.getProductOverlays() || {};
     }
-    renderProductList();
+    if (!A.editingInside($('productsArea'))) renderProductList();
+  };
+  window.__adminOnInventory = function () {
+    if (!A.editingInside($('productsArea'))) renderProductList();
   };
 })();

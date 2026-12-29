@@ -356,6 +356,11 @@ service cloud.firestore {
       allow create: if isOwner(uid) && validB2BDocumentVersion(uid);
       allow update, delete: if false;
     }
+    // 管理画面の collectionGroup('b2b_documents') リアルタイム購読用
+    // （書類の追加・差し替えを法人申請一覧へ自動反映。管理者のみ）。
+    match /{path=**}/b2b_documents/{docId} {
+      allow read: if isAdmin();
+    }
 
     // ── 本人専用サブコレクション ─────────────────────────────
     match /users/{uid}/wishlist/{productId} {

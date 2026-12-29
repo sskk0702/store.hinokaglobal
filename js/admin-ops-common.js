@@ -394,6 +394,12 @@
     errorBox: errorBox, emptyBox: emptyBox, loadingBox: loadingBox,
     addNav: addNav, addView: addView, setBadge: setBadge,
     addSettingsSection: addSettingsSection,
+    // 全admin共通リアルタイム購読（admin.html 本体の watchAdmin へ委譲。
+    // key ごとに1本、エラー時自動再接続、表示中データは消さない）
+    watch: function (key, queryFn, onSnap, onError, opts) {
+      return A.watch(key, queryFn, onSnap, onError, opts);
+    },
+    editingInside: function (el) { return A.editingInside(el); },
     onShow: onShow, onOrders: onOrders, onCustomers: onCustomers,
     printHtml: printHtml, printDocument: printDocument, sealImg: sealImg,
     buildDocumentHtml: buildDocumentHtml,

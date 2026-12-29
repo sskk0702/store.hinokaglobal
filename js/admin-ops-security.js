@@ -810,13 +810,34 @@
       d.getUTCDate() + '日（月）9:00';
   }
 
+  var weeklyReportCache = null; // {exists, data}
   function renderWeeklyReportSection() {
     var area = $('opsWeeklyReportArea');
     if (!area) return;
-    area.innerHTML = '<div class="loading">読み込み中...</div>';
-    db().collection('settings').doc('weeklyReport').get().then(function (snap) {
-      if (!$('opsWeeklyReportArea')) return;
-      var d = snap.exists ? (snap.data() || {}) : {};
+    var o = ops();
+    if (o && o.watch) {
+      o.watch('weeklyReport', function () {
+        return db().collection('settings').doc('weeklyReport');
+      }, function (snap) {
+        weeklyReportCache = { exists: snap.exists, data: snap.exists ? (snap.data() || {}) : {} };
+        renderWeeklyReportSection();
+      }, function (e) {
+        if (!weeklyReportCache && $('opsWeeklyReportArea')) {
+          $('opsWeeklyReportArea').innerHTML =
+            errorHtml('定期レポート設定を読み込めませんでした。', e) +
+            '<div class="form-actions"><button type="button" class="toolbar-btn" ' +
+            'id="opsWeeklyReportReload">再読み込みする</button></div>';
+        }
+      });
+    }
+    if (!weeklyReportCache) {
+      area.innerHTML = '<div class="loading">読み込み中...</div>';
+      return;
+    }
+    if (o && o.editingInside && o.editingInside(area)) return;
+    (function () {
+      var snap = weeklyReportCache;
+      var d = snap.data || {};
       var configured = snap.exists && typeof d.enabled === 'boolean';
       var enabled = d.enabled !== false; // 未設定時は有効として扱う
       var admin = isAdminRole();
@@ -868,12 +889,7 @@
           'デプロイが必要です。</p>' +
         '</div>';
       area.innerHTML = html;
-    }).catch(function (e) {
-      if (!$('opsWeeklyReportArea')) return;
-      area.innerHTML = errorHtml('定期レポート設定を読み込めませんでした。', e) +
-        '<div class="form-actions"><button type="button" class="toolbar-btn" ' +
-        'id="opsWeeklyReportReload">再読み込みする</button></div>';
-    });
+    })();
   }
 
   function weeklyStatus(message, isError) {
@@ -999,10 +1015,25 @@
     }
   }
 
+  var twoFactorWatchEmail = '';
   function refreshSections() {
     bindSectionEvents();
     renderTwoFactorSection();
     renderWeeklyReportSection();
+    // 自分の admins ドキュメント（2FA状態・ロール）の変更に追随。
+    // セットアップ中・リカバリーコード表示中・入力中は再描画しない。
+    var o = ops(), email = actorEmail();
+    if (o && o.watch && email && twoFactorWatchEmail !== email) {
+      twoFactorWatchEmail = email;
+      o.watch('ownAdminDoc', function () {
+        return adminDocRef(email);
+      }, function () {
+        if (pendingSecret || pendingRecoveryCodes) return;
+        var area = $('ops2faArea');
+        if (area && o.editingInside && o.editingInside(area)) return;
+        renderTwoFactorSection();
+      }, function () {});
+    }
   }
 
   var o = ops();

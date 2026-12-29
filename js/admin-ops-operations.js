@@ -39,6 +39,8 @@
   var purchaseOrders = [];
   var customerNotes = [];
   var productsCache = null; // mergedProducts 結果（在庫は inventory 優先）
+  var rawProducts = null, rawInventory = null; // リアルタイム購読の生データ
+  var suppliersLoaded = false, purchaseOrdersLoaded = false, customerNotesLoaded = false;
   var editingSupplierId = null;
   var editingNoteId = null;
   var detailPoId = null;
@@ -70,14 +72,7 @@
   // ── 商品マスター（静的＋Firestore products＋inventory）────
   // js/admin-extras.js mergedProducts の簡易版。在庫は inventory/{id}
   // があればその値、無ければ商品側 stock（シード値）を用いる。
-  async function loadProducts(force) {
-    if (productsCache && !force) return productsCache;
-    var prodSnap = await db.collection('products').get();
-    var invSnap = await db.collection('inventory').get();
-    var firestoreProducts = {};
-    prodSnap.forEach(function (doc) { firestoreProducts[doc.id] = doc.data() || {}; });
-    var inventory = {};
-    invSnap.forEach(function (doc) { inventory[doc.id] = doc.data() || {}; });
+  function buildProductsCache(firestoreProducts, inventory) {
     var map = {};
     var order = [];
     (window.HINOKA_PRODUCTS || []).forEach(function (p) {
@@ -122,6 +117,43 @@
       return p;
     });
     return productsCache;
+  }
+  function watchProducts() {
+    OPS.watch('opsProducts', function () {
+      return db.collection('products');
+    }, function (snap) {
+      rawProducts = {};
+      snap.forEach(function (doc) { rawProducts[doc.id] = doc.data() || {}; });
+      if (rawInventory) {
+        buildProductsCache(rawProducts, rawInventory);
+        if (!OPS.editingInside($('view-purchase'))) refreshPoItemProductOptions();
+      }
+    }, function () {});
+    OPS.watch('opsInventory', function () {
+      return db.collection('inventory');
+    }, function (snap) {
+      rawInventory = {};
+      snap.forEach(function (doc) { rawInventory[doc.id] = doc.data() || {}; });
+      if (rawProducts) {
+        buildProductsCache(rawProducts, rawInventory);
+        if (!OPS.editingInside($('view-purchase'))) refreshPoItemProductOptions();
+      }
+    }, function () {});
+  }
+  async function loadProducts(force) {
+    watchProducts();
+    if (productsCache && !force) return productsCache;
+    if (rawProducts && rawInventory && !force) {
+      return buildProductsCache(rawProducts, rawInventory);
+    }
+    // 初回／強制再読込（CSV差分判定・入荷登録）は最新を直接取得する
+    var prodSnap = await db.collection('products').get();
+    var invSnap = await db.collection('inventory').get();
+    rawProducts = {};
+    prodSnap.forEach(function (doc) { rawProducts[doc.id] = doc.data() || {}; });
+    rawInventory = {};
+    invSnap.forEach(function (doc) { rawInventory[doc.id] = doc.data() || {}; });
+    return buildProductsCache(rawProducts, rawInventory);
   }
   function productById(id) {
     if (!productsCache) return null;
@@ -333,18 +365,28 @@
     var btn = $('opsSupSave');
     if (btn) btn.textContent = '仕入先を登録する';
   }
-  async function loadSuppliers() {
-    var snap = await db.collection('suppliers').limit(500).get();
-    suppliers = [];
-    snap.forEach(function (doc) {
-      var d = doc.data() || {};
-      d._id = doc.id;
-      suppliers.push(d);
+  function loadSuppliers() {
+    OPS.watch('suppliers', function () {
+      return db.collection('suppliers').limit(500);
+    }, function (snap) {
+      suppliersLoaded = true;
+      suppliers = [];
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        suppliers.push(d);
+      });
+      suppliers.sort(function (a, b) {
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
+      });
+      renderSuppliers();
+      renderSupplierOptions();
+    }, function (e) {
+      if (!suppliersLoaded && $('opsSuppliersArea')) {
+        $('opsSuppliersArea').innerHTML =
+          OPS.errorBox('仕入先データを読み込めませんでした。', e);
+      }
     });
-    suppliers.sort(function (a, b) {
-      return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
-    });
-    renderSuppliers();
   }
   async function saveSupplier(btn) {
     if (!requireWrite()) return;
@@ -447,20 +489,34 @@
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">納期希望日を過ぎても入荷が完了していない発注は赤字で表示いたします。</p>';
   }
-  async function loadPurchaseOrders() {
-    var snap = await db.collection('purchase_orders').limit(500).get();
-    purchaseOrders = [];
-    snap.forEach(function (doc) {
-      var d = doc.data() || {};
-      d._id = doc.id;
-      purchaseOrders.push(d);
+  function loadPurchaseOrders() {
+    OPS.watch('purchaseOrders', function () {
+      return db.collection('purchase_orders').limit(500);
+    }, function (snap) {
+      purchaseOrdersLoaded = true;
+      purchaseOrders = [];
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        purchaseOrders.push(d);
+      });
+      purchaseOrders.sort(function (a, b) {
+        var ta = OPS.toDate(a.createdAt), tb = OPS.toDate(b.createdAt);
+        return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
+      });
+      renderPurchaseOrders();
+      if (detailPoId && !OPS.editingInside($('opsPoDetailArea'))) {
+        renderPoDetail(detailPoId);
+      }
+      if (window.__adminOnPurchaseOrders) {
+        window.__adminOnPurchaseOrders(purchaseOrders);
+      }
+    }, function (e) {
+      if (!purchaseOrdersLoaded && $('opsPoArea')) {
+        $('opsPoArea').innerHTML =
+          OPS.errorBox('発注データを読み込めませんでした。', e);
+      }
     });
-    purchaseOrders.sort(function (a, b) {
-      var ta = OPS.toDate(a.createdAt), tb = OPS.toDate(b.createdAt);
-      return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
-    });
-    renderPurchaseOrders();
-    if (detailPoId) renderPoDetail(detailPoId);
   }
   function poById(id) {
     for (var i = 0; i < purchaseOrders.length; i++) {
@@ -936,20 +992,34 @@
       '<th>対応期限</th><th>状態</th><th>操作</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
-  async function loadCustomerNotes() {
-    var snap = await db.collection('customer_notes').limit(500).get();
-    customerNotes = [];
-    snap.forEach(function (doc) {
-      var d = doc.data() || {};
-      d._id = doc.id;
-      customerNotes.push(d);
+  function loadCustomerNotes() {
+    OPS.watch('customerNotes', function () {
+      return db.collection('customer_notes').limit(500);
+    }, function (snap) {
+      customerNotesLoaded = true;
+      customerNotes = [];
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        d._id = doc.id;
+        customerNotes.push(d);
+      });
+      customerNotes.sort(function (a, b) {
+        var ta = OPS.toDate(a.createdAt), tb = OPS.toDate(b.createdAt);
+        return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
+      });
+      renderCustomerNotes();
+      if (detailNoteId && !OPS.editingInside($('opsCsDetailArea'))) {
+        renderNoteDetail(detailNoteId);
+      }
+      if (window.__adminOnCustomerNotes) {
+        window.__adminOnCustomerNotes(customerNotes);
+      }
+    }, function (e) {
+      if (!customerNotesLoaded && $('opsCsArea')) {
+        $('opsCsArea').innerHTML =
+          OPS.errorBox('対応記録を読み込めませんでした。', e);
+      }
     });
-    customerNotes.sort(function (a, b) {
-      var ta = OPS.toDate(a.createdAt), tb = OPS.toDate(b.createdAt);
-      return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
-    });
-    renderCustomerNotes();
-    if (detailNoteId) renderNoteDetail(detailNoteId);
   }
   function noteById(id) {
     for (var i = 0; i < customerNotes.length; i++) {
@@ -1727,35 +1797,15 @@
     });
   }
 
-  async function loadAll() {
-    if (loading) return;
-    loading = true;
-    try {
-      var results = await Promise.allSettled([
-        loadSuppliers(), loadPurchaseOrders(), loadCustomerNotes(),
-        loadProducts(false)
-      ]);
-      if (results[0].status === 'rejected') {
-        console.error(results[0].reason);
-        $('opsSuppliersArea').innerHTML =
-          OPS.errorBox('仕入先データを読み込めませんでした。', results[0].reason);
-      }
-      if (results[1].status === 'rejected') {
-        console.error(results[1].reason);
-        $('opsPoArea').innerHTML =
-          OPS.errorBox('発注データを読み込めませんでした。', results[1].reason);
-      }
-      if (results[2].status === 'rejected') {
-        console.error(results[2].reason);
-        $('opsCsArea').innerHTML =
-          OPS.errorBox('対応記録を読み込めませんでした。', results[2].reason);
-      }
-      if (results[3].status === 'fulfilled') refreshPoItemProductOptions();
-      else console.error(results[3].reason);
-      loaded = true;
-    } finally {
-      loading = false;
-    }
+  function loadAll() {
+    // 全てリアルタイム購読（初回スナップショットで描画、以後自動反映）
+    loadSuppliers();
+    loadPurchaseOrders();
+    loadCustomerNotes();
+    loadProducts(false).then(function () {
+      refreshPoItemProductOptions();
+    }).catch(function (e) { console.error(e); });
+    loaded = true;
   }
 
   bindEvents();
@@ -1768,13 +1818,11 @@
     if (!val('opsCsAssignee')) setVal('opsCsAssignee', OPS.actorEmail());
     renderCustomerOptions();
     injectCustomerHistoryButtons();
-    if (!loaded) loadAll();
-    else {
-      renderSuppliers();
-      renderPurchaseOrders();
-      renderCustomerNotes();
-      if (detailPoId) renderPoDetail(detailPoId);
-      if (detailNoteId) renderNoteDetail(detailNoteId);
-    }
+    loadAll();
+    renderSuppliers();
+    renderPurchaseOrders();
+    renderCustomerNotes();
+    if (detailPoId) renderPoDetail(detailPoId);
+    if (detailNoteId) renderNoteDetail(detailNoteId);
   });
 })();

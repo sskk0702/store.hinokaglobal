@@ -145,6 +145,11 @@
   function setStatus(t) { var el = $('growthStatus'); if (el) el.textContent = t || ''; }
   function orders() { return (A.getOrders && A.getOrders()) || []; }
   function customers() { return (A.getCustomers && A.getCustomers()) || []; }
+  // リアルタイム購読キャッシュ（null=未取得）
+  var gIntegrations = null, gPurchaseOrders = null, gRestock = null,
+      gCreditLimits = null, gDisputes = null, gBackups = null,
+      gScheduled = null, gWarehouse = null, gNotes = null,
+      gFaq = null, gAb = null, gZeroSearch = null;
   function isPaid(o) { return o && o.status !== 'キャンセル' && o.status !== 'お支払い待ち'; }
   function orderTotal(o) { return Number(o.total || o.amount || o.grandTotal || 0) || 0; }
   function orderDate(o) { return OPS.toDate(o.createdAt || o.orderDate || o.date); }
@@ -152,33 +157,44 @@
   // ── 連携設定 ──
   function loadIntegrations() {
     var box = $('growthIntegrations'); if (!box) return;
-    db.collection('settings').doc('integrations').get().then(function (snap) {
-      var v = snap.exists ? (snap.data() || {}) : {};
-      if (!v.ga4Id) v.ga4Id = DEFAULT_GA4_ID; // 既定で有効（保存するとFirestoreにも反映）
-      box.innerHTML = INTEGRATIONS.map(function (it) {
-        return '<div class="form-field" style="margin-bottom:10px;"><label>' + esc(it[1]) + ' ' +
-          statusPill(!!v[it[0]]) + '</label>' +
-          '<input type="text" id="int_' + it[0] + '" value="' + esc(v[it[0]] || '') +
-          '" placeholder="' + esc(it[2]) + '">' +
-          '<span style="font-size:11px;color:#999;">' + esc(it[3]) + '</span></div>';
-      }).join('') +
-      '<button type="button" class="primary" id="growthIntSave">連携設定を保存</button>';
-      $('growthIntSave').addEventListener('click', function () {
-        var data = {};
-        INTEGRATIONS.forEach(function (it) { data[it[0]] = $('int_' + it[0]).value.trim(); });
-        data.updatedAt = OPS.serverTs();
-        db.collection('settings').doc('integrations').set(data, { merge: true })
-          .then(function () {
-            // 公開ページが読む最小限（GA4 ID・言語・通貨のみ。契約コードは含めない）
-            return db.collection('settings').doc('integrationsPublic').set({
-              ga4Id: data.ga4Id || '', locales: data.locales || 'ja',
-              currencies: data.currencies || 'JPY', updatedAt: OPS.serverTs()
-            }, { merge: true });
-          })
-          .then(function () { setStatus('連携設定を保存しました。'); OPS.log('連携設定更新', '', Object.keys(data).filter(function(k){return data[k];}).join(',')); loadIntegrations(); })
-          .catch(function (e) { setStatus('保存できませんでした：' + (e.message || e.code || '')); });
-      });
-    }).catch(function (e) { box.innerHTML = OPS.errorBox('連携設定を読み込めませんでした。', e); });
+    OPS.watch('growthIntegrations', function () {
+      return db.collection('settings').doc('integrations');
+    }, function (snap) {
+      gIntegrations = snap.exists ? (snap.data() || {}) : {};
+      renderIntegrations();
+      var cb = $('growthBackupOn');
+      if (cb && document.activeElement !== cb) cb.checked = gIntegrations.autoBackup === true;
+    }, function (e) {
+      if (!gIntegrations) box.innerHTML = OPS.errorBox('連携設定を読み込めませんでした。', e);
+    });
+  }
+  function renderIntegrations() {
+    var box = $('growthIntegrations'); if (!box || !gIntegrations) return;
+    if (OPS.editingInside(box)) return; // 入力中の契約コード等を消さない
+    var v = Object.assign({}, gIntegrations);
+    if (!v.ga4Id) v.ga4Id = DEFAULT_GA4_ID;
+    box.innerHTML = INTEGRATIONS.map(function (it) {
+      return '<div class="form-field" style="margin-bottom:10px;"><label>' + esc(it[1]) + ' ' +
+        statusPill(!!v[it[0]]) + '</label>' +
+        '<input type="text" id="int_' + it[0] + '" value="' + esc(v[it[0]] || '') +
+        '" placeholder="' + esc(it[2]) + '">' +
+        '<span style="font-size:11px;color:#999;">' + esc(it[3]) + '</span></div>';
+    }).join('') +
+    '<button type="button" class="primary" id="growthIntSave">連携設定を保存</button>';
+    $('growthIntSave').addEventListener('click', function () {
+      var data = {};
+      INTEGRATIONS.forEach(function (it) { data[it[0]] = $('int_' + it[0]).value.trim(); });
+      data.updatedAt = OPS.serverTs();
+      db.collection('settings').doc('integrations').set(data, { merge: true })
+        .then(function () {
+          return db.collection('settings').doc('integrationsPublic').set({
+            ga4Id: data.ga4Id || '', locales: data.locales || 'ja',
+            currencies: data.currencies || 'JPY', updatedAt: OPS.serverTs()
+          }, { merge: true });
+        })
+        .then(function () { setStatus('連携設定を保存しました。'); OPS.log('連携設定更新', '', Object.keys(data).filter(function(k){return data[k];}).join(',')); })
+        .catch(function (e) { setStatus('保存できませんでした：' + (e.message || e.code || '')); });
+    });
   }
 
   // ── 保存ビュー ──
@@ -253,10 +269,20 @@
   // ── 粗利/LTV/RFM/理由 ──
   function renderProfit() {
     var box = $('growthProfit'); if (!box) return;
-    db.collection('purchase_orders').limit(200).get().then(function (snap) {
+    OPS.watch('growthPurchaseOrders', function () {
+      return db.collection('purchase_orders').limit(500);
+    }, function (snap) {
+      gPurchaseOrders = [];
+      snap.forEach(function (d) { gPurchaseOrders.push(d.data() || {}); });
+      renderProfit();
+    }, function (e) {
+      if (!gPurchaseOrders) box.innerHTML = OPS.errorBox('粗利集計を読み込めませんでした。', e);
+    });
+    if (!gPurchaseOrders) return;
+    (function () {
       var cost = {};
-      snap.forEach(function (d) {
-        (d.data().items || []).forEach(function (it) {
+      gPurchaseOrders.forEach(function (po) {
+        (po.items || []).forEach(function (it) {
           var id = it.productId || it.id;
           if (id && Number(it.unitPrice) > 0) cost[id] = Number(it.unitPrice);
         });
@@ -292,23 +318,38 @@
         (Object.keys(reasons).length ? Object.keys(reasons).map(function (k) {
           return '<div class="growth-row"><span>' + esc(k) + '</span><span class="growth-val">' + reasons[k] + '件</span></div>';
         }).join('') : note('理由記録はまだありません。'));
-    }).catch(function (e) { box.innerHTML = OPS.errorBox('粗利集計を読み込めませんでした。', e); });
+    })();
   }
 
   function renderRestock() {
     var box = $('growthRestock'); if (!box) return;
-    db.collectionGroup('restock_notifications').limit(100).get().then(function (snap) {
-      var rows = [];
-      snap.forEach(function (d) { var v = d.data() || {}; rows.push(v); });
-      box.innerHTML = rows.length ? rows.map(function (v) {
-        return '<div class="growth-row"><span>' + esc(v.productId || v.id || '') + '</span><span>' +
-          esc(v.email || '') + '</span><span>' + (v.notifiedAt ? '通知済み' : '待機中') + '</span></div>';
-      }).join('') : note('再入荷通知の登録はまだありません。');
-    }).catch(function (e) { box.innerHTML = OPS.errorBox('再入荷登録を読み込めませんでした。', e); });
+    OPS.watch('growthRestock', function () {
+      return db.collectionGroup('restock_notifications').limit(100);
+    }, function (snap) {
+      gRestock = [];
+      snap.forEach(function (d) { gRestock.push(d.data() || {}); });
+      renderRestock();
+    }, function (e) {
+      if (!gRestock) box.innerHTML = OPS.errorBox('再入荷登録を読み込めませんでした。', e);
+    });
+    if (!gRestock) return;
+    box.innerHTML = gRestock.length ? gRestock.map(function (v) {
+      return '<div class="growth-row"><span>' + esc(v.productId || v.id || '') + '</span><span>' +
+        esc(v.email || '') + '</span><span>' + (v.notifiedAt ? '通知済み' : '待機中') + '</span></div>';
+    }).join('') : note('再入荷通知の登録はまだありません。');
   }
 
   function renderCredit() {
     var box = $('growthCredit'); if (!box) return;
+    OPS.watch('growthCreditLimits', function () {
+      return db.collection('settings').doc('creditLimits');
+    }, function (snap) {
+      gCreditLimits = snap.exists ? (snap.data() || {}) : {};
+      renderCredit();
+    }, function () {
+      if (!gCreditLimits) box.innerHTML = note('与信情報を読み込めませんでした。');
+    });
+    if (!gCreditLimits || OPS.editingInside(box)) return;
     var byCo = {};
     orders().forEach(function (o) {
       if (o.paymentMethod !== 'invoice' && o.paymentMethod !== '請求書払い') return;
@@ -316,126 +357,169 @@
       var co = o.companyName || o.name || o.email || '不明';
       byCo[co] = (byCo[co] || 0) + orderTotal(o);
     });
-    db.collection('settings').doc('creditLimits').get().then(function (snap) {
-      var limits = snap.exists ? (snap.data() || {}) : {};
-      box.innerHTML = (Object.keys(byCo).length ? Object.keys(byCo).map(function (co) {
-        var lim = Number(limits[co] || 0);
-        return '<div class="filter-bar"><strong>' + esc(co) + '</strong><span>未入金 ' + yen(byCo[co]) +
-          (lim ? '／与信限度 ' + yen(lim) + (byCo[co] > lim ? '（超過）' : '') : '／与信限度 未設定') +
-          '</span><input type="number" min="0" placeholder="与信限度（円）" id="credit_' +
-          esc(co.replace(/[^a-zA-Z0-9]/g, '_')) + '"><button type="button" class="toolbar-btn" data-credit="' +
-          esc(co) + '">保存</button></div>';
-      }).join('') : note('請求書払いの未入金はありません。'));
-      box.querySelectorAll('[data-credit]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var co = b.dataset.credit;
-          var val = Number(($('credit_' + co.replace(/[^a-zA-Z0-9]/g, '_')) || {}).value || 0);
-          var patch = {}; patch[co] = val;
-          db.collection('settings').doc('creditLimits').set(patch, { merge: true })
-            .then(function () { setStatus('与信限度を保存しました。'); renderCredit(); });
-        });
+    var limits = gCreditLimits;
+    box.innerHTML = (Object.keys(byCo).length ? Object.keys(byCo).map(function (co) {
+      var lim = Number(limits[co] || 0);
+      return '<div class="filter-bar"><strong>' + esc(co) + '</strong><span>未入金 ' + yen(byCo[co]) +
+        (lim ? '／与信限度 ' + yen(lim) + (byCo[co] > lim ? '（超過）' : '') : '／与信限度 未設定') +
+        '</span><input type="number" min="0" placeholder="与信限度（円）" id="credit_' +
+        esc(co.replace(/[^a-zA-Z0-9]/g, '_')) + '"><button type="button" class="toolbar-btn" data-credit="' +
+        esc(co) + '">保存</button></div>';
+    }).join('') : note('請求書払いの未入金はありません。'));
+    box.querySelectorAll('[data-credit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var co = b.dataset.credit;
+        var val = Number(($('credit_' + co.replace(/[^a-zA-Z0-9]/g, '_')) || {}).value || 0);
+        var patch = {}; patch[co] = val;
+        db.collection('settings').doc('creditLimits').set(patch, { merge: true })
+          .then(function () { setStatus('与信限度を保存しました。'); });
       });
-    }).catch(function () { box.innerHTML = note('与信情報を読み込めませんでした。'); });
+    });
   }
 
   function renderDisputes() {
     var box = $('growthDisputes'); if (!box) return;
-    db.collection('disputes').orderBy('createdAt', 'desc').limit(50).get().then(function (snap) {
-      var rows = []; snap.forEach(function (d) { rows.push(d.data() || {}); });
-      box.innerHTML = rows.length ? rows.map(function (v) {
-        return '<div class="filter-bar"><strong>' + esc(v.id || '') + '</strong><span>' +
-          esc(v.reason || '') + '・' + yen((v.amount || 0)) + '・' + esc(v.status || '') +
-          (v.evidenceDueBy ? '・証拠期限 ' + OPS.fmtDate(v.evidenceDueBy) : '') + '</span></div>';
-      }).join('') : note('チャージバック／異議申立てはまだありません。Stripe Webhookに charge.dispute.* を追加すると自動記録されます。');
-    }).catch(function () {
-      box.innerHTML = note('異議申立て記録はまだありません（disputesコレクション未作成）。Stripe Webhookに charge.dispute.* を追加すると自動記録されます。');
+    OPS.watch('growthDisputes', function () {
+      return db.collection('disputes').orderBy('createdAt', 'desc').limit(50);
+    }, function (snap) {
+      gDisputes = [];
+      snap.forEach(function (d) { gDisputes.push(d.data() || {}); });
+      renderDisputes();
+    }, function () {
+      if (!gDisputes) box.innerHTML = note('異議申立て記録はまだありません（disputesコレクション未作成）。Stripe Webhookに charge.dispute.* を追加すると自動記録されます。');
     });
+    if (!gDisputes) return;
+    box.innerHTML = gDisputes.length ? gDisputes.map(function (v) {
+      return '<div class="filter-bar"><strong>' + esc(v.id || '') + '</strong><span>' +
+        esc(v.reason || '') + '・' + yen((v.amount || 0)) + '・' + esc(v.status || '') +
+        (v.evidenceDueBy ? '・証拠期限 ' + OPS.fmtDate(v.evidenceDueBy) : '') + '</span></div>';
+    }).join('') : note('チャージバック／異議申立てはまだありません。Stripe Webhookに charge.dispute.* を追加すると自動記録されます。');
   }
 
   function renderBackups() {
     var box = $('growthBackups'); if (!box) return;
-    db.collection('settings').doc('integrations').get().then(function (snap) {
-      var on = snap.exists && snap.data().autoBackup === true;
-      var cb = $('growthBackupOn'); if (cb) cb.checked = !!on;
-    }).catch(function () {});
-    db.collection('backups').orderBy('createdAt', 'desc').limit(10).get().then(function (snap) {
-      var rows = []; snap.forEach(function (d) { rows.push(d.data() || {}); });
-      box.innerHTML = rows.length ? rows.map(function (v) {
-        return '<div class="filter-bar"><span>' + OPS.fmtDateTime(v.createdAt) + '</span><span>注文' +
-          (v.orders || 0) + '・顧客' + (v.customers || 0) + '・商品' + (v.products || 0) +
-          '・売上' + yen(v.salesTotal || 0) + '</span></div>';
-      }).join('') : note('スナップショットはまだありません。');
-    }).catch(function () { box.innerHTML = note('スナップショットはまだありません。'); });
+    loadIntegrations();
+    OPS.watch('growthBackups', function () {
+      return db.collection('backups').orderBy('createdAt', 'desc').limit(10);
+    }, function (snap) {
+      gBackups = [];
+      snap.forEach(function (d) { gBackups.push(d.data() || {}); });
+      renderBackups();
+    }, function () {
+      if (!gBackups) box.innerHTML = note('スナップショットはまだありません。');
+    });
+    if (!gBackups) return;
+    box.innerHTML = gBackups.length ? gBackups.map(function (v) {
+      return '<div class="filter-bar"><span>' + OPS.fmtDateTime(v.createdAt) + '</span><span>注文' +
+        (v.orders || 0) + '・顧客' + (v.customers || 0) + '・商品' + (v.products || 0) +
+        '・売上' + yen(v.salesTotal || 0) + '</span></div>';
+    }).join('') : note('スナップショットはまだありません。');
   }
 
   function renderScheduled() {
     var box = $('growthSchedList'); if (!box) return;
-    db.collection('settings').doc('scheduledChanges').get().then(function (snap) {
-      var list = snap.exists ? (snap.data().items || []) : [];
-      box.innerHTML = list.length ? list.map(function (v, i) {
-        return '<div class="filter-bar"><span>' + esc(v.date) + ' ' + esc(v.productId) + ' ' +
-          esc(v.action) + (v.price ? ' ' + yen(v.price) : '') + (v.appliedAt ? '（反映済み）' : '') +
-          '</span><button type="button" class="toolbar-btn" data-sched-del="' + i + '">取消</button></div>';
-      }).join('') : note('予約はまだありません。');
-      box.querySelectorAll('[data-sched-del]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          list.splice(+b.dataset.schedDel, 1);
-          db.collection('settings').doc('scheduledChanges').set({ items: list }, { merge: true })
-            .then(renderScheduled);
-        });
+    OPS.watch('growthScheduled', function () {
+      return db.collection('settings').doc('scheduledChanges');
+    }, function (snap) {
+      gScheduled = snap.exists ? (snap.data().items || []) : [];
+      renderScheduled();
+    }, function () {
+      if (!gScheduled) box.innerHTML = note('予約を読み込めませんでした。');
+    });
+    if (!gScheduled) return;
+    var list = gScheduled;
+    box.innerHTML = list.length ? list.map(function (v, i) {
+      return '<div class="filter-bar"><span>' + esc(v.date) + ' ' + esc(v.productId) + ' ' +
+        esc(v.action) + (v.price ? ' ' + yen(v.price) : '') + (v.appliedAt ? '（反映済み）' : '') +
+        '</span><button type="button" class="toolbar-btn" data-sched-del="' + i + '">取消</button></div>';
+    }).join('') : note('予約はまだありません。');
+    box.querySelectorAll('[data-sched-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var next = list.slice();
+        next.splice(+b.dataset.schedDel, 1);
+        db.collection('settings').doc('scheduledChanges').set({ items: next }, { merge: true });
       });
-    }).catch(function () { box.innerHTML = note('予約を読み込めませんでした。'); });
+    });
   }
 
   function renderWarehouse() {
     var box = $('growthWarehouse'); if (!box) return;
-    db.collection('settings').doc('warehouse').get().then(function (snap) {
-      var m = snap.exists ? (snap.data().items || {}) : {};
-      var keys = Object.keys(m);
-      box.innerHTML = keys.length ? keys.map(function (k) {
-        var v = m[k];
-        return '<div class="filter-bar"><strong>' + esc(k) + '</strong><span>JAN ' + esc(v.jan || '—') +
-          '・棚番 ' + esc(v.shelf || '—') + '・ロット ' + esc(v.lot || '—') + '</span></div>';
-      }).join('') : note('倉庫情報はまだ登録されていません。');
-    }).catch(function () {});
+    OPS.watch('growthWarehouse', function () {
+      return db.collection('settings').doc('warehouse');
+    }, function (snap) {
+      gWarehouse = snap.exists ? (snap.data().items || {}) : {};
+      renderWarehouse();
+    }, function () {});
+    if (!gWarehouse) return;
+    var m = gWarehouse, keys = Object.keys(m);
+    box.innerHTML = keys.length ? keys.map(function (k) {
+      var v = m[k];
+      return '<div class="filter-bar"><strong>' + esc(k) + '</strong><span>JAN ' + esc(v.jan || '—') +
+        '・棚番 ' + esc(v.shelf || '—') + '・ロット ' + esc(v.lot || '—') + '</span></div>';
+    }).join('') : note('倉庫情報はまだ登録されていません。');
   }
 
   function renderSupportFaq() {
+    OPS.watch('growthNotes', function () {
+      return db.collection('customer_notes').limit(500);
+    }, function (snap) {
+      gNotes = [];
+      snap.forEach(function (d) { gNotes.push(d.data() || {}); });
+      renderSupportFaq();
+    }, function () {
+      var box = $('growthSupport');
+      if (!gNotes && box) box.innerHTML = note('顧客メモを読み込めませんでした。');
+    });
+    OPS.watch('growthFaq', function () {
+      return db.collection('settings').doc('faqDrafts');
+    }, function (snap) {
+      gFaq = snap.exists ? (snap.data().items || []) : [];
+      renderSupportFaq();
+    }, function () {});
+    OPS.watch('growthAb', function () {
+      return db.collection('settings').doc('abTests');
+    }, function (snap) {
+      gAb = snap.exists ? (snap.data().items || []) : [];
+      renderSupportFaq();
+    }, function () {});
+    OPS.watch('growthZeroSearch', function () {
+      return db.collection('search_logs').where('resultCount', '==', 0).limit(100);
+    }, function (snap) {
+      gZeroSearch = [];
+      snap.forEach(function (d) { gZeroSearch.push(d.data() || {}); });
+      renderSupportFaq();
+    }, function () {
+      var z = $('growthZeroSearch');
+      if (!gZeroSearch && z) z.innerHTML = note('検索ログを読み込めませんでした。');
+    });
     var box = $('growthSupport');
-    if (box) {
-      db.collection('customer_notes').limit(50).get().then(function (snap) {
-        var rows = []; snap.forEach(function (d) { rows.push(d.data() || {}); });
-        var open = rows.filter(function (v) { return !v.resolvedAt && v.status !== '完了'; });
-        box.innerHTML = note('未対応の顧客メモ：' + open.length + '件') + open.slice(0, 10).map(function (v) {
-          return '<div class="filter-bar"><span>' + esc(v.customerName || v.email || '') + '</span><span>' +
-            esc(String(v.note || v.body || '').slice(0, 60)) + '</span></div>';
-        }).join('');
-      }).catch(function () { box.innerHTML = note('顧客メモを読み込めませんでした。'); });
+    if (box && gNotes) {
+      var open = gNotes.filter(function (v) { return !v.resolvedAt && v.status !== '完了'; });
+      box.innerHTML = note('未対応の顧客メモ：' + open.length + '件') + open.slice(0, 10).map(function (v) {
+        return '<div class="filter-bar"><span>' + esc(v.customerName || v.email || '') + '</span><span>' +
+          esc(String(v.note || v.body || '').slice(0, 60)) + '</span></div>';
+      }).join('');
     }
-    db.collection('settings').doc('faqDrafts').get().then(function (snap) {
-      var list = snap.exists ? (snap.data().items || []) : [];
-      var el = $('growthFaqList'); if (!el) return;
-      el.innerHTML = list.map(function (v) {
+    var el = $('growthFaqList');
+    if (el && gFaq) {
+      el.innerHTML = gFaq.map(function (v) {
         return '<div class="filter-bar"><strong>Q. ' + esc(v.q) + '</strong><span>A. ' + esc(v.a) + '</span></div>';
       }).join('');
-    }).catch(function () {});
-    db.collection('settings').doc('abTests').get().then(function (snap) {
-      var list = snap.exists ? (snap.data().items || []) : [];
-      var el = $('growthAbList'); if (!el) return;
-      el.innerHTML = list.map(function (v) {
+    }
+    var abEl = $('growthAbList');
+    if (abEl && gAb) {
+      abEl.innerHTML = gAb.map(function (v) {
         return '<div class="filter-bar"><span>' + esc(v.name) + '</span><span>B案 ' + esc(v.ratio) + '%</span></div>';
       }).join('');
-    }).catch(function () {});
+    }
     var z = $('growthZeroSearch');
-    if (z) {
-      db.collection('search_logs').where('resultCount', '==', 0).limit(100).get().then(function (snap) {
-        var counts = {};
-        snap.forEach(function (d) { var k = d.data().keyword || ''; if (k) counts[k] = (counts[k] || 0) + 1; });
-        var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 15);
-        z.innerHTML = '<h4>検索ゼロ件キーワード</h4>' + (keys.length ? keys.map(function (k) {
-          return '<div class="filter-bar"><span>' + esc(k) + '</span><span>' + counts[k] + '回</span></div>';
-        }).join('') : note('ゼロ件検索はまだ記録されていません。'));
-      }).catch(function () { z.innerHTML = note('検索ログを読み込めませんでした。'); });
+    if (z && gZeroSearch) {
+      var counts = {};
+      gZeroSearch.forEach(function (v) { var k = v.keyword || ''; if (k) counts[k] = (counts[k] || 0) + 1; });
+      var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 15);
+      z.innerHTML = '<h4>検索ゼロ件キーワード</h4>' + (keys.length ? keys.map(function (k) {
+        return '<div class="filter-bar"><span>' + esc(k) + '</span><span>' + counts[k] + '回</span></div>';
+      }).join('') : note('ゼロ件検索はまだ記録されていません。'));
     }
     var dh = $('growthDocHistory');
     if (dh) dh.innerHTML = note('書類の再発行履歴は操作ログ（設定画面）に「見積書送信／請求書送信」等として記録されます。');
@@ -518,15 +602,20 @@
       : '<option value="">配布できる有効クーポンがありません（クーポン・ポイントで発行してください）</option>';
     sel.value = codes.indexOf(cur) >= 0 ? cur : '';
   }
-  var growthCouponWatching = false;
   function watchGrowthCoupons() {
-    if (growthCouponWatching) return;
-    growthCouponWatching = true;
-    db.collection('coupons').limit(500).onSnapshot(function (snap) {
+    // クーポン・ポイント側の共通購読（__adminOnCoupons）へ相乗りし、
+    // 未到着時は自前購読（自動再接続つき）で補う
+    window.__adminOnCoupons = function (map) {
+      growthCoupons = map || {};
+      renderGrowthCouponSelect();
+    };
+    OPS.watch('growthCoupons', function () {
+      return db.collection('coupons').limit(500);
+    }, function (snap) {
       growthCoupons = {};
       snap.forEach(function (doc) { growthCoupons[String(doc.id).toUpperCase()] = doc.data() || {}; });
       renderGrowthCouponSelect();
-    }, function () { growthCouponWatching = false; });
+    }, function () {});
   }
   function renderTagCustomerSelect() {
     var sel = $('growthTagEmail'); if (!sel) return;

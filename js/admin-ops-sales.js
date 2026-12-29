@@ -101,22 +101,19 @@
   var productsCache = [];
   var productsLoaded = false;
   function loadProducts() {
-    var map = {}, order = [];
-    (window.HINOKA_PRODUCTS || []).forEach(function (p) {
-      if (!p || !p.id) return;
-      map[p.id] = {
-        id: p.id, name: p.name || '', price: Number(p.price) || 0,
-        moq: Number(p.moq) || 1, stock: Number(p.stock) || 0,
-        published: (Number(p.stock) || 0) > 0
-      };
-      order.push(p.id);
-    });
-    var finish = function () {
-      productsCache = order.map(function (id) { return map[id]; });
-      productsLoaded = true;
-      refreshProductSelects();
-    };
-    return db.collection('products').get().then(function (snap) {
+    OPS.watch('salesProducts', function () {
+      return db.collection('products');
+    }, function (snap) {
+      var map = {}, order = [];
+      (window.HINOKA_PRODUCTS || []).forEach(function (p) {
+        if (!p || !p.id) return;
+        map[p.id] = {
+          id: p.id, name: p.name || '', price: Number(p.price) || 0,
+          moq: Number(p.moq) || 1, stock: Number(p.stock) || 0,
+          published: (Number(p.stock) || 0) > 0
+        };
+        order.push(p.id);
+      });
       snap.forEach(function (doc) {
         var d = doc.data() || {}, base = map[doc.id] || { id: doc.id };
         map[doc.id] = {
@@ -130,8 +127,21 @@
         };
         if (order.indexOf(doc.id) === -1) order.push(doc.id);
       });
-      finish();
-    }).catch(function () { finish(); }); // 上書き取得失敗時は静的マスターのみ
+      productsCache = order.map(function (id) { return map[id]; });
+      productsLoaded = true;
+      // 見積編集中は単価を上書きしない（キャッシュのみ更新）
+      if (!OPS.editingInside($('view-estimates'))) refreshProductSelects();
+    }, function () {
+      if (!productsLoaded) {
+        productsCache = (window.HINOKA_PRODUCTS || []).map(function (p) {
+          return { id: p.id, name: p.name || '', price: Number(p.price) || 0,
+            moq: Number(p.moq) || 1, stock: Number(p.stock) || 0,
+            published: (Number(p.stock) || 0) > 0 };
+        });
+        productsLoaded = true;
+        refreshProductSelects();
+      }
+    });
   }
   function productOptions(selectedId) {
     var html = '<option value="">商品を選択（手入力も可）</option>';
@@ -390,18 +400,20 @@
   function loadEstimates() {
     var area = $('estListArea');
     if (area && !estimatesLoaded) area.innerHTML = OPS.loadingBox();
-    return db.collection('estimates').orderBy('createdAt', 'desc').limit(300).get()
-      .then(function (snap) {
-        estimates = [];
-        snap.forEach(function (doc) {
-          var d = doc.data(); d._id = doc.id; estimates.push(d);
-        });
-        estimatesLoaded = true;
-        renderEstimates();
-      })
-      .catch(function (e) {
-        if (area) area.innerHTML = OPS.errorBox('見積書データを読み込めませんでした。', e);
+    OPS.watch('estimates', function () {
+      return db.collection('estimates').orderBy('createdAt', 'desc').limit(300);
+    }, function (snap) {
+      estimates = [];
+      snap.forEach(function (doc) {
+        var d = doc.data(); d._id = doc.id; estimates.push(d);
       });
+      estimatesLoaded = true;
+      renderEstimates();
+    }, function (e) {
+      if (!estimatesLoaded && area) {
+        area.innerHTML = OPS.errorBox('見積書データを読み込めませんでした。', e);
+      }
+    });
   }
   function estStatusBadge(s) {
     if (s === '受注') return badge('paid', s);
@@ -768,28 +780,28 @@
   }
   function loadPayments() {
     mergePayOrders((A.getOrders && A.getOrders()) || []);
-    payLoadError = null;
-    var supplement = db.collection('orders')
-      .where('status', 'in', ['お支払い待ち', '請求書払い']).limit(200).get()
-      .then(function (snap) {
-        snap.forEach(function (doc) {
-          if (!payOrdersMap[doc.id]) {
-            var d = doc.data(); d._id = doc.id; payOrdersMap[doc.id] = d;
-          }
-        });
-      })
-      .catch(function (e) { payLoadError = payLoadError || e; });
-    var recs = db.collection('payments').orderBy('createdAt', 'desc').limit(500).get()
-      .then(function (snap) {
-        payments = [];
-        snap.forEach(function (doc) {
-          var d = doc.data(); d._id = doc.id; payments.push(d);
-        });
-        paymentsLoaded = true;
-      })
-      .catch(function (e) { payLoadError = payLoadError || e; });
-    return Promise.all([supplement, recs]).then(function () {
+    OPS.watch('paySupplementOrders', function () {
+      return db.collection('orders')
+        .where('status', 'in', ['お支払い待ち', '請求書払い']).limit(200);
+    }, function (snap) {
+      snap.forEach(function (doc) {
+        var d = doc.data(); d._id = doc.id; payOrdersMap[doc.id] = d;
+      });
+      if (paymentsLoaded) renderPayments();
+    }, function (e) { payLoadError = payLoadError || e; });
+    OPS.watch('payments', function () {
+      return db.collection('payments').orderBy('createdAt', 'desc').limit(500);
+    }, function (snap) {
+      payments = [];
+      snap.forEach(function (doc) {
+        var d = doc.data(); d._id = doc.id; payments.push(d);
+      });
+      paymentsLoaded = true;
+      payLoadError = null;
       renderPayments();
+    }, function (e) {
+      payLoadError = e;
+      if (!paymentsLoaded) renderPayments();
     });
   }
   function renderPayments() {
@@ -1092,18 +1104,20 @@
   function loadReturns() {
     var area = $('retListArea');
     if (area && !returnsLoaded) area.innerHTML = OPS.loadingBox();
-    return db.collection('returns').orderBy('createdAt', 'desc').limit(300).get()
-      .then(function (snap) {
-        returnsList = [];
-        snap.forEach(function (doc) {
-          var d = doc.data(); d._id = doc.id; returnsList.push(d);
-        });
-        returnsLoaded = true;
-        renderReturns();
-      })
-      .catch(function (e) {
-        if (area) area.innerHTML = OPS.errorBox('返品受付データを読み込めませんでした。', e);
+    OPS.watch('returns', function () {
+      return db.collection('returns').orderBy('createdAt', 'desc').limit(300);
+    }, function (snap) {
+      returnsList = [];
+      snap.forEach(function (doc) {
+        var d = doc.data(); d._id = doc.id; returnsList.push(d);
       });
+      returnsLoaded = true;
+      renderReturns();
+    }, function (e) {
+      if (!returnsLoaded && area) {
+        area.innerHTML = OPS.errorBox('返品受付データを読み込めませんでした。', e);
+      }
+    });
   }
   function retStatusBadge(s) {
     var cls = { '申請受付': 'pay', '受付': 'pay', '承認': 'processing',
@@ -1124,6 +1138,7 @@
     if (el) { el.textContent = open; el.style.display = open ? 'inline-block' : 'none'; }
     var area = $('retListArea');
     if (!area) return;
+    if (OPS.editingInside(area)) return; // 詳細編集中は入力を消さない
     var sf = val('retStatusFilter');
     var q = val('retSearch').toLowerCase();
     var list = returnsList.filter(function (r) {
@@ -1585,7 +1600,7 @@
   bindEvents();
 
   OPS.onShow(function () {
-    if (!productsLoaded) loadProducts();
+    loadProducts();
     loadEstimates();
     loadPayments();
     loadReturns();
