@@ -13,17 +13,22 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import pathlib, shutil, zipfile
+          def fix(n):
+              try:
+                  return n.encode('cp437').decode('utf-8')
+              except (UnicodeEncodeError, UnicodeDecodeError):
+                  return n
           target = pathlib.Path('assets/images')
           exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'}
           existing = {p.name for p in target.iterdir() if p.is_file() and p.suffix.lower() in exts}
           print('existing images:', len(existing))
           with zipfile.ZipFile('hinoka-images-compressed.zip') as z:
-              names = [n for n in z.namelist() if not n.endswith('/') and '__MACOSX' not in n and not pathlib.Path(n).name.startswith('._')]
-              print('zip entries:')
-              for n in names:
-                  print(' ', n)
-              imgs = [n for n in names if pathlib.Path(n).suffix.lower() in exts]
-              basenames = [pathlib.Path(n).name for n in imgs]
+              entries = [(n, fix(n)) for n in z.namelist() if not n.endswith('/') and '__MACOSX' not in n and not pathlib.Path(fix(n)).name.startswith('._')]
+              print('zip entries (fixed names):')
+              for _, fixed in entries:
+                  print(' ', fixed)
+              imgs = [(orig, fixed) for orig, fixed in entries if pathlib.Path(fixed).suffix.lower() in exts]
+              basenames = [pathlib.Path(fixed).name for _, fixed in imgs]
               print('image count in zip:', len(imgs))
               print('unique basenames:', len(set(basenames)))
               print('missing from zip:', sorted(existing - set(basenames)))
@@ -31,9 +36,9 @@ jobs:
               assert len(imgs) == 82, 'expected 82 images'
               assert len(set(basenames)) == 82, 'duplicate basenames'
               assert set(basenames) == existing, 'zip names do not match existing assets/images names'
-              for n in imgs:
-                  dest = target / pathlib.Path(n).name
-                  with z.open(n) as src, open(dest, 'wb') as out:
+              for orig, fixed in imgs:
+                  dest = target / pathlib.Path(fixed).name
+                  with z.open(orig) as src, open(dest, 'wb') as out:
                       shutil.copyfileobj(src, out)
               print('copied 82 images')
           PY
