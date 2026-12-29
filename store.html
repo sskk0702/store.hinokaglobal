@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261229toastglass4">
   <style>
-    /* ── Hero (2026-12-28: full-screen photo carousel, light & simple) ── */
+    /* ── Hero (20261229heroglass1: chips最透/CTA透香槟区分/标题流光) ── */
     .hero-home{position:relative;height:100svh;min-height:560px;overflow:hidden;background:#e9e2d2;color:#fff;text-align:center}
     .hero-carousel{position:absolute;inset:0;overflow:hidden;touch-action:pan-y}
     .hero-slide{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease;pointer-events:none}
@@ -37,20 +37,31 @@
     .hero-inner{position:absolute;z-index:3;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;box-sizing:border-box;
       padding:0 24px calc(28px + env(safe-area-inset-bottom,0px))}
     .hero-home h1{font-family:'Noto Sans JP',sans-serif;font-size:clamp(16px,4.9vw,30px);white-space:nowrap;text-align:center;
-      font-weight:700;letter-spacing:.03em;line-height:1.4;margin:0;color:#fff;text-shadow:0 2px 18px rgba(20,28,45,.4)}
-    .hero-home h1 .hero-accent{color:#f0dcb2}
+      font-weight:700;letter-spacing:.03em;line-height:1.4;margin:0;
+      background:linear-gradient(100deg,#fff 20%,#fff 38%,#f6e3b4 47%,#fff8e6 50%,#e9cf96 53%,#fff 62%,#fff 80%);
+      background-size:220% 100%;-webkit-background-clip:text;background-clip:text;
+      -webkit-text-fill-color:transparent;color:transparent;
+      filter:drop-shadow(0 2px 14px rgba(20,28,45,.45));
+      animation:heroTitleShine 3.6s ease-in-out infinite}
+    .hero-home h1 .hero-accent{-webkit-text-fill-color:transparent;color:transparent}
+    @keyframes heroTitleShine{0%{background-position:110% 0}55%{background-position:-10% 0}100%{background-position:-10% 0}}
     .hero-cta{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:4px}
     .hero-cta .cta-main{display:inline-flex;align-items:center;gap:8px;min-height:36px;
       padding:0 22px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.06em;
-      text-decoration:none;color:#16233c;border:1px solid rgba(255,255,255,.5);
-      background:linear-gradient(160deg,rgba(248,240,222,.92),rgba(233,216,178,.85));
-      box-shadow:0 8px 22px rgba(20,28,45,.25);transition:transform .15s}
+      text-decoration:none;color:#16233c;border:1px solid rgba(255,246,220,.85);
+      background:linear-gradient(160deg,rgba(250,240,216,.42),rgba(233,210,160,.20));
+      backdrop-filter:blur(6px) saturate(1.15);-webkit-backdrop-filter:blur(6px) saturate(1.15);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 8px 22px rgba(20,28,45,.22);
+      text-shadow:0 1px 8px rgba(255,248,230,.55);transition:transform .15s}
     .hero-cta .cta-main:active{transform:scale(.97)}
     .hero-chips{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
     .hero-chips a{display:inline-flex;align-items:center;min-height:28px;padding:0 12px;
-      border-radius:999px;border:1px solid rgba(255,255,255,.45);
-      background:rgba(255,255,255,.20);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-      color:#fff;font-size:11px;font-weight:600;letter-spacing:.05em;text-decoration:none;transition:transform .15s}
+      border-radius:999px;border:1px solid rgba(255,255,255,.75);
+      background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,0));
+      backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
+      color:#fff;font-size:11px;font-weight:600;letter-spacing:.05em;text-decoration:none;transition:transform .15s;
+      text-shadow:0 1px 10px rgba(20,28,45,.55)}
     .hero-chips a:active{transform:scale(.96)}
     @media(max-width:860px){
       .hero-home h1{font-size:clamp(16px,4.9vw,23px)}
@@ -59,6 +70,7 @@
     @media(prefers-reduced-motion:reduce){
       .hero-slide{transition:none}
       .hero-slide.is-active img{animation:none}
+      .hero-home h1{animation:none}
     }
 
     /* ── Trust strip ── */
