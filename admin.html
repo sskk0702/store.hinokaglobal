@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229qtyfix2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229toastglass1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -668,8 +668,8 @@
       #view-orders #ordersCsvBtn{justify-self:end}
     }
     @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
-    .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px);z-index:10001;display:flex;align-items:center;gap:8px;max-width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:10px 16px;border-radius:999px;background:rgba(250,246,238,.9);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.75);box-shadow:0 18px 44px rgba(7,13,24,.28);font-size:12.5px;font-weight:600;color:#2c3852;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.32,1.25,.38,1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .adm-toast.open{opacity:1;transform:translate(-50%,0)}
+    .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px) scale(1.04);z-index:10001;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(86vw,340px);box-sizing:border-box;padding:16px 20px;border-radius:28px;background:linear-gradient(160deg,rgba(255,255,255,.36),rgba(255,255,255,.14));backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);border:1px solid rgba(255,255,255,.78);box-shadow:0 22px 54px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.85);font-size:15px;font-weight:500;line-height:1.5;color:#1d2a44;opacity:0;pointer-events:none;transition:opacity .22s,transform .34s cubic-bezier(.3,1.28,.36,1)}
+    .adm-toast.open{opacity:1;transform:translate(-50%,0) scale(1)}
     .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
     .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
     @keyframes admspin{to{transform:rotate(360deg)}}

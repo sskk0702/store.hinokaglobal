@@ -151,12 +151,7 @@ input[type="checkbox"], input[type="radio"] {
 .search-modal-label { color: var(--ds-gold); font-size: 11px; font-weight: 700; }
 .search-modal input { border-bottom: 1px solid rgba(201,169,110,.55); color: var(--ds-cream); font-size: 24px; }
 .search-modal input:focus { border-bottom-color: var(--ds-gold); outline: none; }
-.cart-toast {
-  background: var(--ds-navy); color: var(--ds-cream);
-  font-size: 13.5px; padding: 14px 20px; box-shadow: var(--ds-shadow-md);
-}
-.cart-toast a { color: var(--ds-gold); border-bottom-color: rgba(201,169,110,.6); font-weight: 600; }
-.cart-toast a:hover { color: #e8d5a8; }
+.cart-toast { background:linear-gradient(160deg,rgba(255,255,255,.36),rgba(255,255,255,.14));backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);border:1px solid rgba(255,255,255,.78);box-shadow:0 22px 54px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.85);color:#1d2a44;border-radius:28px; font-size: 15.5px; font-weight: 500; line-height: 1.55; padding: 18px 22px; }
 .modal-overlay { background: rgba(13,21,38,.55); }
 .modal-box { border-radius: var(--ds-r-xl); padding: 36px; box-shadow: var(--ds-shadow-lg); }
 .modal-box h3 { font-family: 'Noto Sans JP', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: .02em; color: var(--ds-ink); }
@@ -406,10 +401,7 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
 }
 .info-highlight { background: var(--ds-gold-soft); border-radius: var(--ds-r-sm); padding: 2px 8px; color: var(--ds-gold-deep); font-weight: 600; }
 .security-note { font-size: 12.5px; color: var(--ds-text-3); line-height: 1.75; }
-.toast {
-  background: var(--ds-navy); color: var(--ds-cream); border-radius: var(--ds-r-md);
-  box-shadow: var(--ds-shadow-md); font-size: 14px; padding: 14px 20px;
-}
+.toast { background:linear-gradient(160deg,rgba(255,255,255,.36),rgba(255,255,255,.14));backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);border:1px solid rgba(255,255,255,.78);box-shadow:0 22px 54px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.85);color:#1d2a44;border-radius:28px; font-size: 15.5px; font-weight: 500; line-height: 1.55; padding: 18px 22px; }
 
 /* ── 9. 店铺首页 / 商品列表 / 详情 / 心愿单 ──────────────────────── */
 .slide::after { background: linear-gradient(180deg, rgba(13,21,38,.18) 0%, rgba(13,21,38,.08) 40%, rgba(13,21,38,.62) 100%); }

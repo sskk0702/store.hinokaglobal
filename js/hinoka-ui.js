@@ -63,20 +63,16 @@ function injectStyles() {
     'border:none;border-top:1px solid rgba(13,21,38,.08);cursor:pointer;font-family:inherit;',
     'font-size:11.5px;font-weight:500;letter-spacing:.12em;text-indent:.12em;color:#8a8175;transition:background .15s}',
     '.hui-cancel:active{background:rgba(201,169,110,.14)}',
-    /* toast：当前视口底部、购买胶囊上方，透明毛玻璃胶囊（与胶囊同语言） */
-    '.hui-toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:3100;',
-    'transform:translate(-50%,140%);opacity:0;max-width:min(86vw,320px);box-sizing:border-box;',
-    'display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;',
-    'background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(250,246,238,.3));backdrop-filter:blur(30px) saturate(2) brightness(1.06);',
-    '-webkit-backdrop-filter:blur(22px) saturate(1.6);',
-    'border:1px solid rgba(255,255,255,.65);box-shadow:0 14px 36px rgba(13,21,38,.22),inset 0 1px 0 rgba(255,255,255,.7);',
-    'color:#0d1526;font-size:12px;font-weight:500;letter-spacing:.03em;line-height:1.45;',
-    'transition:transform .5s cubic-bezier(.32,1.18,.38,1),opacity .35s ease;pointer-events:none}',
-    '.hui-toast.hui-show{transform:translate(-50%,0);opacity:1;pointer-events:auto}',
-    '.hui-toast-icon{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;',
-    'background:linear-gradient(180deg,#d8bc82,#b8943f);color:#0d1526}',
-    '.hui-toast-icon.heart{background:rgba(255,255,255,.55);color:#d84a42;border:1px solid rgba(216,74,66,.35)}',
-    '.hui-toast a{color:#8a6420;font-weight:700;text-decoration:none;white-space:nowrap}',
+    /* toast：画面中央・透明ガラス（背景が透ける）・ボタン/アイコンなし・自動で消える */
+    '.hui-toast{position:fixed;left:50%;top:50%;z-index:3100;',
+    'transform:translate(-50%,-50%) scale(1.06);opacity:0;width:max-content;max-width:min(86vw,340px);box-sizing:border-box;',
+    'padding:18px 22px;border-radius:28px;text-align:left;',
+    'background:linear-gradient(160deg,rgba(255,255,255,.36),rgba(255,255,255,.14));backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);',
+    '-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);',
+    'border:1px solid rgba(255,255,255,.78);box-shadow:0 22px 54px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.30);',
+    'color:#1d2a44;font-size:15.5px;font-weight:500;letter-spacing:.02em;line-height:1.55;',
+    'transition:transform .34s cubic-bezier(.3,1.28,.36,1),opacity .22s ease;pointer-events:none}',
+    '.hui-toast.hui-show{transform:translate(-50%,-50%) scale(1);opacity:1}',
     /* confirm/alert：iOS alert 毛玻璃小卡（270px、标题/说明、按钮分栏） */
     '.hui-dialog-wrap{justify-content:center;padding:20px;background:rgba(7,13,24,.14);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}',
     '.hui-dialog{width:min(270px,calc(100vw - 40px));box-sizing:border-box;border-radius:30px;overflow:hidden;text-align:center;',
@@ -130,7 +126,7 @@ function injectStyles() {
     '.hui-sheet-menu .hui-option .hui-opt-icon{width:18px;height:18px}',
     '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:18px;height:18px;stroke-width:1.6}',
     '.hui-sheet-menu .hui-check{display:none}',
-    '.hui-sheet,.hui-dialog,.hui-toast{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(252,249,243,.34));backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);border:1px solid rgba(255,255,255,.88);box-shadow:0 22px 54px rgba(7,13,24,.22),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(201,169,110,.45),inset 1px 0 0 rgba(255,255,255,.22)}.hui-sheet{border-radius:48px;min-width:228px;max-width:min(324px,calc(100vw - 24px))}.hui-sheet.hui-sheet-menu{border-radius:44px;min-width:228px;max-width:min(300px,calc(100vw - 24px));padding:6px}.hui-sheet-title{color:rgba(29,42,68,.55)}.hui-option{min-height:54px;padding:10px 20px;border-top:1px solid rgba(29,42,68,.10);font-size:16px;color:#1d2a44}.hui-sheet-menu .hui-option{min-height:50px;padding:8px 18px;font-size:15.5px;border:none;border-radius:999px}.hui-option:active,.hui-sheet-menu .hui-option:active,.hui-cancel:active,.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}.hui-option .hui-opt-icon{color:#1d2a44}.hui-option .hui-opt-sub{color:rgba(29,42,68,.60)}.hui-option .hui-check{order:-1;width:18px;height:18px;border-radius:0;background:none;color:#1d2a44}.hui-option[aria-checked="true"]{font-weight:500}.hui-cancel{min-height:50px;border-top:1px solid rgba(201,169,110,.16);font-size:15px;color:#1d2a44}.hui-toast{color:#1d2a44;font-size:13px}.hui-toast a{color:#8a6420}.hui-dialog{border-radius:48px}.hui-dialog-title{color:#1d2a44}.hui-dialog-msg{color:rgba(29,42,68,.66)}.hui-dialog-body .hui-dialog-msg:first-child{color:#1d2a44;font-size:15px}.hui-dialog-btns{border-top:1px solid rgba(29,42,68,.12)}.hui-dialog-btns button{color:#1d2a44}.hui-dialog-btns button+button{border-left:1px solid rgba(29,42,68,.12)}.hui-dialog-btns.hui-stacked button+button{border-left:none;border-bottom:1px solid rgba(29,42,68,.12)}.hui-dialog-btns .hui-ok{color:#1d2a44}.hui-dialog-btns .hui-danger,.hui-sheet-menu .hui-option.hui-option-danger{color:#d92d20}',
+    '.hui-sheet,.hui-dialog{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(252,249,243,.34));backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);border:1px solid rgba(255,255,255,.88);box-shadow:0 22px 54px rgba(7,13,24,.22),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(201,169,110,.45),inset 1px 0 0 rgba(255,255,255,.22)}.hui-sheet{border-radius:48px;min-width:228px;max-width:min(324px,calc(100vw - 24px))}.hui-sheet.hui-sheet-menu{border-radius:44px;min-width:228px;max-width:min(300px,calc(100vw - 24px));padding:6px}.hui-sheet-title{color:rgba(29,42,68,.55)}.hui-option{min-height:54px;padding:10px 20px;border-top:1px solid rgba(29,42,68,.10);font-size:16px;color:#1d2a44}.hui-sheet-menu .hui-option{min-height:50px;padding:8px 18px;font-size:15.5px;border:none;border-radius:999px}.hui-option:active,.hui-sheet-menu .hui-option:active,.hui-cancel:active,.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}.hui-option .hui-opt-icon{color:#1d2a44}.hui-option .hui-opt-sub{color:rgba(29,42,68,.60)}.hui-option .hui-check{order:-1;width:18px;height:18px;border-radius:0;background:none;color:#1d2a44}.hui-option[aria-checked="true"]{font-weight:500}.hui-cancel{min-height:50px;border-top:1px solid rgba(201,169,110,.16);font-size:15px;color:#1d2a44}.hui-dialog{border-radius:48px}.hui-dialog-title{color:#1d2a44}.hui-dialog-msg{color:rgba(29,42,68,.66)}.hui-dialog-body .hui-dialog-msg:first-child{color:#1d2a44;font-size:15px}.hui-dialog-btns{border-top:1px solid rgba(29,42,68,.12)}.hui-dialog-btns button{color:#1d2a44}.hui-dialog-btns button+button{border-left:1px solid rgba(29,42,68,.12)}.hui-dialog-btns.hui-stacked button+button{border-left:none;border-bottom:1px solid rgba(29,42,68,.12)}.hui-dialog-btns .hui-ok{color:#1d2a44}.hui-dialog-btns .hui-danger,.hui-sheet-menu .hui-option.hui-option-danger{color:#d92d20}',
     '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}',
     '.hui-sheet.hui-sheet-menu{transform:none;transition:opacity .15s ease}}'
 
@@ -259,11 +255,7 @@ function toast(msg, opts) {
     t.setAttribute('aria-live', 'polite');
     document.body.appendChild(t);
   }
-  var icon = opts.icon === 'heart'
-    ? '<span class="hui-toast-icon heart" aria-hidden="true">' + HEART_SVG + '</span>'
-    : '<span class="hui-toast-icon" aria-hidden="true">' + CHECK_SVG + '</span>';
-  t.innerHTML = icon + '<span>' + esc(msg) + '</span>' +
-    (opts.action ? '<a href="' + esc(opts.action.href) + '">' + esc(opts.action.label) + '</a>' : '');
+  t.textContent = String(msg == null ? '' : msg);
   t.classList.remove('hui-show');
   // 連続表示でも滑入アニメーションを再生する
   void t.offsetWidth;
