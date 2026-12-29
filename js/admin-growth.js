@@ -33,7 +33,13 @@
       (on ? '連携済み' : '未連携') + '</span>';
   }
 
-  var html = '<h2 class="view-heading">拡張・連携</h2>' +
+  var html = '<style>.growth-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 14px;margin:8px 0;border-radius:18px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);}'
+    + '.growth-row>*{min-width:0;overflow-wrap:anywhere;}'
+    + '.growth-row .growth-val{text-align:right;font-weight:700;white-space:normal;}'
+    + '@media(max-width:480px){.growth-row{grid-template-columns:minmax(0,1fr);}.growth-row .growth-val{text-align:left;}}'
+    + '#view-growth .filter-bar{flex-wrap:wrap;}#view-growth .filter-bar>*{min-width:0;}'
+    + '#view-growth select,#view-growth input{max-width:100%;box-sizing:border-box;}</style>'
+    + '<h2 class="view-heading">拡張・連携</h2>' +
     note('無料機能はそのまま使えます。付費連携は契約前でも設定欄を用意してあり、未連携の間はエラーなく待機します。契約後にコード／IDを入力して保存すると有効化されます。') +
     '<div class="filter-bar"><button type="button" class="toolbar-btn" id="growthRefresh">拡張データを更新</button>' +
     '<button type="button" class="toolbar-btn" id="growthSearchOpen">全局検索（⌘K / Ctrl+K）</button>' +
@@ -51,11 +57,12 @@
     card('顧客セグメント・タグ',
       note('等級・法人/個人・購入回数で自動分類。タグは顧客ごとに保存でき、セグメントへクーポンを一括配布できます（メール一斉送信は行いません）。') +
       '<div id="growthSegments">' + OPS.loadingBox() + '</div>' +
-      '<div class="filter-bar"><input type="text" id="growthSegCoupon" placeholder="配布クーポンコード" style="text-transform:uppercase;">' +
+      note('配布は「クーポン・ポイント」で発行済みの有効クーポンから選びます（新規発行・期限切れは自動で候補に反映／除外）。') +
+      '<div class="filter-bar"><select id="growthSegCoupon"><option value="">有効クーポンを読み込み中…</option></select>' +
       '<select id="growthSegTarget"><option value="corporate">法人会員</option><option value="personal">個人会員</option>' +
       '<option value="repeat">リピーター（2回以上）</option><option value="dormant">休眠（90日以上購入なし）</option></select>' +
       '<button type="button" class="toolbar-btn" id="growthSegIssue">セグメントへ配布</button></div>' +
-      '<div class="filter-bar"><input type="text" id="growthTagEmail" placeholder="タグ付けする顧客メール">' +
+      '<div class="filter-bar"><select id="growthTagEmail"><option value="">顧客を選択（登録情報から自動表示）</option></select>' +
       '<input type="text" id="growthTagValue" placeholder="タグ（例：VIP候補）">' +
       '<button type="button" class="toolbar-btn" id="growthTagSave">タグを保存</button></div>') +
 
@@ -207,11 +214,12 @@
     });
   }
   function renderSegments() {
+    renderTagCustomerSelect();
     var box = $('growthSegments'); if (!box) return;
     var rows = [['法人会員', 'corporate'], ['個人会員', 'personal'],
       ['リピーター（2回以上）', 'repeat'], ['休眠（90日以上）', 'dormant']];
     box.innerHTML = rows.map(function (r) {
-      return '<div class="filter-bar"><strong>' + esc(r[0]) + '</strong><span>' +
+      return '<div class="growth-row"><strong>' + esc(r[0]) + '</strong><span class="growth-val">' +
         segmentMembers(r[1]).length + '名</span></div>';
     }).join('') + note('タグ付き顧客：' +
       customers().filter(function (c) { return c.tags && c.tags.length; })
@@ -247,18 +255,18 @@
       });
       var ltv = Object.keys(byCust).sort(function (a, b) { return byCust[b].total - byCust[a].total; }).slice(0, 10);
       box.innerHTML =
-        '<div class="filter-bar"><strong>売上（キャンセル・未払い除く）</strong><span>' + yen(sales) + '</span></div>' +
-        '<div class="filter-bar"><strong>推定粗利（原価登録分のみ）</strong><span>' + yen(gross) +
+        '<div class="growth-row"><strong>売上（キャンセル・未払い除く）</strong><span class="growth-val">' + yen(sales) + '</span></div>' +
+        '<div class="growth-row"><strong>推定粗利（原価登録分のみ）</strong><span class="growth-val">' + yen(gross) +
         '（原価不明 ' + unknown + '点は除外）</span></div>' +
         '<h4>LTV上位（RFM：最終購入／回数／累計）</h4>' +
         (ltv.length ? ltv.map(function (em) {
           var s = byCust[em];
-          return '<div class="filter-bar"><span>' + esc(em) + '</span><span>' +
+          return '<div class="growth-row"><span>' + esc(em) + '</span><span class="growth-val">'
             OPS.fmtDate(s.last) + '・' + s.count + '回・' + yen(s.total) + '</span></div>';
         }).join('') : note('購入データがまだありません。')) +
         '<h4>キャンセル理由</h4>' +
         (Object.keys(reasons).length ? Object.keys(reasons).map(function (k) {
-          return '<div class="filter-bar"><span>' + esc(k) + '</span><span>' + reasons[k] + '件</span></div>';
+          return '<div class="growth-row"><span>' + esc(k) + '</span><span class="growth-val">' + reasons[k] + '件</span></div>';
         }).join('') : note('理由記録はまだありません。'));
     }).catch(function (e) { box.innerHTML = OPS.errorBox('粗利集計を読み込めませんでした。', e); });
   }
@@ -269,7 +277,7 @@
       var rows = [];
       snap.forEach(function (d) { var v = d.data() || {}; rows.push(v); });
       box.innerHTML = rows.length ? rows.map(function (v) {
-        return '<div class="filter-bar"><span>' + esc(v.productId || v.id || '') + '</span><span>' +
+        return '<div class="growth-row"><span>' + esc(v.productId || v.id || '') + '</span><span>' +
           esc(v.email || '') + '</span><span>' + (v.notifiedAt ? '通知済み' : '待機中') + '</span></div>';
       }).join('') : note('再入荷通知の登録はまだありません。');
     }).catch(function (e) { box.innerHTML = OPS.errorBox('再入荷登録を読み込めませんでした。', e); });
@@ -410,7 +418,7 @@
   }
 
   function refreshAll() {
-    loadIntegrations(); loadViews(); renderSegments(); renderProfit();
+    watchGrowthCoupons(); loadIntegrations(); loadViews(); renderSegments(); renderProfit();
     renderRestock(); renderCredit(); renderDisputes(); renderBackups();
     renderScheduled(); renderWarehouse(); renderSupportFaq();
   }
@@ -458,6 +466,58 @@
     if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
   });
 
+  // ── セグメント配布クーポン選択（有効券のみ・リアルタイム） ──
+  var growthCoupons = {};
+  function couponValid(c) {
+    var exp = OPS.toDate(c.expiresAt || c.validUntil || c.expiryDate || c.expires);
+    var active = c.active != null ? !!c.active : (c.enabled != null ? !!c.enabled : true);
+    return active && !(exp && exp.getTime() < Date.now());
+  }
+  function couponLabel(code, c) {
+    var type = c.type || c.discountType || 'percent';
+    var value = Number(c.value != null ? c.value : c.discountValue) || 0;
+    var min = Number(c.minAmount != null ? c.minAmount : c.minimumAmount) || 0;
+    var exp = OPS.toDate(c.expiresAt || c.validUntil || c.expiryDate || c.expires);
+    return code + '（' + (type === 'percent' ? value + '％OFF' : yen(value) + 'OFF') +
+      (min ? '・' + yen(min) + '以上' : '') + (exp ? '・期限 ' + OPS.fmtDate(exp) : '') + '）';
+  }
+  function renderGrowthCouponSelect() {
+    var sel = $('growthSegCoupon'); if (!sel) return;
+    var codes = Object.keys(growthCoupons).filter(function (code) {
+      return couponValid(growthCoupons[code]);
+    }).sort();
+    var cur = sel.value;
+    sel.innerHTML = codes.length
+      ? '<option value="">配布クーポンを選択（有効 ' + codes.length + '件）</option>' + codes.map(function (code) {
+          return '<option value="' + esc(code) + '">' + esc(couponLabel(code, growthCoupons[code])) + '</option>';
+        }).join('')
+      : '<option value="">配布できる有効クーポンがありません（クーポン・ポイントで発行してください）</option>';
+    sel.value = codes.indexOf(cur) >= 0 ? cur : '';
+  }
+  var growthCouponWatching = false;
+  function watchGrowthCoupons() {
+    if (growthCouponWatching) return;
+    growthCouponWatching = true;
+    db.collection('coupons').limit(500).onSnapshot(function (snap) {
+      growthCoupons = {};
+      snap.forEach(function (doc) { growthCoupons[String(doc.id).toUpperCase()] = doc.data() || {}; });
+      renderGrowthCouponSelect();
+    }, function () { growthCouponWatching = false; });
+  }
+  function renderTagCustomerSelect() {
+    var sel = $('growthTagEmail'); if (!sel) return;
+    var cur = sel.value;
+    var list = customers().filter(function (c) { return c.email; }).sort(function (a, b) {
+      return String(a.email).localeCompare(String(b.email));
+    });
+    sel.innerHTML = '<option value="">顧客を選択（登録 ' + list.length + '名・自動表示）</option>' + list.map(function (c) {
+      var name = c.companyName || c.company || c.displayName || c.name || '';
+      return '<option value="' + esc(String(c.email).toLowerCase()) + '">' +
+        esc((name ? name + ' / ' : '') + c.email) + '</option>';
+    }).join('');
+    sel.value = cur;
+  }
+
   // ── イベント ──
   function bind() {
     var r = $('growthRefresh'); if (r) r.addEventListener('click', refreshAll);
@@ -473,29 +533,42 @@
     if (si) si.addEventListener('click', async function () {
       var code = $('growthSegCoupon').value.trim().toUpperCase();
       var members = segmentMembers($('growthSegTarget').value);
-      if (!code) { setStatus('クーポンコードを入力してください。'); return; }
-      if (!members.length) { setStatus('対象セグメントに顧客がいません。'); return; }
+      if (!code) { setStatus('配布クーポンを選択してください。'); if (window.adminAlert) adminAlert('配布クーポンを選択してください。有効なクーポンがない場合は「クーポン・ポイント」で発行してください。'); return; }
+      if (!members.length) { setStatus('対象セグメントに顧客がいません。'); if (window.adminAlert) adminAlert('対象セグメントに顧客がいません。'); return; }
       if (!await window.adminConfirm(members.length + '名へクーポン「' + code + '」を配布します。よろしいですか。')) return;
+      si.disabled = true; setStatus('配布中…');
+      if (window.adminToast) adminToast('配布中…', 'loading');
       var fn = firebase.app().functions('asia-northeast1').httpsCallable('issueCouponToUser');
       var ok = 0, ng = 0;
       for (var i = 0; i < members.length; i++) {
         try { await fn({ code: code, uid: members[i].uid || members[i].id || '', email: members[i].email || '' }); ok++; }
         catch (e) { ng++; }
       }
+      si.disabled = false;
       setStatus('配布完了：成功' + ok + '名／失敗' + ng + '名');
+      if (window.adminToast) adminToast(ng ? '配布完了（失敗' + ng + '名）' : '配布しました', ng ? 'err' : 'ok');
+      if (window.adminAlert) adminAlert('セグメント配布が完了しました。\nクーポン：' + code + '\n成功：' + ok + '名\n失敗：' + ng + '名');
       OPS.log('セグメント配布', code, ok + '/' + members.length);
     });
     var ts = $('growthTagSave');
     if (ts) ts.addEventListener('click', function () {
       var email = $('growthTagEmail').value.trim().toLowerCase(), tag = $('growthTagValue').value.trim();
-      if (!email || !tag) { setStatus('メールとタグを入力してください。'); return; }
+      if (!email || !tag) { setStatus('顧客とタグを選択・入力してください。'); if (window.adminToast) adminToast('顧客とタグをご確認ください', 'err'); return; }
+      ts.disabled = true;
       db.collection('users').where('email', '==', email).limit(1).get().then(function (snap) {
-        if (snap.empty) { setStatus('顧客が見つかりません。'); return; }
+        if (snap.empty) { throw new Error('顧客が見つかりません。'); }
         var doc = snap.docs[0], tags = doc.data().tags || [];
         if (tags.indexOf(tag) === -1) tags.push(tag);
         return doc.ref.set({ tags: tags }, { merge: true });
-      }).then(function () { setStatus('タグを保存しました。'); renderSegments(); })
-        .catch(function (e) { setStatus('タグ保存に失敗：' + (e.message || '')); });
+      }).then(function () {
+        setStatus('タグを保存しました。');
+        if (window.adminToast) adminToast('保存しました', 'ok');
+        renderSegments();
+      }).catch(function (e) {
+        setStatus('タグ保存に失敗：' + (e.message || e.code || ''));
+        if (window.adminToast) adminToast('保存できませんでした', 'err');
+        if (window.adminAlert) adminAlert('タグを保存できませんでした。' + (e.message || e.code || ''));
+      }).then(function () { ts.disabled = false; });
     });
     var sa = $('growthSchedAdd');
     if (sa) sa.addEventListener('click', function () {

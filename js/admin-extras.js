@@ -2766,6 +2766,30 @@
       $('cpCode').value = 'HNK' + suffix;
       $('cpCode').focus();
     });
+    document.querySelectorAll('[data-coupon-template]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var now = new Date();
+        var ym = '' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0');
+        var T = {
+          welcome:  { code: 'WELCOME' + ym,  type: 'percent', value: 10, days: 30, min: 0,     limit: 1 },
+          birthday: { code: 'BIRTHDAY' + ym, type: 'percent', value: 15, days: 30, min: 0,     limit: 1 },
+          repeat:   { code: 'THANKYOU' + ym, type: 'percent', value: 5,  days: 60, min: 5000,  limit: '' },
+          business: { code: 'BUSINESS' + ym, type: 'percent', value: 8,  days: 90, min: 30000, limit: '' },
+          season:   { code: 'SEASON' + ym,   type: 'percent', value: 10, days: 45, min: 0,     limit: '' }
+        }[btn.dataset.couponTemplate];
+        if (!T) return;
+        var exp = new Date(now.getTime() + T.days * 864e5);
+        $('cpCode').value = T.code;
+        $('cpType').value = T.type;
+        $('cpValue').value = T.value;
+        $('cpExpiry').value = exp.getFullYear() + '-' + String(exp.getMonth() + 1).padStart(2, '0') + '-' + String(exp.getDate()).padStart(2, '0');
+        $('cpMinAmount').value = T.min;
+        if ($('cpUsageLimit')) $('cpUsageLimit').value = T.limit;
+        $('cpActive').checked = true;
+        if (window.adminToast) adminToast('テンプレートを入力しました', 'ok');
+        $('cpCode').focus();
+      });
+    });
     $('couponIssueForm').addEventListener('submit', submitCouponIssueForm);
     $('cpIssueCustomerCode').addEventListener('input', onCpIssueCustomerPick);
     $('cpIssueCustomerCode').addEventListener('change', onCpIssueCustomerPick);

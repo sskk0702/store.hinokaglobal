@@ -376,6 +376,12 @@ service cloud.firestore {
       allow read:  if isOwner(uid) || isAdmin();
       allow write: if isOwner(uid) || isStaffOrAbove();
     }
+    // 管理画面の collectionGroup('restock_notifications') 一覧用。
+    // ワイルドカード規則がないと collectionGroup クエリは
+    // permission-denied になる（管理者のみ読み取り可）。
+    match /{path=**}/restock_notifications/{productId} {
+      allow read: if isAdmin();
+    }
 
     // ── 保有クーポン ─────────────────────────────────────────
     // users/{uid}/coupons/{heldId}：本人は自分の保有分のみ読み取り可
