@@ -65,12 +65,12 @@ function injectStyles() {
     '.hui-cancel:active{background:rgba(201,169,110,.14)}',
     /* toast：画面中央・透明ガラス（背景が透ける）・ボタン/アイコンなし・自動で消える */
     '.hui-toast{position:fixed;left:50%;top:50%;z-index:3100;',
-    'transform:translate(-50%,-50%) scale(1.06);opacity:0;width:max-content;max-width:min(86vw,340px);box-sizing:border-box;',
-    'padding:18px 22px;border-radius:28px;text-align:left;',
-    'background:linear-gradient(160deg,rgba(255,255,255,.36),rgba(255,255,255,.14));backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);',
-    '-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);',
-    'border:1px solid rgba(255,255,255,.78);box-shadow:0 22px 54px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.30);',
-    'color:#1d2a44;font-size:15.5px;font-weight:500;letter-spacing:.02em;line-height:1.55;',
+    'transform:translate(-50%,-50%) scale(1.06);opacity:0;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;',
+    'padding:12px 16px;border-radius:22px;text-align:left;',
+    'background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.06));backdrop-filter:blur(22px) saturate(1.6) brightness(1.03);',
+    '-webkit-backdrop-filter:blur(22px) saturate(1.6) brightness(1.03);',
+    'border:1px solid rgba(255,255,255,.55);box-shadow:0 14px 36px rgba(7,13,24,.14),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.30);',
+    'color:#1d2a44;font-size:13.5px;font-weight:500;letter-spacing:.02em;line-height:1.45;',
     'transition:transform .34s cubic-bezier(.3,1.28,.36,1),opacity .22s ease;pointer-events:none}',
     '.hui-toast.hui-show{transform:translate(-50%,-50%) scale(1);opacity:1}',
     /* confirm/alert：iOS alert 毛玻璃小卡（270px、标题/说明、按钮分栏） */
