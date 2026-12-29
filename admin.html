@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229admintidy1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229numfix1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -643,6 +643,22 @@
     .adm-modal-btns button{color:#fff;font-size:16px}.adm-modal-btns button+button{border-left:1px solid rgba(255,255,255,.20)}
     .adm-modal-btns button:active{background:rgba(255,255,255,.16)}
     .adm-modal-btns .adm-ok{color:#fff}.adm-modal-btns .adm-danger{color:#ff6961}
+
+    /* 数字/配送伝票/更新ボタン修正 20261229numfix1 */
+    #adminBody .count-badge,#shipPendingCount{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif!important;font-size:13px!important;font-weight:700;line-height:1.45;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;align-items:center;vertical-align:middle}
+    #view-orders .filter-bar{overflow:visible;position:relative}
+    #view-orders #refreshBtn{min-height:44px;padding:0 24px!important;font-size:13px!important;font-weight:700;border-radius:999px;white-space:nowrap;position:relative;z-index:2;flex:0 0 auto}
+    #view-orders #ordersCsvBtn{min-height:44px;white-space:nowrap;justify-self:end}
+    #view-orders #shippingToolbar{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px}
+    #view-orders #shippingToolbar label{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-width:0;white-space:nowrap;font-size:13px!important}
+    #view-orders #shippingCarrier{flex:1 1 auto;min-width:150px;height:44px}
+    #view-orders #shippingPrintBtn{flex:0 0 auto;min-height:44px;white-space:nowrap}
+    #view-orders #shippingSelectedCount{flex:0 0 auto;white-space:nowrap;font-size:13px!important}
+    #view-orders #shippingToolbar>span:last-child{flex:1 1 100%;line-height:1.6}
+    @media(max-width:640px){
+      #view-orders #shippingToolbar label{flex:1 1 100%}
+      #view-orders #ordersCsvBtn{justify-self:end}
+    }
     @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
     .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px);z-index:10001;display:flex;align-items:center;gap:8px;max-width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:10px 16px;border-radius:999px;background:rgba(250,246,238,.9);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.75);box-shadow:0 18px 44px rgba(7,13,24,.28);font-size:12.5px;font-weight:600;color:#2c3852;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.32,1.25,.38,1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .adm-toast.open{opacity:1;transform:translate(-50%,0)}
@@ -1557,7 +1573,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261229admintidy1"></script>
+  <script src="js/admin-charts.js?v=20261229numfix1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3037,8 +3053,8 @@
           : spent >= 500000 ? 'GOLD（5%OFF）'
           : 'STANDARD（3%OFF）';
         return '<tr><td>' + (c.customerCode ? '<span class="customer-code">' + esc(c.customerCode) + '</span>' : '—') + '</td><td>' + dateStr + '</td>' +
-          '<td style="font-weight:500;">' + esc(name) +
-            (c.contactName && (c.companyName || c.company) ? '<br><span class="contact-sub">ご担当：' + esc(c.contactName) + '</span>' : '') + '</td>' +
+          '<td style="font-weight:500;">' + esc(name) + '</td>' +
+          '<td>' + esc(c.contactName || '—') + '</td>' +
           '<td style="font-size:11px;">' + esc(c.email || '—') + '</td>' +
           '<td>' + esc(c.phone || c.phoneNumber || '—') + '</td>' +
           '<td>' + type + '</td><td>' + b2b + '</td><td>' + tier + '</td>' +
@@ -3046,7 +3062,7 @@
           '<td>¥' + spent.toLocaleString('ja-JP') + '</td></tr>';
       }).join('');
       area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>会員ID</th><th>登録日</th><th>氏名・会社名</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>ポイント残高</th><th>累計購入額</th>' +
+        '<th>会員ID</th><th>登録日</th><th>氏名・会社名</th><th>ご担当者</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>ポイント残高</th><th>累計購入額</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<p class="note-text" style="margin-top:8px;">最大200名まで表示します。</p>';
     }
@@ -3871,11 +3887,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229admintidy1"></script>
-  <script src="js/admin-ops-common.js?v=20261229admintidy1"></script>
-  <script src="js/admin-ops-sales.js?v=20261229admintidy1"></script>
-  <script src="js/admin-ops-operations.js?v=20261229admintidy1"></script>
-  <script src="js/admin-ops-security.js?v=20261229admintidy1"></script>
+  <script src="js/admin-extras.js?v=20261229numfix1"></script>
+  <script src="js/admin-ops-common.js?v=20261229numfix1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229numfix1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229numfix1"></script>
+  <script src="js/admin-ops-security.js?v=20261229numfix1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>

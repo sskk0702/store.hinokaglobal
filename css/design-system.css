@@ -2896,3 +2896,18 @@ h1,h2,.page-title,.section-heading,.hero-title,.hui-bag-title{
 h3,h4{letter-spacing:.03em;line-height:1.45}
 button,input,select,textarea{font-family:inherit;letter-spacing:.02em}
 small,.caption{letter-spacing:.04em;line-height:1.6}
+
+/* 数字同字号基线 20261229numfix1：衬线标题旧式数字(小字/下标感)改 lining 数字，
+   徽章/计数一律无衬线，与汉字同字号同基线 */
+body,h1,h2,h3,h4,.page-title,.section-heading,.hero-title,.hui-bag-title{
+  font-variant-numeric:lining-nums tabular-nums;
+  font-feature-settings:"palt" 1,"lnum" 1,"tnum" 1;
+}
+.count-badge,.nav-badge,.status-badge,.overdue-badge,.ship-pending-badge,.ship-remind-badge,
+.b2b-new-badge,.product-reorder-badge,.badge,.member-chip,.discount-badge,.hui-title-badge,
+.bank-deadline-badge,.transfer-notice-badge{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif!important;
+  font-variant-numeric:lining-nums tabular-nums;
+  font-feature-settings:"lnum" 1,"tnum" 1;
+  line-height:1.45;vertical-align:middle;
+}
