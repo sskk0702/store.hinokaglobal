@@ -1159,15 +1159,12 @@
       box-shadow:0 20px 48px rgba(7,13,24,.16),inset 0 1px 0 rgba(255,255,255,.95)}
     .admin-login input{background:rgba(255,255,255,.68)!important;border:1px solid rgba(255,255,255,.95)!important}
 
-    /* ===== Apple式ナビ 20261229applenav2 =====
+    /* ===== Apple式ナビ 20261229applenav3 無枠 =====
        顶部：同一透明玻璃背景内，上方大标题靠左、下方胶囊导航横滑。
        上推滚动：标题缩小并移至中间吸顶；下拉回顶部：恢复大标题靠左。 */
     #adminBody .view-heading{font-size:26px;font-weight:700;letter-spacing:.01em;color:#16233c;margin:2px 0 16px}
-    #adminBody #adminNav{border-radius:24px;padding:10px;
-      background:linear-gradient(125deg,rgba(255,255,255,.42),rgba(255,255,255,.16) 50%,rgba(255,255,255,.30))!important;
-      backdrop-filter:blur(24px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(24px) saturate(1.9) brightness(1.06);
-      border:1px solid rgba(255,255,255,.92)!important;
-      box-shadow:0 16px 38px rgba(7,13,24,.13),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.4)!important}
+    #adminBody #adminNav{border-radius:0;padding:10px 2px;background:transparent!important;
+      backdrop-filter:none;-webkit-backdrop-filter:none;border:none!important;box-shadow:none!important}
     #adminBody #adminNav .apple-nav-head{display:none}
     #adminBody #adminNav .apple-nav-track{display:flex;flex-direction:column;gap:4px}
     #adminBody #adminNav button{border-radius:14px!important;font-weight:600;color:#2c3852;
@@ -1178,23 +1175,21 @@
     @media (max-width:768px){
       /* 页内标题由导航大标题承担，避免重复 */
       #adminBody .view-heading{display:none!important}
-      #adminBody #adminNav{display:block!important;overflow:visible!important;position:sticky;top:8px;z-index:60;
-        border-radius:26px;padding:10px 8px 8px;margin-bottom:12px;
+      #adminBody #adminNav{display:block!important;overflow:visible!important;position:sticky;top:0;z-index:60;
+        border-radius:0!important;border:none!important;box-shadow:none!important;
+        padding:calc(6px + env(safe-area-inset-top)) 10px 6px;margin:-12px -10px 12px;
+        background:linear-gradient(180deg,rgba(250,247,240,.72),rgba(250,247,240,.46) 78%,rgba(250,247,240,.18))!important;
+        backdrop-filter:blur(24px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(24px) saturate(1.9) brightness(1.06);
         transform:none!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
         transition:box-shadow .3s ease}
       #adminBody #adminNav .apple-nav-head{display:block;position:relative;height:42px;padding:0 12px;overflow:hidden;
         transition:height .35s cubic-bezier(.32,.72,.24,1)}
       #adminBody #adminNav.apple-compact .apple-nav-head{height:26px}
-      #adminBody #adminNav .apple-nav-title{display:inline-block;max-width:78%;font-size:28px;font-weight:800;
+      #adminBody #adminNav .apple-nav-title{display:inline-block;max-width:100%;font-size:28px;font-weight:800;
         letter-spacing:-.01em;line-height:1.15;color:#16233c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         transform-origin:left center;transform:translateX(0) scale(1);will-change:transform;
         transition:transform .38s cubic-bezier(.32,.72,.24,1)}
       #adminBody #adminNav.apple-compact .apple-nav-title{transform:translateX(var(--apple-title-shift,0px)) scale(.58)}
-      #adminBody #adminNav .apple-nav-brand{position:absolute;right:12px;top:8px;
-        font-family:'Cormorant Garamond','Noto Serif JP',serif;font-size:12px;font-weight:700;letter-spacing:.28em;
-        color:#8a6420;white-space:nowrap;opacity:1;transform:translateY(0);
-        transition:opacity .22s ease,transform .3s ease}
-      #adminBody #adminNav.apple-compact .apple-nav-brand{opacity:0;transform:translateY(-6px);pointer-events:none}
       #adminBody #adminNav .apple-nav-track{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
         scrollbar-width:none;scroll-snap-type:x proximity;gap:6px;padding:4px 2px 2px}
       #adminBody #adminNav .apple-nav-track::-webkit-scrollbar{display:none}
@@ -1202,11 +1197,11 @@
         border-radius:999px!important;font-size:13px;scroll-snap-align:center;justify-content:center;
         transition:background .25s ease,color .25s ease,transform .18s ease,min-height .3s ease,height .3s ease}
       #adminBody #adminNav.apple-compact button{min-height:36px;height:36px}
-      #adminBody #adminNav.apple-compact{box-shadow:0 20px 44px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.95)!important}
+      #adminBody #adminNav.apple-compact{box-shadow:0 1px 0 rgba(22,35,60,.05)!important}
     }
     @media (prefers-reduced-motion:reduce){
       #adminBody #adminNav,#adminBody #adminNav .apple-nav-head,#adminBody #adminNav .apple-nav-title,
-      #adminBody #adminNav .apple-nav-brand,#adminBody #adminNav button{transition:none}
+      #adminBody #adminNav button{transition:none}
     }
     /* 印刷时去玻璃（白底黑字） */
     @media print{
@@ -4454,7 +4449,7 @@ function formatDialogMessage(msg) {
     if (nav && !nav.querySelector('.apple-nav-track')) {
       var head = document.createElement('div');
       head.className = 'apple-nav-head';
-      head.innerHTML = '<span class="apple-nav-title"></span><span class="apple-nav-brand">HINOKA</span>';
+      head.innerHTML = '<span class="apple-nav-title"></span>';
       var track = document.createElement('div');
       track.className = 'apple-nav-track';
       Array.prototype.slice.call(nav.querySelectorAll('button[data-view]')).forEach(function (b) { track.appendChild(b); });

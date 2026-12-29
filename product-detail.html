@@ -1255,15 +1255,26 @@
       return i >= 0 ? galleryImages[i] : (galleryImages[0] || product.images[0]);
     }
 
+    const galleryImgs = [];
+    function loadGalleryImg(i) {
+      const img = galleryImgs[i];
+      if (img && img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
+    }
     galleryImages.forEach((src, i) => {
       const img = document.createElement('img');
-      img.src = src; img.alt = product.name;
+      if (i === 0) { img.src = src; img.loading = 'eager'; img.fetchPriority = 'high'; }
+      else { img.dataset.src = src; img.loading = 'lazy'; }
+      img.decoding = 'async';
+      img.alt = product.name;
+      galleryImgs.push(img);
       img.className = i === 0 ? 'active' : '';
       img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'; };
       galleryMain.insertBefore(img, document.getElementById('galleryPrev'));
 
       const thumb = document.createElement('img');
-      thumb.src = src; thumb.alt = product.name + '（' + (i + 1) + '枚目）';
+      if (i === 0) thumb.src = src; else thumb.dataset.src = src;
+      thumb.loading = 'lazy'; thumb.decoding = 'async';
+      thumb.alt = product.name + '（' + (i + 1) + '枚目）';
       thumb.className = i === 0 ? 'active' : '';
       thumb.tabIndex = 0; thumb.setAttribute('role', 'button');
       thumb.setAttribute('aria-label', product.name + 'の画像' + (i + 1) + 'を表示');
@@ -1274,6 +1285,8 @@
     });
 
     function goTo(index) {
+      loadGalleryImg(index);
+      loadGalleryImg((index + 1) % galleryImages.length);
       galleryMain.querySelectorAll('img').forEach((img, i) => img.classList.toggle('active', i === index));
       const thumbImgs = galleryThumbs.querySelectorAll('img');
       thumbImgs.forEach((t, i) => t.classList.toggle('active', i === index));
@@ -1287,6 +1300,23 @@
       }
     }
 
+    if ('IntersectionObserver' in window) {
+      const thumbIO = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (en.isIntersecting && en.target.dataset.src) {
+            en.target.src = en.target.dataset.src; delete en.target.dataset.src; thumbIO.unobserve(en.target);
+          }
+        });
+      }, { root: galleryThumbs, rootMargin: '0px 120px' });
+      galleryThumbs.querySelectorAll('img[data-src]').forEach(t => thumbIO.observe(t));
+    } else {
+      galleryThumbs.querySelectorAll('img[data-src]').forEach(t => { t.src = t.dataset.src; delete t.dataset.src; });
+    }
+    if (galleryImages.length > 1) {
+      const preloadNext = () => loadGalleryImg(1);
+      if ('requestIdleCallback' in window) requestIdleCallback(preloadNext, { timeout: 2500 });
+      else setTimeout(preloadNext, 1200);
+    }
     document.getElementById('galleryPrev').addEventListener('click', () => goTo((currentImg - 1 + galleryImages.length) % galleryImages.length));
     document.getElementById('galleryNext').addEventListener('click', () => goTo((currentImg + 1) % galleryImages.length));
     if (galleryImages.length <= 1) {

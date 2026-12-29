@@ -198,7 +198,7 @@ var wished = window.HinokaUI ? HinokaUI.wishlist.has(p.id) : getWishlist().some(
 var img1 = (p.images && p.images[0]) || p.mainImg || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
 var img2 = (p.images && p.images[1]) || p.subImg || null;
 if (img2 === img1) img2 = null; // 単一画像は二重ダウンロードしない
-var eager = (opts.index || 0) < (opts.eagerCount == null? 4: opts.eagerCount);
+var eager = (opts.index || 0) < (opts.eagerCount == null? 2: opts.eagerCount);
 var agg = reviewAgg[p.id];
 var pack = packCount(p);
 var detailUrl = 'product-detail.html?id=' + encodeURIComponent(p.id);
@@ -270,8 +270,8 @@ var card = document.createElement('div');
 card.className = 'product-card' + (compact ? ' pc-compact' : '');
 card.innerHTML =
 '<div class="product-image-wrapper">' +
-'<img class="main-img" src="' + esc(img1) + '" alt="' + esc(p.name) + '" loading="' + (eager? 'eager': 'lazy') + '" decoding="async" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E\'">' +
-(img2? '<img class="sub-img" src="' + esc(img2) + '" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E\'">': '') +
+'<img class="main-img" src="' + esc(img1) + '" alt="' + esc(p.name) + '" loading="' + (eager? 'eager': 'lazy') + '"' + (eager? ' fetchpriority="high"': '') + ' decoding="async" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E\'">' +
+(img2? '<img class="sub-img" data-src="' + esc(img2) + '" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E\'">': '') +
 '<div class="pc-img-badges">' +
 (opts.isNew? '<span class="new-badge">NEW</span>': '') +
 (p.featured? '<span class="featured-badge">おすすめ</span>': '') +
@@ -295,6 +295,12 @@ pointsHtml + b2bGuideHtml +
 '<p class="pc-action-msg" role="status" aria-live="polite"></p>' +
 actionHtml;
 
+var subImg = card.querySelector('.sub-img[data-src]');
+if (subImg) {
+var loadSub = function () { if (subImg.dataset.src) { subImg.src = subImg.dataset.src; delete subImg.dataset.src; } };
+card.addEventListener('pointerenter', loadSub, { once: true, passive: true });
+card.addEventListener('focusin', loadSub, { once: true });
+}
 card.addEventListener('click', function (e) {
 if (e.target.closest('button, a')) return;
 location.href = detailUrl;

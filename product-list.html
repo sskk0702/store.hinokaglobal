@@ -462,7 +462,7 @@
   <script src="js/firebase-sync.js?v=20261227apple1"></script>
   <script src="js/firestore-products.js?v=20261228big1"></script>
   <script src="js/public-content.js?v=20261228corp358"></script>
-  <script src="js/product-card.js?v=20261228member1"></script>
+  <script src="js/product-card.js?v=20261229imgfast1"></script>
   <script>
   (function () {
     var Card = window.HinokaProductCard;
@@ -743,7 +743,7 @@
       var visible = products.slice(0, state.displayCount);
       var newIds = new Set(newArrivalProducts().map(function (p) { return p.id; }));
       visible.forEach(function (p, i) {
-        grid.appendChild(Card.createCard(p, { index: i, eagerCount: 4, isNew: newIds.has(p.id) }));
+        grid.appendChild(Card.createCard(p, { index: i, eagerCount: 2, isNew: newIds.has(p.id) }));
       });
 
       loadMoreBtn.classList.toggle('hidden', state.displayCount >= products.length);
