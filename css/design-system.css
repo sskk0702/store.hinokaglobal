@@ -2927,3 +2927,20 @@ body .product-info .qty-stepper input{border:none!important;border-radius:0!impo
 .hui-swipe-del svg{width:24px;height:24px;stroke:#fff;stroke-width:1.8}
 .hui-swipe-del span:last-child{font-size:12px;font-weight:500;letter-spacing:.06em;color:#6b6257}
 .hui-swipe-del:active .hui-del-circle{transform:scale(.94)}
+
+/* 数量stepper彻底修正 20261229qtyfix2: 单层胶囊裁切,子元素等高拉伸,无内层边框/圆角露出 */
+body .qty-stepper,body .qty-control,body .hnk-stepper,body .sidebar-item-qty{
+  display:inline-flex;align-items:stretch;overflow:hidden;border-radius:999px;
+  clip-path:inset(0 round 999px);box-sizing:border-box;padding:0;gap:0}
+body .qty-stepper>button,body .qty-control>.qty-btn,body .hnk-stepper>.hnk-stepper-btn,body .sidebar-item-qty>.sidebar-qty-btn{
+  align-self:stretch;height:auto!important;min-height:0;margin:0;box-sizing:border-box;
+  border:none!important;box-shadow:none!important;border-radius:0!important}
+body .qty-stepper>input,body .qty-control>.qty-num,body .hnk-stepper>.hnk-stepper-input,body .sidebar-item-qty>.sidebar-qty-num{
+  align-self:stretch;height:auto!important;min-height:0;margin:0;box-sizing:border-box;
+  border:none!important;box-shadow:none!important;border-radius:0!important}
+body .product-info .qty-stepper{height:38px;border:1px solid #e3d9c4;background:#fff}
+body .product-info .qty-stepper #qtyDecBtn{background:#f2f0eb!important;border-right:1px solid #e9e0cd!important}
+body .product-info .qty-stepper #qtyIncBtn{background:#f2f0eb!important;border-left:1px solid #e9e0cd!important}
+body .product-info .qty-stepper #qtyInput{background:#fff!important}
+body .hnk-stepper>.hnk-stepper-minus{border-right:1px solid rgba(201,169,110,.35)!important}
+body .hnk-stepper>.hnk-stepper-plus{border-left:1px solid rgba(201,169,110,.35)!important}

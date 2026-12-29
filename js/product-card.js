@@ -291,7 +291,7 @@ reviewHtml +
 priceHtml + wholeBoxHtml +
 (compact ? sellLineHtml : (metaParts.length? '<p class="pc-price-meta">' + esc(metaParts.join(' ・ ')) + '</p>': '')) +
 pointsHtml + b2bGuideHtml +
-(p.moq && p.moq > 1? '<p class="pc-moq">' + (compact ? '最低' + Number(p.moq) + '点〜' : '最低注文数量 ' + Number(p.moq) + '点') + '</p>': '<p class="pc-moq pc-moq-empty"></p>') +
+(p.moq && p.moq > 1 && !compact? '<p class="pc-moq">最低注文数量 ' + Number(p.moq) + '点</p>': '<p class="pc-moq pc-moq-empty"></p>') +
 '<p class="pc-action-msg" role="status" aria-live="polite"></p>' +
 actionHtml;
 
