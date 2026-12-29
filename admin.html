@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229salesglass2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229announce1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -644,7 +644,7 @@
     .adm-modal-btns button:active{background:rgba(201,169,110,.16)}
     .adm-modal-btns .adm-ok{color:#1d2a44}.adm-modal-btns .adm-danger{color:#d92d20}
 
-    /* 数字/配送伝票/更新ボタン修正 20261229salesglass2 */
+    /* 数字/配送伝票/更新ボタン修正 20261229announce1 */
     #adminBody .count-badge,#shipPendingCount{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif!important;font-size:13px!important;font-weight:700;line-height:1.45;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;align-items:center;vertical-align:middle}
     #view-orders .filter-bar{overflow:visible;position:relative}
     #view-orders #refreshBtn{min-height:44px;padding:0 24px!important;font-size:13px!important;font-weight:700;border-radius:999px;white-space:nowrap;position:relative;z-index:2;flex:0 0 auto}
@@ -665,7 +665,7 @@
     .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
     .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
     @keyframes admspin{to{transform:rotate(360deg)}}
-    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229salesglass2 */
+    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229announce1 */
     .adm-btn-spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:currentColor;animation:admspin .7s linear infinite}
     button[data-refreshing="1"]{opacity:.75;pointer-events:none}
     .admin-view{transition:opacity .25s ease}
@@ -673,7 +673,7 @@
     @keyframes admRefreshFlash{0%{opacity:.35;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
     .admin-view.adm-refresh-flash{animation:admRefreshFlash .45s cubic-bezier(.3,1.2,.36,1)}
     @media (prefers-reduced-motion:reduce){.admin-view.adm-refresh-flash{animation:none}.adm-btn-spin{animation-duration:1.6s}}
-    /* 売上四卡真玻璃 20261229salesglass2: 彩色光晕底透出 + 低不透明度 */
+    /* 売上四卡真玻璃 20261229announce1: 彩色光晕底透出 + 低不透明度 */
     #view-reports .report-summary{position:relative;padding:14px;border-radius:34px;background:radial-gradient(120% 90% at 8% 0%,rgba(233,201,138,.85),rgba(233,201,138,0) 55%),radial-gradient(110% 90% at 96% 6%,rgba(122,156,205,.75),rgba(122,156,205,0) 55%),radial-gradient(110% 100% at 4% 100%,rgba(232,170,160,.70),rgba(232,170,160,0) 55%),radial-gradient(120% 100% at 98% 100%,rgba(150,205,185,.70),rgba(150,205,185,0) 55%),linear-gradient(150deg,#f3ead9,#e9eef5 55%,#f2e7df)}
     #view-reports .report-summary .stat-card{position:relative;background:linear-gradient(115deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.16) 38%,rgba(255,255,255,.30) 62%,rgba(255,255,255,.10) 100%);backdrop-filter:blur(18px) saturate(1.85) brightness(1.08);-webkit-backdrop-filter:blur(18px) saturate(1.85) brightness(1.08);border:1px solid rgba(255,255,255,.92);box-shadow:0 16px 38px rgba(7,13,24,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.45),inset 1px 0 0 rgba(255,255,255,.55),inset -1px 0 0 rgba(255,255,255,.30);border-radius:28px;color:#1d2a44}
     #view-reports .report-summary .stat-label{color:#5d5546;word-break:keep-all;overflow-wrap:normal}
@@ -681,6 +681,16 @@
     #view-reports .report-summary .stat-val .delta .nb{font-size:.56em;font-weight:600;letter-spacing:0}
     #view-reports .report-summary .kpi-sub{color:#5d5546;word-break:keep-all}
     #view-reports .nb{white-space:nowrap}
+    /* お知らせテンプレート庫 20261229announce1 */
+    .an-tpl-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#8a6d2f;margin:2px 0 8px}
+    .an-tpl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+    @media(min-width:760px){.an-tpl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    .an-tpl{text-align:left;padding:10px 12px;border-radius:16px;border:1px solid rgba(201,169,110,.45);background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(250,244,232,.45));backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);cursor:pointer;font-family:inherit;color:#1d2a44}
+    .an-tpl:active{transform:scale(.98)}
+    .an-tpl b{display:block;font-size:12.5px;margin-bottom:3px}
+    .an-tpl span{display:block;font-size:10.5px;line-height:1.5;color:#6b6256}
+    .an-tpl-hint{display:none;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:rgba(201,169,110,.14);border:1px solid rgba(201,169,110,.4);font-size:11.5px;line-height:1.7;color:#5d4a1f}
+    .an-priority-note{font-size:10.5px;line-height:1.6;color:#8a8175;margin-top:4px}
 
     /* 発注管理 Apple compact */
     #view-purchase .view-heading{font-size:16px}
@@ -1488,12 +1498,22 @@
           <div class="admin-section">
             <h3 class="section-title" id="announcementFormTitle">お知らせの新規作成</h3>
             <div class="form-card" data-accountant-hide>
+              <div class="an-tpl-label">テンプレートから作成（タップで入力欄に生成・編集できます）</div>
+              <div class="an-tpl-grid" id="anTemplates"></div>
+              <p class="an-tpl-hint" id="anTemplateHint"></p>
               <form id="announcementForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field wide"><label for="anTitle">タイトル *</label>
                     <input type="text" id="anTitle" required maxlength="120" placeholder="例：年末年始の配送について"></div>
-                  <div class="form-field"><label for="anPriority">優先度（大きいほど優先）</label>
-                    <input type="number" id="anPriority" min="0" max="999" step="1" value="0"></div>
+                  <div class="form-field"><label for="anPriority">優先度（5が最優先）</label>
+                    <select id="anPriority">
+                      <option value="5">5・最優先（休業・緊急）</option>
+                      <option value="4">4・重要（配送遅延・重要変更）</option>
+                      <option value="3">3・やや重要（キャンペーン・新商品）</option>
+                      <option value="2" selected>2・通常（一般のお知らせ）</option>
+                      <option value="1">1・低（他が無いときだけ）</option>
+                    </select>
+                    <div class="an-priority-note">公告バーには1件だけ表示されます。公開中・表示期間内で優先度が一番高いもの（同順位は新しいもの）が出ます。</div></div>
                   <div class="form-field full"><label for="anBody">本文 *</label>
                     <textarea id="anBody" rows="3" required maxlength="1000" placeholder="公告バーに表示する本文をご入力ください"></textarea></div>
                   <div class="form-field wide"><label for="anLinkUrl">リンクURL（任意）</label>
@@ -1619,7 +1639,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261229salesglass2"></script>
+  <script src="js/admin-charts.js?v=20261229announce1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3986,11 +4006,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229salesglass2"></script>
-  <script src="js/admin-ops-common.js?v=20261229salesglass2"></script>
-  <script src="js/admin-ops-sales.js?v=20261229salesglass2"></script>
-  <script src="js/admin-ops-operations.js?v=20261229salesglass2"></script>
-  <script src="js/admin-ops-security.js?v=20261229salesglass2"></script>
+  <script src="js/admin-extras.js?v=20261229announce1"></script>
+  <script src="js/admin-ops-common.js?v=20261229announce1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229announce1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229announce1"></script>
+  <script src="js/admin-ops-security.js?v=20261229announce1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>

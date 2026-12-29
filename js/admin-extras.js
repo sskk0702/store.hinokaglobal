@@ -2058,6 +2058,96 @@
   // ── お知らせ管理 ────────────────────────────────────────
   var announcements = [];
   var editingAnnouncementId = '';
+  var AN_PRIORITY_LABELS = { 5: '最優先', 4: '重要', 3: 'やや重要', 2: '通常', 1: '低' };
+  function normalizeAnPriority(v) {
+    var n = Math.round(Number(v) || 0);
+    if (n > 5) return 5;
+    if (n < 1) return 1;
+    return n;
+  }
+  function anPriorityLabel(v) {
+    var n = normalizeAnPriority(v);
+    return n + '・' + AN_PRIORITY_LABELS[n];
+  }
+  // お知らせテンプレート庫：タップでフォームに生成（編集可）。
+  // when=いつ出すか / days=おすすめ表示日数（開始日は今日に自動設定）
+  var AN_TEMPLATES = [
+    { name: '年末年始休業', when: '12月中旬〜休業明けまで', priority: 5, days: 21,
+      title: '年末年始休業のお知らせ',
+      body: '【12月○日〜1月○日】は年末年始休業のため、発送・お問い合わせ対応をお休みいたします。休業前の最終発送は【12月○日】ご注文分までです。',
+      linkUrl: 'help.html', linkText: '詳しく見る' },
+    { name: '連休・夏季休業', when: '連休の1〜2週間前〜明けまで', priority: 5, days: 14,
+      title: '休業期間のお知らせ',
+      body: '【○月○日〜○月○日】は休業のため、発送・お問い合わせ対応をお休みいたします。期間中のご注文は【○月○日】より順次発送いたします。',
+      linkUrl: 'help.html', linkText: '詳しく見る' },
+    { name: '配送遅延', when: '台風・大雪・繁忙期、遅れが見込まれたらすぐ', priority: 4, days: 7,
+      title: '配送遅延のお知らせ',
+      body: '【天候・交通事情】の影響により、お届けに通常より【○日ほど】遅れが生じる場合がございます。ご迷惑をおかけし申し訳ございません。',
+      linkUrl: 'help.html', linkText: '詳しく見る' },
+    { name: 'メンテナンス', when: '実施の1週間前〜当日まで', priority: 4, days: 7,
+      title: 'システムメンテナンスのお知らせ',
+      body: '【○月○日 ○時〜○時】にメンテナンスを実施いたします。期間中はご注文・ログインがご利用いただけない場合がございます。',
+      linkUrl: '', linkText: '' },
+    { name: 'クーポン配布', when: '配布開始〜有効期限の前日まで', priority: 3, days: 14,
+      title: 'クーポン配布中',
+      body: '【○％OFF】クーポン【コード】を配布中です。【○月○日】まで。ぜひこの機会にご利用ください。',
+      linkUrl: 'store.html', linkText: 'お買い物する' },
+    { name: '新商品', when: '発売日〜2週間ほど', priority: 3, days: 14,
+      title: '新商品のご案内',
+      body: '新商品【商品名】の販売を開始いたしました。ぜひご覧ください。',
+      linkUrl: 'product-list.html', linkText: '商品を見る' },
+    { name: '送料無料キャンペーン', when: 'キャンペーン開始〜終了前日まで', priority: 3, days: 14,
+      title: '送料無料キャンペーン実施中',
+      body: '期間中、【○円以上】のご注文で送料無料。【○月○日】まで実施中です。',
+      linkUrl: 'store.html', linkText: 'お買い物する' },
+    { name: '再入荷・在庫僅少', when: '再入荷した日〜1週間ほど', priority: 2, days: 7,
+      title: '再入荷のお知らせ',
+      body: '人気商品【商品名】が再入荷いたしました。数量に限りがございますので、お早めにご検討ください。',
+      linkUrl: 'product-list.html', linkText: '商品を見る' }
+  ];
+  function renderAnnouncementTemplates() {
+    var host = $('anTemplates');
+    if (!host || host.dataset.done) return;
+    host.dataset.done = '1';
+    host.innerHTML = AN_TEMPLATES.map(function (t, i) {
+      return '<button type="button" class="an-tpl" data-an-template="' + i + '">' +
+        '<b>' + esc(t.name) + '</b><span>出す時期：' + esc(t.when) +
+        '<br>優先度 ' + esc(anPriorityLabel(t.priority)) + '</span></button>';
+    }).join('');
+    host.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-an-template]');
+      if (btn) applyAnnouncementTemplate(Number(btn.dataset.anTemplate));
+    });
+  }
+  async function applyAnnouncementTemplate(i) {
+    var t = AN_TEMPLATES[i];
+    if (!t) return;
+    if (isAccountant()) { adminAlert('経理権限ではお知らせを変更できません。'); return; }
+    var dirty = editingAnnouncementId ||
+      $('anTitle').value.trim() || $('anBody').value.trim();
+    if (dirty && !await adminConfirm('入力中の内容をテンプレート「' + t.name +
+      '」で上書きしますか？')) return;
+    resetAnnouncementForm();
+    var today = new Date();
+    var end = new Date(today.getTime() + t.days * 86400000);
+    $('anTitle').value = t.title;
+    $('anBody').value = t.body;
+    $('anLinkUrl').value = t.linkUrl || '';
+    $('anLinkText').value = t.linkText || '';
+    $('anPriority').value = String(t.priority);
+    $('anStartsAt').value = dateInputValue(today);
+    $('anEndsAt').value = dateInputValue(end);
+    $('anPublished').checked = false;
+    var hint = $('anTemplateHint');
+    if (hint) {
+      hint.style.display = 'block';
+      hint.textContent = '「' + t.name + '」を生成しました。出す時期の目安：' + t.when +
+        '。表示期間は本日から' + t.days + '日間に設定済みです。' +
+        '【　】内を実際の日付・金額・商品名に書き換えてから「公開する」にチェックして保存してください。';
+    }
+    $('announcementForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('anTitle').focus();
+  }
   async function loadAnnouncements() {
     var area = $('announcementsArea');
     if (area) area.innerHTML = '<div class="loading">読み込み中...</div>';
@@ -2116,7 +2206,7 @@
         '<br><span class="seed-label" style="overflow-wrap:anywhere;">' + esc(a.body || '') + '</span>' +
         (a.linkUrl ? '<br><span class="seed-label">リンク：' + esc(a.linkUrl) + '</span>' : '') + '</td>' +
         '<td><span class="status-badge ' + state.cls + '">' + state.label + '</span></td>' +
-        '<td>' + num(a.priority) + '</td><td>' + esc(period) + '</td>' +
+        '<td style="white-space:nowrap;">' + esc(anPriorityLabel(a.priority)) + '</td><td>' + esc(period) + '</td>' +
         '<td>' + fmtDate(a._createdObj) + '</td>' +
         '<td style="white-space:nowrap;">' + actions + '</td></tr>';
     }).join('');
@@ -2144,7 +2234,7 @@
     $('anBody').value = a.body || '';
     $('anLinkUrl').value = a.linkUrl || '';
     $('anLinkText').value = a.linkText || '';
-    $('anPriority').value = Number(a.priority) || 0;
+    $('anPriority').value = String(normalizeAnPriority(a.priority));
     $('anStartsAt').value = dateInputValue(a._startsObj);
     $('anEndsAt').value = dateInputValue(a._endsObj);
     $('anPublished').checked = !!a.published;
@@ -2154,7 +2244,9 @@
   function resetAnnouncementForm() {
     editingAnnouncementId = '';
     $('announcementForm').reset();
-    $('anPriority').value = 0;
+    $('anPriority').value = '2';
+    var hint = $('anTemplateHint');
+    if (hint) { hint.style.display = 'none'; hint.textContent = ''; }
     $('announcementFormTitle').textContent = 'お知らせの新規作成';
     $('anSubmit').textContent = 'お知らせを作成する';
   }
@@ -2178,8 +2270,8 @@
       adminAlert('リンクURLは https:// から始まるURL、または help.html のようなサイト内ページでご入力ください。');
       return;
     }
-    if (!Number.isInteger(priority) || priority < 0 || priority > 999) {
-      adminAlert('優先度は0〜999の整数でご入力ください。');
+    if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
+      adminAlert('優先度は1（低）〜5（最優先）からお選びください。');
       return;
     }
     var startsAt = startsRaw ? new Date(startsRaw + 'T00:00:00') : new Date();
@@ -2191,7 +2283,7 @@
     var published = $('anPublished').checked;
     if (!await adminConfirm('お知らせ「' + title + '」を' +
       (editingAnnouncementId ? '更新' : '作成') + 'しますか？\n状態：' +
-      (published ? '公開' : '下書き'))) return;
+      (published ? '公開' : '下書き') + '／優先度：' + anPriorityLabel(priority))) return;
     var btn = $('anSubmit');
     btn.disabled = true;
     try {
@@ -2689,6 +2781,7 @@
     $('reviewRefreshBtn').addEventListener('click', loadAdminReviews);
     $('reviewStatusFilter').addEventListener('change', renderAdminReviews);
     $('reviewSearch').addEventListener('input', renderAdminReviews);
+    renderAnnouncementTemplates();
     $('announcementForm').addEventListener('submit', submitAnnouncementForm);
     $('anReset').addEventListener('click', resetAnnouncementForm);
     $('announcementRefreshBtn').addEventListener('click', loadAnnouncements);
