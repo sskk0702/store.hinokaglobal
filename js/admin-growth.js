@@ -10,6 +10,7 @@
   window.__growthLoaded = true;
   var A = OPS.A, db = OPS.db, esc = OPS.esc, yen = OPS.yen, $ = OPS.$;
 
+  var DEFAULT_GA4_ID = 'G-WXY5YT9T8L';
   var INTEGRATIONS = [
     ['ga4Id', 'GA4 測定ID（無料）', 'G-XXXXXXXXXX', '入力すると店舗全ページで計測開始。アクセス・転換・カゴ落ちはGA4で確認。'],
     ['yamatoCustomerCode', 'ヤマト運輸 お客様コード（要法人契約）', '契約後に発行されるコード', '未契約の間は未連携。契約後に入力すると伝票連携の準備が整います。'],
@@ -138,6 +139,7 @@
     var box = $('growthIntegrations'); if (!box) return;
     db.collection('settings').doc('integrations').get().then(function (snap) {
       var v = snap.exists ? (snap.data() || {}) : {};
+      if (!v.ga4Id) v.ga4Id = DEFAULT_GA4_ID; // 既定で有効（保存するとFirestoreにも反映）
       box.innerHTML = INTEGRATIONS.map(function (it) {
         return '<div class="form-field" style="margin-bottom:10px;"><label>' + esc(it[1]) + ' ' +
           statusPill(!!v[it[0]]) + '</label>' +
