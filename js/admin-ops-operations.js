@@ -303,7 +303,7 @@
       var active = s.active !== false;
       return '<tr' + (active ? '' : ' style="opacity:.55;"') + '>' +
         '<td style="font-weight:500;">' + esc(s.name || '—') +
-        (s.contactName ? '<br><span style="font-size:10px;color:#999;">ご担当：' + esc(s.contactName) + '</span>' : '') + '</td>' +
+        (s.contactName ? '<br><span class="contact-sub">ご担当：' + esc(s.contactName) + '</span>' : '') + '</td>' +
         '<td style="font-size:11px;">' + esc(s.email || '—') +
         (s.phone ? '<br>' + esc(s.phone) : '') + '</td>' +
         '<td>' + esc(s.paymentTerms || '—') + '</td>' +
@@ -787,7 +787,7 @@
   //    状態別管理と未対応バッジのため独立ビューとする。
   //    顧客管理一覧へも「対応履歴」ボタンを動的注入し連携する。
   // ════════════════════════════════════════════════════════
-  OPS.addNav('support', '顧客対応履歴', 'opsSupportBadge');
+  // 顧客対応履歴は顧客管理内に統合（独立ナビなし）
   OPS.addView('support',
     '<h2 class="view-heading">顧客対応履歴' +
     '<span class="count-badge" id="opsCsCount" style="display:none;">0</span></h2>' +
@@ -843,6 +843,20 @@
     '<div id="opsCsDetailArea" style="margin-top:16px;"></div>' +
     '</div>');
 
+  (function mergeSupportIntoCustomers(){
+    var support=document.getElementById('view-support');
+    var customers=document.getElementById('view-customers');
+    if(!support||!customers) return;
+    var fold=document.createElement('details');
+    fold.className='tidy-fold'; fold.id='customerSupportFold';
+    fold.innerHTML='<summary>顧客対応履歴（タップで開く）</summary>';
+    while(support.firstChild) fold.appendChild(support.firstChild);
+    var h=fold.querySelector('.view-heading'); if(h) h.remove();
+    customers.appendChild(fold);
+    support.remove();
+    // 対応履歴ボタン等から開けるよう公開
+    window.__openCustomerSupport=function(){fold.open=true;fold.scrollIntoView({behavior:'smooth',block:'start'});};
+  })();
   function customerLabel(c) {
     return c.companyName || c.company || c.displayName ||
       (((c.lastName || '') + ' ' + (c.firstName || '')).trim()) || '（氏名未登録）';
@@ -1138,7 +1152,7 @@
     });
   }
   function openSupportForCustomer(uid, name, email) {
-    A.switchView('support');
+    A.switchView('customers'); if(window.__openCustomerSupport) window.__openCustomerSupport();
     resetNoteForm();
     if (uid) setVal('opsCsCustomer', uid);
     if (name) setVal('opsCsName', name);
@@ -1633,7 +1647,7 @@
         }
       });
     });
-    $('view-support').addEventListener('click', async function (e) {
+    $('view-customers').addEventListener('click', async function (e) {
       var detailBtn = e.target.closest('[data-ops-cs-detail]');
       var editBtn = e.target.closest('[data-ops-cs-edit]');
       var statusBtn = e.target.closest('[data-ops-cs-status]');

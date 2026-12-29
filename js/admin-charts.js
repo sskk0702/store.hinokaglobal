@@ -238,7 +238,6 @@
       var color = PALETTE[i % PALETTE.length];
       var tip = g.label + '｜注文 ' + num(g.count) + '件｜売上 ' + yen(g.sales) +
         '｜構成比 ' + pct(frac * 100);
-      var seg = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + color +
         '" stroke-width="' + stroke + '" stroke-dasharray="' + len.toFixed(2) + ' ' +
         (circumference - len).toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '"' +
         tipAttrs(tip) + '/>';
@@ -257,7 +256,6 @@
     return '<div class="donut-layout"><div class="donut-wrap">' +
       '<svg class="chart-svg" viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size +
       '" role="img" aria-label="' + esc(opts.title || '構成比グラフ') + '">' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + LINE +
       '" stroke-width="' + stroke + '"/>' + segments +
       '<text x="' + cx + '" y="' + (cy - 5) + '" text-anchor="middle" class="donut-center-value">' +
       esc(centerValue) + '</text>' +
@@ -277,7 +275,7 @@
     var ny = cy - Math.sin(angle) * 52;
     var tip = (opts.label || 'リピート率') + ' ' + pct(v) +
       (opts.detail ? '｜' + opts.detail : '');
-    return '<div class="gauge-wrap"><svg class="chart-svg" viewBox="0 0 200 128" width="220" height="141" role="img" aria-label="' +
+    return '<div class="gauge-wrap"><svg class="chart-svg" viewBox="0 0 200 128" width="200" height="128" role="img" aria-label="' +
       esc(tip) + '">' +
       '<path d="M ' + (cx - r) + ' ' + cy + ' A ' + r + ' ' + r + ' 0 0 1 ' + (cx + r) + ' ' + cy +
       '" fill="none" stroke="' + LINE + '" stroke-width="18" stroke-linecap="round"/>' +
@@ -286,11 +284,8 @@
       (arcLen * v / 100).toFixed(2) + ' ' + arcLen.toFixed(2) + '"' + tipAttrs(tip) + '/>' +
       '<defs><linearGradient id="gaugeGold" x1="0" x2="1"><stop offset="0%" stop-color="' + NAVY +
       '"/><stop offset="100%" stop-color="' + GOLD + '"/></linearGradient></defs>' +
-      '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) +
-      '" stroke="' + NAVY + '" stroke-width="3" stroke-linecap="round"/>' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="' + NAVY + '"/>' +
-      '<text x="24" y="120" class="chart-axis">0%</text>' +
-      '<text x="176" y="120" text-anchor="end" class="chart-axis">100%</text></svg>' +
+      '<text x="6" y="114" class="chart-axis">0%</text>' +
+      '<text x="194" y="114" text-anchor="end" class="chart-axis">100%</text></svg>' +
       '<div class="gauge-value">' + pct(v) + '</div>' +
       (opts.detail ? '<div class="gauge-detail">' + esc(opts.detail) + '</div>' : '') + '</div>';
   }

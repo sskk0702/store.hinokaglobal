@@ -956,6 +956,7 @@
   function couponExpiry(c) {
     return toDate(c.expiresAt || c.validUntil || c.expiryDate || c.expires);
   }
+  var couponFilter = 'active';
   function renderCoupons() {
     var area = $('couponsArea');
     if (!area) return;
@@ -964,36 +965,61 @@
       return;
     }
     var now = new Date();
-    var rows = coupons.map(function (c) {
-      var type = c.type || c.discountType || 'percent';
-      var value = Number(c.value != null ? c.value : c.discountValue) || 0;
+    function info(c){
       var exp = couponExpiry(c);
       var active = c.active != null ? !!c.active : (c.enabled != null ? !!c.enabled : true);
-      var expired = exp && exp.getTime() < now.getTime();
+      var expired = !!(exp && exp.getTime() < now.getTime());
+      return {exp:exp,active:active,expired:expired,valid:active&&!expired};
+    }
+    var valid = coupons.filter(function(c){return info(c).valid;});
+    var history = coupons.filter(function(c){return !info(c).valid;});
+    function row(c, hist){
+      var type = c.type || c.discountType || 'percent';
+      var value = Number(c.value != null ? c.value : c.discountValue) || 0;
+      var i = info(c);
       var limit = c.usageLimit != null ? c.usageLimit : c.maxUses;
       var used = Number(c.usedCount) || 0;
       var min = Number(c.minAmount != null ? c.minAmount : c.minimumAmount) || 0;
-      var status = !active ? '<span class="status-badge cancel">無効</span>'
-        : expired ? '<span class="status-badge pay">期限切れ</span>'
+      var status = !i.active ? '<span class="status-badge cancel">無効</span>'
+        : i.expired ? '<span class="status-badge pay">期限切れ</span>'
         : '<span class="status-badge ok">有効</span>';
+      var issued = toDate(c.createdAt || c.issuedAt);
+      var target = c.targetEmail || c.issuedTo || c.recipient || '全会員（コード配布）';
       return '<tr><td style="font-weight:700;">' + esc(c._code) + '</td>' +
         '<td>' + (type === 'percent' ? value + '％OFF' : yen(value) + 'OFF') + '</td>' +
-        '<td>' + fmtDate(exp) + '</td>' +
+        '<td>' + fmtDate(i.exp) + '</td>' +
         '<td>' + num(used) + ' / ' + (limit ? num(limit) + '回' : '無制限') + '</td>' +
         '<td>' + (min ? yen(min) + '以上' : '条件なし') + '</td>' +
+        (hist ? '<td>' + fmtDate(issued) + '</td><td>' + esc(target) + '</td>' : '') +
         '<td>' + status + '</td>' +
         '<td style="white-space:nowrap;">' +
           '<button type="button" class="stock-save" data-coupon-issue data-coupon-edit="' + esc(c._code) + '">編集</button> ' +
-          '<button type="button" class="stock-save" data-coupon-issue data-coupon-issue-to="' + esc(c._code) + '">配布</button> ' +
-          (active
+          (i.valid ? '<button type="button" class="stock-save" data-coupon-issue data-coupon-issue-to="' + esc(c._code) + '">配布</button> ' : '') +
+          (i.active
             ? '<button type="button" class="stock-save" data-coupon-issue data-coupon-disable="' + esc(c._code) + '">無効化</button>'
             : '<button type="button" class="stock-save" data-coupon-issue data-coupon-enable="' + esc(c._code) + '">有効化</button>') +
         '</td></tr>';
-    }).join('');
-    area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-      '<th>クーポンコード</th><th>割引内容</th><th>有効期限</th><th>使用回数／上限</th><th>最低金額</th><th>状態</th><th>操作</th>' +
-      '</tr></thead><tbody id="couponsTbody">' + rows + '</tbody></table></div>';
-    $('couponsTbody').addEventListener('click', function (e) {
+    }
+    function table(list,hist){
+      if(!list.length) return '<div class="empty" style="padding:20px;">該当するクーポンはありません。</div>';
+      return '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+      '<th>クーポンコード</th><th>割引内容</th><th>有効期限</th><th>使用回数／上限</th><th>最低金額</th>' +
+      (hist?'<th>発行日</th><th>発行先</th>':'') +
+      '<th>状態</th><th>操作</th></tr></thead><tbody>' + list.map(function(c){return row(c,hist);}).join('') + '</tbody></table></div>';
+    }
+    var main = couponFilter==='history' ? history : couponFilter==='all' ? coupons : valid;
+    area.innerHTML =
+      '<div class="coupon-filter" role="group" aria-label="クーポンの状態">' +
+      [['active','有効（'+valid.length+'）'],['history','期限切れ・無効（'+history.length+'）'],['all','すべて（'+coupons.length+'）']].map(function(x){
+        return '<button type="button" data-coupon-filter="'+x[0]+'" class="'+(couponFilter===x[0]?'active':'')+'">'+x[1]+'</button>';
+      }).join('') + '</div>' +
+      table(main, couponFilter!=='active') +
+      (couponFilter==='active' && history.length
+        ? '<details class="tidy-fold"><summary>クーポン履歴（期限切れ・無効 '+history.length+'件）</summary><div style="margin-top:10px;">'+table(history,true)+'</div></details>' : '');
+    area.querySelectorAll('[data-coupon-filter]').forEach(function(b){
+      b.addEventListener('click',function(){couponFilter=b.dataset.couponFilter;renderCoupons();});
+    });
+    area.onclick = function (e) {
       var edit = e.target.closest('button[data-coupon-edit]');
       if (edit) { fillCouponForm(edit.dataset.couponEdit); return; }
       var issueTo = e.target.closest('button[data-coupon-issue-to]');
@@ -1008,7 +1034,7 @@
       if (dis) { setCouponActive(dis.dataset.couponDisable, false, dis); return; }
       var en = e.target.closest('button[data-coupon-enable]');
       if (en) { setCouponActive(en.dataset.couponEnable, true, en); }
-    });
+    };
   }
   function fillCouponForm(code) {
     var c = coupons.find(function (x) { return x._code === code; });
@@ -1517,13 +1543,13 @@
     }
     area.innerHTML =
       '<div class="kpi-row">' +
-        '<div class="stat-card"><div class="stat-label">集計対象注文（キャンセル除く）</div>' +
+        '<div class="stat-card"><div class="stat-label">集計対象注文<span class="nb">（キャンセル除く）</span></div>' +
           '<div class="stat-val">' + num(orders.length) + '件</div></div>' +
         '<div class="stat-card"><div class="stat-label">売上合計（税込）</div>' +
           '<div class="stat-val">' + yen(totalSales) + '</div></div>' +
         '<div class="stat-card"><div class="stat-label">平均客単価</div>' +
           '<div class="stat-val">' + yen(orders.length ? Math.round(totalSales / orders.length) : 0) + '</div></div>' +
-        '<div class="stat-card"><div class="stat-label">リピート率（2回以上購入）</div>' +
+        '<div class="stat-card"><div class="stat-label">リピート率<span class="nb">（2回以上購入）</span></div>' +
           C.gauge(repeatRate, {
             label: 'リピート率',
             detail: num(repeaters) + '名／購入顧客 ' + num(customerKeys.length) + '名'

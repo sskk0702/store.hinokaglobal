@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261228font1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229admintidy1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -611,7 +611,32 @@
     .adm-modal-btns .adm-ok{font-weight:600;color:#8a6420}
     .adm-modal-btns .adm-danger{font-weight:600;color:#d92d20}
     .adm-modal .ship-pop-title{padding:0 18px}.adm-modal .ship-pop-sub{padding:0 18px}.adm-modal .att-pop-list{margin:0 14px 14px;text-align:left}
-    .adm-modal{background:linear-gradient(160deg,rgba(92,92,96,.80),rgba(54,54,58,.74));backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);border:1px solid rgba(255,255,255,.24);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.10);border-radius:48px}
+
+    /* admin tidy 20261229 */
+    .bank-steps{display:grid;gap:4px;margin:6px 0}.bank-steps span{display:grid;grid-template-columns:24px 1fr;align-items:start}.bank-steps b{font-weight:700}
+    #shipPendingCount{background:#b3261e!important;color:#fff!important;font-size:12px!important;font-weight:700;padding:3px 12px}
+    #adminBody .count-badge{font-size:12px!important;font-weight:700;padding:3px 10px;vertical-align:middle}
+    #view-orders .filter-bar{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+    #view-orders #filterStatus{grid-column:1/-1;width:100%;font-size:15px}
+    #view-orders #filterSearch{grid-column:1/-1;width:100%}
+    #view-orders #refreshBtn{justify-self:start}
+    .contact-sub{font-size:12px;color:#6b6256}
+    .stat-label{word-break:keep-all;overflow-wrap:normal}
+    .stat-label .nb{white-space:nowrap}
+    #view-reconciliation .filter-bar label{flex-wrap:nowrap!important;white-space:nowrap}
+    #reconMonth{width:150px!important;flex:0 0 150px!important;white-space:nowrap}
+    .gauge-wrap{max-width:100%;overflow:hidden;text-align:center}
+    .gauge-wrap svg{max-width:100%;height:auto}
+    .gauge-value{font-size:28px;font-weight:800;line-height:1.1;margin-top:-34px;position:relative}
+    .coupon-filter{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+    .coupon-filter button{flex:0 0 auto;border-radius:999px;padding:7px 14px;border:1px solid rgba(201,169,110,.5);background:rgba(255,255,255,.7);font-size:12.5px;font-weight:600;cursor:pointer}
+    .coupon-filter button.active{background:#0d1526;color:#f7f2e7}
+    details.tidy-fold{margin-top:14px;border:1px solid rgba(201,169,110,.3);border-radius:16px;padding:12px;background:rgba(255,255,255,.55)}
+    details.tidy-fold>summary{cursor:pointer;font-weight:700;font-size:13.5px;list-style:none}
+    details.tidy-fold>summary::-webkit-details-marker{display:none}
+    details.tidy-fold>summary::after{content:' ›';color:#a07c24}
+    details.tidy-fold[open]>summary::after{content:' ⌄'}
+    .adm-modal{background:linear-gradient(160deg,rgba(96,96,102,.52),rgba(58,58,64,.42));backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);border:1px solid rgba(255,255,255,.24);box-shadow:0 22px 54px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.10);border-radius:48px}
     .adm-modal-msg{color:#fff;font-size:15px}
     .adm-modal-input{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff}
     .adm-modal-btns{border-top:1px solid rgba(255,255,255,.20)}
@@ -1132,7 +1157,7 @@
           <p class="note-text">注文の流れ：受付（お支払い待ち／請求書払い）→ 入金確認・発送準備（処理中）→ 発送済み → 注文完了。入金確認・発送・キャンセルの際は、お客様へ通知メールが自動送信されます。</p>
           <div style="background:#fff8e6;border:1px solid #e5cf9d;border-radius:12px;padding:14px 18px;margin:0 0 16px;font-size:12.5px;line-height:1.9;color:#5c4a12;">
             <strong>銀行振込（未入金・入金待ち）の確認手順</strong><br>
-            ① GMOあおぞらネット銀行の会社口座で入金を確認　② 金額・振込依頼人名（注文番号＋注文者名／会社名）を注文と照合　③ 一致したら注文詳細の「入金を確認する」を押す（入金確認メール自動送信→発送待ちへ移動）<br>
+            <span class="bank-steps"><span><b>①</b>GMOあおぞらネット銀行の会社口座で入金を確認</span><span><b>②</b>金額・振込依頼人名（注文番号＋注文者名／会社名）を注文と照合</span><span><b>③</b>一致したら注文詳細の「入金を確認する」を押す（入金確認メール自動送信→発送待ちへ移動）</span></span>
             ※未入金の注文は発送しないでください。お振込期限は注文日より3営業日以内です。金額不一致・名義不明の場合は入金確認を押さず、お客様へご連絡ください。<br>
             <span style="font-size:11px;color:#8a7a4a;">自動受け取り確認（発送後4日）と銀行振込の期限チェックは、毎日9:00に自動実行されます。</span>
           </div>
@@ -1510,12 +1535,12 @@
             </div>
           </div>
           <div class="admin-section">
-            <h3 class="section-title">操作ログ</h3>
-            <p class="note-text" id="adminLogNote">誰が・いつ・何を変更したかを記録します。</p>
+            <details class="tidy-fold" id="adminLogFold"><summary>操作ログ（タップで開く）</summary>
+            <p class="note-text" id="adminLogNote" style="margin-top:10px;">誰が・いつ・何を変更したかを記録します。</p>
             <div class="filter-bar">
               <button type="button" id="adminLogRefreshBtn" class="toolbar-btn">操作ログを更新</button>
             </div>
-            <div id="adminLogArea"><div class="loading">読み込み中...</div></div>
+            <div id="adminLogArea"><div class="loading">読み込み中...</div></div></details>
           </div>
         </section>
       </div>
@@ -1532,7 +1557,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261228admincouponcode1"></script>
+  <script src="js/admin-charts.js?v=20261229admintidy1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -1926,7 +1951,7 @@
       addBadge('navReviewsBadge', 'レビュー承認待ち', 'reviews');
       if (kpiState.lowStock > 0) items.push({ label: '要補充の商品', count: kpiState.lowStock, sub: '', view: 'products', filter: null });
       addBadge('opsPurchaseBadge', '発注中・一部入荷', 'purchase');
-      addBadge('opsSupportBadge', '顧客対応（未対応）', 'support');
+      addBadge('opsSupportBadge', '顧客対応（未対応）', 'customers');
       if (!items.length) return;
       var total = items.reduce(function(a, x) { return a + x.count; }, 0);
       var wrap = document.createElement('div');
@@ -2211,7 +2236,7 @@
 
       function sortTh(key, label) {
         var active = orderSort.key === key;
-        var indicator = active ? (orderSort.dir === 1 ? '▲' : '▼') : '↕';
+        var indicator = active ? (orderSort.dir === 1 ? ' ▲' : ' ▼') : '';
         var ariaSort = active ? (orderSort.dir === 1 ? 'ascending' : 'descending') : 'none';
         return '<th class="sort-th" aria-sort="' + ariaSort + '">' +
           '<button type="button" class="sort-btn" data-order-sort="' + key + '" aria-label="' +
@@ -2219,7 +2244,7 @@
           '<span class="sort-indicator" aria-hidden="true">' + indicator + '</span></button></th>';
       }
       var html = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        sortTh('date', '注文日') + '<th>注文番号</th><th>顧客名</th>' + sortTh('total', '金額') +
+        sortTh('date', '注文日') + '<th>注文番号</th><th>顧客名</th>' + sortTh('total', '金額（円）') +
         '<th>支払方法</th><th>支払い状況</th><th>ステータス</th></tr></thead><tbody id="ordersTbody"></tbody></table></div>';
       document.getElementById('ordersArea').innerHTML = html;
       document.querySelectorAll('[data-order-sort]').forEach(function(btn) {
@@ -3013,7 +3038,7 @@
           : 'STANDARD（3%OFF）';
         return '<tr><td>' + (c.customerCode ? '<span class="customer-code">' + esc(c.customerCode) + '</span>' : '—') + '</td><td>' + dateStr + '</td>' +
           '<td style="font-weight:500;">' + esc(name) +
-            (c.contactName && (c.companyName || c.company) ? '<br><span style="font-size:10px;color:#999;">ご担当：' + esc(c.contactName) + '</span>' : '') + '</td>' +
+            (c.contactName && (c.companyName || c.company) ? '<br><span class="contact-sub">ご担当：' + esc(c.contactName) + '</span>' : '') + '</td>' +
           '<td style="font-size:11px;">' + esc(c.email || '—') + '</td>' +
           '<td>' + esc(c.phone || c.phoneNumber || '—') + '</td>' +
           '<td>' + type + '</td><td>' + b2b + '</td><td>' + tier + '</td>' +
@@ -3846,11 +3871,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261228couponnotify1"></script>
-  <script src="js/admin-ops-common.js?v=20261228admincouponcode1"></script>
-  <script src="js/admin-ops-sales.js?v=20261228admincouponcode1"></script>
-  <script src="js/admin-ops-operations.js?v=20261228admincouponcode1"></script>
-  <script src="js/admin-ops-security.js?v=20261228admincouponcode1"></script>
+  <script src="js/admin-extras.js?v=20261229admintidy1"></script>
+  <script src="js/admin-ops-common.js?v=20261229admintidy1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229admintidy1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229admintidy1"></script>
+  <script src="js/admin-ops-security.js?v=20261229admintidy1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>

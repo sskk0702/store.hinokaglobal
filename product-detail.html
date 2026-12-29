@@ -458,7 +458,7 @@
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20261228font1">
-  <script src="js/hinoka-ui.js?v=20261229capsule1"></script>
+  <script src="js/hinoka-ui.js?v=20261229admintidy1"></script>
 </head>
 <body>
 
@@ -2013,10 +2013,10 @@
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
                 <span style="font-size:14px;" aria-label="評価 ${rating}点（5点満点）">${renderStars(rating)}</span>
                 <span style="font-size:11px;font-weight:500;color:#2a1c0e;">${rating}.0</span>
-                <span class="verified-badge">購入者レビュー</span>
+                <span class="verified-badge">✓ 購入確認済み</span>
                 <span style="margin-left:auto;font-size:10px;color:#aaa;">${escHtml(date)}</span>
               </div>
-              <p style="font-size:11px;color:#888;margin-bottom:4px;">購入者</p>
+              <p style="font-size:11px;color:#888;margin-bottom:4px;">匿名の購入者${r.region ? "（" + escHtml(r.region) + "）" : ""}${r.memberTier ? "・" + escHtml(r.memberTier) + "会員" : ""}／受け取り確認後に投稿</p>
               ${r.text ? `<p style="font-size:13px;color:#444;line-height:1.9;overflow-wrap:anywhere;">${escHtml(r.text)}</p>` : ''}
             </div>`;
           }).join('');
