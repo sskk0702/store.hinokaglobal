@@ -3979,6 +3979,45 @@ function businessDaysUntilDeadline(nowMs, deadlineMs) {
   return count;
 }
 
+function deadlineFromDayMs(dayMs) {
+  const d = new Date(dayMs);
+  const wk = ['日', '月', '火', '水', '木', '金', '土'][d.getUTCDay()];
+  return {
+    deadlineMs: dayMs - 9 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000 - 1,
+    dateText: d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' +
+      d.getUTCDate() + '日（' + wk + '）',
+  };
+}
+
+// 最終提醒が未送信のまま期限を過ぎた注文（スケジューラ停止・
+// デプロイ直後の滞留など）に与える猶予：翌営業日の終わりまで。
+// 提醒メールを送ったその日にキャンセルされる事態を防ぐ。
+function graceDeadline(nowMs) {
+  let cur = jstCalendarDayMs(nowMs);
+  do {
+    cur += 24 * 60 * 60 * 1000;
+  } while ([0, 6].includes(new Date(cur).getUTCDay()));
+  return deadlineFromDayMs(cur);
+}
+
+function tsMs(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === 'number') return v;
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : 0;
+}
+
+// 提醒ステージ：期限まで2営業日で1通目、1営業日（当日含む）で最終通。
+// 旧仕様（1通のみ）の paymentReminderSentAt は最終通送信済みとして扱う。
+function reminderStageSent(raw, stage) {
+  if (stage === 2) return !!raw.paymentReminder2SentAt;
+  if (raw.paymentReminder1SentAt) return true;
+  return !!raw.paymentReminderSentAt && !raw.paymentReminder2SentAt;
+}
+
 let cronSecretCache = { value: '', at: 0 };
 async function fetchCronSecret() {
   if (cronSecretCache.value &&
@@ -4017,9 +4056,14 @@ function secretMatches(given, expected) {
   return crypto.timingSafeEqual(a, b);
 }
 
-function bankReminderEmail(order, deadline) {
+function bankReminderEmail(order, deadline, stage, daysLeft) {
   const payer = order.orderNumber + ' ' +
     (order.companyName || order.name || '');
+  const when = stage === 2
+    ? 'お振込み期限まであと2営業日となりましたので、ご案内いたします。'
+    : (daysLeft === 0
+      ? '本日がお振込み期限となりますので、ご案内いたします。'
+      : 'お振込み期限が近づいておりますので、ご案内いたします。');
   return {
     subject: '【HINOKA】お振込み期限のご案内（注文番号：' +
       order.orderNumber + '）',
@@ -4027,8 +4071,8 @@ function bankReminderEmail(order, deadline) {
       mailGreetingHtml(order) +
       '<p>この度は、株式会社HINOKA オンラインストアをご利用いただき、' +
       '誠にありがとうございます。</p>' +
-      '<p>下記のご注文につきまして、お振込み期限が近づいておりますので、' +
-      'ご案内いたします。すでにお振込みいただいている場合は、' +
+      '<p>下記のご注文につきまして、' + when +
+      'すでにお振込みいただいている場合は、' +
       '行き違いとなりますのでご容赦ください。</p>' +
       orderMetaTable(order) +
       '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;' +
@@ -4127,11 +4171,66 @@ async function runBankTransferDeadlines(via) {
       }
       summary.scanned++;
       const order = normalizeOrder(doc.id, raw);
-      const deadline = bankTransferDeadline(orderCreatedMs(raw));
+      let deadline = bankTransferDeadline(orderCreatedMs(raw));
       if (!deadline) { summary.skipped++; continue; }
+      const graceMs = tsMs(raw.paymentDeadlineGraceUntil);
+      if (graceMs > deadline.deadlineMs) {
+        deadline = deadlineFromDayMs(jstCalendarDayMs(graceMs));
+      }
+      const daysLeft = businessDaysUntilDeadline(nowMs, deadline.deadlineMs);
 
       try {
-        if (nowMs > deadline.deadlineMs) {
+        if (nowMs > deadline.deadlineMs &&
+            !reminderStageSent(raw, 1) &&
+            order.email && order.email.includes('@')) {
+          // 最終提醒が未送信のまま期限超過（滞留注文など）：
+          // いきなりキャンセルせず、最終提醒＋翌営業日までの猶予を与える。
+          const grace = graceDeadline(nowMs);
+          let claimed = false;
+          await db.runTransaction(async (tx) => {
+            const fresh = await tx.get(doc.ref);
+            if (!fresh.exists) return;
+            const d = fresh.data() || {};
+            if (d.status !== 'お支払い待ち' || reminderStageSent(d, 1)) return;
+            const claimMs = tsMs(d.paymentReminderClaimAt);
+            if (claimMs && Date.now() - claimMs < 10 * 60 * 1000) return;
+            tx.update(doc.ref, {
+              paymentReminderClaimAt:
+                admin.firestore.FieldValue.serverTimestamp(),
+              paymentDeadlineGraceUntil: new Date(grace.deadlineMs),
+            });
+            claimed = true;
+          });
+          if (!claimed) { summary.skipped++; continue; }
+          try {
+            const mail = bankReminderEmail(order, grace, 1, 1);
+            const messageId = await sendBrevoMail(
+              order.email, order.name || order.email,
+              mail.subject, mail.html);
+            await doc.ref.update({
+              paymentReminder1SentAt:
+                admin.firestore.FieldValue.serverTimestamp(),
+              paymentReminderSentAt:
+                admin.firestore.FieldValue.serverTimestamp(),
+              paymentReminderMessageId: messageId || '',
+              paymentReminderClaimAt:
+                admin.firestore.FieldValue.delete(),
+            });
+            summary.reminded++;
+            summary.details.push({
+              orderNumber: order.orderNumber, action: 'reminded-grace',
+              deadline: grace.dateText,
+            });
+          } catch (e) {
+            await doc.ref.update({
+              paymentReminderClaimAt:
+                admin.firestore.FieldValue.delete(),
+              paymentDeadlineGraceUntil:
+                admin.firestore.FieldValue.delete(),
+            }).catch(() => {});
+            throw e;
+          }
+        } else if (nowMs > deadline.deadlineMs) {
           // ── 期限超過：自動キャンセル（冪等トランザクション）──
           let cancelled = false;
           await db.runTransaction(async (tx) => {
@@ -4142,8 +4241,16 @@ async function runBankTransferDeadlines(via) {
                 String(d.paymentMethod || '').indexOf('銀行振込') === -1) {
               return;
             }
-            const dl = bankTransferDeadline(orderCreatedMs(d));
-            if (!dl || Date.now() <= dl.deadlineMs) return;
+            let dl = bankTransferDeadline(orderCreatedMs(d));
+            if (!dl) return;
+            const gMs = tsMs(d.paymentDeadlineGraceUntil);
+            if (gMs > dl.deadlineMs) {
+              dl = deadlineFromDayMs(jstCalendarDayMs(gMs));
+            }
+            if (Date.now() <= dl.deadlineMs) return;
+            // 最終提醒が未送信ならキャンセルしない（提醒＋猶予が先）
+            if (!reminderStageSent(d, 1) &&
+                String(d.email || '').includes('@')) return;
 
             const now = admin.firestore.FieldValue.serverTimestamp();
             // 在庫回補は実際に差し引いた注文のみ（フロント作成の
@@ -4222,9 +4329,12 @@ async function runBankTransferDeadlines(via) {
             console.error('payment timeout admin notify failed:',
               doc.id, e && e.message);
           }
-        } else if (businessDaysUntilDeadline(nowMs, deadline.deadlineMs) <= 1 &&
-                   !raw.paymentReminderSentAt) {
-          // ── 期限まで1営業日以内：提醒メール（claim で二重送信防止）──
+        } else if (daysLeft <= 2 &&
+                   !reminderStageSent(raw, daysLeft === 2 ? 2 : 1)) {
+          // ── 提醒メール：期限まで2営業日で1通目、1営業日以内で最終通 ──
+          const stage = daysLeft === 2 ? 2 : 1;
+          const sentField = stage === 2
+            ? 'paymentReminder2SentAt' : 'paymentReminder1SentAt';
           if (!order.email || !order.email.includes('@')) {
             summary.skipped++;
             continue;
@@ -4234,12 +4344,11 @@ async function runBankTransferDeadlines(via) {
             const fresh = await tx.get(doc.ref);
             if (!fresh.exists) return;
             const d = fresh.data() || {};
-            if (d.status !== 'お支払い待ち' || d.paymentReminderSentAt) {
+            if (d.status !== 'お支払い待ち' ||
+                reminderStageSent(d, stage)) {
               return;
             }
-            const claimMs = d.paymentReminderClaimAt &&
-              typeof d.paymentReminderClaimAt.toMillis === 'function'
-              ? d.paymentReminderClaimAt.toMillis() : 0;
+            const claimMs = tsMs(d.paymentReminderClaimAt);
             if (claimMs && Date.now() - claimMs < 10 * 60 * 1000) return;
             tx.update(doc.ref, {
               paymentReminderClaimAt:
@@ -4249,11 +4358,12 @@ async function runBankTransferDeadlines(via) {
           });
           if (!claimed) { summary.skipped++; continue; }
           try {
-            const mail = bankReminderEmail(order, deadline);
+            const mail = bankReminderEmail(order, deadline, stage, daysLeft);
             const messageId = await sendBrevoMail(
               order.email, order.name || order.email,
               mail.subject, mail.html);
             await doc.ref.update({
+              [sentField]: admin.firestore.FieldValue.serverTimestamp(),
               paymentReminderSentAt:
                 admin.firestore.FieldValue.serverTimestamp(),
               paymentReminderMessageId: messageId || '',
@@ -4262,7 +4372,8 @@ async function runBankTransferDeadlines(via) {
             });
             summary.reminded++;
             summary.details.push({
-              orderNumber: order.orderNumber, action: 'reminded',
+              orderNumber: order.orderNumber,
+              action: 'reminded-' + stage,
               deadline: deadline.dateText,
             });
           } catch (e) {
