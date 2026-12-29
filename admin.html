@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229kvconfirm1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229adminglass1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -652,7 +652,7 @@
     .adm-modal-btns button:active{background:rgba(201,169,110,.16)}
     .adm-modal-btns .adm-ok{color:#1d2a44}.adm-modal-btns .adm-danger{color:#d92d20}
 
-    /* 数字/配送伝票/更新ボタン修正 20261229kvconfirm1 */
+    /* 数字/配送伝票/更新ボタン修正 20261229adminglass1 */
     #adminBody .count-badge,#shipPendingCount{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif!important;font-size:13px!important;font-weight:700;line-height:1.45;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;align-items:center;vertical-align:middle}
     #view-orders .filter-bar{overflow:visible;position:relative}
     #view-orders #refreshBtn{min-height:44px;padding:0 24px!important;font-size:13px!important;font-weight:700;border-radius:999px;white-space:nowrap;position:relative;z-index:2;flex:0 0 auto}
@@ -673,7 +673,7 @@
     .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
     .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
     @keyframes admspin{to{transform:rotate(360deg)}}
-    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229kvconfirm1 */
+    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229adminglass1 */
     .adm-btn-spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:currentColor;animation:admspin .7s linear infinite}
     button[data-refreshing="1"]{opacity:.75;pointer-events:none}
     .admin-view{transition:opacity .25s ease}
@@ -681,7 +681,7 @@
     @keyframes admRefreshFlash{0%{opacity:.35;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
     .admin-view.adm-refresh-flash{animation:admRefreshFlash .45s cubic-bezier(.3,1.2,.36,1)}
     @media (prefers-reduced-motion:reduce){.admin-view.adm-refresh-flash{animation:none}.adm-btn-spin{animation-duration:1.6s}}
-    /* 売上四卡真玻璃 20261229kvconfirm1: 彩色光晕底透出 + 低不透明度 */
+    /* 売上四卡真玻璃 20261229adminglass1: 彩色光晕底透出 + 低不透明度 */
     #view-reports .report-summary{position:relative;padding:14px;border-radius:34px;background:radial-gradient(120% 90% at 8% 0%,rgba(233,201,138,.85),rgba(233,201,138,0) 55%),radial-gradient(110% 90% at 96% 6%,rgba(122,156,205,.75),rgba(122,156,205,0) 55%),radial-gradient(110% 100% at 4% 100%,rgba(232,170,160,.70),rgba(232,170,160,0) 55%),radial-gradient(120% 100% at 98% 100%,rgba(150,205,185,.70),rgba(150,205,185,0) 55%),linear-gradient(150deg,#f3ead9,#e9eef5 55%,#f2e7df)}
     #view-reports .report-summary .stat-card{position:relative;background:linear-gradient(115deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.16) 38%,rgba(255,255,255,.30) 62%,rgba(255,255,255,.10) 100%);backdrop-filter:blur(18px) saturate(1.85) brightness(1.08);-webkit-backdrop-filter:blur(18px) saturate(1.85) brightness(1.08);border:1px solid rgba(255,255,255,.92);box-shadow:0 16px 38px rgba(7,13,24,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.45),inset 1px 0 0 rgba(255,255,255,.55),inset -1px 0 0 rgba(255,255,255,.30);border-radius:28px;color:#1d2a44}
     #view-reports .report-summary .stat-label{color:#5d5546;word-break:keep-all;overflow-wrap:normal}
@@ -689,7 +689,7 @@
     #view-reports .report-summary .stat-val .delta .nb{font-size:.56em;font-weight:600;letter-spacing:0}
     #view-reports .report-summary .kpi-sub{color:#5d5546;word-break:keep-all}
     #view-reports .nb{white-space:nowrap}
-    /* お知らせテンプレート庫 20261229kvconfirm1 */
+    /* お知らせテンプレート庫 20261229adminglass1 */
     .an-tpl-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#8a6d2f;margin:2px 0 8px}
     .an-tpl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
     @media(min-width:760px){.an-tpl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -699,7 +699,7 @@
     .an-tpl span{display:block;font-size:10.5px;line-height:1.5;color:#6b6256}
     .an-tpl-hint{display:none;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:rgba(201,169,110,.14);border:1px solid rgba(201,169,110,.4);font-size:11.5px;line-height:1.7;color:#5d4a1f}
     .an-priority-note{font-size:10.5px;line-height:1.6;color:#8a8175;margin-top:4px}
-    /* 入金・対照 月次CSV行 分行不重叠 20261229kvconfirm1 */
+    /* 入金・対照 月次CSV行 分行不重叠 20261229adminglass1 */
     #view-reconciliation .filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
     #view-reconciliation .filter-bar label{display:flex;align-items:center;gap:10px;flex:1 1 280px;min-width:0;white-space:nowrap}
     #view-reconciliation #reconMonth{flex:1 1 auto!important;width:auto!important;min-width:150px;white-space:nowrap}
@@ -1069,6 +1069,102 @@
     #view-products .inventory-controls label{flex-wrap:wrap}
     #adminBody .products-table .product-reorder-cell .hnk-stepper{width:112px;min-width:112px;max-width:100%}
     #adminBody .products-table .product-reorder-cell .hnk-stepper-input{min-width:40px!important}
+
+    /* ===== admin全玻璃卡片 20261229adminglass1 =====
+       売上四卡同款：彩色光晕底透出 + 浅白透明毛玻璃 + 亮边高光。
+       大容器略实(.40→.18)保可读，小卡更透(.42→.10)；输入框保持较实。 */
+    body{background:linear-gradient(150deg,#f3ead9,#e9eef5 55%,#f2e7df)}
+    body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+      background:radial-gradient(90% 60% at 6% 0%,rgba(233,201,138,.80),rgba(233,201,138,0) 55%),
+        radial-gradient(85% 55% at 98% 8%,rgba(122,156,205,.68),rgba(122,156,205,0) 55%),
+        radial-gradient(85% 60% at 2% 96%,rgba(232,170,160,.62),rgba(232,170,160,0) 55%),
+        radial-gradient(90% 60% at 100% 100%,rgba(150,205,185,.62),rgba(150,205,185,0) 55%)}
+    /* 大容器卡 */
+    #adminBody .admin-section,#adminBody .inventory-section,#adminBody .b2b-section,
+    #adminBody .form-card,#adminBody .todo-card,#adminBody .bar-chart,#adminBody .chart-card,
+    #adminBody .dashboard-trend,#adminBody .security-card,#adminBody .table-wrap,
+    #adminBody .filter-bar,#view-products .inventory-controls,#view-b2b .b2b-card,
+    #adminBody .empty,#adminBody .loading{
+      background:linear-gradient(125deg,rgba(255,255,255,.40) 0%,rgba(255,255,255,.18) 42%,rgba(255,255,255,.30) 68%,rgba(255,255,255,.14) 100%)!important;
+      backdrop-filter:blur(20px) saturate(1.85) brightness(1.07);
+      -webkit-backdrop-filter:blur(20px) saturate(1.85) brightness(1.07);
+      border:1px solid rgba(255,255,255,.92)!important;border-radius:24px;
+      box-shadow:0 16px 38px rgba(7,13,24,.12),inset 0 1px 0 rgba(255,255,255,.95),
+        inset 0 -1px 0 rgba(255,255,255,.42),inset 1px 0 0 rgba(255,255,255,.5),
+        inset -1px 0 0 rgba(255,255,255,.28);color:#1d2a44}
+    /* 小卡更透（KPI/統計/折叠/模板/子卡） */
+    #adminBody .kpi-card,#adminBody .stat-card,#adminBody details.tidy-fold,
+    #adminBody details.adm-collapse,#adminBody details.product-filter-fold,
+    #adminBody .inv-rest-toggle,#adminBody .inv-none,#adminBody .an-tpl,
+    #view-b2b .b2b-doc-version,#view-products .pf-url-details,
+    #view-products .pf-color-row,#view-products .pf-image-drop,
+    .ship-pop-list li,.att-pop-list li{
+      background:linear-gradient(115deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.16) 38%,rgba(255,255,255,.30) 62%,rgba(255,255,255,.10) 100%)!important;
+      backdrop-filter:blur(18px) saturate(1.85) brightness(1.08);
+      -webkit-backdrop-filter:blur(18px) saturate(1.85) brightness(1.08);
+      border:1px solid rgba(255,255,255,.92)!important;border-radius:22px;
+      box-shadow:0 14px 34px rgba(7,13,24,.12),inset 0 1px 0 rgba(255,255,255,.95),
+        inset 0 -1px 0 rgba(255,255,255,.45),inset 1px 0 0 rgba(255,255,255,.55),
+        inset -1px 0 0 rgba(255,255,255,.30);color:#1d2a44}
+    #adminBody .kpi-card{border-top:1px solid rgba(255,255,255,.92)!important}
+    #adminBody .kpi-card.alert{border-top:3px solid rgba(217,45,32,.75)!important}
+    #adminBody .kpi-card .stat-label,#adminBody .stat-card .stat-label{color:#5d5546}
+    #adminBody .kpi-card .stat-val,#adminBody .stat-card .stat-val{color:#16233c}
+    /* 表格透出玻璃：表体透明、表头浅透、行分隔细线 */
+    #adminBody .orders-table{background:transparent!important;box-shadow:none}
+    #adminBody .orders-table th{background:rgba(255,255,255,.34)!important;color:#5d5546;
+      border-bottom:1px solid rgba(255,255,255,.65)}
+    #adminBody .orders-table td{border-bottom:1px solid rgba(29,42,68,.08)}
+    #adminBody .orders-table tr:hover{background:rgba(255,255,255,.30)}
+    #adminBody .orders-table tr.detail-row{background:rgba(255,255,255,.36)}
+    #adminBody .orders-table tr.low-stock{background:rgba(255,228,224,.55)}
+    #adminBody .orders-table tr.low-stock:hover{background:rgba(255,216,210,.65)}
+    /* 导航胶囊玻璃化（选中保持深蓝） */
+    #adminBody #adminNav button:not(.active){
+      background:linear-gradient(115deg,rgba(255,255,255,.46),rgba(255,255,255,.18) 55%,rgba(255,255,255,.30))!important;
+      backdrop-filter:blur(16px) saturate(1.8);-webkit-backdrop-filter:blur(16px) saturate(1.8);
+      border:1px solid rgba(255,255,255,.92)!important;
+      box-shadow:0 10px 26px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.95)}
+    /* 按钮/筛选胶囊玻璃化（主按钮金、选中深蓝不变） */
+    #adminBody .toolbar-btn,#adminBody .sales-toggle button:not(.active),
+    #adminBody .filter-bar button,#adminBody .form-actions button:not(.primary),
+    #adminBody .coupon-filter button:not(.active),#adminBody .product-filter-btn:not(.active),
+    #adminBody .b2b-actions button:not(.approve),#adminBody .b2b-doc-view{
+      background:linear-gradient(115deg,rgba(255,255,255,.48),rgba(255,255,255,.20) 55%,rgba(255,255,255,.32))!important;
+      backdrop-filter:blur(14px) saturate(1.8);-webkit-backdrop-filter:blur(14px) saturate(1.8);
+      border:1px solid rgba(255,255,255,.92)!important;
+      box-shadow:0 8px 22px rgba(7,13,24,.09),inset 0 1px 0 rgba(255,255,255,.95)}
+    /* 输入框：较实浅玻璃，保证文字可读 */
+    #adminBody input:not([type=checkbox]):not([type=radio]):not([type=file]),
+    #adminBody select,#adminBody textarea{
+      background:rgba(255,255,255,.66)!important;border:1px solid rgba(255,255,255,.95)!important;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(7,13,24,.06);color:#1d2a44}
+    #adminBody .hnk-stepper{background:rgba(255,255,255,.52)!important;
+      border:1px solid rgba(255,255,255,.92)!important;
+      backdrop-filter:blur(12px) saturate(1.7);-webkit-backdrop-filter:blur(12px) saturate(1.7)}
+    #adminBody .hnk-stepper .hnk-stepper-input{background:transparent!important;border:none!important;box-shadow:none}
+    /* 警告/错误保留语义色，改半透玻璃 */
+    #adminBody .inventory-warn,#adminBody .error-box{
+      background:linear-gradient(125deg,rgba(255,232,228,.62),rgba(255,244,240,.34))!important;
+      backdrop-filter:blur(16px) saturate(1.7);-webkit-backdrop-filter:blur(16px) saturate(1.7);
+      border:1px solid rgba(255,255,255,.9)!important;border-radius:20px;
+      box-shadow:0 12px 30px rgba(7,13,24,.10),inset 0 1px 0 rgba(255,255,255,.95)}
+    /* 登录卡玻璃 */
+    .admin-login{
+      background:linear-gradient(125deg,rgba(255,255,255,.44),rgba(255,255,255,.18) 45%,rgba(255,255,255,.30) 70%,rgba(255,255,255,.14))!important;
+      backdrop-filter:blur(22px) saturate(1.85) brightness(1.07);
+      -webkit-backdrop-filter:blur(22px) saturate(1.85) brightness(1.07);
+      border:1px solid rgba(255,255,255,.92);border-radius:30px;
+      box-shadow:0 20px 48px rgba(7,13,24,.16),inset 0 1px 0 rgba(255,255,255,.95)}
+    .admin-login input{background:rgba(255,255,255,.68)!important;border:1px solid rgba(255,255,255,.95)!important}
+    /* 印刷时去玻璃（白底黑字） */
+    @media print{
+      body{background:#fff}body::before{display:none}
+      #adminBody .admin-section,#adminBody .form-card,#adminBody .chart-card,
+      #adminBody .table-wrap,#adminBody .kpi-card,#adminBody .stat-card{
+        background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+        box-shadow:none!important;border:1px solid #ddd!important}
+    }
   </style>
   <script>
     (function(){
@@ -1702,7 +1798,7 @@ function formatDialogMessage(msg) {
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261229kvconfirm1"></script>
+  <script src="js/admin-charts.js?v=20261229adminglass1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -4069,11 +4165,11 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229kvconfirm1"></script>
-  <script src="js/admin-ops-common.js?v=20261229kvconfirm1"></script>
-  <script src="js/admin-ops-sales.js?v=20261229kvconfirm1"></script>
-  <script src="js/admin-ops-operations.js?v=20261229kvconfirm1"></script>
-  <script src="js/admin-ops-security.js?v=20261229kvconfirm1"></script>
+  <script src="js/admin-extras.js?v=20261229adminglass1"></script>
+  <script src="js/admin-ops-common.js?v=20261229adminglass1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229adminglass1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229adminglass1"></script>
+  <script src="js/admin-ops-security.js?v=20261229adminglass1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>

@@ -287,10 +287,10 @@
       overlay.setAttribute('aria-labelledby', 'ops2faGateTitle');
       overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;' +
         'align-items:center;justify-content:center;padding:24px 16px;' +
-        'background:rgba(11,15,24,.72);';
+        'background:rgba(13,21,38,.28);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);';
       overlay.innerHTML =
-        '<div style="width:100%;max-width:400px;background:#fff;border-radius:18px;' +
-        'padding:40px 36px 32px;box-shadow:0 24px 56px rgba(0,0,0,.35);' +
+        '<div style="width:100%;max-width:400px;background:linear-gradient(125deg,rgba(255,255,255,.52),rgba(255,255,255,.24) 45%,rgba(255,255,255,.36) 70%,rgba(255,255,255,.18));backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.08);border:1px solid rgba(255,255,255,.92);border-radius:34px;' +
+        'padding:40px 36px 32px;box-shadow:0 24px 56px rgba(7,13,24,.28),inset 0 1px 0 rgba(255,255,255,.95);' +
         'font-family:\'Noto Sans JP\',sans-serif;color:#333;">' +
           '<div style="text-align:center;margin-bottom:24px;">' +
             '<div style="font-family:\'Cormorant Garamond\',serif;font-size:30px;' +
@@ -306,7 +306,7 @@
           'font-size:12px;font-weight:700;letter-spacing:.06em;color:#555b63;' +
           'margin-bottom:6px;"></label>' +
           '<input id="ops2faGateInput" type="text" autocomplete="one-time-code" ' +
-          'style="width:100%;min-height:52px;padding:12px 14px;background:#fff;' +
+          'style="width:100%;min-height:52px;padding:12px 14px;background:rgba(255,255,255,.68);' +
           'color:#1d1f23;font-size:20px;letter-spacing:.3em;text-align:center;' +
           'font-family:inherit;border:1px solid #cfc8b8;border-radius:10px;' +
           'outline:none;box-sizing:border-box;">' +
