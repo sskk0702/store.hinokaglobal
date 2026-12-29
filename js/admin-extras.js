@@ -1076,8 +1076,8 @@
     var limitRaw = $('cpUsageLimit').value.trim();
     var limit = limitRaw === '' ? null : Number(limitRaw);
     var minAmount = Number($('cpMinAmount').value);
-    if (!/^[A-Z0-9][A-Z0-9_-]*$/.test(code)) {
-      adminAlert('クーポンコードは半角英数字・ハイフン・アンダースコアでご入力ください。');
+    if (!/^[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/.test(code) || code.length < 4 || code.length > 24) {
+      adminAlert('クーポンコードのルール：大文字の半角英数字（ハイフン・アンダースコア可）で4〜24文字。例：WELCOME2027、SUMMER10');
       return;
     }
     if (type === 'percent' && (!Number.isInteger(value) || value < 1 || value > 100)) {
@@ -1098,6 +1098,17 @@
       return;
     }
     var existing = coupons.find(function (x) { return x._code === code; });
+    if (existing) {
+      var existExp = couponExpiry(existing);
+      if (existExp && existExp.getTime() < Date.now()) {
+        adminAlert('クーポン「' + code + '」は期限切れのため再利用できません。新しいコードで発行してください（例：' + code + new Date().getFullYear() + '）。');
+        return;
+      }
+    }
+    if (new Date(expiry + 'T23:59:59').getTime() < Date.now()) {
+      adminAlert('有効期限が過去の日付です。将来の日付をご入力ください。');
+      return;
+    }
     var expiryDate = new Date(expiry + 'T23:59:59');
     var data = {
       code: code, type: type, discountType: type,
@@ -1143,6 +1154,11 @@
     var uid = $('cpIssueUid').value.trim();
     var customerCode = ($('cpIssueCustomerCode') ? $('cpIssueCustomerCode').value.trim().toUpperCase() : '');
     if (!code) { adminAlert('クーポンコードをご入力ください。'); return; }
+    var issueTarget = cpIssueCoupons[code];
+    if (issueTarget && !cpCouponValid(issueTarget)) {
+      adminAlert('クーポン「' + code + '」は期限切れ・無効のため配布できません。有効なクーポンを選択してください。');
+      return;
+    }
     if (!email && !uid && !customerCode) {
       adminAlert('配布先の会員ID（HNK-C000001形式）・メールアドレス・ユーザーIDのいずれかをご入力ください。');
       return;
@@ -1242,10 +1258,18 @@
     parts.push(!active ? '無効' : expired ? '期限切れ' : '有効');
     return parts.join(' / ');
   }
+  function cpCouponValid(c) {
+    var exp = couponExpiry(c);
+    var active = c.active != null ? !!c.active : (c.enabled != null ? !!c.enabled : true);
+    return active && !(exp && exp.getTime() < Date.now());
+  }
   function renderCpIssueCouponList() {
     var list = $('cpIssueCouponList');
     if (!list) return;
-    var codes = Object.keys(cpIssueCoupons).sort();
+    // 配布候補は有効なクーポンのみ（期限切れ・無効は自動で除外）
+    var codes = Object.keys(cpIssueCoupons).filter(function (code) {
+      return cpCouponValid(cpIssueCoupons[code]);
+    }).sort();
     list.innerHTML = codes.map(function (code) {
       return '<option value="' + code + '" label="' + cpCouponSummary(cpIssueCoupons[code]).replace(/"/g, '&quot;') + '"></option>';
     }).join('');
@@ -1256,13 +1280,13 @@
         var label = code + '（' + cpCouponSummary(cpIssueCoupons[code]) + '）';
         return '<option value="' + code + '">' + label.replace(/</g, '&lt;') + '</option>';
       }).join('');
-      sel.value = cur;
+      sel.value = codes.indexOf(cur) >= 0 ? cur : '';
     }
     var hint = $('cpIssueCouponHint');
     if (hint && !$('cpIssueCode').value.trim()) {
       hint.textContent = codes.length
-        ? '発行済みクーポン ' + codes.length + '件をスクロールで選択できます（新規発行は自動で追加されます）'
-        : '発行済みのクーポンはまだありません（上のフォームで発行すると自動で追加されます）';
+        ? '有効なクーポン ' + codes.length + '件をスクロールで選択できます（期限切れ・無効は自動で除外されます）'
+        : '配布できる有効なクーポンはありません（期限切れ・無効は除外されます。上のフォームで新規発行してください）';
     }
   }
   function watchCpIssueCoupons() {
@@ -1286,7 +1310,8 @@
     var hint = $('cpIssueCouponHint');
     var sel = $('cpIssueCouponSelect');
     if (sel && sel.value !== code) sel.value = c ? code : '';
-    if (!c) { if (hint) hint.textContent = code ? '発行済み一覧にないコードです（手動入力のまま配布できます）' : ''; renderCpIssueCouponList(); return; }
+    if (!c) { if (hint) hint.textContent = code ? '発行済み一覧にないコードです。配布は有効な発行済みクーポンのみ可能です' : ''; renderCpIssueCouponList(); return; }
+    if (!cpCouponValid(c)) { if (hint) hint.textContent = '「' + code + '」は期限切れ・無効のため配布できません（候補から自動で除外されています）'; return; }
     if (hint) hint.textContent = '選択中：' + code + '（' + cpCouponSummary(c) + '）';
   }
   function renderPointsSummary() {
@@ -2642,6 +2667,13 @@
       });
     }
     $('couponForm').addEventListener('submit', submitCouponForm);
+    var cpGen = $('cpCodeGen');
+    if (cpGen) cpGen.addEventListener('click', function () {
+      var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', suffix = '';
+      for (var i = 0; i < 6; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+      $('cpCode').value = 'HNK' + suffix;
+      $('cpCode').focus();
+    });
     $('couponIssueForm').addEventListener('submit', submitCouponIssueForm);
     $('cpIssueCustomerCode').addEventListener('input', onCpIssueCustomerPick);
     $('cpIssueCustomerCode').addEventListener('change', onCpIssueCustomerPick);

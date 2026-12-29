@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261229refreshglass1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261229couponcode1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -644,7 +644,7 @@
     .adm-modal-btns button:active{background:rgba(201,169,110,.16)}
     .adm-modal-btns .adm-ok{color:#1d2a44}.adm-modal-btns .adm-danger{color:#d92d20}
 
-    /* 数字/配送伝票/更新ボタン修正 20261229refreshglass1 */
+    /* 数字/配送伝票/更新ボタン修正 20261229couponcode1 */
     #adminBody .count-badge,#shipPendingCount{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif!important;font-size:13px!important;font-weight:700;line-height:1.45;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;align-items:center;vertical-align:middle}
     #view-orders .filter-bar{overflow:visible;position:relative}
     #view-orders #refreshBtn{min-height:44px;padding:0 24px!important;font-size:13px!important;font-weight:700;border-radius:999px;white-space:nowrap;position:relative;z-index:2;flex:0 0 auto}
@@ -665,7 +665,7 @@
     .adm-toast .adm-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:#a8823d;animation:admspin .7s linear infinite}
     .adm-toast.ok{color:#1e7a3c}.adm-toast.err{color:#c0392b}
     @keyframes admspin{to{transform:rotate(360deg)}}
-    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229refreshglass1 */
+    /* 更新ボタン刷新反馈 + 売上四卡浅玻璃 20261229couponcode1 */
     .adm-btn-spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border-radius:50%;border:2px solid rgba(201,169,110,.35);border-top-color:currentColor;animation:admspin .7s linear infinite}
     button[data-refreshing="1"]{opacity:.75;pointer-events:none}
     .admin-view{transition:opacity .25s ease}
@@ -1399,7 +1399,7 @@
               <form id="couponForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field"><label for="cpCode">クーポンコード *</label>
-                    <input type="text" id="cpCode" required placeholder="例：WELCOME10" style="text-transform:uppercase;"></div>
+                    <div style="display:flex;gap:8px;"><input type="text" id="cpCode" required placeholder="例：WELCOME2027" style="text-transform:uppercase;flex:1;min-width:0;"><button type="button" id="cpCodeGen" class="toolbar-btn" style="white-space:nowrap;">自動生成</button></div><span style="font-size:11px;color:#999;">ルール：大文字英数字4〜24文字・コードは一意・期限切れコードは再利用不可。活動名＋数字がおすすめ（例：WELCOME2027／SUMMER10）</span></div>
                   <div class="form-field"><label for="cpType">割引種別 *</label>
                     <select id="cpType"><option value="percent">％割引</option><option value="fixed">円割引</option></select></div>
                   <div class="form-field"><label for="cpValue">割引値（％または円）*</label>
@@ -1428,7 +1428,7 @@
               <form id="couponIssueForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field"><label for="cpIssueCode">クーポンコード *</label>
-                    <select id="cpIssueCouponSelect" style="margin-bottom:6px;"><option value="">クーポンを選択（スクロール）</option></select><input type="text" id="cpIssueCode" required placeholder="タップしてクーポンを選択（WELCOME10）" style="text-transform:uppercase;" autocomplete="off" list="cpIssueCouponList"><datalist id="cpIssueCouponList"></datalist><span id="cpIssueCouponHint" style="font-size:11px;color:#999;">発行済みクーポンをスクロールで選択できます（新規発行は自動で追加されます）</span></div>
+                    <select id="cpIssueCouponSelect" style="margin-bottom:6px;"><option value="">クーポンを選択（スクロール）</option></select><input type="text" id="cpIssueCode" required placeholder="タップしてクーポンを選択（WELCOME10）" style="text-transform:uppercase;" autocomplete="off" list="cpIssueCouponList"><datalist id="cpIssueCouponList"></datalist><span id="cpIssueCouponHint" style="font-size:11px;color:#999;">有効なクーポンのみ選択できます（期限切れ・無効は自動で除外）</span></div>
                   <div class="form-field"><label for="cpIssueEmail">配布先メールアドレス</label>
                     <input type="email" id="cpIssueEmail" placeholder="customer@example.com"></div>
                   <div class="form-field"><label for="cpIssueCustomerCode">配布先会員ID（専属ID）</label>
@@ -1616,7 +1616,7 @@
   <script src="js/products.js"></script>
   <script src="js/company-seal.js"></script>
   <script src="js/company-logo.js"></script>
-  <script src="js/admin-charts.js?v=20261229refreshglass1"></script>
+  <script src="js/admin-charts.js?v=20261229couponcode1"></script>
   <script type="module">
   import { sendShippingNotificationEmail, sendStatusUpdateEmail } from './js/brevo-mail.js';
   window._brevoShip = sendShippingNotificationEmail;
@@ -3983,11 +3983,11 @@
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229refreshglass1"></script>
-  <script src="js/admin-ops-common.js?v=20261229refreshglass1"></script>
-  <script src="js/admin-ops-sales.js?v=20261229refreshglass1"></script>
-  <script src="js/admin-ops-operations.js?v=20261229refreshglass1"></script>
-  <script src="js/admin-ops-security.js?v=20261229refreshglass1"></script>
+  <script src="js/admin-extras.js?v=20261229couponcode1"></script>
+  <script src="js/admin-ops-common.js?v=20261229couponcode1"></script>
+  <script src="js/admin-ops-sales.js?v=20261229couponcode1"></script>
+  <script src="js/admin-ops-operations.js?v=20261229couponcode1"></script>
+  <script src="js/admin-ops-security.js?v=20261229couponcode1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
 
   <script>
