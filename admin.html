@@ -1159,13 +1159,13 @@
       box-shadow:0 20px 48px rgba(7,13,24,.16),inset 0 1px 0 rgba(255,255,255,.95)}
     .admin-login input{background:rgba(255,255,255,.68)!important;border:1px solid rgba(255,255,255,.95)!important}
 
-    /* ===== Apple式ナビ 20261229applenav1 =====
-       大タイトル→スクロールで小タイトル入りガラス吸頂バーに収縮、
-       メニューは横滑りガラスカプセル、選択中は深藍カプセル */
+    /* ===== Apple式ナビ 20261229applenav2 =====
+       顶部：同一透明玻璃背景内，上方大标题靠左、下方胶囊导航横滑。
+       上推滚动：标题缩小并移至中间吸顶；下拉回顶部：恢复大标题靠左。 */
     #adminBody .view-heading{font-size:26px;font-weight:700;letter-spacing:.01em;color:#16233c;margin:2px 0 16px}
     #adminBody #adminNav{border-radius:24px;padding:10px;
-      background:linear-gradient(125deg,rgba(255,255,255,.48),rgba(255,255,255,.20) 50%,rgba(255,255,255,.34))!important;
-      backdrop-filter:blur(22px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.06);
+      background:linear-gradient(125deg,rgba(255,255,255,.42),rgba(255,255,255,.16) 50%,rgba(255,255,255,.30))!important;
+      backdrop-filter:blur(24px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(24px) saturate(1.9) brightness(1.06);
       border:1px solid rgba(255,255,255,.92)!important;
       box-shadow:0 16px 38px rgba(7,13,24,.13),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.4)!important}
     #adminBody #adminNav .apple-nav-head{display:none}
@@ -1176,26 +1176,37 @@
     #adminBody #adminNav button.active{background:linear-gradient(180deg,#22335a,#0d1526)!important;color:#f7f2e7!important;
       border:1px solid rgba(13,21,38,.9)!important;box-shadow:0 8px 20px rgba(13,21,38,.28),inset 0 1px 0 rgba(255,255,255,.28)!important}
     @media (max-width:768px){
-      #adminBody .view-heading{font-size:30px;font-weight:800;letter-spacing:-.01em;margin:4px 2px 14px}
-      #adminBody #adminNav{top:8px;border-radius:26px;padding:6px;margin-bottom:12px;
-        transition:transform .28s ease,opacity .28s ease,visibility 0s,box-shadow .3s ease}
-      #adminBody #adminNav .apple-nav-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
-        max-height:0;opacity:0;overflow:hidden;padding:0 12px;
-        transition:max-height .32s cubic-bezier(.32,.72,.24,1),opacity .25s ease,padding .32s ease}
-      #adminBody #adminNav.apple-compact .apple-nav-head{max-height:34px;opacity:1;padding:5px 12px 3px}
-      #adminBody #adminNav .apple-nav-title{font-size:15px;font-weight:700;letter-spacing:.02em;color:#16233c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      #adminBody #adminNav .apple-nav-brand{font-family:'Cormorant Garamond','Noto Serif JP',serif;font-size:13px;font-weight:700;letter-spacing:.3em;color:#8a6420;white-space:nowrap}
+      /* 页内标题由导航大标题承担，避免重复 */
+      #adminBody .view-heading{display:none!important}
+      #adminBody #adminNav{display:block!important;overflow:visible!important;position:sticky;top:8px;z-index:60;
+        border-radius:26px;padding:10px 8px 8px;margin-bottom:12px;
+        transform:none!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+        transition:box-shadow .3s ease}
+      #adminBody #adminNav .apple-nav-head{display:block;position:relative;height:42px;padding:0 12px;overflow:hidden;
+        transition:height .35s cubic-bezier(.32,.72,.24,1)}
+      #adminBody #adminNav.apple-compact .apple-nav-head{height:26px}
+      #adminBody #adminNav .apple-nav-title{display:inline-block;max-width:78%;font-size:28px;font-weight:800;
+        letter-spacing:-.01em;line-height:1.15;color:#16233c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        transform-origin:left center;transform:translateX(0) scale(1);will-change:transform;
+        transition:transform .38s cubic-bezier(.32,.72,.24,1)}
+      #adminBody #adminNav.apple-compact .apple-nav-title{transform:translateX(var(--apple-title-shift,0px)) scale(.58)}
+      #adminBody #adminNav .apple-nav-brand{position:absolute;right:12px;top:8px;
+        font-family:'Cormorant Garamond','Noto Serif JP',serif;font-size:12px;font-weight:700;letter-spacing:.28em;
+        color:#8a6420;white-space:nowrap;opacity:1;transform:translateY(0);
+        transition:opacity .22s ease,transform .3s ease}
+      #adminBody #adminNav.apple-compact .apple-nav-brand{opacity:0;transform:translateY(-6px);pointer-events:none}
       #adminBody #adminNav .apple-nav-track{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
-        scrollbar-width:none;scroll-snap-type:x proximity;gap:6px;padding:2px}
+        scrollbar-width:none;scroll-snap-type:x proximity;gap:6px;padding:4px 2px 2px}
       #adminBody #adminNav .apple-nav-track::-webkit-scrollbar{display:none}
-      #adminBody #adminNav button{flex:0 0 auto;width:auto;min-height:42px;height:42px;padding:0 16px;
+      #adminBody #adminNav button{flex:0 0 auto;width:auto;min-height:40px;height:40px;padding:0 16px;
         border-radius:999px!important;font-size:13px;scroll-snap-align:center;justify-content:center;
         transition:background .25s ease,color .25s ease,transform .18s ease,min-height .3s ease,height .3s ease}
       #adminBody #adminNav.apple-compact button{min-height:36px;height:36px}
       #adminBody #adminNav.apple-compact{box-shadow:0 20px 44px rgba(7,13,24,.20),inset 0 1px 0 rgba(255,255,255,.95)!important}
     }
     @media (prefers-reduced-motion:reduce){
-      #adminBody #adminNav,#adminBody #adminNav .apple-nav-head,#adminBody #adminNav button{transition:none}
+      #adminBody #adminNav,#adminBody #adminNav .apple-nav-head,#adminBody #adminNav .apple-nav-title,
+      #adminBody #adminNav .apple-nav-brand,#adminBody #adminNav button{transition:none}
     }
     /* 印刷时去玻璃（白底黑字） */
     @media print{
@@ -4457,6 +4468,8 @@ function formatDialogMessage(msg) {
           var clone = act.cloneNode(true);
           clone.querySelectorAll('span').forEach(function (sp) { sp.remove(); });
           titleEl.textContent = clone.textContent.trim();
+          requestAnimationFrame(function(){ var hw=head.clientWidth, tw=titleEl.offsetWidth;
+            nav.style.setProperty('--apple-title-shift', Math.max(0,(hw-tw*0.58)/2-12)+'px'); });
           var viewChanged = act.dataset.view !== lastView; lastView = act.dataset.view;
           if (center && viewChanged && window.innerWidth <= 768)
             track.scrollTo({ left: act.offsetLeft - (track.clientWidth - act.offsetWidth) / 2, behavior: 'smooth' });
@@ -4473,10 +4486,11 @@ function formatDialogMessage(msg) {
         if (compactTick) return; compactTick = true;
         requestAnimationFrame(function () {
           compactTick = false;
-          nav.classList.toggle('apple-compact', window.innerWidth <= 768 && (window.scrollY || 0) > 90);
+          nav.classList.toggle('apple-compact', window.innerWidth <= 768 && (window.scrollY || 0) > 60);
         });
       }
       window.addEventListener('scroll', onCompactScroll, { passive: true });
+      window.addEventListener('resize', function(){ syncAppleNav(false); onCompactScroll(); });
       onCompactScroll();
     }
   })();
