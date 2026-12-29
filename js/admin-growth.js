@@ -36,7 +36,7 @@
   var html = '<style>.growth-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 14px;margin:8px 0;border-radius:18px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);}'
     + '.growth-row>*{min-width:0;overflow-wrap:anywhere;}'
     + '.growth-row .growth-val{text-align:right;font-weight:700;white-space:normal;}'
-    + '@media(max-width:480px){.growth-row{grid-template-columns:minmax(0,1fr);}.growth-row .growth-val{text-align:left;}}'
+    + '@media(max-width:480px){.growth-row{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px;}.growth-row .growth-val{text-align:right;}.growth-row.seg-row .growth-val{white-space:nowrap;}}'
     + '#view-growth .filter-bar{flex-wrap:wrap;}#view-growth .filter-bar>*{min-width:0;}'
     + '#view-growth select,#view-growth input{max-width:100%;box-sizing:border-box;}</style>'
     + '<h2 class="view-heading">拡張・連携</h2>' +
@@ -57,7 +57,15 @@
     card('顧客セグメント・タグ',
       note('等級・法人/個人・購入回数で自動分類。タグは顧客ごとに保存でき、セグメントへクーポンを一括配布できます（メール一斉送信は行いません）。') +
       '<div id="growthSegments">' + OPS.loadingBox() + '</div>' +
-      note('配布は「クーポン・ポイント」で発行済みの有効クーポンから選びます（新規発行・期限切れは自動で候補に反映／除外）。') +
+      note('配布は「クーポン・ポイント」で発行済みの有効クーポンから選びます（新規発行・期限切れは自動で候補に反映／除外）。有効クーポンがまだ無い場合は、下の標準テンプレートから自動生成できます。') +
+      '<div style="font-size:12px;font-weight:700;margin:8px 0;">クーポン自動生成テンプレート（タップで「クーポン・ポイント」へ移動し、コード・割引・期限・条件を自動入力）</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+      '<button type="button" class="toolbar-btn" data-growth-coupon-template="welcome">新規歓迎 10％OFF・30日</button>' +
+      '<button type="button" class="toolbar-btn" data-growth-coupon-template="birthday">誕生日 15％OFF・30日</button>' +
+      '<button type="button" class="toolbar-btn" data-growth-coupon-template="repeat">リピート感謝 5％OFF・60日</button>' +
+      '<button type="button" class="toolbar-btn" data-growth-coupon-template="business">法人優待 8％OFF・90日</button>' +
+      '<button type="button" class="toolbar-btn" data-growth-coupon-template="season">季節キャンペーン 10％OFF・45日</button></div>' +
+      note('タグの用途：保存したタグは下の配布対象に「タグ：○○」として追加され、そのタグの顧客だけへ一括配布できます。顧客管理の一覧にもタグが表示され、タグで絞り込み・検索もできます。') +
       '<div class="filter-bar"><select id="growthSegCoupon"><option value="">有効クーポンを読み込み中…</option></select>' +
       '<select id="growthSegTarget"><option value="corporate">法人会員</option><option value="personal">個人会員</option>' +
       '<option value="repeat">リピーター（2回以上）</option><option value="dormant">休眠（90日以上購入なし）</option></select>' +
@@ -210,16 +218,32 @@
       if (key === 'personal') return !(c.companyName || c.company || c.memberType === 'corporate' || c.accountType === 'b2b' || c.b2bStatus === 'approved' || c.isCorporate);
       if (key === 'repeat') return s.count >= 2;
       if (key === 'dormant') return s.count > 0 && s.last && (Date.now() - s.last.getTime() > 90 * 864e5);
+      if (key.indexOf('tag:') === 0) return (c.tags || []).indexOf(key.slice(4)) !== -1;
       return false;
     });
   }
   function renderSegments() {
     renderTagCustomerSelect();
     var box = $('growthSegments'); if (!box) return;
+    var tagSet = {};
+    customers().forEach(function (c) { (c.tags || []).forEach(function (t) { tagSet[t] = true; }); });
+    var tagList = Object.keys(tagSet).sort();
+    var targetSel = $('growthSegTarget');
+    if (targetSel) {
+      var curTarget = targetSel.value;
+      targetSel.innerHTML = '<option value="corporate">法人会員</option><option value="personal">個人会員</option>' +
+        '<option value="repeat">リピーター（2回以上）</option><option value="dormant">休眠（90日以上購入なし）</option>' +
+        tagList.map(function (t) {
+          return '<option value="tag:' + esc(t) + '">タグ：' + esc(t) + '（' + segmentMembers('tag:' + t).length + '名）</option>';
+        }).join('');
+      targetSel.value = curTarget || 'corporate';
+      if (!targetSel.value) targetSel.value = 'corporate';
+    }
     var rows = [['法人会員', 'corporate'], ['個人会員', 'personal'],
-      ['リピーター（2回以上）', 'repeat'], ['休眠（90日以上）', 'dormant']];
+      ['リピーター（2回以上）', 'repeat'], ['休眠（90日以上）', 'dormant']]
+      .concat(tagList.map(function (t) { return ['タグ：' + t, 'tag:' + t]; }));
     box.innerHTML = rows.map(function (r) {
-      return '<div class="growth-row"><strong>' + esc(r[0]) + '</strong><span class="growth-val">' +
+      return '<div class="growth-row seg-row"><strong>' + esc(r[0]) + '</strong><span class="growth-val">' +
         segmentMembers(r[1]).length + '名</span></div>';
     }).join('') + note('タグ付き顧客：' +
       customers().filter(function (c) { return c.tags && c.tags.length; })
@@ -261,7 +285,7 @@
         '<h4>LTV上位（RFM：最終購入／回数／累計）</h4>' +
         (ltv.length ? ltv.map(function (em) {
           var s = byCust[em];
-          return '<div class="growth-row"><span>' + esc(em) + '</span><span class="growth-val">'
+          return '<div class="growth-row"><span>' + esc(em) + '</span><span class="growth-val">' +
             OPS.fmtDate(s.last) + '・' + s.count + '回・' + yen(s.total) + '</span></div>';
         }).join('') : note('購入データがまだありません。')) +
         '<h4>キャンセル理由</h4>' +
@@ -521,6 +545,16 @@
   // ── イベント ──
   function bind() {
     var r = $('growthRefresh'); if (r) r.addEventListener('click', refreshAll);
+    document.querySelectorAll('[data-growth-coupon-template]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        A.switchView('coupons');
+        setTimeout(function () {
+          var tpl = document.querySelector('[data-coupon-template="' + btn.dataset.growthCouponTemplate + '"]');
+          if (tpl) { tpl.click(); tpl.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          else if (window.adminAlert) adminAlert('テンプレートを読み込めませんでした。ページを再読み込みしてください。');
+        }, 80);
+      });
+    });
     var so = $('growthSearchOpen'); if (so) so.addEventListener('click', openSearch);
     var vs = $('growthViewSave');
     if (vs) vs.addEventListener('click', function () {
