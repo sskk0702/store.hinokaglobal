@@ -1326,6 +1326,7 @@
 .bp-go input{width:96px;font-family:inherit;font-size:16px;text-align:center;padding:8px;border-radius:10px;border:1px solid rgba(201,169,110,.5);background:#fff;color:#2c3852}
 .bp-preview{margin:10px 2px 2px;font-size:13px;color:#2c3852;background:rgba(250,243,227,.9);border:1px dashed rgba(201,169,110,.6);border-radius:12px;padding:9px 12px;text-align:center;min-height:20px}
 .bp-preview b{color:#8a6420}
+/* 20261229gopick1 号もスクロール選択（1〜30号・手入力可） */
 /* 20261229banchiaddr1 弹窗顶部邮编地址+底部完整地址实时确认 */
 .bp-addr-top{margin:2px 2px 8px;font-size:13px;font-weight:700;color:#2c3852;background:rgba(255,255,255,.75);border:1px solid rgba(201,169,110,.45);border-radius:12px;padding:9px 12px;line-height:1.6;word-break:break-all}
 .bp-addr-top .bp-addr-label{display:block;font-size:10px;font-weight:700;color:#8a6420;letter-spacing:.08em;margin-bottom:2px}
@@ -1545,14 +1546,14 @@
           <div class="hnk-picker-backdrop" id="banchiPickerModal" role="dialog" aria-modal="true" aria-label="丁目・番を選択">
             <div class="hnk-picker-sheet">
               <div class="hnk-picker-head">
-                <span class="hnk-picker-title">丁目・番をお選びください</span>
+                <span class="hnk-picker-title">丁目・番・号をお選びください</span>
                 <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
               </div>
               <div class="hnk-picker-list">
                 <div class="bp-addr-top" id="bpAddrTop" aria-live="polite"></div>
                 <div class="bp-sec"><div class="bp-label">丁目・番</div><div class="bp-native-row"><select class="native-select" id="bpChomeSel" aria-label="丁目を選択"></select><select class="native-select" id="bpBanSel" aria-label="番を選択"></select></div></div>
-                <div class="bp-sec"><div class="bp-label">号（手入力・任意）</div>
-                  <div class="bp-go"><input type="text" id="bpGo" inputmode="numeric" placeholder="例：3"><span style="font-size:13px;color:#4a4438">号</span></div>
+                <div class="bp-sec"><div class="bp-label">号（任意）</div>
+                  <div class="bp-go"><select class="native-select" id="bpGoSel" aria-label="号を選択" style="flex:1;min-width:0"></select><input type="text" id="bpGo" inputmode="numeric" placeholder="手入力" aria-label="号を手入力" style="display:none"><span id="bpGoUnit" style="font-size:13px;color:#4a4438;display:none">号</span></div>
                 </div>
                 <div class="bp-preview" id="bpPreview"></div>
                 <div class="bp-actions">
@@ -2508,10 +2509,12 @@
     }
 
     // 丁目・番選択器：郵便番号は町名までしか特定できないため、
-    // 丁目（候補/1〜9）・番（1〜30スクロール選択）・号（手入力）で番地を組み立てる
-    var bpState = { chome: 0, ban: 0 };
+    // 丁目（1〜9）・番（1〜30）・号（1〜30スクロール選択、31以上は手入力）で番地を組み立てる
+    var bpState = { chome: 0, ban: 0, go: 0 };
     function bpCompose() {
-      var go = (document.getElementById('bpGo').value || '').replace(/[^0-9]/g, '');
+      var go = bpState.go === -1
+        ? (document.getElementById('bpGo').value || '').replace(/[^0-9]/g, '')
+        : (bpState.go ? String(bpState.go) : '');
       var out = '';
       if (bpState.chome) out += bpState.chome + '丁目';
       if (bpState.ban) out += bpState.ban + '番';
@@ -2529,8 +2532,13 @@
     function bpRender() {
       var cs = document.getElementById('bpChomeSel');
       var bs = document.getElementById('bpBanSel');
+      var gs = document.getElementById('bpGoSel');
       if (cs) cs.value = String(bpState.chome);
       if (bs) bs.value = String(bpState.ban);
+      if (gs) gs.value = String(bpState.go);
+      var manual = bpState.go === -1;
+      document.getElementById('bpGo').style.display = manual ? '' : 'none';
+      document.getElementById('bpGoUnit').style.display = manual ? '' : 'none';
       var v = bpCompose();
       var base = bpBaseAddress();
       var topEl = document.getElementById('bpAddrTop');
@@ -2571,7 +2579,14 @@
       bpState.ban = bm ? parseInt(bm[1], 10) : 0;
       bpBuildSelect(document.getElementById('bpChomeSel'), 9, '丁目', '丁目なし');
       bpBuildSelect(document.getElementById('bpBanSel'), 30, '番', '番なし');
-      document.getElementById('bpGo').value = gm ? gm[1] : '';
+      bpBuildSelect(document.getElementById('bpGoSel'), 30, '号', '号なし');
+      var goSel = document.getElementById('bpGoSel');
+      var manualOpt = document.createElement('option');
+      manualOpt.value = '-1'; manualOpt.textContent = '手入力（31号以上）';
+      goSel.appendChild(manualOpt);
+      var goNum = gm ? parseInt(gm[1], 10) : 0;
+      bpState.go = goNum > 30 ? -1 : goNum;
+      document.getElementById('bpGo').value = goNum > 30 ? gm[1] : '';
       bpRender();
       if (!modal.dataset.bound) {
         modal.dataset.bound = '1';
@@ -2580,6 +2595,11 @@
         });
         document.getElementById('bpChomeSel').addEventListener('change', function () { bpState.chome = parseInt(this.value, 10) || 0; bpRender(); });
         document.getElementById('bpBanSel').addEventListener('change', function () { bpState.ban = parseInt(this.value, 10) || 0; bpRender(); });
+        document.getElementById('bpGoSel').addEventListener('change', function () {
+          bpState.go = parseInt(this.value, 10) || 0;
+          bpRender();
+          if (bpState.go === -1) document.getElementById('bpGo').focus();
+        });
         document.getElementById('bpGo').addEventListener('input', bpRender);
         document.getElementById('bpOk').addEventListener('click', function () {
           var v = bpCompose();
