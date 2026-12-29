@@ -100,6 +100,14 @@ function injectStyles() {
     '.hui-dialog-btns button:focus-visible{outline:none;background:rgba(201,169,110,.14)}',
     '.hui-dialog-btns .hui-ok{font-weight:600;color:#8a6420}',
     '.hui-dialog-btns .hui-danger{font-weight:600;color:#d92d20}',
+    '.hui-dialog.hui-wide{width:min(340px,calc(100vw - 32px))}',
+    '.hui-msg-line{font-size:13.5px;line-height:1.6;color:#2c3852;margin:0 0 10px;word-break:break-word}',
+    '.hui-msg-line:last-child{margin-bottom:0}',
+    '.hui-kv{margin:4px 0 10px;border-top:1px solid rgba(29,42,68,.10);text-align:left}',
+    '.hui-kv:last-child{margin-bottom:0}',
+    '.hui-kv-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 2px;border-bottom:1px solid rgba(29,42,68,.10)}',
+    '.hui-kv-label{flex:none;font-size:12px;color:rgba(29,42,68,.58);white-space:nowrap}',
+    '.hui-kv-value{font-size:13.5px;font-weight:600;color:#1d2a44;text-align:right;word-break:break-word;font-variant-numeric:lining-nums tabular-nums}',
     /* menu 模式（账号）：浅色毛玻璃不变。动画只用 transform+opacity（GPU 合成），
        不做 scaleX/scaleY morph 与圆角动画，避免重绘卡顿 */
     '.hui-backdrop.hui-menu-wrap{background:rgba(7,13,24,.12);backdrop-filter:blur(2px) saturate(1.1);-webkit-backdrop-filter:blur(2px) saturate(1.1);transition-duration:.28s}',
@@ -264,17 +272,62 @@ function toast(msg, opts) {
   toastTimer = setTimeout(function () { t.classList.remove('hui-show'); }, opts.duration || 2800);
 }
 
+
+function formatDialogMessage(msg) {
+  var lines = String(msg == null ? '' : msg).split('\n');
+  var items = [];
+  var kvCount = 0;
+  function parseKv(text) {
+    var m = /^([^：:\n]{1,14})[：:]\s*(.+)$/.exec(text.trim());
+    if (!m) return null;
+    var label = m[1].trim(), value = m[2].trim();
+    if (!label || !value || value.indexOf('//') === 0) return null;
+    if (/[。、！？!?「」『』]/.test(label)) return null;
+    return { label: label, value: value };
+  }
+  lines.forEach(function (line) {
+    var t = line.trim();
+    if (!t) { items.push({ blank: true }); return; }
+    var segs = t.split('／');
+    if (segs.length > 1) {
+      var kvs = segs.map(parseKv);
+      if (kvs.every(Boolean)) {
+        kvs.forEach(function (kv) { items.push(kv); kvCount++; });
+        return;
+      }
+    }
+    var kv = parseKv(t);
+    if (kv) { items.push(kv); kvCount++; }
+    else items.push({ text: t });
+  });
+  if (kvCount < 2) return null;
+  var html = '', inList = false;
+  items.forEach(function (it) {
+    if (it.label) {
+      if (!inList) { html += '<div class="hui-kv">'; inList = true; }
+      html += '<div class="hui-kv-row"><span class="hui-kv-label">' + esc(it.label) +
+        '</span><span class="hui-kv-value">' + esc(it.value) + '</span></div>';
+    } else {
+      if (inList) { html += '</div>'; inList = false; }
+      if (it.text) html += '<p class="hui-msg-line">' + esc(it.text) + '</p>';
+    }
+  });
+  if (inList) html += '</div>';
+  return html;
+}
+
 function dialog(opts) {
   return new Promise(function (resolve) {
     var ctx = openBackdrop('hui-dialog-wrap');
     var settled = false;
     function done(v) { if (!settled) { settled = true; ctx.close(); resolve(v); } }
     ctx.el._onDismiss = function () { done(false); };
+    var kvHtml = opts.message ? formatDialogMessage(opts.message) : null;
     ctx.el.innerHTML =
-      '<div class="hui-dialog" role="alertdialog" aria-modal="true" aria-label="' + esc(opts.title || '確認') + '">' +
+      '<div class="hui-dialog' + (kvHtml ? ' hui-wide' : '') + '" role="alertdialog" aria-modal="true" aria-label="' + esc(opts.title || '確認') + '">' +
       '<div class="hui-dialog-body">' +
       (opts.title ? '<p class="hui-dialog-title">' + esc(opts.title) + '</p>' : '') +
-      (opts.message ? '<p class="hui-dialog-msg">' + esc(opts.message) + '</p>' : '') +
+      (kvHtml || (opts.message ? '<p class="hui-dialog-msg">' + esc(opts.message) + '</p>' : '')) +
       '</div><div class="hui-dialog-btns' + (((opts.okText || '').length > 9 || (opts.cancelText || '').length > 9) ? ' hui-stacked' : '') + '">' +
       (opts.single ? '' : '<button type="button" class="hui-cancel-btn">' + esc(opts.cancelText || 'キャンセル') + '</button>') +
       '<button type="button" class="' + (opts.danger ? 'hui-danger' : 'hui-ok') + '">' + esc(opts.okText || 'OK') + '</button>' +
