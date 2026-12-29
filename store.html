@@ -100,7 +100,7 @@
     .category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
     .category-card{display:block;text-decoration:none;min-width:0;position:relative;overflow:hidden;cursor:pointer;aspect-ratio:4/3;border-radius:16px;background:#fdfaf3;border:1px solid #ece3d2}
     .category-card img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
-    .category-card img.contain{object-fit:contain;padding:16px;box-sizing:border-box}
+    /* 20261229collectioncover1: 全卡cover充满 */
     .category-card:hover img{transform:scale(1.05)}
     .category-card-label{position:absolute;bottom:0;left:0;right:0;padding:36px 20px 16px;background:linear-gradient(transparent,rgba(7,13,24,.72));color:#fff}
     .category-card-label h3{font-family:'Noto Serif JP',serif;font-size:19px;font-weight:500;letter-spacing:.12em;margin:0}
@@ -242,7 +242,7 @@
     </div>
     <div class="category-grid">
       <a class="category-card" href="product-list.html?category=for-business" aria-label="ビジネス向け商品の一覧を見る">
-        <img class="contain" src="assets/images/b039_1.jpg" alt="ビジネス向け商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-business.jpg'">
+        <img src="assets/images/b039_1.jpg" alt="ビジネス向け商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-business.jpg'">
         <div class="category-card-label">
           <h3>ビジネス向け</h3>
           <span>作業用品・工業用品</span>
@@ -263,7 +263,7 @@
         </div>
       </a>
       <a class="category-card" href="product-list.html?category=featured" aria-label="特集商品の一覧を見る">
-        <img class="contain" src="assets/images/p031_1.jpg" alt="特集商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-pet.jpg'">
+        <img src="assets/images/p031_1.jpg" alt="特集商品" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/cat-pet.jpg'">
         <div class="category-card-label">
           <h3>特集商品</h3>
           <span>おすすめセレクション</span>
