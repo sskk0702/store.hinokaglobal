@@ -125,6 +125,8 @@
     }
     .soldout-toggle input { accent-color: var(--brand); width: 15px; height: 15px; cursor: pointer; }
     .soldout-toggle-count { color: #aaa; font-size: 10px; }
+    /* 20261229nativeselect1 並び替え・絞り込みはiOSネイティブselect */
+    select.sort-trigger{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9a96e' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;font-size:12px}
     .sort-dropdown {
       position: relative;
       display: inline-block;
@@ -351,27 +353,18 @@
   <section class="products-section">
     <div class="sort-bar" id="sortBar">
       <span class="sort-bar-label">並び替え</span>
-      <div class="sort-dropdown" id="sortDropdown">
-        <button type="button" class="sort-trigger" id="sortTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="並び替え方法を選択">
-          <span id="sortLabel">おすすめ順</span>
-          <span class="sort-caret" aria-hidden="true"></span>
-        </button>
-        <div class="sort-menu" id="sortMenu" role="listbox" aria-label="並び替え">
-          <button type="button" role="option" aria-selected="true" class="sort-option active" data-sort="recommend"><span class="sort-check" aria-hidden="true"></span>おすすめ順</button>
-          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="default"><span class="sort-check" aria-hidden="true"></span>新着順</button>
-          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="price-asc"><span class="sort-check" aria-hidden="true"></span>価格：低い順</button>
-          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="price-desc"><span class="sort-check" aria-hidden="true"></span>価格：高い順</button>
-          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="rating"><span class="sort-check" aria-hidden="true"></span>評価順</button>
-          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="popular"><span class="sort-check" aria-hidden="true"></span>人気順</button>
-          <button type="button" role="option" aria-selected="false" class="sort-option" data-sort="name"><span class="sort-check" aria-hidden="true"></span>商品名順</button>
-        </div>
-      </div>
+      <select class="sort-trigger" id="sortSelect" aria-label="並び替え方法を選択">
+        <option value="recommend">おすすめ順</option>
+        <option value="default">新着順</option>
+        <option value="price-asc">価格：低い順</option>
+        <option value="price-desc">価格：高い順</option>
+        <option value="rating">評価順</option>
+        <option value="popular">人気順</option>
+        <option value="name">商品名順</option>
+      </select>
       <span class="list-count" id="listCount" aria-live="polite"></span>
       <span class="filter-group" id="categoryFilterWrap" hidden>
-        <button type="button" class="sort-trigger filter-pill" id="categoryFilterBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="カテゴリーで絞り込む">
-          <span id="categoryFilterLabel">すべてのカテゴリー</span><span class="sort-caret" aria-hidden="true"></span>
-        </button>
-        <select id="categoryFilter" class="filter-select" aria-label="カテゴリーで絞り込む" hidden tabindex="-1" aria-hidden="true">
+        <select id="categoryFilter" class="sort-trigger filter-pill" aria-label="カテゴリーで絞り込む">
           <option value="">すべてのカテゴリー</option>
           <option value="for-business">ビジネス向け</option>
           <option value="for-life">日用品</option>
@@ -379,10 +372,7 @@
         </select>
       </span>
       <span class="filter-group">
-        <button type="button" class="sort-trigger filter-pill" id="priceFilterBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="価格帯で絞り込む">
-          <span id="priceFilterLabel">すべての価格</span><span class="sort-caret" aria-hidden="true"></span>
-        </button>
-        <select id="priceFilter" class="filter-select" aria-label="価格帯で絞り込む" hidden tabindex="-1" aria-hidden="true">
+        <select id="priceFilter" class="sort-trigger filter-pill" aria-label="価格帯で絞り込む">
           <option value="">すべての価格</option>
           <option value="0-1000">¥1,000まで</option>
           <option value="1000-3000">¥1,000〜¥3,000</option>
@@ -784,17 +774,9 @@
     function syncFilterControls() {
       categoryFilter.value = state.categoryFilter || '';
       priceFilter.value = state.priceFilter || '';
-      var pl = document.getElementById('priceFilterLabel');
-      if (pl) pl.textContent = priceFilter.options[priceFilter.selectedIndex].textContent;
-      var cl = document.getElementById('categoryFilterLabel');
-      if (cl) cl.textContent = categoryFilter.options[categoryFilter.selectedIndex].textContent;
+      var ss = document.getElementById('sortSelect');
+      if (ss) ss.value = state.sort;
       inStockToggle.checked = !!state.inStockOnly;
-      document.querySelectorAll('.sort-option').forEach(function (o) {
-        var on = o.getAttribute('data-sort') === state.sort;
-        o.classList.toggle('active', on);
-        o.setAttribute('aria-selected', String(on));
-        if (on) document.getElementById('sortLabel').textContent = o.textContent.trim();
-      });
     }
     syncFilterControls();
 
@@ -812,69 +794,11 @@
     });
     document.getElementById('filterClearBtn').addEventListener('click', clearFilters);
 
-    var sortTrigger = document.getElementById('sortTrigger');
-    var sortMenu    = document.getElementById('sortMenu');
-    var sortLabel   = document.getElementById('sortLabel');
-    // Apple 式ボトムシートで選択（排序・価格・カテゴリー共通）
-    function openSelectSheet(title, selectEl, currentValue, onPick, anchorEl) {
-      if (!window.HinokaUI) return false;
-      var options = Array.prototype.map.call(selectEl.options, function (o) {
-        return { value: o.value, label: o.textContent.trim() };
-      });
-      HinokaUI.sheet({ title: title, options: options, value: currentValue, onPick: onPick, anchor: anchorEl });
-      return true;
-    }
-    sortTrigger.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var options = Array.prototype.map.call(document.querySelectorAll('.sort-option'), function (o) {
-        return { value: o.getAttribute('data-sort'), label: o.textContent.trim() };
-      });
-      if (window.HinokaUI) {
-        sortTrigger.setAttribute('aria-expanded', 'true');
-        HinokaUI.sheet({
-          title: '並び替え', options: options, value: state.sort, anchor: sortTrigger,
-          onPick: function (v) {
-            state.sort = v; state.displayCount = BATCH;
-            syncFilterControls(); saveState(); renderProducts();
-            sortTrigger.setAttribute('aria-expanded', 'false');
-          },
-          onCancel: function () { sortTrigger.setAttribute('aria-expanded', 'false'); }
-        });
-      } else {
-        sortMenu.classList.toggle('open');
-        sortTrigger.classList.toggle('open');
-        sortTrigger.setAttribute('aria-expanded', String(sortMenu.classList.contains('open')));
-      }
-    });
-    document.addEventListener('click', function () {
-      sortMenu.classList.remove('open');
-      sortTrigger.classList.remove('open');
-      sortTrigger.setAttribute('aria-expanded', 'false');
-    });
-    document.querySelectorAll('.sort-option').forEach(function (opt) {
-      opt.addEventListener('click', function (e) {
-        e.stopPropagation();
-        state.sort = opt.getAttribute('data-sort');
-        state.displayCount = BATCH;
-        syncFilterControls();
-        sortMenu.classList.remove('open');
-        sortTrigger.classList.remove('open');
-        saveState(); renderProducts();
-      });
-    });
-    var priceBtn = document.getElementById('priceFilterBtn');
-    if (priceBtn) priceBtn.addEventListener('click', function () {
-      openSelectSheet('価格帯', priceFilter, state.priceFilter || '', function (v) {
-        state.priceFilter = v; state.displayCount = BATCH;
-        syncFilterControls(); saveState(); renderProducts();
-      }, priceBtn);
-    });
-    var catBtn = document.getElementById('categoryFilterBtn');
-    if (catBtn) catBtn.addEventListener('click', function () {
-      openSelectSheet('カテゴリー', categoryFilter, state.categoryFilter || '', function (v) {
-        state.categoryFilter = v; state.displayCount = BATCH;
-        syncFilterControls(); saveState(); renderProducts();
-      }, catBtn);
+    // 並び替え・価格・カテゴリーはiOSネイティブselect（changeで即反映）
+    var sortSelect = document.getElementById('sortSelect');
+    if (sortSelect) sortSelect.addEventListener('change', function () {
+      state.sort = sortSelect.value; state.displayCount = BATCH;
+      saveState(); renderProducts();
     });
 
     loadMoreBtn.addEventListener('click', function () {
