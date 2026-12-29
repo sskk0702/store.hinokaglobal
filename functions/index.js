@@ -4419,7 +4419,7 @@ exports.dailyBankTransferDeadlines = onSchedule(
   { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
     region: 'asia-northeast1', secrets: [BREVO_API_KEY],
     memory: '512MiB', timeoutSeconds: 300 },
-  async () => { await runBankTransferDeadlines('schedule'); }
+  async () => { await runBankTransferDeadlines('schedule'); await runGrowthAutomation(); }
 );
 
 // ════════════════════════════════════════════════════════════
