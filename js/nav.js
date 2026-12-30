@@ -100,7 +100,7 @@
     <div class="search-modal-inner">
       <div class="search-modal-head">
         <p class="search-modal-label">商品を検索</p>
-        <button class="search-modal-close" id="closeSearchBtn" aria-label="閉じる">&times;</button>
+        <button class="search-modal-close" id="closeSearchBtn" aria-label="検索を閉じる">キャンセル</button>
       </div>
       <input type="text" id="searchInput" placeholder="キーワードを入力">
       <div class="search-hot" aria-label="人気の検索キーワード">

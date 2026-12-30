@@ -265,7 +265,7 @@
               : '') +
             '<button type="button" class="doc-preview-btn doc-preview-btn-primary" data-doc-preview="pdf">PDFとして保存</button>' +
             '<button type="button" class="doc-preview-btn" data-doc-preview="print">印刷</button>' +
-            '<button type="button" class="doc-preview-close" data-doc-preview="close" aria-label="閉じる">×</button>' +
+            '<button type="button" class="doc-preview-btn" data-doc-preview="close">閉じる</button>' +
           '</div>' +
         '</div>' +
         (mail

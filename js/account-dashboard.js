@@ -2058,9 +2058,9 @@
     function close() { div.remove(); }
     function shell(title, bodyHtml) {
       div.innerHTML = '<div class="modal return-modal">' +
-        '<div class="modal-head"><h3 class="modal-title">' + title + '</h3>' +
-        '<button class="close-btn" type="button" data-cancel-close aria-label="閉じる">&times;</button></div>' +
-        bodyHtml + '</div>';
+        '<div class="modal-head"><h3 class="modal-title">' + title + '</h3></div>' +
+        bodyHtml +
+        '<button class="modal-cancel-btn" type="button" data-cancel-close>閉じる</button></div>';
       div.querySelector('[data-cancel-close]').addEventListener('click', close);
     }
     div.addEventListener('click', function (e) { if (e.target === div) close(); });
@@ -2191,9 +2191,9 @@
     function close() { div.remove(); }
     function shell(title, bodyHtml) {
       div.innerHTML = '<div class="modal return-modal">' +
-        '<div class="modal-head"><h3 class="modal-title">' + title + '</h3>' +
-        '<button class="close-btn" type="button" data-return-close aria-label="閉じる">&times;</button></div>' +
-        bodyHtml + '</div>';
+        '<div class="modal-head"><h3 class="modal-title">' + title + '</h3></div>' +
+        bodyHtml +
+        '<button class="modal-cancel-btn" type="button" data-return-close>閉じる</button></div>';
       div.querySelector('[data-return-close]').addEventListener('click', close);
     }
     div.addEventListener('click', function (e) { if (e.target === div) close(); });
@@ -3680,7 +3680,7 @@
     var div = document.createElement('div');
     div.id = 'reviewModal';
     div.className = 'modal-mask show';
-    div.innerHTML = '<div class="modal"><div class="modal-head"><h3 class="modal-title">レビューを書く</h3><button class="close-btn" id="closeReviewModal">&times;</button></div>' +
+    div.innerHTML = '<div class="modal"><div class="modal-head"><h3 class="modal-title">レビューを書く</h3></div>' +
       '<div class="review-modal-product">' +
         productLinkWrap({ id: r.productId, name: r.product, img: r.img },
           productImgTag({ id: r.productId, name: r.product, img: r.img }, 'thumb')) +
@@ -3694,7 +3694,8 @@
       '</div></div>' +
       '<label class="form-label" for="reviewBody">レビュー内容</label>' +
       '<textarea class="form-input form-textarea" id="reviewBody" placeholder="商品の使い心地、品質などをご記入ください。">' + esc(r.body || '') + '</textarea>' +
-      '<button class="auth-btn review-submit-btn" id="submitReviewBtn">投稿する</button></div>';
+      '<div class="modal-actions"><button class="modal-cancel-btn" type="button" id="closeReviewModal">キャンセル</button>' +
+      '<button class="auth-btn review-submit-btn" id="submitReviewBtn">投稿する</button></div></div>';
     document.body.appendChild(div);
     var selectedRating = r.rating || 0;
     div.querySelectorAll('[data-star]').forEach(function (s) {
@@ -3848,13 +3849,14 @@
     div.className = 'modal-mask show msg-detail-mask';
     div.innerHTML = '<div class="modal msg-detail-modal" role="dialog" aria-modal="true"><div class="msg-detail-head">' +
       '<h3 class="msg-detail-title">' + esc(cleanTitle(m.title)) + '</h3>' +
-      '<button class="msg-detail-close" id="closeMsgModal" type="button" aria-label="閉じる">&times;</button>' +
       '</div>' +
       '<div class="msg-detail-meta">' +
       '<span class="msg-detail-chip">' + esc(typeLabels[m.type] || 'お知らせ') + '</span>' +
       '<span class="msg-detail-date">' + esc(m.time || '') + '</span></div>' +
       '<div class="msg-detail-body">' + esc(m.body || '') + '</div>' +
-      (m.orderId ? '<div class="msg-detail-actions"><a class="msg-detail-btn" href="#orders" id="msgGoOrder">注文を確認する</a></div>' : '') +
+      '<div class="msg-detail-actions">' +
+      (m.orderId ? '<a class="msg-detail-btn" href="#orders" id="msgGoOrder">注文を確認する</a>' : '') +
+      '<button class="msg-detail-btn msg-detail-btn-close" id="closeMsgModal" type="button">閉じる</button></div>' +
       '</div>';
     document.body.appendChild(div);
     document.getElementById('closeMsgModal').addEventListener('click', function () { div.remove(); renderMessages(); });

@@ -120,7 +120,7 @@
     .b2b-preview-head { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid #ece5d8; }
     .b2b-preview-title { flex:1; min-width:0; font-size:12px; font-weight:700; letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .b2b-preview-open { font-size:11px; color:#8a6420; white-space:nowrap; }
-    .b2b-preview-close { border:1px solid #ddd; background:#fff; width:34px; height:34px; font-size:16px; cursor:pointer; flex:none; }
+    .b2b-preview-close { border:1px solid #ddd; background:#fff; min-width:64px; height:34px; padding:0 14px; border-radius:999px; font-size:12px; cursor:pointer; flex:none; font-family:inherit; } /* 20261230nox1 */
     .b2b-preview-body { flex:1; min-height:0; background:#faf6ee; display:flex; align-items:center; justify-content:center; overflow:auto; }
     .b2b-preview-body iframe { width:100%; height:100%; border:0; background:#fff; }
     .b2b-preview-body img { max-width:100%; max-height:100%; object-fit:contain; }
@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230appleall1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230nox1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -4090,7 +4090,7 @@ function formatDialogMessage(msg) {
           '<div class="b2b-preview-head">' +
             '<div class="b2b-preview-title">' + esc(name || '審査書類') + '</div>' +
             '<a class="b2b-preview-open" target="_blank" rel="noopener" style="display:none;">別タブで開く</a>' +
-            '<button type="button" class="b2b-preview-close" aria-label="閉じる">×</button>' +
+            '<button type="button" class="b2b-preview-close">閉じる</button>' +
           '</div>' +
           '<div class="b2b-preview-body"><div class="b2b-preview-msg">書類を読み込んでいます…</div></div>' +
         '</div>';
@@ -4354,7 +4354,7 @@ function formatDialogMessage(msg) {
   })();
   </script>
   <script src="js/admin-extras.js?v=20261229zh2ja1"></script>
-  <script src="js/admin-ops-common.js?v=20261229rtall1"></script>
+  <script src="js/admin-ops-common.js?v=20261230nox1"></script>
   <script src="js/admin-ops-sales.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-security.js?v=20261229rtall1"></script>

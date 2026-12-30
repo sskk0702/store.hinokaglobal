@@ -573,7 +573,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230xorder1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230nox1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1371,6 +1371,7 @@
 <style id="checkout-fix-20261230">
 /* 20261230checkoutfix1: 1→2→3順序固定/提示字<标题/支付卡玻璃/警告弹窗 */
 /* 20261230xorder1: DOM自体を1→2→3に並べ替え/placeholderはラベル以下 */
+/* 20261230nox1: 不要な×削除（丁目番=キャンセル有/成功=確認ボタン有） */
 .form-label,.discount-label{font-size:13px!important}
 input::placeholder,textarea::placeholder{font-size:12.5px!important}
 @media(max-width:900px){
@@ -1572,7 +1573,6 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             <div class="hnk-picker-sheet">
               <div class="hnk-picker-head">
                 <span class="hnk-picker-title">丁目・番・号をお選びください</span>
-                <button type="button" class="hnk-picker-close" data-picker-close aria-label="閉じる">✕</button>
               </div>
               <div class="hnk-picker-list">
                 <div class="bp-addr-top" id="bpAddrTop" aria-live="polite"></div>
@@ -1896,9 +1896,6 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
   <!-- 成功モーダル（銀行・コンビニ用） -->
   <div class="success-modal" id="successModal" role="dialog" aria-modal="true" aria-labelledby="successTitle">
     <div class="success-box">
-      <button type="button" class="success-close" id="successClose" aria-label="閉じる" title="閉じる">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
-      </button>
       <div class="success-eyebrow" id="successEyebrow">ORDER RECEIVED</div>
       <div class="success-icon" id="successIcon" aria-hidden="true">◷</div>
       <div class="success-status" id="successStatus">未入金・入金待ち</div>
@@ -1979,7 +1976,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261228acctnav1"></script>
+  <script src="js/nav.js?v=20261230nox1"></script>
   <script src="js/products.js?v=20261229zh2ja1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -3824,7 +3821,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       location.href = 'store.html';
     }
     document.getElementById('successBtn').addEventListener('click', closeSuccessModal);
-    document.getElementById('successClose').addEventListener('click', closeSuccessModal);
+    /* 20261230nox1: 成功モーダルは「内容を確認しました」で閉じるため×なし */
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && document.getElementById('successModal').classList.contains('open')) closeSuccessModal();
     });

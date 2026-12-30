@@ -2999,3 +2999,6 @@ body.apple-all .option-chip.selected,body.apple-all .variant-chip.selected{
 /* stepper数量框保持单层胶囊,不套输入框样式 */
 body.apple-all .qty-stepper input,body.apple-all .qty-control input,body.apple-all .hnk-stepper input,body.apple-all .sidebar-item-qty input{
   background:transparent!important;border:none!important;border-radius:0!important;box-shadow:none!important}
+
+/* 20261230nox1: 検索モーダルは×ではなく「キャンセル」文字ボタン（メニュー/画像/バッグ/公告の×は必要なので維持） */
+body .search-modal-head .search-modal-close{width:auto!important;height:32px!important;padding:0 14px!important;border-radius:999px!important;font-size:12px!important;font-weight:600;letter-spacing:.04em}
