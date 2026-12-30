@@ -10,6 +10,12 @@
   "theme_color": "#faf6ee",
   "icons": [
     {
+      "src": "https://asia-northeast1-hinoka-0304.cloudfunctions.net/logoImage?type=icon&v=pngicon1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
