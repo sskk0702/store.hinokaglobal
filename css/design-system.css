@@ -2936,3 +2936,63 @@ body .product-info .qty-stepper #qtyIncBtn{background:#f2f0eb!important;border-l
 body .product-info .qty-stepper #qtyInput{background:#fff!important}
 body .hnk-stepper>.hnk-stepper-minus{border-right:1px solid rgba(201,169,110,.35)!important}
 body .hnk-stepper>.hnk-stepper-plus{border-left:1px solid rgba(201,169,110,.35)!important}
+
+/* ── Apple质感全站统一 20261230appleall1 ──
+   标准(登录页,Hua确认完美): iOS分段控件/系统字体/玻璃面板/iOS分组圆角输入/玻璃胶囊按钮
+   覆盖: 结账/购物车/账户/法人/商品详情/搜索筛选 (body.apple-all) + 搜索弹窗 */
+body.apple-all{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif}
+/* iOS分组圆角输入 */
+body.apple-all input[type="text"],body.apple-all input[type="email"],body.apple-all input[type="password"],
+body.apple-all input[type="tel"],body.apple-all input[type="number"],body.apple-all input[type="search"],
+body.apple-all input[type="date"],body.apple-all select,body.apple-all textarea{
+  background:rgba(118,118,128,.08)!important;border:1px solid transparent!important;border-radius:14px!important;
+  font-size:16px;letter-spacing:0;color:#1c1c1e;box-shadow:none!important;transition:border-color .18s,background .18s,box-shadow .18s}
+body.apple-all input:focus,body.apple-all select:focus,body.apple-all textarea:focus{
+  border-color:rgba(13,21,38,.35)!important;background:#fff!important;box-shadow:0 0 0 4px rgba(13,21,38,.07)!important;outline:none}
+body.apple-all label{letter-spacing:0}
+/* iOS勾选/单选 */
+body.apple-all input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:7px;border:1.5px solid #c7c7cc;background:#fff;position:relative;cursor:pointer;flex:none;transition:.18s}
+body.apple-all input[type="checkbox"]:checked{background:#0d1526;border-color:#0d1526}
+body.apple-all input[type="checkbox"]:checked::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+body.apple-all input[type="radio"]{appearance:none;-webkit-appearance:none;width:22px;height:22px;border-radius:50%;border:1.5px solid #c7c7cc;background:#fff;position:relative;cursor:pointer;flex:none;transition:.18s}
+body.apple-all input[type="radio"]:checked{border-color:#0d1526}
+body.apple-all input[type="radio"]:checked::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#0d1526}
+/* 玻璃面板卡片 */
+body.apple-all .card,body.apple-all .checkout-card,body.apple-all .cart-card,body.apple-all .summary-card,
+body.apple-all .pa-card,body.apple-all .b2b-card,body.apple-all .detail-card{
+  background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(255,255,255,.55))!important;
+  backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:26px!important;
+  box-shadow:0 24px 60px rgba(13,21,38,.10),inset 0 1px 0 rgba(255,255,255,.9)!important}
+/* 主按钮: 深蓝玻璃胶囊 */
+body.apple-all .btn-primary,body.apple-all .checkout-btn,body.apple-all .place-order-btn,
+body.apple-all .add-to-cart-btn,body.apple-all .buy-btn,body.apple-all button[type="submit"]{
+  border-radius:16px!important;font-weight:600;letter-spacing:.02em;
+  background:linear-gradient(180deg,#16233f,#0d1526)!important;color:#fff!important;
+  box-shadow:0 10px 24px rgba(13,21,38,.22),inset 0 1px 0 rgba(255,255,255,.18)!important;border:0!important}
+body.apple-all .btn-primary:active,body.apple-all .checkout-btn:active,body.apple-all .add-to-cart-btn:active{transform:scale(.98)}
+/* 次按钮: 白玻璃胶囊 */
+body.apple-all .btn-secondary,body.apple-all .btn-outline{
+  border-radius:16px!important;font-weight:600;background:rgba(255,255,255,.85)!important;
+  border:1px solid rgba(60,60,67,.14)!important;box-shadow:0 2px 10px rgba(0,0,0,.04)!important;color:#1c1c1e!important}
+/* 分段控件式筛选/排序胶囊 */
+body.apple-all .filter-pill,body.apple-all .sort-trigger{
+  border-radius:999px!important;background:rgba(118,118,128,.10)!important;border:1px solid transparent!important;
+  font-size:14px;font-weight:500;color:#3a3a3c;box-shadow:none!important}
+body.apple-all .filter-pill.active,body.apple-all .sort-trigger.active{
+  background:#fff!important;color:#000!important;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12)!important}
+/* 选项胶囊(颜色/规格/支付方式等选中态) */
+body.apple-all .option-chip,body.apple-all .variant-chip,body.apple-all .color-chip,body.apple-all .size-chip{
+  border-radius:999px!important;border:1px solid rgba(60,60,67,.14)!important;background:rgba(255,255,255,.85)!important;font-weight:500}
+body.apple-all .option-chip.active,body.apple-all .variant-chip.active,body.apple-all .color-chip.active,body.apple-all .size-chip.active,
+body.apple-all .option-chip.selected,body.apple-all .variant-chip.selected{
+  background:#0d1526!important;color:#fff!important;border-color:#0d1526!important}
+/* 搜索弹窗 iOS搜索栏 */
+.search-modal-inner{background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,255,255,.60))!important;backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);border:1px solid rgba(255,255,255,.9)!important;border-radius:28px!important;box-shadow:0 24px 60px rgba(13,21,38,.16),inset 0 1px 0 rgba(255,255,255,.9)!important;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif}
+#searchInput{background:rgba(118,118,128,.10)!important;border:1px solid transparent!important;border-radius:14px!important;font-size:16px;letter-spacing:0;box-shadow:none!important}
+#searchInput:focus{background:#fff!important;border-color:rgba(13,21,38,.35)!important;box-shadow:0 0 0 4px rgba(13,21,38,.07)!important;outline:none}
+.search-hot-chips>*{border-radius:999px!important;background:rgba(118,118,128,.10)!important;border:1px solid transparent!important;font-weight:500;color:#3a3a3c}
+@media(prefers-reduced-motion:reduce){body.apple-all *{transition:none!important}}
+/* stepper数量框保持单层胶囊,不套输入框样式 */
+body.apple-all .qty-stepper input,body.apple-all .qty-control input,body.apple-all .hnk-stepper input,body.apple-all .sidebar-item-qty input{
+  background:transparent!important;border:none!important;border-radius:0!important;box-shadow:none!important}
