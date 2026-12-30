@@ -1406,6 +1406,21 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 .pay-tab{margin:0!important;overflow:hidden}
 .pay-brands{width:100%;max-width:100%;flex-wrap:wrap;box-sizing:border-box}
 .brand-chip{box-sizing:border-box;max-width:100%}
+/* 20261230couponclip1: クーポン枠のはみ出しを隠す
+   原生selectは自動最小幅が最長optionに引かれて枠外へ出るため
+   min-width:0＋max-width:100%でカード内に収め、横はみ出しはclipする */
+#discountSection,#couponRow{max-width:100%;min-width:0;box-sizing:border-box}
+.coupon-cards{max-width:100%;min-width:0;box-sizing:border-box;
+  overflow-x:hidden!important;overflow-x:clip!important}
+#couponNativeSelect{display:block;width:100%!important;max-width:100%!important;
+  min-width:0!important;box-sizing:border-box!important;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coupon-claim-row,.coupon-claim-row .discount-input-row{
+  max-width:100%;min-width:0;box-sizing:border-box;
+  overflow-x:hidden;overflow-x:clip}
+#couponCodeInput{flex:1 1 0%!important;width:0!important;max-width:100%!important;
+  min-width:0!important;box-sizing:border-box!important}
+.discount-login-prompt{max-width:100%;box-sizing:border-box}
 </style>
 </head>
 <body class="apple-all">
