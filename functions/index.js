@@ -4105,7 +4105,7 @@ function bankReminderEmail(order, deadline, stage, daysLeft) {
       'すでにお振込みいただいている場合は、' +
       '行き違いとなりますのでご容赦ください。</p>' +
       orderMetaTable(order) +
-      '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;' +
+      '<div style="background:#fffdf8;border:1px solid #eadfc6;border-radius:16px;padding:20px 24px;margin:16px 0;' +
       'font-size:13px;line-height:2;">' +
       'お振込期限：<strong>' + escHtml(deadline.dateText) + 'まで</strong><br>' +
       '銀行名：<strong>' + escHtml(BANK_ACCOUNT.name) + '</strong><br>' +
@@ -4484,10 +4484,11 @@ function mailGreetingHtml(src) {
 
 function mailLayout(bodyHtml, options) {
   const autoNotice = !options || options.autoNotice !== false;
-  return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;background:#fff;">' +
-    // 页眉无品牌（低调高端）：仅留白，品牌移至落款上方
-    '<div style="padding:36px 32px 36px;background:#fff;font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
-    '<div style="background:#f8f8f6;padding:20px 32px;font-size:11px;color:#999;line-height:1.9;">' +
+  return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;background:#faf6ee;border:1px solid #eadfc6;border-radius:24px;overflow:hidden;">' +
+    // 页眉：香槟金细线（暖白+香槟，与网站Apple玻璃质感呼应；邮件无backdrop-filter，用渐变近似）
+    '<div style="height:6px;background:linear-gradient(90deg,#e9dcc0,#c9a96e,#e9dcc0);font-size:0;line-height:0;">&nbsp;</div>' +
+    '<div style="padding:36px 32px 36px;background:linear-gradient(180deg,#fffdf8,#faf6ee);font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
+    '<div style="background:#f5efe1;padding:20px 32px;font-size:11px;color:#8a8175;line-height:1.9;border-top:1px solid #eadfc6;">' +
     '――――――――――――――――――――<br>' +
     // 落款品牌（左对齐）：logo图片 + HINOKA衬线字横排（table布局保邮件兼容）
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:6px 0 10px;"><tr>' +
@@ -5074,7 +5075,7 @@ function paymentGuidance(order) {
     case 'bank':
       return '<p>下記の口座へ、<strong>ご注文日より3営業日以内</strong>にお振込みください。<br>' +
         'ご入金の確認後、発送手続きを開始いたします。</p>' +
-        '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
+        '<div style="background:#fffdf8;border:1px solid #eadfc6;border-radius:16px;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
         '銀行名：<strong>' + escHtml(BANK_ACCOUNT.name) + '</strong><br>' +
         '支店名：<strong>' + escHtml(BANK_ACCOUNT.branch) + '</strong><br>' +
         '口座種別：' + escHtml(BANK_ACCOUNT.type) + '<br>' +
@@ -5254,7 +5255,7 @@ function shippingEmail(order, deliveryPdfAttached) {
   let deliveryHtml = '';
   if (carrierName || order.trackingNumber) {
     deliveryHtml =
-      '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
+      '<div style="background:#fffdf8;border:1px solid #eadfc6;border-radius:16px;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
       (carrierName
         ? '配送業者：<strong>' + escHtml(carrierName) + '</strong><br>' : '') +
       (order.trackingNumber
@@ -6476,7 +6477,7 @@ exports.sendInvoiceMail = onCall(
         ['ご請求先', order.addr],
       ]) +
       documentItemsTable(items, amounts, 'ご請求金額') +
-      '<div style="background:#f8f8f6;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
+      '<div style="background:#fffdf8;border:1px solid #eadfc6;border-radius:16px;padding:20px 24px;margin:16px 0;font-size:13px;line-height:2;">' +
       '<strong>【お振込先】</strong><br>' +
       '銀行名：<strong>' + escHtml(BANK_ACCOUNT.name) + '</strong><br>' +
       '支店名：<strong>' + escHtml(BANK_ACCOUNT.branch) + '</strong><br>' +

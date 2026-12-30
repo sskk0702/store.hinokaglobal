@@ -18,7 +18,7 @@ const { PDFDocument, rgb } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 
 // 全站配色と統一: 深墨藏藍 / 香槟金 / 生成り
-const NAVY = rgb(0.051, 0.082, 0.149);      // #0d1526
+const NAVY = rgb(0.141, 0.102, 0.063);      // #241a11 深暖棕黑（20261230auditall1 与页脚/网站统一）
 const GOLD = rgb(0.788, 0.663, 0.431);      // #c9a96e
 const INK = rgb(0.08, 0.08, 0.09);
 const GRAY = rgb(0.42, 0.42, 0.44);
