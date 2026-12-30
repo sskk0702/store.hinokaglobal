@@ -2253,7 +2253,7 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 .footer-luxe-v2 .pay-logo-icon{display:grid;place-items:center;flex:0 0 auto;width:16px;height:16px;border-radius:4px;background:#1677ff;color:#fff;font-size:11px;font-weight:700;line-height:1}
 .footer-luxe-v2 .pay-logo-wechat{width:17px;height:17px;flex:0 0 auto}
 .footer-luxe-v2 .pay-logo-text{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.08;white-space:nowrap}
-.footer-luxe-v2 .pay-logo-text>span:first-child{font-size:8px;font-weight:700;letter-spacing:.02em}
+.footer-luxe-v2 .pay-logo-text>span:first-child{font-size:6.8px;font-weight:600;letter-spacing:.01em}
 .footer-luxe-v2 .pay-logo-en{font-size:5px;font-weight:600;letter-spacing:.14em}
 .footer-luxe-v2 .pay-logo-en.wechat-en{letter-spacing:.01em}
 .footer-luxe-v2 .footer-chip.paypal{font-style:italic;font-size:10.5px}
