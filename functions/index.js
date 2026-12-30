@@ -336,8 +336,10 @@ exports.logoImage = onRequest(
 
 const SHIPPING_NORMAL = 550; // 通常送料（税込）
 const SHIPPING_REMOTE = 1500; // 北海道・沖縄・離島（税込）
+const FREE_SHIPPING_THRESHOLD = 5000; // 商品小計（税込）5,000円以上は全国送料無料
 // webhook で実際の送料と配送先の整合確認に使う（checkout.html calcShipping() / legal.html と一致）
-function shippingFor(prefecture, city) {
+function shippingFor(prefecture, city, subtotal) {
+  if (Number(subtotal) >= FREE_SHIPPING_THRESHOLD) return 0;
   const remote =
     prefecture === '北海道' ||
     prefecture === '沖縄県' ||
@@ -753,7 +755,6 @@ async function computeCheckoutAmounts(request, ctx) {
     // 事前入力された住所の確認のみ。送料もここで確定する）。
     const shippingAddress = validateShippingAddress(
       request.data && request.data.shippingAddress);
-    const shipping = shippingFor(shippingAddress.prefecture, shippingAddress.city);
     // 保有クーポン（users/{uid}/coupons/{heldId}）。結帳画面のカード選択で指定する。
     const rawUserCouponId = request.data && request.data.userCouponId;
     let userCouponId = rawUserCouponId == null
@@ -872,6 +873,8 @@ async function computeCheckoutAmounts(request, ctx) {
         },
       });
     }
+
+    const shipping = shippingFor(shippingAddress.prefecture, shippingAddress.city, subtotal);
 
     // ── 法人会员折扣（服务器判定，前端传来的折扣率不采信）──
     // 会員種別は登録定型。旧フロントの mode パラメータは互換のため受け取るが判定には使わない。
@@ -1132,7 +1135,8 @@ async function createCheckoutSessionHandler(request, ctx) {
           shipping_rate_data: {
             type: 'fixed_amount',
             fixed_amount: { amount: shipping, currency: 'jpy' },
-            display_name: shipping >= SHIPPING_REMOTE
+            display_name: shipping === 0 ? '送料無料（商品小計5,000円以上）'
+              : shipping >= SHIPPING_REMOTE
               ? '北海道・沖縄・離島' : '通常配送（北海道・沖縄・離島を除く）',
           },
         },
@@ -1521,7 +1525,8 @@ exports.createPayPalOrder = onCall(
       })),
       subtotal: c.subtotal,
       shipping: c.shipping,
-      shippingLabel: c.shipping >= SHIPPING_REMOTE
+      shippingLabel: c.shipping === 0 ? '送料無料（商品小計5,000円以上）'
+        : c.shipping >= SHIPPING_REMOTE
         ? '北海道・沖縄・離島' : '通常配送',
       discount: c.totalDiscount,
       b2bDiscount: c.discountAmount,
@@ -2305,10 +2310,10 @@ async function fulfillOrder(stripe, session) {
   // needsReview で管理者確認に回す（発送前に差額案内が必要）。
   const actualShipping =
     (session.total_details && session.total_details.amount_shipping) || 0;
-  const expectedShipping = shippingFor(addr.state || '', addr.city || '');
+  const expectedShipping = shippingFor(addr.state || '', addr.city || '', session.amount_subtotal || 0);
   const shippingMismatch = actualShipping < expectedShipping;
-  const shippingLabel =
-    actualShipping >= SHIPPING_REMOTE ? '北海道・沖縄・離島' : '通常配送';
+  const shippingLabel = actualShipping === 0 ? '送料無料（商品小計5,000円以上）'
+    : actualShipping >= SHIPPING_REMOTE ? '北海道・沖縄・離島' : '通常配送';
 
   // 実際に使われた決済手段を PaymentIntent から判定して注文に記録する
   // （session.payment_method_types は提示した手段の一覧のため使わない）
