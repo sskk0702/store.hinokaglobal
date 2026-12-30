@@ -3173,3 +3173,28 @@ body .footer-top,body .hinoka-back-top{
   border:1px solid rgba(255,255,255,.9)!important;color:#1c1c1e!important;
   box-shadow:0 10px 26px rgba(13,21,38,.12),inset 0 1px 0 rgba(255,255,255,.95)}
 body .footer-top:hover{background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.6))!important;color:#0d1526!important}
+
+/* 20261230footernavy1: 页脚浅藏蓝+高级金色菱格花纹（Hua 指定，替代浅色玻璃） */
+body .store-footer,body .store-footer.footer-luxe-v2{
+  color:#d6dce8!important;
+  background:
+    radial-gradient(760px 320px at 50% -90px,rgba(216,188,130,.20),rgba(216,188,130,0) 65%),
+    radial-gradient(520px 260px at 88% 115%,rgba(120,150,205,.16),rgba(120,150,205,0) 70%),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23d8bc82' stroke-opacity='.14'><path d='M36 0L72 36L36 72L0 36Z'/><path d='M36 16L56 36L36 56L16 36Z'/><path d='M36 0V16M72 36H56M36 72V56M0 36H16'/></g><circle cx='36' cy='36' r='1.6' fill='%23d8bc82' fill-opacity='.22'/><circle cx='0' cy='0' r='1.2' fill='%23d8bc82' fill-opacity='.16'/><circle cx='72' cy='0' r='1.2' fill='%23d8bc82' fill-opacity='.16'/><circle cx='0' cy='72' r='1.2' fill='%23d8bc82' fill-opacity='.16'/><circle cx='72' cy='72' r='1.2' fill='%23d8bc82' fill-opacity='.16'/></svg>"),
+    linear-gradient(180deg,#2e4469 0%,#24365a 55%,#1c2c4c 100%)!important;
+  background-size:auto,auto,72px 72px,auto!important;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-top:1px solid rgba(216,188,130,.55)!important;
+  box-shadow:0 -14px 38px rgba(28,44,76,.22),inset 0 1px 0 rgba(255,255,255,.14),inset 0 2px 0 rgba(216,188,130,.30)}
+body .store-footer .store-footer-grid{border-bottom:1px solid rgba(216,188,130,.28)!important}
+body .store-footer .footer-brand-logo{color:#f7f2e6!important}
+body .store-footer .footer-brand-sub{color:#d8bc82!important}
+body .store-footer .footer-tagline{color:#d6dce8!important}
+body .store-footer .footer-contact{color:#c3cbdb!important}
+body .store-footer .footer-contact a{color:#e8dcc0!important}
+body .store-footer .footer-contact a:hover{color:#fff!important}
+body .store-footer .footer-col h4{color:#d8bc82!important}
+body .store-footer .footer-col a{color:#cbd3e2!important}
+body .store-footer .footer-col a:hover{color:#fff!important}
+body .store-footer .footer-copy,body .store-footer .footer-shipping-badge{color:#9fb0c9!important}
+body .store-footer .footer-chip{border-color:rgba(255,255,255,.28)}
