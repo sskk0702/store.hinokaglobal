@@ -1224,7 +1224,7 @@
     var sel = $('cpIssueCustomerSelect');
     if (sel) {
       var cur = sel.value;
-      sel.innerHTML = '<option value="">会員を選択（スクロール・' + uids.length + '名）</option>' +
+      sel.innerHTML = '<option value="">会員を検索／選択（' + uids.length + '名）</option>' +
         uids.map(function (uid) {
           return '<option value="' + esc(uid) + '">' +
             esc(cpCustomerLabel(cpIssueCustomers[uid])) + '</option>';
@@ -1235,7 +1235,7 @@
     if (hint && !$('cpIssueCustomerCode').value.trim() &&
         !($('cpIssueUid') && $('cpIssueUid').value.trim())) {
       hint.textContent = uids.length
-        ? '登録済み会員 ' + uids.length + '名をスクロールで選択できます（新規登録は自動で追加されます）'
+        ? '登録済み会員 ' + uids.length + '名を検索／選択できます（新規登録は自動で追加されます）'
         : '登録済み会員はまだありません';
     }
   }
@@ -1313,7 +1313,7 @@
     var sel = $('cpIssueCouponSelect');
     if (sel) {
       var cur = sel.value;
-      sel.innerHTML = '<option value="">クーポンを選択（スクロール・' + codes.length + '件）</option>' + codes.map(function (code) {
+      sel.innerHTML = '<option value="">クーポンを検索／選択（' + codes.length + '件）</option>' + codes.map(function (code) {
         var label = code + '（' + cpCouponSummary(cpIssueCoupons[code]) + '）';
         return '<option value="' + code + '">' + label.replace(/</g, '&lt;') + '</option>';
       }).join('');
@@ -1322,7 +1322,7 @@
     var hint = $('cpIssueCouponHint');
     if (hint && !$('cpIssueCode').value.trim()) {
       hint.textContent = codes.length
-        ? '有効なクーポン ' + codes.length + '件をスクロールで選択できます（期限切れ・無効は自動で除外されます）'
+        ? '有効なクーポン ' + codes.length + '件を検索／選択できます（期限切れ・無効は自動で除外されます）'
         : '配布できる有効なクーポンはありません（期限切れ・無効は除外されます。上のフォームで新規発行してください）';
     }
   }
