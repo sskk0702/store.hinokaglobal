@@ -2149,7 +2149,7 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
       if (submitBtn) {
         submitBtn.addEventListener('click', async () => {
           if (submitBtn.disabled) return;
-          if (!isLoggedIn()) { HinokaUI.confirm({message:'レビューを投稿するにはログインが必要です。',okText:'ログインする',cancelText:'キャンセル'}).then(function(ok){ if(ok) location.href='account.html?redirect=' + encodeURIComponent(location.pathname.split('/').pop() + location.search); }); return; }
+          if (!isLoggedIn()) { HinokaUI.confirm({message:'レビューを投稿するにはログインが必要です。',okText:'ログインする',cancelText:'キャンセル'}).then(function(ok){ if(ok) location.href='account.html?redirect=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + '#reviewsSection') /*20261230loginpos1*/; }); return; }
           await refreshPurchaseState();
           renderReviewForm();
           if (purchaseState === 'no') { HinokaUI.alert('当該商品のご購入履歴が確認できないため、レビューを投稿できません。'); return; }

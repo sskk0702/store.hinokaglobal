@@ -5066,7 +5066,7 @@
       // ?redirect=checkout.html 等（同一サイトの相対ページのみ）ログイン後に戻る
       try {
         var rd = new URLSearchParams(window.location.search).get('redirect');
-        if (rd && /^[a-z0-9-]+\.html(\?[a-z0-9=&_-]*)?$/i.test(rd)) { window.location.replace(rd); return; }
+        if (rd && /^[a-z0-9-]+\.html(\?[a-z0-9=&_-]*)?(#[a-z0-9_-]+)?$/i.test(rd)) { window.location.replace(rd); return; } /*20261230loginpos1*/
       } catch (e) {}
       showAccount(user);
     } else {
