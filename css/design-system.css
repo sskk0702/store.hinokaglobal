@@ -3088,3 +3088,19 @@ body.apple-all .soldout-toggle,body.apple-all .list-count{
   body.apple-all .sort-bar:has(#categoryFilterWrap:not([hidden])) .filter-clear{grid-row:3}
   body.apple-all .sort-bar .filter-clear[hidden]{display:none!important}
 }
+
+/* 20261230bagtitleglass1: カート抽屉タイトルはアイコンを外し、文字のガラスカプセルに */
+body .cart-sidebar-header .hui-bag-title-glass{
+  display:inline-flex!important;align-items:center;justify-content:center;gap:8px;
+  width:fit-content;max-width:calc(100% - 56px);margin:0 auto;padding:9px 18px;
+  border-radius:999px;border:1px solid rgba(255,255,255,.92);
+  background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.42));
+  backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:0 10px 28px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+  color:#1c1c1e;line-height:1.35;text-indent:0}
+body .cart-sidebar-header .hui-bag-title-text{
+  font-size:14px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+body .cart-sidebar-header .hui-bag-title-glass .hui-title-badge{
+  position:static;flex:none;min-width:20px;height:20px;padding:0 6px;
+  line-height:20px;font-size:11px}
