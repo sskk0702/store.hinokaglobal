@@ -573,7 +573,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230hidecoupon1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230loginprompt1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1394,6 +1394,18 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 .co-warn-box p{margin:0 0 20px;font-size:13.5px;line-height:1.8;color:#8a2b2b}
 .co-warn-btn{display:block;width:100%;padding:13px;border-radius:999px;border:1px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(255,255,255,.65),rgba(255,255,255,.28));backdrop-filter:blur(16px);color:#7a1f1f;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
 .co-warn-close{display:block;width:100%;margin-top:10px;padding:13px;border-radius:999px;border:1px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(255,255,255,.65),rgba(255,255,255,.28));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.95);color:#7a1f1f;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit} /* 20261230warnall1 */
+
+/* 20261230loginprompt1: ログイン案内は残し、クーポン・ポイント入力だけ隠す */
+.discount-login-prompt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin-top:10px;padding:20px 18px;text-align:center;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.40));backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.92);box-shadow:0 14px 34px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95)}
+.discount-login-prompt p{margin:0;font-size:13px;line-height:1.8;color:#2c3852;letter-spacing:.02em}
+.discount-login-prompt a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 28px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.92),rgba(226,205,164,.68));backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);border:1px solid rgba(255,255,255,.92);box-shadow:0 8px 22px rgba(201,169,110,.20),inset 0 1px 0 rgba(255,255,255,.95);color:#2c3852;font-size:13px;font-weight:600;letter-spacing:.04em;text-decoration:none}
+.discount-login-prompt a:active{transform:scale(.98)}
+/* 20261230payedge1: 支払いカード右側の外枠・はみ出しを消す */
+.checkout-col-mid,.checkout-col-mid .form-card,.pay-groups,.pay-group,.pay-tabs{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+.pay-tabs{border:none!important;background:transparent!important;padding:0!important;overflow:visible!important}
+.pay-tab{margin:0!important;overflow:hidden}
+.pay-brands{width:100%;max-width:100%;flex-wrap:wrap;box-sizing:border-box}
+.brand-chip{box-sizing:border-box;max-width:100%}
 </style>
 </head>
 <body class="apple-all">
@@ -1557,12 +1569,16 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
            受け取り後は保有カードとして選択できる。最終的な検証・割引確定・
            使用済み化はサーバー側（createCheckoutSession / webhook）で行う。
            ポイント残高は users/{uid}.points を表示する。 -->
-      <div class="discount-section" id="discountSection" style="display:none"><!-- 20261230hidecoupon1: 未ログイン時はクーポン・ポイント全体を隠す -->
+      <div class="discount-section" id="discountSection"><!-- 20261230loginprompt1: 未ログイン時はログイン案内のみ表示し、入力欄は隠す -->
         <div class="card-title">クーポン・ポイント</div>
-        <p id="discountMethodNote" style="padding:12px 24px 0;font-size:11px;line-height:1.8;color:var(--co-text-sub);letter-spacing:0.03em;">保有クーポンから1つお選びいただけます。割引額はご注文内容に反映されます。</p>
+        <div class="discount-login-prompt" id="discountLoginPrompt">
+          <p>クーポン・ポイントのご利用には、ログインが必要です。</p>
+          <a href="account.html?redirect=checkout.html">ログインする</a>
+        </div>
+        <p id="discountMethodNote" style="display:none;padding:12px 24px 0;font-size:11px;line-height:1.8;color:var(--co-text-sub);letter-spacing:0.03em;">保有クーポンから1つお選びいただけます。割引額はご注文内容に反映されます。</p>
 
         <!-- 保有クーポン -->
-        <div class="discount-row" id="couponRow">
+        <div class="discount-row" id="couponRow" style="display:none">
           <div class="discount-label">保有クーポン（タップして選択）</div>
           <div class="coupon-cards" id="couponCards">
             <p style="font-size:11px;color:var(--co-text-sub);margin:0;">クーポンを読み込んでおります…</p>
@@ -1600,7 +1616,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         </div>
 
         <!-- ポイント -->
-        <div class="discount-row" id="pointsRow">
+        <div class="discount-row" id="pointsRow" style="display:none">
           <label class="discount-label" for="pointsInput">ポイント利用（1ポイント = 1円）</label>
           <div class="discount-input-row">
             <input class="pts-input" type="text" id="pointsInput" min="0" step="1" inputmode="numeric" placeholder="0">
@@ -3547,14 +3563,24 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         });
       }
 
+      function setDiscountVisibility(loggedIn) {
+        section.style.display = '';
+        var prompt = document.getElementById('discountLoginPrompt');
+        if (prompt) prompt.style.display = loggedIn ? 'none' : 'flex';
+        ['discountMethodNote', 'couponRow', 'pointsRow'].forEach(function (id) {
+          var elm = document.getElementById(id);
+          if (elm) elm.style.display = loggedIn ? '' : 'none';
+        });
+      }
+
       function setLoggedOutState() {
         discountLoggedIn = false;
         pointsBalance = null;
         heldCoupons = [];
         clearDiscountState();
         useBalance = false;
-        // 20261230hidecoupon1: 未ログイン時はクーポン・ポイント全体を非表示
-        section.style.display = 'none';
+        // 20261230loginprompt1: ログイン案内は表示し、入力欄だけ隠す
+        setDiscountVisibility(false);
         setControlsEnabled(false);
         renderSummary();
       }
@@ -3586,7 +3612,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 
       function setLoggedInState(user) {
         discountLoggedIn = true;
-        section.style.display = '';
+        setDiscountVisibility(true);
         setControlsEnabled(true);
         loadPointsBalance(user);
         loadHeldCoupons(user);

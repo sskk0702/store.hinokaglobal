@@ -36,10 +36,54 @@
     .help-contact a { color: var(--black); }
     @media (max-width: 768px) { .help-main { padding: 32px 16px 56px; } }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230appleall1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230helpglass1">
+  <style id="help-glass-20261230">
+    /* 20261230helpglass1: ヘルプセンター全体をApple風ガラス質感に統一 */
+    body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+      background:radial-gradient(720px 460px at 12% -80px,rgba(201,169,110,.28),transparent 68%),
+                 radial-gradient(680px 520px at 96% 12%,rgba(150,180,220,.24),transparent 70%),
+                 linear-gradient(180deg,#fbf7ef 0%,#f5efe4 52%,#f8f4ec 100%);}
+    .help-main{width:calc(100% - 32px);max-width:900px;margin:28px auto 64px;padding:38px 34px 42px;
+      border-radius:34px;background:linear-gradient(160deg,rgba(255,255,255,.68),rgba(255,255,255,.38));
+      backdrop-filter:blur(30px) saturate(1.75);-webkit-backdrop-filter:blur(30px) saturate(1.75);
+      border:1px solid rgba(255,255,255,.92);
+      box-shadow:0 28px 70px rgba(13,21,38,.12),inset 0 1px 0 rgba(255,255,255,.95);}
+    .help-main h1{margin:0 0 14px;font-size:28px;font-weight:700;letter-spacing:.02em;color:#1c1c1e;}
+    .help-lead{margin:0 0 30px;font-size:13.5px;line-height:1.9;color:#48484a;}
+    .help-main h2{display:inline-flex;align-items:center;margin:30px 0 14px;padding:8px 16px;border-radius:999px;
+      background:linear-gradient(160deg,rgba(244,233,210,.88),rgba(226,205,164,.52));
+      backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);
+      border:1px solid rgba(255,255,255,.92);box-shadow:0 8px 22px rgba(201,169,110,.16),inset 0 1px 0 rgba(255,255,255,.95);
+      font-size:14px;font-weight:700;letter-spacing:.03em;color:#2c3852;}
+    .help-main details{margin:0 0 10px;border:1px solid rgba(255,255,255,.92);border-radius:22px;overflow:hidden;
+      background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.42));
+      backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);
+      box-shadow:0 12px 30px rgba(13,21,38,.07),inset 0 1px 0 rgba(255,255,255,.95);}
+    .help-main summary{display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none;
+      cursor:pointer;padding:16px 18px;font-size:14px;font-weight:600;line-height:1.65;letter-spacing:.01em;color:#1c1c1e;
+      -webkit-tap-highlight-color:transparent;}
+    .help-main summary::-webkit-details-marker{display:none;}
+    .help-main summary::after{content:"+";flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
+      background:rgba(118,118,128,.10);border:1px solid rgba(255,255,255,.85);color:#636366;font-size:17px;font-weight:500;line-height:1;}
+    .help-main details[open] summary::after{content:"−";}
+    .help-answer{padding:0 18px 18px;font-size:13.5px;line-height:1.95;color:#48484a;overflow-wrap:anywhere;}
+    .help-answer a,.help-lead a{color:#0d1526;font-weight:600;text-decoration-color:rgba(201,169,110,.75);text-underline-offset:3px;}
+    .help-contact{margin-top:36px;padding:22px;border-radius:26px;font-size:13.5px;line-height:1.95;color:#3a3a3c;
+      background:linear-gradient(160deg,rgba(244,233,210,.72),rgba(255,255,255,.42));
+      backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+      border:1px solid rgba(255,255,255,.92);box-shadow:0 16px 38px rgba(201,169,110,.16),inset 0 1px 0 rgba(255,255,255,.95);}
+    .help-contact a{color:#0d1526;font-weight:600;}
+    @media(max-width:768px){
+      .help-main{width:calc(100% - 24px);margin:18px auto 48px;padding:28px 18px 32px;border-radius:28px;}
+      .help-main h1{font-size:24px;}
+      .help-main summary{padding:15px 16px;font-size:13.5px;}
+      .help-answer{padding:0 16px 16px;font-size:13px;}
+      .help-contact{padding:18px;}
+    }
+  </style>
   <script src="js/hinoka-ui.js?v=20261230warnall1"></script>
 </head>
-<body>
+<body class="apple-all">
   <main class="help-main">
     <h1>ヘルプセンター</h1>
     <p class="help-lead">ご注文、お支払い、配送、返品・交換、法人会員、マイアカウントに関するよくある質問をまとめました。詳細な条件につきましては、<a href="legal.html">法的情報</a>（特定商取引法に基づく表記、利用規約、プライバシーポリシー、配送・返品ポリシー）もあわせてご確認ください。</p>
