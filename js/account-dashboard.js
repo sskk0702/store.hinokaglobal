@@ -4663,6 +4663,17 @@
         var target = tab.dataset.authTab;
         document.querySelectorAll('.auth-tab, .pa-tab').forEach(function (t) { t.classList.toggle('active', t.dataset.authTab === target); });
         document.querySelectorAll('.auth-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'auth-' + target); });
+        if (tab.classList.contains('pa-note-login-link')) {
+          /*20261231loginprecise1*/ requestAnimationFrame(function () {
+            var panel = document.querySelector('#authSection .pa-form-panel');
+            if (!panel) return;
+            var header = document.querySelector('.site-header, .main-header, #siteHeader, header');
+            var headerH = 0;
+            if (header) { var pos = getComputedStyle(header).position; if (pos === 'sticky' || pos === 'fixed') headerH = header.getBoundingClientRect().height; }
+            var y = panel.getBoundingClientRect().top + window.scrollY - headerH - 12;
+            window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+          });
+        }
       });
     });
     document.querySelectorAll('.pw-toggle').forEach(function (btn) {
