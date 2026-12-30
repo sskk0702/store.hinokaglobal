@@ -18,7 +18,8 @@
     member: '会員名・会員ID・メールで検索／選択',
     customer: '顧客名・メールで検索／選択',
     supplier: '仕入先名で検索／選択',
-    order: '注文番号・お客様名で検索／選択'
+    order: '注文番号・お客様名で検索／選択',
+    generic: '検索／選択'
   };
   var enhanced = [];
   var openState = null;
@@ -32,7 +33,7 @@
     if (IDS[sel.id]) return IDS[sel.id];
     if (sel.classList.contains('ops-po-item-product') ||
         sel.classList.contains('est-it-product')) return 'product';
-    return null;
+    return 'generic';
   }
   function productImg(id) {
     var list = window.HINOKA_PRODUCTS || [];
@@ -110,8 +111,11 @@
     if (openState === state) return;
     var item = selectedItem(state);
     var empty = optionsOf(state).filter(function (o) { return !o.value; })[0];
-    state.input.placeholder = PLACEHOLDERS[state.kind] ||
-      (empty ? empty.name : '検索／選択');
+    state.input.placeholder = state.kind === 'generic'
+      ? ((empty && empty.name) || state.labelText || '検索／選択')
+      : (PLACEHOLDERS[state.kind] || (empty ? empty.name : '検索／選択'));
+    state.input.disabled = !!state.sel.disabled;
+    state.btn.disabled = !!state.sel.disabled;
     if (item && item.value) {
       state.input.value = item.name;
       state.input.title = item.text;
@@ -195,6 +199,12 @@
     sel.dataset.apEnhanced = '1';
     var wrap = document.createElement('div');
     wrap.className = 'ap-combo';
+    if (sel.closest('td,.ship-form,.pf-color-row,.b2b-doc-request') ||
+        sel.classList.contains('carrier-select')) wrap.classList.add('ap-compact');
+    var labelEl = sel.id
+      ? document.querySelector('label[for="' + sel.id + '"]') : null;
+    var labelText = sel.getAttribute('aria-label') ||
+      (labelEl ? labelEl.textContent.trim() : '');
     sel.parentNode.insertBefore(wrap, sel);
     wrap.appendChild(sel);
     sel.classList.add('ap-native');
@@ -226,7 +236,7 @@
     document.body.appendChild(list);
     var state = {
       sel: sel, kind: kind, wrap: wrap, input: input, btn: btn,
-      list: list, query: '', items: [], active: -1
+      list: list, query: '', items: [], active: -1, labelText: labelText
     };
     enhanced.push(state);
     syncDisplay(state);
@@ -276,14 +286,10 @@
     new MutationObserver(function () {
       if (openState === state) { renderList(state); positionList(state); }
       else syncDisplay(state);
-    }).observe(sel, { childList: true });
+    }).observe(sel, { childList: true, attributes: true, attributeFilter: ['disabled'] });
   }
   function scan(root) {
-    (root || document).querySelectorAll(
-      '#cpIssueCouponSelect,#cpIssueCustomerSelect,#growthSegCoupon,' +
-      '#growthTagEmail,#opsPoSupplier,#opsCsCustomer,#payOrderSel,#retOrderSel,' +
-      '.ops-po-item-product,.est-it-product'
-    ).forEach(enhance);
+    (root || document).querySelectorAll('#adminBody select').forEach(enhance);
   }
   document.addEventListener('click', function (e) {
     if (openState && !openState.wrap.contains(e.target) &&
