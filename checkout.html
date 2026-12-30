@@ -1421,6 +1421,12 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 #couponCodeInput{flex:1 1 0%!important;width:0!important;max-width:100%!important;
   min-width:0!important;box-sizing:border-box!important}
 .discount-login-prompt{max-width:100%;box-sizing:border-box}
+/* 20261230cardpaypal1: Cardは1行、PayPalはカード内で上下左右中央 */
+.pay-tab-title{display:block;white-space:nowrap;line-height:1.35;text-align:center}
+.pay-tab-paypal{justify-content:center!important;align-items:center!important;text-align:center!important}
+.pay-tab-paypal>*{max-width:100%;margin-left:auto;margin-right:auto;text-align:center}
+.pay-tab-paypal .pay-brands{justify-content:center!important}
+.pay-tab-paypal .pay-tab-sub{white-space:nowrap}
 </style>
 </head>
 <body class="apple-all">
@@ -1755,7 +1761,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             <div class="pay-group-label">オンライン決済</div>
             <div class="pay-tabs pay-tabs-online">
               <button type="button" aria-pressed="true" class="pay-tab active" data-tab="stripe">
-                <span>クレジットカード・<br>デビットカード</span>
+                <span class="pay-tab-title">Card</span>
                 <span class="pay-brands" aria-hidden="true">
                   <span class="brand-chip visa">VISA</span>
                   <span class="brand-chip"><span class="mc-circles"></span></span>
@@ -1769,8 +1775,8 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
                   <span class="brand-chip wallet wechat" title="WeChat Pay"><svg width="16" height="13" viewBox="0 0 24 19"><ellipse cx="9" cy="8" rx="8" ry="6.5" fill="#fff"/><ellipse cx="16.5" cy="12.5" rx="6.5" ry="5" fill="#d9f5e3"/><circle cx="6" cy="7" r="1.1" fill="#07c160"/><circle cx="11.5" cy="7" r="1.1" fill="#07c160"/><circle cx="14.5" cy="11.8" r=".9" fill="#07c160"/><circle cx="19" cy="11.8" r=".9" fill="#07c160"/></svg></span>
                 </span>
               </button>
-              <button type="button" aria-pressed="false" class="pay-tab" data-tab="credit">
-                <span>PayPal</span>
+              <button type="button" aria-pressed="false" class="pay-tab pay-tab-paypal" data-tab="credit">
+                <span class="pay-tab-title">PayPal</span>
                 <span class="pay-brands" aria-hidden="true">
                   <span class="brand-chip paypal"><span class="pp-dark">Pay</span><span class="pp-light">Pal</span></span>
                 </span>
