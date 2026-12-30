@@ -3147,3 +3147,29 @@ body .cart-sidebar-empty-icon{
   backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
   border:1px solid rgba(255,255,255,.9)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 22px rgba(13,21,38,.07)}
+
+/* 20261230footerapple1: 全站页脚统一浅色透明玻璃Apple质感（替代深蓝不一致） */
+body .store-footer,body .store-footer.footer-luxe-v2{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+  color:#3a3a3c!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.14))!important;
+  backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);
+  border-top:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:0 -12px 36px rgba(13,21,38,.06),inset 0 1px 0 rgba(255,255,255,.95),inset 0 2px 0 rgba(201,169,110,.28)}
+body .store-footer .store-footer-grid{border-bottom:1px solid rgba(13,21,38,.08)!important}
+body .store-footer .footer-brand-logo{color:#1c1c1e!important}
+body .store-footer .footer-brand-sub{color:#9a7b3f!important}
+body .store-footer .footer-tagline{color:#3a3a3c!important}
+body .store-footer .footer-contact{color:#48484a!important}
+body .store-footer .footer-contact a{color:#1c1c1e!important}
+body .store-footer .footer-col h4{color:#9a7b3f!important}
+body .store-footer .footer-col a{color:#48484a!important}
+body .store-footer .footer-col a:hover{color:#1c1c1e!important}
+body .store-footer .footer-copy,body .store-footer .footer-shipping-badge{color:#6e6e73!important}
+body .store-footer .footer-chip{border-color:rgba(13,21,38,.12)}
+body .footer-top,body .hinoka-back-top{
+  background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.18))!important;
+  backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.9)!important;color:#1c1c1e!important;
+  box-shadow:0 10px 26px rgba(13,21,38,.12),inset 0 1px 0 rgba(255,255,255,.95)}
+body .footer-top:hover{background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.6))!important;color:#0d1526!important}
