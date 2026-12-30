@@ -3002,3 +3002,38 @@ body.apple-all .qty-stepper input,body.apple-all .qty-control input,body.apple-a
 
 /* 20261230nox1: 検索モーダルは×ではなく「キャンセル」文字ボタン（メニュー/画像/バッグ/公告の×は必要なので維持） */
 body .search-modal-head .search-modal-close{width:auto!important;height:32px!important;padding:0 14px!important;border-radius:999px!important;font-size:12px!important;font-weight:600;letter-spacing:.04em}
+
+/* 20261230filterfit1: 絞り込みselectは選択中の文字幅に自适配(最長option幅で余白が出る問題)＋在庫トグル状態明確化＋パンくずガラス */
+body.apple-all select.sort-trigger,body.apple-all select.filter-pill{
+  width:auto;flex:none;font-size:13px!important;font-weight:500;letter-spacing:0;
+  height:34px;min-height:34px;padding:0 30px 0 14px!important;border-radius:999px!important;
+  background-color:rgba(118,118,128,.10)!important;color:#1c1c1e;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8175' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:right 12px center!important}
+/* 在庫ありのみ: iOSスイッチ。ON=緑トラック+ノブ右+ラベル濃く太く / OFF=グレイトラック+ノブ左+ラベル薄く。一目で判別 */
+body.apple-all .soldout-toggle{font-size:13px;color:#8e8e93;font-weight:400;gap:8px}
+body.apple-all .soldout-toggle:has(input:checked){color:#1c1c1e;font-weight:600}
+body.apple-all .soldout-toggle input[type="checkbox"]{
+  appearance:none!important;-webkit-appearance:none!important;position:relative!important;display:block!important;flex:none!important;
+  width:46px!important;height:28px!important;min-width:46px;min-height:28px!important;margin:0!important;padding:0!important;
+  border:none!important;border-radius:999px!important;background:#e9e9ea!important;box-shadow:inset 0 0 0 1px rgba(60,60,67,.08)!important;cursor:pointer;transition:background .22s}
+body.apple-all .soldout-toggle input[type="checkbox"]::before{content:none!important;display:none!important}
+body.apple-all .soldout-toggle input[type="checkbox"]::after{
+  content:''!important;position:absolute!important;top:2px!important;left:2px!important;width:24px!important;height:24px!important;
+  border:none!important;border-radius:50%!important;background:#fff!important;box-shadow:0 2px 6px rgba(0,0,0,.22)!important;transform:none;transition:transform .22s}
+body.apple-all .soldout-toggle input[type="checkbox"]:checked{background:#34c759!important}
+body.apple-all .soldout-toggle input[type="checkbox"]:checked::after{transform:translateX(18px)!important;background:#fff!important}
+/* パンくず: 记住的质感(ガラスカプセル) */
+body.apple-all .breadcrumb{
+  width:fit-content;max-width:calc(100% - 24px);margin:10px 12px 4px;padding:8px 16px!important;
+  background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.45))!important;
+  backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:999px!important;
+  box-shadow:0 10px 28px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95)!important;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif!important;
+  font-size:12.5px!important;letter-spacing:0!important;color:#8e8e93!important;line-height:1.5}
+body.apple-all .breadcrumb a{color:#636366!important;text-decoration:none}
+body.apple-all .breadcrumb a:hover{color:#0d1526!important;text-decoration:none}
+body.apple-all .breadcrumb .bc-sep{margin:0 5px;color:#c7c7cc!important}
+body.apple-all .breadcrumb .bc-current{color:#1c1c1e!important;font-weight:600}
+@media(min-width:769px){body.apple-all .breadcrumb{margin:14px 48px 6px}}

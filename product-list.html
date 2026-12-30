@@ -255,7 +255,7 @@
       box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(201,169,110,.25),0 6px 18px rgba(160,130,70,.12)}
     @media(max-width:640px){body .page-header-inner{padding-top:8px!important}body .page-header .page-heading{padding:5px 18px;font-size:13.5px!important}}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230appleall1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230filterfit1">
   <style id="featured-warm">
     body{background:#faf6ee}
     /* ページタイトル：小さい中央タイトル＋金ラインのみ（左右アイコン・説明文なし） */
@@ -791,6 +791,28 @@
     }
     syncFilterControls();
 
+    // select幅を選択中の文字長に自适配（最長option基準の余白をなくす）
+    function fitSelectWidth(sel) {
+      if (!sel) return;
+      var opt = sel.options[sel.selectedIndex];
+      if (!opt) return;
+      var cs = getComputedStyle(sel);
+      var canvas = fitSelectWidth._c || (fitSelectWidth._c = document.createElement('canvas'));
+      var ctx = canvas.getContext('2d');
+      ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      sel.style.width = (Math.ceil(ctx.measureText(opt.text).width) + 46) + 'px';
+    }
+    function fitAllSelects() {
+      fitSelectWidth(document.getElementById('sortSelect'));
+      fitSelectWidth(categoryFilter);
+      fitSelectWidth(priceFilter);
+    }
+    fitAllSelects();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAllSelects);
+    [categoryFilter, priceFilter, document.getElementById('sortSelect')].forEach(function (sel) {
+      if (sel) sel.addEventListener('change', function () { fitSelectWidth(sel); });
+    });
+
     categoryFilter.addEventListener('change', function () {
       state.categoryFilter = categoryFilter.value;
       state.displayCount = BATCH; saveState(); renderProducts();
@@ -803,7 +825,7 @@
       state.inStockOnly = inStockToggle.checked;
       state.displayCount = BATCH; saveState(); renderProducts();
     });
-    document.getElementById('filterClearBtn').addEventListener('click', clearFilters);
+    document.getElementById('filterClearBtn').addEventListener('click', function () { clearFilters(); fitAllSelects(); });
 
     // 並び替え・価格・カテゴリーはiOSネイティブselect（changeで即反映）
     var sortSelect = document.getElementById('sortSelect');
