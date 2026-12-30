@@ -6989,7 +6989,7 @@ async function consumeLineState(state) {
     const expiresAt = data.expiresAt && data.expiresAt.toMillis
       ? data.expiresAt.toMillis() : 0;
     if (!expiresAt || expiresAt < Date.now()) return null;
-    return data.nonceHash || null;
+    return { nonceHash: data.nonceHash || null, linkUid: data.linkUid || '' };
   });
 }
 
@@ -7110,7 +7110,9 @@ exports.lineAuthCallback = onRequest(
         lineAccountRedirect(res, '?lineError=authorize');
         return;
       }
-      const nonceHash = await consumeLineState(String(state));
+      const stateData = await consumeLineState(String(state));
+      const nonceHash = stateData && stateData.nonceHash;
+      const linkUid = stateData && stateData.linkUid;
       if (!nonceHash) {
         console.error('lineAuthCallback stage=state invalid or expired');
         lineAccountRedirect(res, '?lineError=state');
@@ -7141,7 +7143,31 @@ exports.lineAuthCallback = onRequest(
             ' expOk=' + !!(claims.exp && claims.exp * 1000 >= Date.now()) +
             ' nonceOk=' + !!(claims.nonce && lineHash(claims.nonce) === nonceHash));
       }
-      const { uid, email } = await ensureLineUser(String(claims.sub), claims);
+      const sub = String(claims.sub);
+      if (linkUid) {
+        const linkRef = db.collection('line_links').doc(sub);
+        const existing = await linkRef.get();
+        if (existing.exists && existing.data().uid !== linkUid) {
+          lineAccountRedirect(res, '?lineError=linked-other');
+          return;
+        }
+        await linkRef.set({ uid: linkUid, linkedAt: admin.firestore.FieldValue.serverTimestamp() });
+        await db.collection('users').doc(linkUid).set(
+          { lineUserId: sub, lineLinkedAt: admin.firestore.FieldValue.serverTimestamp() },
+          { merge: true });
+        lineAccountRedirect(res, '?lineLinked=1');
+        return;
+      }
+      const mapped = await db.collection('line_links').doc(sub).get();
+      let uid, email;
+      if (mapped.exists && mapped.data().uid) {
+        uid = mapped.data().uid; email = '';
+        await db.collection('users').doc(uid).set(
+          { lineUserId: sub, lastLoginAt: admin.firestore.FieldValue.serverTimestamp() },
+          { merge: true });
+      } else {
+        ({ uid, email } = await ensureLineUser(sub, claims));
+      }
 
       const oneTimeCode = lineRandomToken();
       const now = Date.now();
@@ -7156,6 +7182,36 @@ exports.lineAuthCallback = onRequest(
       console.error('lineAuthCallback stage=token_or_verify_or_user failed:', err.message);
       lineAccountRedirect(res, '?lineError=callback');
     }
+  }
+);
+
+// ログイン中会員がLINEを連携するための認可URL発行（要ログイン）。
+// state に linkUid を紐付け、コールバックで line_links/{sub}→uid を保存する。
+// 以後LINEログインは連携先の同一アカウント（法人会員含む）に入る。
+exports.lineLinkStart = onCall(
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 30 },
+  async (request) => {
+    if (!request.auth || !request.auth.uid) {
+      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const state = lineRandomToken();
+    const nonce = lineRandomToken();
+    const now = Date.now();
+    await db.collection('line_auth_states').doc(lineHash(state)).set({
+      nonceHash: lineHash(nonce),
+      linkUid: request.auth.uid,
+      createdAt: admin.firestore.Timestamp.fromMillis(now),
+      expiresAt: admin.firestore.Timestamp.fromMillis(now + LINE_STATE_TTL_MS),
+    });
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: LINE_CHANNEL_ID,
+      redirect_uri: LINE_REDIRECT_URI,
+      state,
+      scope: 'profile openid',
+      nonce,
+    });
+    return { url: LINE_AUTHORIZE_URL + '?' + params.toString() };
   }
 );
 

@@ -4041,6 +4041,8 @@
           (user.emailVerified || isExternallyVerifiedUser(user)) ? '' : '<button type="button" class="st-pill" id="resendVerifyBtn">確認メールを再送信</button>') +
         row(ICONS.lock, 'パスワード', '再設定メールを送信します', '<button type="button" class="st-pill" id="changePwBtn">変更</button>') +
         row(ICONS.shield, 'ログイン方法', esc(loginMethods.join(' ／ ')), '') +
+        row(ICONS.shield, 'Google連携', providers.indexOf('google.com') !== -1 ? '連携済み（Googleでログインできます）' : '未連携', providers.indexOf('google.com') !== -1 ? '' : '<button type="button" class="st-pill" id="linkGoogleBtn">連携する</button>') +
+        row(ICONS.shield, 'LINE連携', '<span id="stLineLinkValue">' + (isLineUser(user) ? '連携済み（LINEでログインできます）' : '未連携') + '</span>', isLineUser(user) ? '' : '<button type="button" class="st-pill" id="linkLineBtn">連携する</button>') +
         row(ICONS.clock, '最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime), '')
       ) +
 
@@ -4186,12 +4188,38 @@
       }).catch(function (err) { btn.disabled = false; showToast(authError(err && err.code)); });
     });
 
+    // ── Google／LINE 連携（法人会員も審査後に連携すれば次回から使える） ──
+    var linkGoogleBtn = document.getElementById('linkGoogleBtn');
+    if (linkGoogleBtn) linkGoogleBtn.addEventListener('click', function () {
+      if (!auth.currentUser || linkGoogleBtn.disabled) return;
+      linkGoogleBtn.disabled = true;
+      auth.currentUser.linkWithPopup(new firebase.auth.GoogleAuthProvider())
+        .then(function () { showToast('Google連携が完了しました。次回からGoogleでログインできます。'); renderSettings(); })
+        .catch(function (err) {
+          linkGoogleBtn.disabled = false;
+          if (err && err.code === 'auth/credential-already-in-use') showToast('このGoogleアカウントは別の会員に連携済みです。');
+          else if (err && err.code !== 'auth/popup-closed-by-user') showToast(authError(err && err.code));
+        });
+    });
+    var linkLineBtn = document.getElementById('linkLineBtn');
+    if (linkLineBtn) linkLineBtn.addEventListener('click', function () {
+      if (!auth.currentUser || linkLineBtn.disabled) return;
+      linkLineBtn.disabled = true;
+      firebase.app().functions('asia-northeast1').httpsCallable('lineLinkStart')({})
+        .then(function (r) {
+          if (r.data && r.data.url) { window.location.href = r.data.url; return; }
+          throw new Error('no url');
+        })
+        .catch(function () { linkLineBtn.disabled = false; showToast('LINE連携を開始できませんでした。時間をおいて再度お試しください。'); });
+    });
+
     // ── ユーザードキュメント読込（電話・通知・会員ID） ──
     var mktToggle = document.getElementById('marketingToggle');
     var mktLabel  = document.getElementById('marketingLabel');
     db.collection('users').doc(user.uid).get().then(function (snap) {
       var d = snap.exists ? snap.data() : {};
       if (d.marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する'; }
+      if (d.lineUserId) { var ll=document.getElementById('stLineLinkValue'); if (ll) ll.textContent='連携済み（LINEでログインできます）'; var lb=document.getElementById('linkLineBtn'); if (lb) lb.remove(); }
       var phoneEl = document.getElementById('stPhoneValue');
       var phone = d.phone || d.phoneNumber || '';
       if (phoneEl) phoneEl.textContent = phone || '未設定';
@@ -4328,6 +4356,12 @@
       createUserDoc(result.user, { provider: 'google' });
     }).catch(function (err) {
       if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
+      if (err.code === 'auth/account-exists-with-different-credential') {
+        // 同じメールの既存会員（法人会員含む）あり。勝手に新規作成・統合せず、
+        // メールでログイン後にアカウント設定から連携するよう案内する。
+        showDuplicateAccountGuide((err && err.email) || '', true);
+        return;
+      }
       showError('login-error', authError(err && err.code));
     }).finally(function () {
       btns.forEach(function (b) { b.disabled = false; });
@@ -4363,6 +4397,16 @@
     catch (e) { return; }
     var code = params.get('lineCode');
     var failed = params.get('lineError');
+    if (params.get('lineLinked') === '1') {
+      if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      setTimeout(function(){ showToast('LINE連携が完了しました。次回からLINEでログインできます。'); }, 600);
+      return;
+    }
+    if (failed === 'linked-other') {
+      if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      setTimeout(function(){ showToast('このLINEアカウントは別の会員に連携済みです。'); }, 600);
+      return;
+    }
     if (!code && !failed) return;
     if (window.history && window.history.replaceState) {
       var keepRd = params.get('redirect');
@@ -4774,7 +4818,7 @@
       (isB2B
         ? '法人会員をお申し込み済みの場合は、ログイン後「法人会員」画面で審査状況（審査中／承認済み）をご確認いただけます。重ねてお申し込みいただく必要はございません。'
         : '') +
-      '</p>' +
+      'Google／LINEをご利用の場合は、メールアドレスでログイン後、アカウント設定の「Google連携／LINE連携」から連携いただけます。連携後は次回からGoogle／LINEでログインできます。</p>' +
       '<button type="button" id="dupGoLogin" class="dup-guide-login">ログインする</button>' +
       '<button type="button" id="dupGoReset" class="dup-guide-reset">パスワードをお忘れの方はこちら</button>' +
       '</div>';
