@@ -573,7 +573,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230warnall1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230hidecoupon1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1557,7 +1557,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
            受け取り後は保有カードとして選択できる。最終的な検証・割引確定・
            使用済み化はサーバー側（createCheckoutSession / webhook）で行う。
            ポイント残高は users/{uid}.points を表示する。 -->
-      <div class="discount-section" id="discountSection">
+      <div class="discount-section" id="discountSection" style="display:none"><!-- 20261230hidecoupon1: 未ログイン時はクーポン・ポイント全体を隠す -->
         <div class="card-title">クーポン・ポイント</div>
         <p id="discountMethodNote" style="padding:12px 24px 0;font-size:11px;line-height:1.8;color:var(--co-text-sub);letter-spacing:0.03em;">保有クーポンから1つお選びいただけます。割引額はご注文内容に反映されます。</p>
 
@@ -3553,18 +3553,9 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         heldCoupons = [];
         clearDiscountState();
         useBalance = false;
-        section.style.position = 'relative';
+        // 20261230hidecoupon1: 未ログイン時はクーポン・ポイント全体を非表示
+        section.style.display = 'none';
         setControlsEnabled(false);
-        if (!document.getElementById('discountLoginOverlay')) {
-          var ov = document.createElement('div');
-          ov.id = 'discountLoginOverlay';
-          ov.style.cssText = 'position:absolute;inset:0;background:rgba(253,248,240,0.82);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:2px;z-index:5;text-align:center;padding:20px;';
-          ov.innerHTML = '<p style="font-size:12px;color:#2a1c0e;letter-spacing:0.04em;line-height:1.7;">クーポン・ポイントのご利用には、ログインが必要です。</p>'
-            + '<a href="account.html?redirect=checkout.html" style="margin-top:6px;display:inline-block;padding:9px 26px;border-radius:999px;background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.75));border:1px solid rgba(201,169,110,.55);color:#2c3852;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 18px rgba(13,21,38,.08);">ログインする</a>';
-          section.appendChild(ov);
-        } else {
-          document.getElementById('discountLoginOverlay').style.display = 'flex';
-        }
         renderSummary();
       }
 
@@ -3595,9 +3586,8 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 
       function setLoggedInState(user) {
         discountLoggedIn = true;
+        section.style.display = '';
         setControlsEnabled(true);
-        var ov = document.getElementById('discountLoginOverlay');
-        if (ov) ov.style.display = 'none';
         loadPointsBalance(user);
         loadHeldCoupons(user);
       }
