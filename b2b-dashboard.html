@@ -22,7 +22,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261229toastglass4">
-  <link rel="stylesheet" href="css/design-system.css?v=20261231footerwrap1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231formred1">
   <style>
 :root{--gold:#c9a96e;--gold-dark:#8a6420;--gold-light:#e6d5b3;--ivory:#faf6ee;--dark:#0d1526;--muted:#8a8175;--border:#ece5d8}
 body{padding-top:var(--nav-height);background:#faf6ee!important;font-family:'Noto Sans JP',sans-serif;color:var(--dark)}
@@ -631,7 +631,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261230b2btitle1"></script>
+  <script src="js/nav.js?v=20261231formred1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1051,10 +1051,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
         address: document.getElementById('editAddress').value.trim()
       };
       function profileError(text, focusId) {
+        if (focusId && window.HinokaFieldError && HinokaFieldError.show(focusId, text)) { msgEl.textContent = ''; return; }
         msgEl.textContent = text;
         msgEl.style.color = '#b3261e';
-        var f = focusId && document.getElementById(focusId);
-        if (f) f.focus();
       }
       if (!updates.companyName) return profileError('会社名をご入力ください。', 'editCompany');
       if (!updates.contactName) return profileError('ご担当者名をご入力ください。', 'editContact');
@@ -1430,10 +1429,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
         if (btn.disabled) return;
         var errEl = document.getElementById('addrFormError');
         function addrError(text, focusId) {
+          if (focusId && window.HinokaFieldError && HinokaFieldError.show(focusId, text)) { errEl.textContent = ''; errEl.style.display = 'none'; return; }
           errEl.textContent = text;
           errEl.style.display = 'block';
-          var f = focusId && document.getElementById(focusId);
-          if (f) f.focus();
         }
         var label = document.getElementById('addrLabel').value.trim();
         var postalRaw = document.getElementById('addrPostal').value.trim();

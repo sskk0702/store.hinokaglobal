@@ -1029,6 +1029,23 @@
     document.getElementById('warnGlassOk').focus();
   }
   function showError(id, text) {
+    // 20261231formred1: 入力不足/形式エラーは該当欄の直下に赤字表示
+    var fieldMap = [
+      [/メールアドレス/, {'login-error':'login-email','reg-error':'reg-email','reset-error':'reset-email'}],
+      [/パスワード（確認）|一致しません/, {'reg-error':'reg-pass2'}],
+      [/パスワード/, {'login-error':'login-pass','reg-error':'reg-pass'}],
+      [/会社名/, {'reg-error':'reg-company'}],
+      [/ご担当者名/, {'reg-error':'reg-contact'}],
+      [/電話番号/, {'reg-error':'reg-phone'}],
+      [/法人番号/, {'reg-error':'reg-corporate-number'}],
+      [/お名前/, {'reg-error': (document.getElementById('reg-last') && !document.getElementById('reg-last').value.trim()) ? 'reg-last' : 'reg-first'}]
+    ];
+    if (/ご入力ください|形式|一致しません|8文字以上|128文字以内|50文字以内|200文字以内/.test(text)) {
+      for (var i = 0; i < fieldMap.length; i++) {
+        if (fieldMap[i][0].test(text) && fieldMap[i][1][id] &&
+            window.HinokaFieldError && HinokaFieldError.show(fieldMap[i][1][id], text)) return;
+      }
+    }
     var el = document.getElementById(id);
     if (el) { el.textContent = text; el.style.display = 'none'; }
     var titles = {
@@ -3551,10 +3568,12 @@
     var list = getAddresses();
     function addrError(msg, focusId) {
       var el = document.getElementById('addrError');
+      if (focusId && window.HinokaFieldError && HinokaFieldError.show(focusId, msg)) {
+        if (el) { el.textContent = ''; el.style.display = 'none'; }
+        return;
+      }
       if (el) { el.textContent = msg; el.style.display = 'block'; }
       else showToast(msg);
-      var f = focusId && document.getElementById(focusId);
-      if (f) f.focus();
     }
     if (!state.editingAddressId && list.length >= 20) {
       return addrError('お届け先住所は20件まで登録できます。不要な住所を削除してから、再度お試しください。');

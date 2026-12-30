@@ -1,3 +1,42 @@
+/* 20261231formred1: フィールド直下に赤字提示+標紅+定位 */
+(function(){
+  function clearOne(el){
+    if(!el) return;
+    el.removeAttribute('aria-invalid');
+    var wrap=el.closest('.form-group,.pa-form-group,.pw-field,.form-field,.quote-combo');
+    if(wrap) wrap.classList.remove('field-invalid');
+    var scope=wrap||el.parentElement;
+    if(scope){ var m=scope.querySelector(':scope > .field-error-msg'); if(m) m.remove(); }
+    if(el.nextElementSibling && el.nextElementSibling.classList.contains('field-error-msg')) el.nextElementSibling.remove();
+  }
+  function clear(scope){
+    (scope||document).querySelectorAll('.field-error-msg').forEach(function(m){m.remove();});
+    (scope||document).querySelectorAll('[aria-invalid="true"]').forEach(function(el){clearOne(el);});
+    (scope||document).querySelectorAll('.field-invalid').forEach(function(el){el.classList.remove('field-invalid');});
+  }
+  function show(target,msg){
+    var el=typeof target==='string'?document.getElementById(target):target;
+    if(!el) return false;
+    clear(document);
+    el.setAttribute('aria-invalid','true');
+    var wrap=el.closest('.form-group,.pa-form-group,.pw-field,.form-field');
+    if(wrap) wrap.classList.add('field-invalid');
+    var p=document.createElement('p');
+    p.className='field-error-msg'; p.setAttribute('role','alert'); p.textContent=msg;
+    var combo=el.closest('.quote-combo');
+    var anchor=combo||el;
+    anchor.insertAdjacentElement('afterend',p);
+    if(!el.dataset.fieldErrorBound){
+      el.dataset.fieldErrorBound='1';
+      var on=function(){ if(el.value && String(el.value).trim()) clearOne(el); };
+      el.addEventListener('input',on); el.addEventListener('change',on);
+    }
+    el.scrollIntoView({behavior:'smooth',block:'center'});
+    setTimeout(function(){ try{el.focus({preventScroll:true});}catch(e){el.focus();} },350);
+    return true;
+  }
+  window.HinokaFieldError={show:show,clear:clear,clearOne:clearOne};
+})();
 /**
  * nav.js - HINOKA ナビゲーション
  *

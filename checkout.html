@@ -574,7 +574,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231footerwrap1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231formred1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -2092,7 +2092,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             </div>
           </div>
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261230b2btitle1"></script>
+  <script src="js/nav.js?v=20261231formred1"></script>
   <script src="js/products.js?v=20261229zh2ja1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -3863,10 +3863,8 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           const el = document.getElementById(f.id);
           if (el) el.setAttribute('aria-invalid', String(f.id === id));
         });
-        errEl.textContent = msg;
-        errEl.style.display = 'block';
-        const target = document.getElementById(id);
-        if (target) { target.focus(); target.scrollIntoView({ behavior:'smooth', block:'center' }); }
+        errEl.textContent = ''; errEl.style.display = 'none';
+        if (window.HinokaFieldError) HinokaFieldError.show(id, msg);
         return false;
       };
       // 法人判定の確定が遅れていても、確認済みキャッシュが法人なら
@@ -3910,6 +3908,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       });
       errEl.textContent = '';
       errEl.style.display = 'none';
+      if (window.HinokaFieldError) HinokaFieldError.clear(document);
       if (window.HINOKA_SAVE_CHECKOUT_ADDRESS) window.HINOKA_SAVE_CHECKOUT_ADDRESS();
       return true;
     }
@@ -3970,10 +3969,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         return;
       }
       if (summary.invalidCouponCode) {
-        const e = document.getElementById('form-error');
-        e.textContent = '入力されたクーポンコードはご利用いただけません。コードをご確認いただくか、入力を削除してください。';
-        e.style.display = 'block';
-        e.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (window.HinokaFieldError) HinokaFieldError.show('couponCodeInput', 'このクーポンコードはご利用いただけません。コードをご確認いただくか、入力を削除してください。');
         return;
       }
       // 在庫・最低注文数量・価格の事前確認（最終確定はサーバー／入金照合時）
