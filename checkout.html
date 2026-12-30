@@ -1481,6 +1481,20 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
   border:1px solid rgba(255,255,255,.85) !important;
   box-shadow:0 10px 28px rgba(13,21,38,.10),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(201,169,110,.45) !important;
   color:#101623 !important}
+
+/* 20261230couponfrost2: 灰色の実底は外し、透明な朦朧ガラスだけ残す。
+   中身はぼかしてうっすら見せ、案内文とボタンだけ浮かせる */
+#discountSection:not(.discount-logged-in) #discountMethodNote,
+#discountSection:not(.discount-logged-in) #couponRow,
+#discountSection:not(.discount-logged-in) #pointsRow{
+  filter:blur(2.2px) saturate(.65);opacity:.60}
+#discountSection:not(.discount-logged-in) .discount-login-prompt{
+  background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03));
+  backdrop-filter:blur(4px) saturate(1.15);-webkit-backdrop-filter:blur(4px) saturate(1.15);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:0 14px 34px rgba(13,21,38,.06),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(201,169,110,.28)}
+#discountSection:not(.discount-logged-in) .discount-login-prompt p{
+  text-shadow:0 1px 10px rgba(255,255,255,.95),0 0 22px rgba(255,255,255,.75)}
 </style>
 </head>
 <body class="apple-all">
