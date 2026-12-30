@@ -573,7 +573,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230checkoutfix1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230xorder1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1370,6 +1370,9 @@
 </style>
 <style id="checkout-fix-20261230">
 /* 20261230checkoutfix1: 1→2→3順序固定/提示字<标题/支付卡玻璃/警告弹窗 */
+/* 20261230xorder1: DOM自体を1→2→3に並べ替え/placeholderはラベル以下 */
+.form-label,.discount-label{font-size:13px!important}
+input::placeholder,textarea::placeholder{font-size:12.5px!important}
 @media(max-width:900px){
  .checkout-wrap{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
  .checkout-col-left{grid-column:1!important;grid-row:1!important}
@@ -1611,7 +1614,98 @@
 
     </div>
 
-    <!-- ══ 板块② お支払い方法 ══ -->
+    <!-- ══ 板块② ご注文内容 ══ -->
+    <div class="checkout-col checkout-col-right">
+      <div class="checkout-summary">
+        <!-- ヘッダー -->
+        <div class="summary-header">
+          <h3><span class="card-title-num">2</span>ご注文内容<span class="summary-count" id="summaryCount"></span></h3>
+          <button type="button" class="summary-toggle-btn" id="summaryToggleBtn" aria-expanded="true" aria-controls="summaryItemsWrap">
+            <span id="summaryToggleIcon">▲</span> 閉じる
+          </button>
+        </div>
+
+        <!-- 商品リスト（既定で展開表示） -->
+        <div class="summary-items-wrap open" id="summaryItemsWrap">
+          <div id="summaryItems"></div>
+          <div id="emptyCartNotice" style="display:none;padding:24px 4px;text-align:center;">
+            <p style="font-size:13px;line-height:1.9;margin:0 0 14px;">ショッピングバッグに商品が入っておりません。<br>商品をお選びのうえ、改めてお手続きください。</p>
+            <a href="cart.html" style="display:inline-block;padding:10px 20px;border:1px solid #8b6f47;color:#8b6f47;text-decoration:none;font-size:12px;letter-spacing:.08em;margin-right:8px;">ショッピングバッグへ戻る</a>
+            <a href="store.html" style="display:inline-block;padding:10px 20px;background:#111827;color:#fff;text-decoration:none;font-size:12px;letter-spacing:.08em;">お買い物を続ける</a>
+          </div>
+        </div>
+
+        <p id="cartWarning" role="alert" style="display:none;margin:0 0 12px;padding:12px;background:#fff3f0;color:#9c2b1b;font-size:12px;line-height:1.8;"></p>
+        <!-- 小計・送料・税 -->
+        <div class="summary-totals">
+          <div class="summary-row"><span>商品小計</span><span id="sumSubtotal">—</span></div>
+          <div class="summary-row" id="sumB2BRow" style="display:none;color:#a8884f;"><span id="sumB2BLabel">法人会員割引</span><span id="sumB2BDiscount">-¥0</span></div>
+          <div class="summary-row" id="sumCouponRow" style="display:none;color:#2e7d32;"><span id="sumCouponLabel">クーポン割引</span><span id="sumCouponDiscount">-¥0</span></div>
+          <div class="summary-row" id="sumPointsRow" style="display:none;color:#2e7d32;"><span>ポイント割引</span><span id="sumPointsDiscount">-¥0</span></div>
+          <div class="summary-row"><span>送料</span><span id="sumShipping">—</span></div>
+          <div class="summary-row"><span>うち消費税（10%・内税）</span><span id="sumTax">—</span></div>
+        </div>
+
+        <!-- 合計 -->
+        <div class="summary-total-row">
+          <span>合計（税込）</span>
+          <span id="sumTotal">—</span>
+        </div>
+
+        <!-- 送料注記 -->
+        <div class="summary-shipping-note" id="shippingNote">
+          送料：通常550円（税込）／北海道・沖縄・離島は1,500円（税込）
+        </div>
+
+        <div class="stripe-badge">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+          </svg>
+          SSL暗号化通信による安全な決済
+        </div>
+      </div>
+      <script>
+      // 首屏サマリー即時表示：Firebase/PayPal等の重いスクリプト読み込み前に
+      // localStorage のカートから小計・送料・内税・合計を同期的に埋める
+      // （¥0や「—」が一瞬見えるのを防ぐ）。正式な金額は後段の renderSummary() が
+      // js/products.js のマスター価格で再計算して上書きする。送料は登録済み
+      // 住所の都道府県（無ければ通常550円）で仮表示し、renderSummary() が
+      // フォーム入力で確定する。
+      (function () {
+        try {
+          var cart = (typeof HinokaMode !== 'undefined')
+            ? HinokaMode.loadCart()
+            : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
+          var subtotal = cart.reduce(function (sum, item) {
+            return sum + (Number(item.price) || 0) * (Number(item.qty) || 1);
+          }, 0);
+          if (!cart.length || subtotal === 0) {
+            // 空カートでは送料だけの合計を表示しない
+            ['sumSubtotal','sumShipping','sumTax','sumTotal'].forEach(function (id) {
+              document.getElementById(id).textContent = '—';
+            });
+            return;
+          }
+          // 送料はお届け先の都道府県で決まる。首屏では登録済み住所の
+          // 既定住所（無ければ通常550円）で仮表示し、renderSummary() が
+          // フォームの都道府県で確定表示に上書きする。合計は送料込み。
+          var shipping = 550;
+          try {
+            var _uid = (typeof HinokaMode !== 'undefined' && HinokaMode.authUidSync) ? HinokaMode.authUidSync() : null;
+            var addrs = _uid ? JSON.parse(localStorage.getItem('hinoka_addresses_' + _uid) || '[]') : [];
+            var def = addrs.find(function (a) { return a.isDefault; }) || addrs[0];
+            if (def && (def.pref === '北海道' || def.pref === '沖縄県')) shipping = 1500;
+          } catch (e2) {}
+          document.getElementById('sumSubtotal').textContent = '¥' + subtotal.toLocaleString();
+          document.getElementById('sumShipping').textContent = '¥' + shipping.toLocaleString();
+          document.getElementById('sumTax').textContent = '¥' + Math.round((subtotal + shipping) / 11).toLocaleString();
+          document.getElementById('sumTotal').textContent = '¥' + (subtotal + shipping).toLocaleString();
+        } catch (e) { /* 失敗時は renderSummary() が埋める */ }
+      })();
+      </script>
+    </div>
+
+    <!-- ══ 板块③ お支払い方法 ══ -->
     <div class="checkout-col checkout-col-mid">
 
       <!-- お支払い方法 -->
@@ -1797,96 +1891,6 @@
 
     </div>
 
-    <!-- ══ 板块③ ご注文内容（sticky） ══ -->
-    <div class="checkout-col checkout-col-right">
-      <div class="checkout-summary">
-        <!-- ヘッダー -->
-        <div class="summary-header">
-          <h3><span class="card-title-num">2</span>ご注文内容<span class="summary-count" id="summaryCount"></span></h3>
-          <button type="button" class="summary-toggle-btn" id="summaryToggleBtn" aria-expanded="true" aria-controls="summaryItemsWrap">
-            <span id="summaryToggleIcon">▲</span> 閉じる
-          </button>
-        </div>
-
-        <!-- 商品リスト（既定で展開表示） -->
-        <div class="summary-items-wrap open" id="summaryItemsWrap">
-          <div id="summaryItems"></div>
-          <div id="emptyCartNotice" style="display:none;padding:24px 4px;text-align:center;">
-            <p style="font-size:13px;line-height:1.9;margin:0 0 14px;">ショッピングバッグに商品が入っておりません。<br>商品をお選びのうえ、改めてお手続きください。</p>
-            <a href="cart.html" style="display:inline-block;padding:10px 20px;border:1px solid #8b6f47;color:#8b6f47;text-decoration:none;font-size:12px;letter-spacing:.08em;margin-right:8px;">ショッピングバッグへ戻る</a>
-            <a href="store.html" style="display:inline-block;padding:10px 20px;background:#111827;color:#fff;text-decoration:none;font-size:12px;letter-spacing:.08em;">お買い物を続ける</a>
-          </div>
-        </div>
-
-        <p id="cartWarning" role="alert" style="display:none;margin:0 0 12px;padding:12px;background:#fff3f0;color:#9c2b1b;font-size:12px;line-height:1.8;"></p>
-        <!-- 小計・送料・税 -->
-        <div class="summary-totals">
-          <div class="summary-row"><span>商品小計</span><span id="sumSubtotal">—</span></div>
-          <div class="summary-row" id="sumB2BRow" style="display:none;color:#a8884f;"><span id="sumB2BLabel">法人会員割引</span><span id="sumB2BDiscount">-¥0</span></div>
-          <div class="summary-row" id="sumCouponRow" style="display:none;color:#2e7d32;"><span id="sumCouponLabel">クーポン割引</span><span id="sumCouponDiscount">-¥0</span></div>
-          <div class="summary-row" id="sumPointsRow" style="display:none;color:#2e7d32;"><span>ポイント割引</span><span id="sumPointsDiscount">-¥0</span></div>
-          <div class="summary-row"><span>送料</span><span id="sumShipping">—</span></div>
-          <div class="summary-row"><span>うち消費税（10%・内税）</span><span id="sumTax">—</span></div>
-        </div>
-
-        <!-- 合計 -->
-        <div class="summary-total-row">
-          <span>合計（税込）</span>
-          <span id="sumTotal">—</span>
-        </div>
-
-        <!-- 送料注記 -->
-        <div class="summary-shipping-note" id="shippingNote">
-          送料：通常550円（税込）／北海道・沖縄・離島は1,500円（税込）
-        </div>
-
-        <div class="stripe-badge">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
-          </svg>
-          SSL暗号化通信による安全な決済
-        </div>
-      </div>
-      <script>
-      // 首屏サマリー即時表示：Firebase/PayPal等の重いスクリプト読み込み前に
-      // localStorage のカートから小計・送料・内税・合計を同期的に埋める
-      // （¥0や「—」が一瞬見えるのを防ぐ）。正式な金額は後段の renderSummary() が
-      // js/products.js のマスター価格で再計算して上書きする。送料は登録済み
-      // 住所の都道府県（無ければ通常550円）で仮表示し、renderSummary() が
-      // フォーム入力で確定する。
-      (function () {
-        try {
-          var cart = (typeof HinokaMode !== 'undefined')
-            ? HinokaMode.loadCart()
-            : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
-          var subtotal = cart.reduce(function (sum, item) {
-            return sum + (Number(item.price) || 0) * (Number(item.qty) || 1);
-          }, 0);
-          if (!cart.length || subtotal === 0) {
-            // 空カートでは送料だけの合計を表示しない
-            ['sumSubtotal','sumShipping','sumTax','sumTotal'].forEach(function (id) {
-              document.getElementById(id).textContent = '—';
-            });
-            return;
-          }
-          // 送料はお届け先の都道府県で決まる。首屏では登録済み住所の
-          // 既定住所（無ければ通常550円）で仮表示し、renderSummary() が
-          // フォームの都道府県で確定表示に上書きする。合計は送料込み。
-          var shipping = 550;
-          try {
-            var _uid = (typeof HinokaMode !== 'undefined' && HinokaMode.authUidSync) ? HinokaMode.authUidSync() : null;
-            var addrs = _uid ? JSON.parse(localStorage.getItem('hinoka_addresses_' + _uid) || '[]') : [];
-            var def = addrs.find(function (a) { return a.isDefault; }) || addrs[0];
-            if (def && (def.pref === '北海道' || def.pref === '沖縄県')) shipping = 1500;
-          } catch (e2) {}
-          document.getElementById('sumSubtotal').textContent = '¥' + subtotal.toLocaleString();
-          document.getElementById('sumShipping').textContent = '¥' + shipping.toLocaleString();
-          document.getElementById('sumTax').textContent = '¥' + Math.round((subtotal + shipping) / 11).toLocaleString();
-          document.getElementById('sumTotal').textContent = '¥' + (subtotal + shipping).toLocaleString();
-        } catch (e) { /* 失敗時は renderSummary() が埋める */ }
-      })();
-      </script>
-    </div>
   </div>
 
   <!-- 成功モーダル（銀行・コンビニ用） -->

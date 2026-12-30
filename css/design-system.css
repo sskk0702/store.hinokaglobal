@@ -2950,6 +2950,9 @@ body.apple-all input[type="date"],body.apple-all select,body.apple-all textarea{
 body.apple-all input:focus,body.apple-all select:focus,body.apple-all textarea:focus{
   border-color:rgba(13,21,38,.35)!important;background:#fff!important;box-shadow:0 0 0 4px rgba(13,21,38,.07)!important;outline:none}
 body.apple-all label{letter-spacing:0}
+/* 20261230xorder1 placeholderはラベル/見出しより小さく */
+input::placeholder,textarea::placeholder{font-size:13px}
+body.apple-all input::placeholder,body.apple-all textarea::placeholder{font-size:13px}
 /* iOS勾选/单选 */
 body.apple-all input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:7px;border:1.5px solid #c7c7cc;background:#fff;position:relative;cursor:pointer;flex:none;transition:.18s}
 body.apple-all input[type="checkbox"]:checked{background:#0d1526;border-color:#0d1526}

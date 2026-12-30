@@ -999,7 +999,6 @@
     mask.className = 'dup-guide-mask';
     mask.innerHTML =
       '<div class="dup-guide-modal" role="alertdialog" aria-modal="true" aria-label="' + esc(title) + '">' +
-      '<button type="button" class="dup-guide-close" id="warnGlassClose" aria-label="閉じる">×</button>' +
       '<p class="dup-guide-title">' + esc(title) + '</p>' +
       '<p class="dup-guide-body">' + esc(text) + '</p>' +
       '<button type="button" id="warnGlassOk" class="dup-guide-login">閉じる</button>' +
@@ -1015,7 +1014,6 @@
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
     mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
-    document.getElementById('warnGlassClose').addEventListener('click', close);
     document.getElementById('warnGlassOk').addEventListener('click', close);
     var resetBtn = document.getElementById('warnGlassReset');
     if (resetBtn) resetBtn.addEventListener('click', function () {
@@ -4863,7 +4861,6 @@
     mask.className = 'dup-guide-mask';
     mask.innerHTML =
       '<div class="dup-guide-modal" role="alertdialog" aria-modal="true" aria-label="ご登録済みのお知らせ">' +
-      '<button type="button" class="dup-guide-close" id="dupGuideClose" aria-label="閉じる">×</button>' +
       '<p class="dup-guide-title">すでにご登録済みです</p>' +
       '<p class="dup-guide-body">このメールアドレスはすでにご登録いただいております。新規登録は不要です。' +
       (isB2B
@@ -4883,7 +4880,6 @@
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
     mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
-    document.getElementById('dupGuideClose').addEventListener('click', close);
     function goLoginTab() {
       document.querySelectorAll('[data-auth-tab]').forEach(function (t) {
         t.classList.toggle('active', t.dataset.authTab === 'login');
