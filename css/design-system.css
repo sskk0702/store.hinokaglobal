@@ -3037,3 +3037,31 @@ body.apple-all .breadcrumb a:hover{color:#0d1526!important;text-decoration:none}
 body.apple-all .breadcrumb .bc-sep{margin:0 5px;color:#c7c7cc!important}
 body.apple-all .breadcrumb .bc-current{color:#1c1c1e!important;font-weight:600}
 @media(min-width:769px){body.apple-all .breadcrumb{margin:14px 48px 6px}}
+
+/* 20261230filterglass1: 絞り込み文字の下切れ防止＋間隔/矢印/高さ/ガラス統一 */
+body.apple-all .sort-bar{align-items:center!important;gap:10px!important;row-gap:10px!important}
+body.apple-all select.sort-trigger,body.apple-all select.filter-pill{
+  height:38px!important;min-height:38px!important;padding:7px 36px 7px 16px!important;
+  font-size:13px!important;font-weight:500!important;line-height:1.45!important;letter-spacing:0!important;
+  border-radius:999px!important;border:1px solid rgba(255,255,255,.92)!important;
+  background-color:rgba(255,255,255,.58)!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a6420' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:right 14px center!important;background-size:10px 7px!important;
+  backdrop-filter:blur(18px) saturate(1.65);-webkit-backdrop-filter:blur(18px) saturate(1.65);
+  box-shadow:0 8px 22px rgba(13,21,38,.07),inset 0 1px 0 rgba(255,255,255,.95)!important;
+  vertical-align:middle!important;overflow:visible!important}
+body.apple-all .subcat-tab,body.apple-all .filter-clear{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  height:38px!important;min-height:38px!important;padding:0 18px!important;
+  font-size:13px!important;font-weight:500!important;line-height:1.45!important;letter-spacing:0!important;
+  border-radius:999px!important;border:1px solid rgba(255,255,255,.92)!important;
+  background:linear-gradient(160deg,rgba(255,255,255,.68),rgba(255,255,255,.40))!important;
+  backdrop-filter:blur(18px) saturate(1.65);-webkit-backdrop-filter:blur(18px) saturate(1.65);
+  box-shadow:0 8px 22px rgba(13,21,38,.07),inset 0 1px 0 rgba(255,255,255,.95)!important;color:#1c1c1e!important}
+body.apple-all .subcat-tab.active{background:linear-gradient(160deg,rgba(244,233,210,.92),rgba(226,205,164,.62))!important;color:#0d1526!important}
+body.apple-all .soldout-toggle,body.apple-all .list-count{
+  display:inline-flex!important;align-items:center!important;min-height:38px!important;line-height:1.45!important}
+@media(max-width:900px){
+  body.apple-all .sort-bar{gap:8px!important;row-gap:8px!important}
+  body.apple-all .subcat-tabs{gap:8px!important}
+}

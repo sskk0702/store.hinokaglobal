@@ -255,7 +255,7 @@
       box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(201,169,110,.25),0 6px 18px rgba(160,130,70,.12)}
     @media(max-width:640px){body .page-header-inner{padding-top:8px!important}body .page-header .page-heading{padding:5px 18px;font-size:13.5px!important}}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230countbase1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230filterglass1">
   <style id="featured-warm">
     body{background:#faf6ee}
     /* ページタイトル：小さい中央タイトル＋金ラインのみ（左右アイコン・説明文なし） */
@@ -800,7 +800,9 @@
       var canvas = fitSelectWidth._c || (fitSelectWidth._c = document.createElement('canvas'));
       var ctx = canvas.getContext('2d');
       ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-      sel.style.width = (Math.ceil(ctx.measureText(opt.text).width) + 46) + 'px';
+      var extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
+        parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 2;
+      sel.style.width = (Math.ceil(ctx.measureText(opt.text).width) + extra) + 'px'; // 20261230filterglass1
     }
     function fitAllSelects() {
       fitSelectWidth(document.getElementById('sortSelect'));
