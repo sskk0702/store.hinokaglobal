@@ -1,4 +1,4 @@
-/* 20261231formred1: フィールド直下に赤字提示+標紅+定位 */
+/* 20261231formred2: 框内标红（淡红底+占位字变红）、不写提示文、一次性全标 */
 (function(){
   function clearOne(el){
     if(!el) return;
@@ -14,28 +14,43 @@
     (scope||document).querySelectorAll('[aria-invalid="true"]').forEach(function(el){clearOne(el);});
     (scope||document).querySelectorAll('.field-invalid').forEach(function(el){el.classList.remove('field-invalid');});
   }
-  function show(target,msg){
-    var el=typeof target==='string'?document.getElementById(target):target;
-    if(!el) return false;
-    clear(document);
+  function mark(el){
     el.setAttribute('aria-invalid','true');
     var wrap=el.closest('.form-group,.pa-form-group,.pw-field,.form-field');
     if(wrap) wrap.classList.add('field-invalid');
-    var p=document.createElement('p');
-    p.className='field-error-msg'; p.setAttribute('role','alert'); p.textContent=msg;
-    var combo=el.closest('.quote-combo');
-    var anchor=combo||el;
-    anchor.insertAdjacentElement('afterend',p);
     if(!el.dataset.fieldErrorBound){
       el.dataset.fieldErrorBound='1';
       var on=function(){ if(el.value && String(el.value).trim()) clearOne(el); };
       el.addEventListener('input',on); el.addEventListener('change',on);
     }
-    el.scrollIntoView({behavior:'smooth',block:'center'});
-    setTimeout(function(){ try{el.focus({preventScroll:true});}catch(e){el.focus();} },350);
+  }
+  function scrollToFirst(els){
+    var first=els.slice().sort(function(a,b){
+      return (a.getBoundingClientRect().top+window.scrollY)-(b.getBoundingClientRect().top+window.scrollY);
+    })[0];
+    if(!first) return;
+    first.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+  function show(target){
+    var el=typeof target==='string'?document.getElementById(target):target;
+    if(!el) return false;
+    clear(document); mark(el); scrollToFirst([el]);
     return true;
   }
-  window.HinokaFieldError={show:show,clear:clear,clearOne:clearOne};
+  /* 需要填写/格式不对的框一次性全部标红，只滚到最上面一个，不逐个提示 */
+  function showAll(list){
+    var els=[];
+    (list||[]).forEach(function(t){
+      var el=typeof t==='string'?document.getElementById(t):t;
+      if(el && els.indexOf(el)<0) els.push(el);
+    });
+    clear(document);
+    if(!els.length) return false;
+    els.forEach(mark);
+    scrollToFirst(els);
+    return true;
+  }
+  window.HinokaFieldError={show:show,showAll:showAll,clear:clear,clearOne:clearOne};
 })();
 /**
  * nav.js - HINOKA ナビゲーション
@@ -416,15 +431,11 @@
     return 10;
   }
   function hint(input, show) {
+    /* 20261231formred2: 提示文なし、框内标红のみ */
     var h = input.parentElement && input.parentElement.querySelector(':scope > .hinoka-phone-hint');
-    if (show && !h) {
-      h = document.createElement('span');
-      h.className = 'hinoka-phone-hint';
-      h.textContent = '電話番号の桁数をご確認ください（例：090-1234-5678）';
-      input.insertAdjacentElement('afterend', h);
-    }
-    if (h) h.style.display = show ? 'block' : 'none';
-    input.setAttribute('aria-invalid', show ? 'true' : 'false');
+    if (h) h.remove();
+    if (show) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
   }
   function apply(input) {
     var before = input.value;

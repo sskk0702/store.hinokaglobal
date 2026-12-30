@@ -192,7 +192,9 @@
     .save-addr-row .save-addr-sub{display:block;font-size:10.5px;color:var(--co-text-sub);line-height:1.5}
     .save-addr-row.is-disabled{opacity:.42;cursor:default}
     .phone-error{display:none;font-size:11px;line-height:1.6;color:#b3261e;margin-top:5px}
-    .form-input[aria-invalid="true"]{border-color:#c0392b!important;box-shadow:0 0 0 3px rgba(192,57,43,.10)}
+    .form-input[aria-invalid="true"]{border-color:#d92d20!important;background:linear-gradient(160deg,rgba(255,238,238,.94),rgba(255,226,226,.88))!important;box-shadow:inset 0 0 0 1px rgba(217,45,32,.35),0 0 0 3px rgba(217,45,32,.14)!important;color:#b42318!important}
+    .form-input[aria-invalid="true"]::placeholder{color:#d92d20!important;opacity:1!important;font-weight:600}
+    .phone-error{display:none!important}
     .postal-candidates{display:none;flex-direction:column;gap:6px;margin-top:8px}
     .postal-candidates.open{display:flex}
     .postal-candidate{text-align:left;font-family:inherit;font-size:12px;line-height:1.6;color:var(--co-text);background:rgba(255,255,255,.72);border:1px solid rgba(201,169,110,.45);border-radius:12px;padding:9px 12px;cursor:pointer}
@@ -574,7 +576,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formred1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231formred2">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -2092,7 +2094,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             </div>
           </div>
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261231formred1"></script>
+  <script src="js/nav.js?v=20261231formred2"></script>
   <script src="js/products.js?v=20261229zh2ja1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -2322,7 +2324,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       }
       var err = showError ? phoneFormatError(el.value) : '';
       var errEl = document.getElementById('phoneError');
-      if (errEl) { errEl.textContent = err; errEl.style.display = err ? 'block' : 'none'; }
+      if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; } /* formred2: 提示文なし框内标红 */
       if (err) el.setAttribute('aria-invalid', 'true');
       else el.removeAttribute('aria-invalid');
       return !err;
@@ -3849,24 +3851,9 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     function validate() {
       const errEl  = document.getElementById('form-error');
       const fields = [
-        { id:'last-name',  label:'姓' },
-        { id:'first-name', label:'名' },
-        { id:'email',      label:'メールアドレス' },
-        { id:'phone',      label:'電話番号' },
-        { id:'postal',     label:'郵便番号' },
-        { id:'city',       label:'市区町村' },
-        { id:'address',    label:'番地' },
+        { id:'last-name' }, { id:'first-name' }, { id:'email' },
+        { id:'phone' }, { id:'postal' }, { id:'city' }, { id:'address' },
       ];
-      const fail = (id, msg) => {
-        fields.concat([{ id:'prefecture' }, { id:'company-name' },
-          { id:'department-name' }, { id:'contact-name' }]).forEach(f => {
-          const el = document.getElementById(f.id);
-          if (el) el.setAttribute('aria-invalid', String(f.id === id));
-        });
-        errEl.textContent = ''; errEl.style.display = 'none';
-        if (window.HinokaFieldError) HinokaFieldError.show(id, msg);
-        return false;
-      };
       // 法人判定の確定が遅れていても、確認済みキャッシュが法人なら
       // 会社名必須として扱う（サーバー側でも同じ検証を行う）。
       if (!isB2BUser && typeof HinokaMode !== 'undefined' && HinokaMode.isB2B() &&
@@ -3874,40 +3861,23 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         isB2BUser = true;
         updateCompanyRequirement();
       }
-      // 会社名はお届け先の先頭項目のため、法人では最初に検証する
-      if (isB2BUser && !document.getElementById('company-name').value.trim()) {
-        return fail('company-name', '法人会員の方は、お届け先の「会社名」をご入力ください。');
-      }
-      for (const f of fields) {
-        if (!document.getElementById(f.id).value.trim()) {
-          return fail(f.id, '「' + f.label + '」をご入力ください。');
-        }
-      }
-      const email = document.getElementById('email').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return fail('email', 'メールアドレスの形式をご確認ください。');
-      }
+      /* 20261231formred2: 未入力・形式エラーを全部集めて一次性に框内标红。
+         提示文は書かず、占位字が赤くなる。1つずつ止めない。 */
+      const bad = [];
+      const val = id => document.getElementById(id).value.trim();
+      if (isB2BUser && !val('company-name')) bad.push('company-name');
+      for (const f of fields) if (!val(f.id)) bad.push(f.id);
+      if (val('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('email'))) bad.push('email');
       if (window.HINOKA_FORMAT_PHONE) window.HINOKA_FORMAT_PHONE(false);
-      var phoneErr = (typeof phoneFormatError === 'function')
-        ? phoneFormatError(document.getElementById('phone').value) : '';
-      if (phoneErr) {
-        if (window.HINOKA_FORMAT_PHONE) window.HINOKA_FORMAT_PHONE(true);
-        return fail('phone', phoneErr);
+      if (val('phone') && typeof phoneFormatError === 'function' &&
+          phoneFormatError(document.getElementById('phone').value)) bad.push('phone');
+      if (val('postal') && !/^\d{7}$/.test(val('postal').replace(/\D/g, ''))) bad.push('postal');
+      if (!document.getElementById('prefecture').value) bad.push('prefecture');
+      errEl.textContent = ''; errEl.style.display = 'none';
+      if (bad.length) {
+        if (window.HinokaFieldError) HinokaFieldError.showAll(bad);
+        return false;
       }
-      const postalDigits = document.getElementById('postal').value.replace(/\D/g, '');
-      if (!/^\d{7}$/.test(postalDigits)) {
-        return fail('postal', '郵便番号は7桁の数字でご入力ください。');
-      }
-      if (!document.getElementById('prefecture').value) {
-        return fail('prefecture', '「都道府県」をお選びください。');
-      }
-      fields.concat([{ id:'prefecture' }, { id:'company-name' },
-        { id:'department-name' }, { id:'contact-name' }]).forEach(f => {
-        const el = document.getElementById(f.id);
-        if (el) el.removeAttribute('aria-invalid');
-      });
-      errEl.textContent = '';
-      errEl.style.display = 'none';
       if (window.HinokaFieldError) HinokaFieldError.clear(document);
       if (window.HINOKA_SAVE_CHECKOUT_ADDRESS) window.HINOKA_SAVE_CHECKOUT_ADDRESS();
       return true;
@@ -3969,7 +3939,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         return;
       }
       if (summary.invalidCouponCode) {
-        if (window.HinokaFieldError) HinokaFieldError.show('couponCodeInput', 'このクーポンコードはご利用いただけません。コードをご確認いただくか、入力を削除してください。');
+        if (window.HinokaFieldError) HinokaFieldError.show('couponCodeInput');
         return;
       }
       // 在庫・最低注文数量・価格の事前確認（最終確定はサーバー／入金照合時）

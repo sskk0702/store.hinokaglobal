@@ -22,7 +22,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261229toastglass4">
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formred1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231formred2">
   <style>
 :root{--gold:#c9a96e;--gold-dark:#8a6420;--gold-light:#e6d5b3;--ivory:#faf6ee;--dark:#0d1526;--muted:#8a8175;--border:#ece5d8}
 body{padding-top:var(--nav-height);background:#faf6ee!important;font-family:'Noto Sans JP',sans-serif;color:var(--dark)}
@@ -631,7 +631,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261231formred1"></script>
+  <script src="js/nav.js?v=20261231formred2"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1055,10 +1055,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
         msgEl.textContent = text;
         msgEl.style.color = '#b3261e';
       }
-      if (!updates.companyName) return profileError('会社名をご入力ください。', 'editCompany');
-      if (!updates.contactName) return profileError('ご担当者名をご入力ください。', 'editContact');
-      if (!updates.phone || !isValidPhone(updates.phone)) return profileError('電話番号の形式をご確認ください（例：06-7166-9902）。', 'editPhone');
-      if (updates.postal && updates.postal.replace(/[^0-9]/g, '').length !== 7) return profileError('郵便番号は7桁でご入力ください（例：556-0014）。', 'editPostal');
+      /* formred2: 一次性に框内标红 */
+      var badProfile = [];
+      if (!updates.companyName) badProfile.push('editCompany');
+      if (!updates.contactName) badProfile.push('editContact');
+      if (!updates.phone || !isValidPhone(updates.phone)) badProfile.push('editPhone');
+      if (updates.postal && updates.postal.replace(/[^0-9]/g, '').length !== 7) badProfile.push('editPostal');
+      if (badProfile.length) { msgEl.textContent = ''; if (window.HinokaFieldError) HinokaFieldError.showAll(badProfile); return; }
       if (updates.companyName.length > 200 || updates.contactName.length > 100) return profileError('会社名は200文字以内、ご担当者名は100文字以内でご入力ください。');
       if (updates.postal) {
         var zd = updates.postal.replace(/[^0-9]/g, '');
@@ -1442,13 +1445,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
         var name = document.getElementById('addrName').value.trim();
         var phone = document.getElementById('addrPhone').value.trim();
 
-        if (!label) return addrError('名称をご入力ください。', 'addrLabel');
-        if (postalDigits.length !== 7) return addrError('郵便番号は7桁でご入力ください（例：556-0014）。', 'addrPostal');
-        if (!pref) return addrError('都道府県をご入力ください。', 'addrPref');
-        if (!city) return addrError('市区町村をご入力ください。', 'addrCity');
-        if (!detail) return addrError('番地・建物名をご入力ください。', 'addrDetail');
-        if (!name) return addrError('届け先氏名をご入力ください。', 'addrName');
-        if (!phone || !isValidPhone(phone)) return addrError('電話番号の形式をご確認ください（例：06-7166-9902）。', 'addrPhone');
+        /* formred2: 一次性に框内标红 */
+        var badAddr = [];
+        if (!label) badAddr.push('addrLabel');
+        if (postalDigits.length !== 7) badAddr.push('addrPostal');
+        if (!pref) badAddr.push('addrPref');
+        if (!city) badAddr.push('addrCity');
+        if (!detail) badAddr.push('addrDetail');
+        if (!name) badAddr.push('addrName');
+        if (!phone || !isValidPhone(phone)) badAddr.push('addrPhone');
+        if (badAddr.length) { errEl.textContent = ''; errEl.style.display = 'none'; if (window.HinokaFieldError) HinokaFieldError.showAll(badAddr); return; }
         if (!_bsUid) return addrError('ログイン状態を確認できませんでした。再度ログインしてください。');
 
         var postal = postalDigits.slice(0, 3) + '-' + postalDigits.slice(3);

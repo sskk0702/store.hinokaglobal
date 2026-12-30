@@ -117,7 +117,7 @@
     .quote-combo-item .qc-code{font-size:10.5px;color:#8a8175;letter-spacing:.04em}
     .quote-combo-empty{padding:12px;font-size:11.5px;color:#8a8175;text-align:center}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formred1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231formred2">
   <style>/*20261230b2bapple1 法人页Apple质感全改*/
   body.apple-all{background:radial-gradient(720px 420px at 15% -60px,rgba(201,169,110,.20),transparent 65%),radial-gradient(640px 420px at 90% 30%,rgba(180,200,230,.16),transparent 65%),#faf7f1;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;color:#1c1c1e}
   body.apple-all .b2b-hero{margin:16px 14px 0;border-radius:32px;color:#1c1c1e;background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.16));backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border:1px solid rgba(255,255,255,.75);box-shadow:0 18px 44px rgba(58,45,20,.10),inset 0 1px 0 rgba(255,255,255,.9)}
@@ -246,7 +246,7 @@
       <div class="sec-head"><div class="eyebrow">Request a Quote</div><h2>お見積もり依頼</h2><div class="gold-line"></div></div>
       <div class="quote-box">
         <p class="quote-intro">登録前でもご依頼いただけます。商品を選ぶか入力し、希望数量をお知らせください。メールにてお見積書をお送りします。</p>
-        <form id="quote-form" onsubmit="handleQuote(event)" aria-describedby="quoteFormStatus">
+        <form id="quote-form" novalidate onsubmit="handleQuote(event)" aria-describedby="quoteFormStatus">
           <div class="form-grid-2">
             <div class="form-group">
               <label for="quote-company">会社名<span class="req">*</span></label>
@@ -368,7 +368,7 @@
   </footer>
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261231formred1"></script>
+  <script src="js/nav.js?v=20261231formred2"></script>
   <script src="js/products.js?v=20261229zh2ja1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -424,25 +424,27 @@
       e.preventDefault();
       const form = e.target;
       const status = document.getElementById('quoteFormStatus');
-      const fail = (id, msg) => {
-        if (status) { status.textContent = ''; status.style.display = 'none'; }
-        if (window.HinokaFieldError) HinokaFieldError.show(id, msg);
-      };
-      form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
       if (status) { status.textContent = ''; status.style.display = 'none'; }
-      const email = document.getElementById('quote-email').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fail('quote-email', 'メールアドレスの形式をご確認ください。'); return; }
-      const phoneRaw = document.getElementById('quote-phone').value.trim();
-      if (phoneRaw && !/^0\d{9,10}$/.test(phoneRaw.replace(/[\s\-()]/g, ''))) {
-        fail('quote-phone', '電話番号は、0から始まる10桁または11桁の数字でご入力ください。'); return;
-      }
+      /* 20261231formred2: 必須未入力・形式エラーを一次性に框内标红、提示文なし */
+      const bad = [];
+      const val = id => document.getElementById(id).value.trim();
+      ['quote-company','quote-contact','quote-email','quote-product','quote-qty']
+        .forEach(id => { if (!val(id)) bad.push(id); });
+      if (val('quote-email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('quote-email'))) bad.push('quote-email');
+      const phoneRaw = val('quote-phone');
+      if (phoneRaw && !/^0\d{9,10}$/.test(phoneRaw.replace(/[\s\-()]/g, ''))) bad.push('quote-phone');
       const qty = Number(document.getElementById('quote-qty').value);
-      if (!Number.isInteger(qty) || qty < 1) { fail('quote-qty', '希望数量は1以上の整数でご入力ください。'); return; }
+      if (val('quote-qty') && (!Number.isInteger(qty) || qty < 1)) bad.push('quote-qty');
       const delivery = document.getElementById('quote-delivery-date').value;
       if (delivery) {
         const today = new Date(); today.setHours(0, 0, 0, 0);
-        if (new Date(delivery + 'T00:00:00') < today) { fail('quote-delivery-date', '希望納期は本日以降の日付をお選びください。'); return; }
+        if (new Date(delivery + 'T00:00:00') < today) bad.push('quote-delivery-date');
       }
+      if (bad.length) {
+        if (window.HinokaFieldError) HinokaFieldError.showAll(bad);
+        return;
+      }
+      if (window.HinokaFieldError) HinokaFieldError.clear(document);
       sendForm(form, 'quote');
     }
     (function () {

@@ -1029,7 +1029,7 @@
     document.getElementById('warnGlassOk').focus();
   }
   function showError(id, text) {
-    // 20261231formred1: 入力不足/形式エラーは該当欄の直下に赤字表示
+    // 20261231formred2: 入力不足/形式エラーは該当欄の直下に赤字表示
     var fieldMap = [
       [/メールアドレス/, {'login-error':'login-email','reg-error':'reg-email','reset-error':'reset-email'}],
       [/パスワード（確認）|一致しません/, {'reg-error':'reg-pass2'}],
@@ -1043,7 +1043,7 @@
     if (/ご入力ください|形式|一致しません|8文字以上|128文字以内|50文字以内|200文字以内/.test(text)) {
       for (var i = 0; i < fieldMap.length; i++) {
         if (fieldMap[i][0].test(text) && fieldMap[i][1][id] &&
-            window.HinokaFieldError && HinokaFieldError.show(fieldMap[i][1][id], text)) return;
+            window.HinokaFieldError && HinokaFieldError.show(fieldMap[i][1][id])) return;
       }
     }
     var el = document.getElementById(id);
@@ -3568,7 +3568,7 @@
     var list = getAddresses();
     function addrError(msg, focusId) {
       var el = document.getElementById('addrError');
-      if (focusId && window.HinokaFieldError && HinokaFieldError.show(focusId, msg)) {
+      if (focusId && window.HinokaFieldError && HinokaFieldError.show(focusId)) {
         if (el) { el.textContent = ''; el.style.display = 'none'; }
         return;
       }
@@ -3593,13 +3593,20 @@
       detail:    document.getElementById('addrDetail').value.trim(),
       isDefault: document.getElementById('addrDefault').checked
     };
-    if (!item.name)   return addrError('お名前をご入力ください。', 'addrName');
-    if (!item.phone)  return addrError('電話番号をご入力ください。', 'addrPhone');
-    if (!isValidPhone(item.phone)) return addrError('電話番号の形式をご確認ください（例：090-0000-0000）。', 'addrPhone');
-    if (zipDigits.length !== 7) return addrError('郵便番号は7桁でご入力ください（例：556-0014）。', 'addrZip');
-    if (!item.pref)   return addrError('都道府県をご入力ください。', 'addrPref');
-    if (!item.city)   return addrError('市区町村をご入力ください。', 'addrCity');
-    if (!item.detail) return addrError('番地・建物名をご入力ください。', 'addrDetail');
+    /* formred2: 一次性に框内标红、提示文なし */
+    var badAddr = [];
+    if (!item.name) badAddr.push('addrName');
+    if (!item.phone || !isValidPhone(item.phone)) badAddr.push('addrPhone');
+    if (zipDigits.length !== 7) badAddr.push('addrZip');
+    if (!item.pref) badAddr.push('addrPref');
+    if (!item.city) badAddr.push('addrCity');
+    if (!item.detail) badAddr.push('addrDetail');
+    if (badAddr.length) {
+      var ae = document.getElementById('addrError');
+      if (ae) { ae.textContent = ''; ae.style.display = 'none'; }
+      if (window.HinokaFieldError) HinokaFieldError.showAll(badAddr);
+      return;
+    }
     if (item.name.length > 100 || item.city.length > 100 || item.detail.length > 200) {
       return addrError('入力内容が長すぎます。文字数をご確認ください。');
     }
@@ -4841,9 +4848,10 @@
     var rememberEl = document.getElementById('rememberMeCheck');
     var remember   = rememberEl ? rememberEl.checked : true;
     hideMsg('login-success');
-    if (!email) return showError('login-error', 'メールアドレスをご入力ください。');
-    if (!isValidEmail(email)) return showError('login-error', 'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。');
-    if (!pass) return showError('login-error', 'パスワードをご入力ください。');
+    var badLogin = [];
+    if (!email || !isValidEmail(email)) badLogin.push('login-email');
+    if (!pass) badLogin.push('login-pass');
+    if (badLogin.length) { if (window.HinokaFieldError) HinokaFieldError.showAll(badLogin); return; }
     var loginBtn = document.getElementById('loginBtn');
     if (loginBtn && loginBtn.disabled) return;
     setLoading('loginBtn', true);
@@ -4952,33 +4960,26 @@
     var pass2    = document.getElementById('reg-pass2').value;
     var privacy  = document.getElementById('consentPrivacy').checked;
     var marketing= document.getElementById('consentMarketing').checked;
+    /* formred2: 必須未入力・形式エラーを一次性に框内标红、提示文なし。
+       審査書類・同意など框で示せないものだけ従来の案内を出す。 */
+    var badReg = [];
+    var docErr = null;
     if (isB2B) {
-      if (!company) return showError('reg-error', '会社名をご入力ください。');
-      if (!contact) return showError('reg-error', 'ご担当者名をご入力ください。');
-      if (!phone)   return showError('reg-error', '電話番号をご入力ください。');
-      if (!isValidPhone(phone)) {
-        return showError('reg-error', '電話番号の形式をご確認ください（例：06-7166-9902）。');
-      }
-      if (!isValidCorporateNumber(corporateNumber)) {
-        return showError('reg-error', '法人番号（13桁）をご確認ください。国税庁「法人番号公表サイト」に掲載の番号をご入力ください。');
-      }
-      var docErr = b2bDocumentError(docFile);
-      if (docErr) return showError('reg-error', docErr);
-    } else if (!last || !first) {
-      return showError('reg-error', 'お名前をご入力ください。');
+      if (!company || company.length > 200) badReg.push('reg-company');
+      if (!contact || contact.length > 100) badReg.push('reg-contact');
+      if (!phone || !isValidPhone(phone)) badReg.push('reg-phone');
+      if (!isValidCorporateNumber(corporateNumber)) badReg.push('reg-corporate-number');
+      docErr = b2bDocumentError(docFile);
+    } else {
+      if (!last || last.length > 50) badReg.push('reg-last');
+      if (!first || first.length > 50) badReg.push('reg-first');
     }
-    if (isB2B && (company.length > 200 || contact.length > 100)) {
-      return showError('reg-error', '会社名は200文字以内、ご担当者名は100文字以内でご入力ください。');
-    }
-    if (!isB2B && (last.length > 50 || first.length > 50)) {
-      return showError('reg-error', 'お名前は姓・名それぞれ50文字以内でご入力ください。');
-    }
-    if (!email)           return showError('reg-error', 'メールアドレスをご入力ください。');
-    if (!isValidEmail(email)) return showError('reg-error', 'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。');
-    if (pass.length < 8)  return showError('reg-error', 'パスワードは8文字以上でご設定ください。英字・数字・記号を組み合わせるとより安全です。');
-    if (pass.length > 128) return showError('reg-error', 'パスワードは128文字以内でご設定ください。');
-    if (pass !== pass2)   return showError('reg-error', 'パスワード（確認）が一致しません。ご確認ください。');
-    if (!privacy) { var cl=document.getElementById('consentPrivacyLabel'); if(cl){cl.style.outline='2px solid #b05a4a';cl.scrollIntoView({behavior:'smooth',block:'center'});} return showError('reg-error', '【必須】利用規約およびプライバシーポリシーへの同意が必要です。チェックを入れてから再度お試しください。'); }
+    if (!email || !isValidEmail(email)) badReg.push('reg-email');
+    if (pass.length < 8 || pass.length > 128) badReg.push('reg-pass');
+    if (pass !== pass2) badReg.push('reg-pass2');
+    if (badReg.length) { if (window.HinokaFieldError) HinokaFieldError.showAll(badReg); return; }
+    if (docErr) return showError('reg-error', docErr);
+    if (!privacy) { var cl=document.getElementById('consentPrivacyLabel'); if(cl){cl.style.outline='2px solid #d92d20';cl.scrollIntoView({behavior:'smooth',block:'center'});} return; }
     var registerBtn = document.getElementById('registerBtn');
     if (_registering || (registerBtn && registerBtn.disabled)) return;
     setLoading('registerBtn', true);
@@ -5037,8 +5038,7 @@
     hideMsg('reset-error');
     hideMsg('reset-success');
     var email = document.getElementById('reset-email').value.trim();
-    if (!email) return showError('reset-error', 'メールアドレスをご入力ください。');
-    if (!isValidEmail(email)) return showError('reset-error', 'メールアドレスの形式が正しくありません。ご確認のうえ、再度ご入力ください。');
+    if (!email || !isValidEmail(email)) { if (window.HinokaFieldError) HinokaFieldError.show('reset-email'); return; }
     var resetBtn = document.getElementById('resetSendBtn');
     if (resetBtn && resetBtn.disabled) return;
     setLoading('resetSendBtn', true);
