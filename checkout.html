@@ -1457,6 +1457,20 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
   letter-spacing:.06em !important;text-indent:.06em !important;margin:0 auto !important;
   display:inline-flex !important;align-items:center !important;justify-content:center !important}
 @media(max-width:900px){.co-title{font-size:17px !important;padding:12px 30px !important}}
+
+/* 20261230couponfrost1: 未ログイン時は灰色の霧面ガラス越しに中身がうっすら見える */
+#discountSection{position:relative;overflow:hidden}
+#discountSection:not(.discount-logged-in) #discountMethodNote,
+#discountSection:not(.discount-logged-in) #couponRow,
+#discountSection:not(.discount-logged-in) #pointsRow{
+  display:block !important;filter:blur(2.5px) saturate(.5);opacity:.52;
+  pointer-events:none;user-select:none}
+#discountSection:not(.discount-logged-in) .discount-login-prompt{
+  position:absolute;z-index:5;left:14px;right:14px;top:54px;bottom:14px;margin:0;
+  background:linear-gradient(160deg,rgba(150,152,160,.40),rgba(118,120,130,.32));
+  backdrop-filter:blur(7px) saturate(.85);-webkit-backdrop-filter:blur(7px) saturate(.85);
+  border:1px solid rgba(255,255,255,.55);
+  box-shadow:0 14px 34px rgba(13,21,38,.10),inset 0 1px 0 rgba(255,255,255,.65)}
 </style>
 </head>
 <body class="apple-all">
@@ -3613,9 +3627,10 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         section.classList.toggle('discount-logged-in', !!loggedIn); // 20261230couponhide4
         var prompt = document.getElementById('discountLoginPrompt');
         if (prompt) prompt.style.display = loggedIn ? 'none' : 'flex';
+        // 20261230couponfrost1: 未ログイン時も中身は霧面越しにうっすら表示（操作不可）
         ['discountMethodNote', 'couponRow', 'pointsRow'].forEach(function (id) {
           var elm = document.getElementById(id);
-          if (elm) elm.style.display = loggedIn ? '' : 'none';
+          if (elm) elm.style.display = '';
         });
       }
 
