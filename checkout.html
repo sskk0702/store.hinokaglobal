@@ -154,7 +154,7 @@
       box-shadow: 0 0 0 3px rgba(201,169,110,0.12);
       background: #fff;
     }
-    .form-input.filled { border-color: #85b08a; background: #f7fdf7; }
+    .form-input.filled { } /* formpink1: 入力済みでも色を変えない */
     select.form-input {
       cursor: pointer; appearance: none;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23c9a96e'/%3E%3C/svg%3E");
@@ -192,8 +192,8 @@
     .save-addr-row .save-addr-sub{display:block;font-size:10.5px;color:var(--co-text-sub);line-height:1.5}
     .save-addr-row.is-disabled{opacity:.42;cursor:default}
     .phone-error{display:none;font-size:11px;line-height:1.6;color:#b3261e;margin-top:5px}
-    .form-input[aria-invalid="true"]{border-color:#d92d20!important;background:linear-gradient(160deg,rgba(255,238,238,.94),rgba(255,226,226,.88))!important;box-shadow:inset 0 0 0 1px rgba(217,45,32,.35),0 0 0 3px rgba(217,45,32,.14)!important;color:#b42318!important}
-    .form-input[aria-invalid="true"]::placeholder{color:#d92d20!important;opacity:1!important;font-weight:600}
+    .form-input[aria-invalid="true"]{border-color:rgba(244,114,128,.5)!important;background-color:#fff1f2!important;box-shadow:none!important}
+    .form-input[aria-invalid="true"]::placeholder{color:rgba(225,29,72,.7)!important;opacity:1!important;font-weight:600}
     .phone-error{display:none!important}
     .postal-candidates{display:none;flex-direction:column;gap:6px;margin-top:8px}
     .postal-candidates.open{display:flex}
@@ -576,7 +576,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formred2">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231formpink1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -617,7 +617,7 @@
     .form-input::placeholder,.discount-input::placeholder { color:#c4bba6; }
     .form-input:focus,.discount-input:focus,.pts-input:focus { border-bottom-color:#c9a96e;
       box-shadow:0 1px 0 #c9a96e; background:transparent; outline:none; }
-    .form-input.filled { border-bottom-color:#c9a96e; background:transparent; }
+    .form-input.filled { background:transparent; } /* formpink1: 金色下線なし */
     select.form-input { padding-right:26px; }
     .postal-wrap { align-items:center; }
     .postal-lookup-btn { height:40px; border:1px solid #d8cbb0; border-radius:999px;
@@ -2094,7 +2094,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             </div>
           </div>
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
-  <script src="js/nav.js?v=20261231formred2"></script>
+  <script src="js/nav.js?v=20261231formpink1"></script>
   <script src="js/products.js?v=20261229zh2ja1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -3861,7 +3861,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         isB2BUser = true;
         updateCompanyRequirement();
       }
-      /* 20261231formred2: 未入力・形式エラーを全部集めて一次性に框内标红。
+      /* 20261231formpink1: 未入力・形式エラーを全部集めて一次性に框内标红。
          提示文は書かず、占位字が赤くなる。1つずつ止めない。 */
       const bad = [];
       const val = id => document.getElementById(id).value.trim();

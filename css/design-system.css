@@ -328,17 +328,17 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
   border: 1px solid rgba(30,122,60,.25); border-radius: var(--ds-r-md);
   padding: 12px 16px; font-size: 13.5px; line-height: 1.7;
 }
-/* 20261231formred2: 框内标红（淡红底+占位字/入力字变红）、提示文なし */
+/* 20261231formpink1: 框内标浅红（ごく淡いピンク底のみ・深红边框/光圈なし）、提示文なし。
+   background ショートハンドは select の矢印画像を消すため background-color のみ使う（都道府県も他欄と同一） */
 input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"]{
-  border-color:#d92d20!important;
-  background:linear-gradient(160deg,rgba(255,238,238,.94),rgba(255,226,226,.88))!important;
-  box-shadow:inset 0 0 0 1px rgba(217,45,32,.35),0 0 0 3px rgba(217,45,32,.14)!important;
-  color:#b42318!important;
+  border-color:rgba(244,114,128,.5)!important;
+  background-color:#fff1f2!important;
+  box-shadow:none!important;
 }
 input[aria-invalid="true"]::placeholder, textarea[aria-invalid="true"]::placeholder{
-  color:#d92d20!important; opacity:1!important; font-weight:600;
+  color:rgba(225,29,72,.7)!important; opacity:1!important; font-weight:600;
 }
-.field-invalid>label, .field-invalid>.form-label{color:#d92d20!important}
+select[aria-invalid="true"]{color:rgba(225,29,72,.78)!important}
 .field-error-msg{display:none!important}
 .postal-hint { font-size: 12.5px; color: var(--ds-text-3); }
 .postal-hint.ok { color: var(--ds-success); }
@@ -1507,11 +1507,14 @@ input[readonly]:not(.qty-num):not(.sidebar-qty-num), textarea[readonly] {
   background-color: var(--ds-surface-2); color: var(--ds-text-2);
 }
 input:user-invalid, select:user-invalid, textarea:user-invalid {
-  border-color: var(--ds-danger); box-shadow: 0 0 0 3px rgba(179,38,30,.16);
+  border-color: rgba(244,114,128,.5); background-color:#fff1f2; box-shadow:none;
 }
-input:-webkit-autofill, select:-webkit-autofill, textarea:-webkit-autofill {
-  -webkit-box-shadow: 0 0 0 60px var(--ds-surface) inset;
-  -webkit-text-fill-color: var(--ds-text); caret-color: var(--ds-text);
+input:-webkit-autofill, select:-webkit-autofill, textarea:-webkit-autofill,
+input:autofill, select:autofill, textarea:autofill {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset!important;
+  box-shadow: 0 0 0 1000px #fff inset!important;
+  -webkit-text-fill-color: var(--ds-text)!important; caret-color: var(--ds-text);
+  transition: background-color 9999s ease-in-out 0s;
 }
 input[type="search"]::-webkit-search-cancel-button { cursor: pointer; opacity: .55; }
 /* 既存フォーム文脈（48px）は従来の高さ・字号を維持 */
@@ -2859,7 +2862,7 @@ body .b2b-submit:hover,body .auth-btn:hover,body .pa-login-btn:hover,body .btn-p
 body .b2b-submit:active,body .auth-btn:active,body .pa-login-btn:active,body .btn-primary:active{transform:scale(.97)}
 /* 電話桁数ヒント */
 .hinoka-phone-hint{display:none!important}
-input[type="tel"][aria-invalid="true"]{border-color:#d92d20!important}
+input[type="tel"][aria-invalid="true"]{border-color:rgba(244,114,128,.5)!important}
 
 /* アイコン+文字タイトル整列 (2026-12-28 loginbtn1)
    根源: body .cart-header-title{display:block} が .hui-bag-title の inline-flex を上書きし、
@@ -3365,3 +3368,46 @@ body .store-footer .footer-pay{flex-wrap:wrap;max-width:100%}
   body .store-footer .footer-col a{font-size:11.5px}
   body .store-footer .footer-contact{font-size:11.5px}
 }
+
+/* ===== 20261231formpink1: 浅红标示・都道府県統一・自动填充去黄（全站共享一处） =====
+   Hua反馈: 深红边框+红底双重太重→只留ごく淡いピンク底+淡いピンク边框、无光圈;
+   都道府県(select)与其它框同一表现（background-colorのみで矢印保持）;
+   姓名/邮箱填对变黄=浏览器autofill黄底（apple-all的box-shadow:none盖掉了覆盖层）→强制正常底色。 */
+body input:-webkit-autofill,body select:-webkit-autofill,body textarea:-webkit-autofill,
+body input:-webkit-autofill:hover,body input:-webkit-autofill:focus,body input:-webkit-autofill:active,
+body select:-webkit-autofill:hover,body select:-webkit-autofill:focus,
+body textarea:-webkit-autofill:hover,body textarea:-webkit-autofill:focus,
+body input:autofill,body select:autofill,body textarea:autofill{
+  -webkit-box-shadow:0 0 0 1000px #fff inset!important;
+  box-shadow:0 0 0 1000px #fff inset!important;
+  -webkit-text-fill-color:#1c1c1e!important;caret-color:#1c1c1e;
+  transition:background-color 9999s ease-in-out 0s!important}
+body.apple-all input:-webkit-autofill,body.apple-all select:-webkit-autofill,body.apple-all textarea:-webkit-autofill,
+body.apple-all input:autofill,body.apple-all select:autofill,body.apple-all textarea:autofill{
+  -webkit-box-shadow:0 0 0 1000px #f3f3f5 inset!important;
+  box-shadow:0 0 0 1000px #f3f3f5 inset!important}
+body.apple-all input:-webkit-autofill:focus,body.apple-all select:-webkit-autofill:focus,body.apple-all textarea:-webkit-autofill:focus{
+  -webkit-box-shadow:0 0 0 1000px #fff inset!important;
+  box-shadow:0 0 0 1000px #fff inset!important}
+/* 入力済み(.filled)はcheckout側で色変更を除去済み（通常底のまま） */
+/* 错误标示: input/select/textarea 完全同一の浅红（淡ピンク底+淡ピンク边框のみ、光圈なし） */
+body input[aria-invalid="true"],body select[aria-invalid="true"],body textarea[aria-invalid="true"],
+body.apple-all input[aria-invalid="true"],body.apple-all select[aria-invalid="true"],body.apple-all textarea[aria-invalid="true"],
+body .dash-shell input[aria-invalid="true"],body .dash-shell select[aria-invalid="true"],body .dash-shell textarea[aria-invalid="true"]{
+  border-color:rgba(244,114,128,.5)!important;
+  background-color:#fff1f2!important;
+  box-shadow:none!important;outline:none!important}
+body input[aria-invalid="true"]:focus,body select[aria-invalid="true"]:focus,body textarea[aria-invalid="true"]:focus,
+body.apple-all input[aria-invalid="true"]:focus,body.apple-all select[aria-invalid="true"]:focus,body.apple-all textarea[aria-invalid="true"]:focus{
+  border-color:rgba(244,114,128,.75)!important;
+  background-color:#fff1f2!important;box-shadow:none!important;outline:none!important}
+body input[aria-invalid="true"]::placeholder,body textarea[aria-invalid="true"]::placeholder{
+  color:rgba(225,29,72,.7)!important;opacity:1!important;font-weight:600}
+body select[aria-invalid="true"]{color:rgba(225,29,72,.78)!important;font-weight:600}
+/* autofill済みで错误の場合も黄ではなく浅红底 */
+body input[aria-invalid="true"]:-webkit-autofill,body select[aria-invalid="true"]:-webkit-autofill,body textarea[aria-invalid="true"]:-webkit-autofill{
+  -webkit-box-shadow:0 0 0 1000px #fff1f2 inset!important;
+  box-shadow:0 0 0 1000px #fff1f2 inset!important}
+/* ブラウザ標準のuser-invalidも同じ浅红 */
+body input:user-invalid,body select:user-invalid,body textarea:user-invalid{
+  border-color:rgba(244,114,128,.5)!important;background-color:#fff1f2!important;box-shadow:none!important}
