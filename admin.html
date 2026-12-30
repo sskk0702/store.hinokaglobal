@@ -595,7 +595,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230nox1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230warnall1">
   <style>
     .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
@@ -667,6 +667,18 @@
       #view-orders #shippingToolbar label{flex:1 1 100%}
       #view-orders #ordersCsvBtn{justify-self:end}
     }
+    /* 20261230warnall1: 警告弹窗记住风格=粉色玻璃+透明玻璃胶囊按钮 */
+    .adm-modal.adm-warn{border-radius:40px;background:linear-gradient(160deg,rgba(255,225,225,.72),rgba(255,205,205,.42));backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);border:1px solid rgba(255,255,255,.85);box-shadow:0 30px 70px rgba(120,30,30,.22),inset 0 1px 0 rgba(255,255,255,.95)}
+    .adm-modal.adm-warn .adm-modal-msg,.adm-modal.adm-warn .adm-msg-line{color:#8a2b2b}
+    .adm-modal.adm-warn .adm-kv{border-top-color:rgba(138,43,43,.16)}
+    .adm-modal.adm-warn .adm-kv-row{border-bottom-color:rgba(138,43,43,.16)}
+    .adm-modal.adm-warn .adm-kv-label{color:rgba(138,43,43,.62)}
+    .adm-modal.adm-warn .adm-kv-value{color:#7a1f1f}
+    .adm-modal.adm-warn .adm-modal-btns{border-top:none;flex-direction:column;gap:10px;padding:0 20px 20px}
+    .adm-modal.adm-warn .adm-modal-btns button{flex:none;width:100%;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(255,255,255,.65),rgba(255,255,255,.28));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.95);color:#7a1f1f;font-size:15px;font-weight:600}
+    .adm-modal.adm-warn .adm-modal-btns button+button{border-left:1px solid rgba(255,255,255,.9)}
+    .adm-modal.adm-warn .adm-modal-btns .adm-danger{color:#b3261e}
+    .adm-modal.adm-warn .adm-modal-btns .adm-cancel{font-weight:500;color:#8a2b2b}
     @media (prefers-reduced-motion:reduce){.adm-modal-wrap,.adm-modal{transition-duration:.01s}}
     .adm-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-16px) scale(1.04);z-index:10001;display:flex;align-items:center;justify-content:center;text-align:center;gap:10px;width:max-content;max-width:min(78vw,280px);box-sizing:border-box;padding:13px 19px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.03),rgba(255,255,255,0));backdrop-filter:blur(2px) saturate(1.15) brightness(1.01);-webkit-backdrop-filter:blur(2px) saturate(1.15) brightness(1.01);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 32px rgba(7,13,24,.08),0 0 0 .5px rgba(29,42,68,.05),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.45),inset 1px 0 0 rgba(255,255,255,.35);text-shadow:0 0 14px rgba(255,255,255,.95),0 1px 3px rgba(255,255,255,.9),0 0 2px rgba(255,255,255,.8);font-size:13.5px;font-weight:500;line-height:1.45;color:#1d2a44;opacity:0;pointer-events:none;transition:opacity .22s,transform .34s cubic-bezier(.3,1.28,.36,1)}
     .adm-toast.open{opacity:1;transform:translate(-50%,0) scale(1)}
@@ -1265,7 +1277,8 @@ function formatDialogMessage(msg) {
           var wrap=document.createElement('div');wrap.className='adm-modal-wrap';
           var danger=opts.danger||DANGER.test(String(msg||''));
           var kvHtml=opts.prompt?null:formatDialogMessage(msg);
-          wrap.innerHTML='<div class="adm-modal'+(kvHtml?' adm-wide':'')+'" role="alertdialog" aria-modal="true"><div class="adm-modal-msg"></div>'+
+          var isWarn=danger||(opts.single&&/できません|失敗|ご入力ください|ご選択ください|正しくありません|不足|エラー|警告|未入力|対象の注文がありません|取得できません/.test(String(msg||'')));
+          wrap.innerHTML='<div class="adm-modal'+(kvHtml?' adm-wide':'')+(isWarn?' adm-warn':'')+'" role="alertdialog" aria-modal="true"><div class="adm-modal-msg"></div>'+
             (opts.prompt?'<input class="adm-modal-input" type="text">':'')+
             '<div class="adm-modal-btns">'+
             (opts.single?'':'<button type="button" class="adm-cancel">キャンセル</button>')+

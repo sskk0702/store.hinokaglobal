@@ -129,6 +129,19 @@ function injectStyles() {
     '.hui-sheet-menu .hui-option .hui-opt-icon svg{width:18px;height:18px;stroke-width:1.6}',
     '.hui-sheet-menu .hui-check{display:none}',
     '.hui-sheet,.hui-dialog{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(252,249,243,.34));backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);-webkit-backdrop-filter:blur(30px) saturate(1.9) brightness(1.10);border:1px solid rgba(255,255,255,.88);box-shadow:0 22px 54px rgba(7,13,24,.22),inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(201,169,110,.45),inset 1px 0 0 rgba(255,255,255,.22)}.hui-sheet{border-radius:48px;min-width:228px;max-width:min(324px,calc(100vw - 24px))}.hui-sheet.hui-sheet-menu{border-radius:44px;min-width:228px;max-width:min(300px,calc(100vw - 24px));padding:6px}.hui-sheet-title{color:rgba(29,42,68,.55)}.hui-option{min-height:54px;padding:10px 20px;border-top:1px solid rgba(29,42,68,.10);font-size:16px;color:#1d2a44}.hui-sheet-menu .hui-option{min-height:50px;padding:8px 18px;font-size:15.5px;border:none;border-radius:999px}.hui-option:active,.hui-sheet-menu .hui-option:active,.hui-cancel:active,.hui-dialog-btns button:active{background:rgba(201,169,110,.16)}.hui-option .hui-opt-icon{color:#1d2a44}.hui-option .hui-opt-sub{color:rgba(29,42,68,.60)}.hui-option .hui-check{order:-1;width:18px;height:18px;border-radius:0;background:none;color:#1d2a44}.hui-option[aria-checked="true"]{font-weight:500}.hui-cancel{min-height:50px;border-top:1px solid rgba(201,169,110,.16);font-size:15px;color:#1d2a44}.hui-dialog{border-radius:48px}.hui-dialog-title{color:#1d2a44}.hui-dialog-msg{color:rgba(29,42,68,.66)}.hui-dialog-body .hui-dialog-msg:first-child{color:#1d2a44;font-size:15px}.hui-dialog-btns{border-top:1px solid rgba(29,42,68,.12)}.hui-dialog-btns button{color:#1d2a44}.hui-dialog-btns button+button{border-left:1px solid rgba(29,42,68,.12)}.hui-dialog-btns.hui-stacked button+button{border-left:none;border-bottom:1px solid rgba(29,42,68,.12)}.hui-dialog-btns .hui-ok{color:#1d2a44}.hui-dialog-btns .hui-danger,.hui-sheet-menu .hui-option.hui-option-danger{color:#d92d20}',
+    /* 20261230warnall1: 警告弹窗记住风格=粉色玻璃(粉半透渐变+blur30+亮边+40px圆角)+透明玻璃胶囊按钮,无× */
+    '.hui-dialog.hui-warn{border-radius:40px;background:linear-gradient(160deg,rgba(255,225,225,.72),rgba(255,205,205,.42));backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);border:1px solid rgba(255,255,255,.85);box-shadow:0 30px 70px rgba(120,30,30,.22),inset 0 1px 0 rgba(255,255,255,.95)}',
+    '.hui-dialog.hui-warn .hui-dialog-title{color:#7a1f1f}',
+    '.hui-dialog.hui-warn .hui-dialog-msg,.hui-dialog.hui-warn .hui-msg-line{color:#8a2b2b}',
+    '.hui-dialog.hui-warn .hui-kv{border-top-color:rgba(138,43,43,.16)}',
+    '.hui-dialog.hui-warn .hui-kv-row{border-bottom-color:rgba(138,43,43,.16)}',
+    '.hui-dialog.hui-warn .hui-kv-label{color:rgba(138,43,43,.62)}',
+    '.hui-dialog.hui-warn .hui-kv-value{color:#7a1f1f}',
+    '.hui-dialog.hui-warn .hui-dialog-btns{border-top:none;flex-direction:column;gap:10px;padding:0 20px 20px}',
+    '.hui-dialog.hui-warn .hui-dialog-btns button{flex:none;width:100%;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(255,255,255,.65),rgba(255,255,255,.28));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.95);color:#7a1f1f;font-size:15px;font-weight:600}',
+    '.hui-dialog.hui-warn .hui-dialog-btns button+button{border-left:1px solid rgba(255,255,255,.9)}',
+    '.hui-dialog.hui-warn .hui-dialog-btns .hui-danger{color:#b3261e}',
+    '.hui-dialog.hui-warn .hui-dialog-btns .hui-cancel-btn{font-weight:500;color:#8a2b2b}',
     '@media (prefers-reduced-motion:reduce){.hui-sheet,.hui-cancel,.hui-toast,.hui-dialog{transition-duration:.01s}',
     '.hui-sheet.hui-sheet-menu{transform:none;transition:opacity .15s ease}}'
 
@@ -337,7 +350,7 @@ function dialog(opts) {
     ctx.el._onDismiss = function () { done(false); };
     var kvHtml = opts.message ? formatDialogMessage(opts.message) : null;
     ctx.el.innerHTML =
-      '<div class="hui-dialog' + (kvHtml ? ' hui-wide' : '') + '" role="alertdialog" aria-modal="true" aria-label="' + esc(opts.title || '確認') + '">' +
+      '<div class="hui-dialog' + (kvHtml ? ' hui-wide' : '') + ((opts.warn || opts.danger) ? ' hui-warn' : '') + '" role="alertdialog" aria-modal="true" aria-label="' + esc(opts.title || '確認') + '">' +
       '<div class="hui-dialog-body">' +
       (opts.title ? '<p class="hui-dialog-title">' + esc(opts.title) + '</p>' : '') +
       (kvHtml || (opts.message ? '<p class="hui-dialog-msg">' + esc(opts.message) + '</p>' : '')) +
@@ -358,7 +371,7 @@ function confirmDialog(opts) {
   return dialog(opts || {});
 }
 function alertDialog(message, title) {
-  return dialog({ title: title || '', message: message, single: true, okText: 'OK' });
+  return dialog({ title: title || '', message: message, single: true, warn: true, okText: '閉じる' });
 }
 
 /* ── お気に入り（规格付き） ─────────────────────────────── */

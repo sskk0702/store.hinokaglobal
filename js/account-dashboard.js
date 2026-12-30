@@ -1086,12 +1086,12 @@
       return '<p style="margin:0 0 14px;">' + esc(text) + '</p>';
     }).join('');
     div.innerHTML =
-      '<div class="modal" style="max-width:520px;padding:36px 34px 30px;text-align:center;background:#fffdf9;">' +
+      '<div class="modal" style="max-width:520px;padding:36px 34px 30px;text-align:center;' + (isWarning ? 'border-radius:40px;background:linear-gradient(160deg,rgba(255,225,225,.72),rgba(255,205,205,.42));backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);border:1px solid rgba(255,255,255,.85);box-shadow:0 30px 70px rgba(120,30,30,.22),inset 0 1px 0 rgba(255,255,255,.95);' : 'background:#fffdf9;') + '">' +
         '<div aria-hidden="true" style="width:46px;height:46px;margin:0 auto 18px;border:1px solid ' + (isWarning ? '#d8b7ae' : '#d9c69a') + ';border-radius:50%;display:flex;align-items:center;justify-content:center;color:' + (isWarning ? '#b05a4a' : '#8a6420') + ';font-family:Georgia,serif;font-size:22px;">' + (isWarning ? '!' : '✓') + '</div>' +
         '<h3 id="b2bApplicationModalTitle" style="margin:0 0 8px;font-family:\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;font-size:19px;font-weight:500;letter-spacing:.12em;color:#0d1526;">' + esc(title) + '</h3>' +
         '<div aria-hidden="true" style="width:44px;height:1px;margin:14px auto 20px;background:linear-gradient(90deg,transparent,#c9a96e,transparent);"></div>' +
         '<div style="font-size:13px;line-height:2;color:#4d463c;text-align:left;">' + body + '</div>' +
-        '<button type="button" id="b2bApplicationModalClose" style="margin-top:10px;min-width:180px;padding:12px 28px;border:1px solid #0d1526;border-radius:999px;background:#0d1526;color:#fff;font:inherit;font-size:12px;letter-spacing:.14em;cursor:pointer;">確認しました</button>' +
+        '<button type="button" id="b2bApplicationModalClose" style="margin-top:10px;min-width:180px;padding:13px 28px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;' + (isWarning ? 'border:1px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(255,255,255,.65),rgba(255,255,255,.28));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.95);color:#7a1f1f;' : 'border:1px solid #0d1526;background:#0d1526;color:#fff;letter-spacing:.14em;') + '">確認しました</button>' +
       '</div>';
     document.body.appendChild(div);
     var closeBtn = document.getElementById('b2bApplicationModalClose');
