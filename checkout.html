@@ -573,7 +573,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230appleall1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230checkoutfix1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1367,6 +1367,28 @@
 .pay-tab.active,.pay-tab.active:last-child{border-color:#101623 !important}
 .pay-tab:hover,.pay-tab:hover:last-child{border-color:#c9a96e !important}
 .pay-tab.active:hover,.pay-tab.active:hover:last-child{border-color:#101623 !important}
+</style>
+<style id="checkout-fix-20261230">
+/* 20261230checkoutfix1: 1→2→3順序固定/提示字<标题/支付卡玻璃/警告弹窗 */
+@media(max-width:900px){
+ .checkout-wrap{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+ .checkout-col-left{grid-column:1!important;grid-row:1!important}
+ .checkout-col-right{grid-column:1!important;grid-row:2!important}
+ .checkout-col-mid{grid-column:1!important;grid-row:3!important}
+}
+.card-title,.summary-header h3{font-size:15px!important}
+.pay-group-label{font-size:12px!important}
+.paypal-panel-desc,.stripe-pay-note,.postal-hint,.discount-hint,.security-note{font-size:11.5px!important;line-height:1.7!important}
+.pay-tab{background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.38))!important;backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);border:1px solid rgba(255,255,255,.9)!important;border-radius:20px!important;color:#1c1c1e!important;box-shadow:0 10px 28px rgba(13,21,38,.07),inset 0 1px 0 rgba(255,255,255,.95)!important}
+.pay-tab.active,.pay-tab.active:last-child{background:linear-gradient(160deg,rgba(244,233,210,.88),rgba(226,205,164,.55))!important;border:1.5px solid rgba(201,169,110,.85)!important;color:#0d1526!important;box-shadow:0 12px 30px rgba(201,169,110,.25),inset 0 1px 0 rgba(255,255,255,.95)!important}
+.pay-tab.active .pay-tab-sub{color:#6b5a35!important}
+.stripe-pay-note.error{display:none!important}
+.co-warn-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(30,20,20,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.co-warn-box{width:min(340px,100%);text-align:center;padding:28px 24px 22px;border-radius:40px;background:linear-gradient(160deg,rgba(255,225,225,.72),rgba(255,205,205,.42));backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);border:1px solid rgba(255,255,255,.85);box-shadow:0 30px 70px rgba(120,30,30,.22),inset 0 1px 0 rgba(255,255,255,.95);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+.co-warn-box h3{margin:0 0 10px;font-size:17px;color:#7a1f1f}
+.co-warn-box p{margin:0 0 20px;font-size:13.5px;line-height:1.8;color:#8a2b2b}
+.co-warn-btn{display:block;width:100%;padding:13px;border-radius:999px;border:1px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(255,255,255,.65),rgba(255,255,255,.28));backdrop-filter:blur(16px);color:#7a1f1f;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
+.co-warn-close{margin-top:10px;background:transparent;border:none;color:#8a2b2b;font-size:13px;cursor:pointer;padding:6px}
 </style>
 </head>
 <body class="apple-all">
@@ -4060,9 +4082,23 @@
       var loginBtn = document.getElementById('stripeLoginBtn');
       if (loginBtn) loginBtn.style.display = (isError && msg.indexOf('ログインが必要') !== -1) ? 'inline-block' : 'none';
       note.classList.toggle('error', !!isError);
-      if (isError && scroll !== false) {
-        note.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      if (isError) showWarn(msg);
+    }
+    function showWarn(msg) {
+      var old = document.querySelector('.co-warn-overlay'); if (old) old.remove();
+      var isLogin = msg.indexOf('ログインが必要') !== -1;
+      var ov = document.createElement('div'); ov.className = 'co-warn-overlay';
+      ov.innerHTML = '<div class="co-warn-box" role="alertdialog" aria-modal="true"><h3>' +
+        (isLogin ? 'ログインが必要です' : 'ご確認ください') + '</h3><p></p>' +
+        (isLogin ? '<a class="co-warn-btn" href="account.html?redirect=checkout.html">ログインする</a>' : '') +
+        '<button type="button" class="co-warn-close">閉じる</button></div>';
+      ov.querySelector('p').textContent = msg;
+      function close(){ ov.remove(); document.removeEventListener('keydown', onKey); }
+      function onKey(e){ if (e.key === 'Escape') close(); }
+      ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
+      ov.querySelector('.co-warn-close').addEventListener('click', close);
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(ov);
     }
     function readCart() {
       var cart = (typeof HinokaMode !== 'undefined')
