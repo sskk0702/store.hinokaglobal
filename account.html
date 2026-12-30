@@ -22,7 +22,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20261229toastglass4">
-  <link rel="stylesheet" href="css/account-dashboard.css?v=20261230b2bcopy1">
+  <link rel="stylesheet" href="css/account-dashboard.css?v=20261230loginapple1">
   <link rel="stylesheet" href="css/design-system.css?v=20261229toastglass4">
 
   <style>
@@ -116,6 +116,35 @@
   }
   @media(prefers-reduced-motion:reduce){#authSection *{transition:none!important}}
 
+
+  /* Apple system style v4 — iOS grouped / segmented / system font */
+  #authSection{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif}
+  #authSection .pa-form-panel{background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(255,255,255,.55));backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid rgba(255,255,255,.9);border-radius:26px;box-shadow:0 24px 60px rgba(13,21,38,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+  #authSection .pa-form-panel::before{display:none}
+  #authSection .pa-form-tabs{gap:2px;background:rgba(118,118,128,.12);border:0;border-radius:12px;padding:2px;margin-bottom:20px}
+  #authSection .pa-tab{flex:1;min-height:36px;padding:7px 2px;border-radius:10px;font-size:14px;font-weight:500;letter-spacing:0;color:#3a3a3c}
+  #authSection .pa-tab::after{display:none}
+  #authSection .pa-tab.active{background:#fff;color:#000;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+  #authSection .pa-form-group{margin-top:14px}
+  #authSection .pa-form-group>label{font-size:13px;font-weight:500;letter-spacing:0;color:#6e6e73;margin:0 0 6px 4px}
+  #authSection .pa-form-group input[type="email"],#authSection .pa-form-group input[type="password"],#authSection .pa-form-group input[type="text"],#authSection .pa-form-group input[type="tel"],#authSection .pa-form-group select{height:50px;padding:0 16px;background:rgba(118,118,128,.08);border:1px solid transparent;border-radius:14px;font-size:16px;letter-spacing:0}
+  #authSection .pa-form-group input:focus{border-color:rgba(13,21,38,.35);background:#fff;box-shadow:0 0 0 4px rgba(13,21,38,.07)}
+  #authSection .pa-input-wrap input{padding-right:48px!important}
+  #authSection .pa-pw-toggle{right:4px;color:#8e8e93}
+  #authSection .pa-form-check{font-size:14px;color:#3a3a3c;margin-top:14px}
+  #authSection input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:7px;border:1.5px solid #c7c7cc;background:#fff;position:relative;cursor:pointer;transition:.18s}
+  #authSection input[type="checkbox"]:checked{background:#0d1526;border-color:#0d1526}
+  #authSection input[type="checkbox"]:checked::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+  #authSection .pa-login-btn{height:52px;margin-top:18px;border-radius:16px;font-size:16px;font-weight:600;letter-spacing:.02em;text-indent:0;background:linear-gradient(180deg,#16233f,#0d1526);box-shadow:0 10px 24px rgba(13,21,38,.22),inset 0 1px 0 rgba(255,255,255,.18)}
+  #authSection .pa-social-btn{height:52px;border-radius:16px;border:1px solid rgba(60,60,67,.14);background:rgba(255,255,255,.85);font-size:15px;font-weight:600;letter-spacing:0;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+  #authSection .pa-line-btn{background:#06c755;border-color:#06c755;color:#fff}
+  #authSection .pa-forgot-link{color:#8a6420;font-size:14px;font-weight:500}
+  #authSection .pa-divider{color:#8e8e93;letter-spacing:.08em}
+  #authSection .pa-type-option{border:1px solid rgba(60,60,67,.12);border-radius:14px;background:rgba(118,118,128,.06)}
+  #authSection .pa-type-option:has(input:checked){border-color:#0d1526;background:rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(13,21,38,.08)}
+  #authSection .pa-line-note{color:#8e8e93}
+  #auth-register input[type="file"]{border-radius:14px;background:rgba(118,118,128,.06);border:1px dashed rgba(60,60,67,.25)}
+  #authSection .msg-error{display:none!important}
   </style>
   <script src="js/hinoka-ui.js?v=20261229toastglass4"></script>
 </head>
@@ -529,7 +558,7 @@
   <script src="js/products.js?v=20261229zh2ja1"></script>
   <script src="js/firestore-products.js?v=20261229zh2ja1"></script>
   <script src="js/public-content.js?v=20261228corp358"></script>
-  <script src="js/account-dashboard.js?v=20261230b2bcopy1"></script>
+  <script src="js/account-dashboard.js?v=20261230loginapple1"></script>
   <script src="js/number-stepper.js?v=20261221d"></script>
   <script src="js/back-to-top.js?v=20261225top2"></script>
 <script src="js/ga4-loader.js?v=20261229ga4id1"></script>

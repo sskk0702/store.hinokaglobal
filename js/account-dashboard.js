@@ -989,7 +989,58 @@
     });
     return Promise.resolve(confirm(message));
   }
-  function showError(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
+  // 認証まわりの警告はページ内ボックスではなく、登録済み警告と同じ
+  // 粉色ガラス弹窗で表示する（警告の底色は保持）。
+  function showWarnGlass(title, text, showReset) {
+    var old = document.getElementById('warnGlassMask');
+    if (old) old.remove();
+    var mask = document.createElement('div');
+    mask.id = 'warnGlassMask';
+    mask.className = 'dup-guide-mask';
+    mask.innerHTML =
+      '<div class="dup-guide-modal" role="alertdialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<button type="button" class="dup-guide-close" id="warnGlassClose" aria-label="閉じる">×</button>' +
+      '<p class="dup-guide-title">' + esc(title) + '</p>' +
+      '<p class="dup-guide-body">' + esc(text) + '</p>' +
+      '<button type="button" id="warnGlassOk" class="dup-guide-login">閉じる</button>' +
+      (showReset ? '<button type="button" id="warnGlassReset" class="dup-guide-reset">パスワードをお忘れの方はこちら</button>' : '') +
+      '</div>';
+    document.body.appendChild(mask);
+    requestAnimationFrame(function () { mask.classList.add('show'); });
+    function close() {
+      mask.classList.remove('show');
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () { mask.remove(); }, 220);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    document.getElementById('warnGlassClose').addEventListener('click', close);
+    document.getElementById('warnGlassOk').addEventListener('click', close);
+    var resetBtn = document.getElementById('warnGlassReset');
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      close();
+      var card = document.getElementById('loginCard');
+      var panel = document.getElementById('resetPanel');
+      var emailEl = document.getElementById('login-email');
+      var resetEmail = document.getElementById('reset-email');
+      if (card) card.style.display = 'none';
+      if (panel) panel.style.display = 'block';
+      if (resetEmail && emailEl) { resetEmail.value = emailEl.value; resetEmail.focus(); }
+    });
+    document.getElementById('warnGlassOk').focus();
+  }
+  function showError(id, text) {
+    var el = document.getElementById(id);
+    if (el) { el.textContent = text; el.style.display = 'none'; }
+    var titles = {
+      'login-error': 'ログインできません',
+      'reg-error': 'ご登録できません',
+      'reset-error': '送信できません'
+    };
+    if (titles[id]) { showWarnGlass(titles[id], text, id === 'login-error'); return; }
+    if (el) el.style.display = 'block';
+  }
   function showSuccess(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = 'block'; }
 
   // 法人会員申請の受付完了モーダル。申請直後に審査期間・結果通知方法を
