@@ -2,7 +2,7 @@
 /**
  * functions/index.js — HINOKA 网店后端（Firebase Cloud Functions 2nd gen）
  *
- * 1. createCheckoutSession (onCall, 需登录)
+ * 1. createCheckoutSession (onCall, ゲスト可)
  *    入参 { cart: [{id, qty, size?}], mode?, userCouponId?, couponCode?,
  *           usePoints?, receiptName?, shippingAddress }
  *    shippingAddress は当サイトで入力済みのお届け先（必須）。Stripe
@@ -745,11 +745,17 @@ function checkoutStageError(stage, err, secretMode) {
  * すべてサーバー側で検証・計算する。フロントの金額は受け取らない。
  */
 async function computeCheckoutAmounts(request, ctx) {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    // 20261230guestpay1: ゲストオンライン決済可。クーポン・ポイント・
+    // 法人割引はログイン時のみ。ゲストはフォームのメール必須。
+    const uid = (request.auth && request.auth.uid) || null;
+    const guestEmail = String(
+      (request.data && request.data.customerEmail) || '').trim().slice(0, 200);
+    if (!uid && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
+      throw new HttpsError('invalid-argument',
+        'メールアドレスをご入力ください。ご注文確認メールをお送りいたします。');
     }
-    const uid = request.auth.uid;
-    const email = request.auth.token.email || undefined;
+    const email = (request.auth && request.auth.token.email) ||
+      guestEmail || undefined;
     const { cart, mode } = request.data || {};
     // お届け先は当サイトで入力済みのものを必須とする（決済ページでは
     // 事前入力された住所の確認のみ。送料もここで確定する）。
@@ -779,6 +785,10 @@ async function computeCheckoutAmounts(request, ctx) {
         throw new HttpsError('invalid-argument',
           '利用ポイント数が正しくありません。0以上の整数でご入力ください。');
       }
+    }
+    if (!uid && (userCouponId || couponCode || requestedPoints > 0)) {
+      throw new HttpsError('unauthenticated',
+        'クーポン・ポイントのご利用にはログインが必要です。');
     }
     // 請求書・領収書の宛名（任意。個人購入で会社名宛て等）。metadata 経由で注文に保存する
     const receiptName = String((request.data && request.data.receiptName) || '').trim().slice(0, 100);
@@ -880,8 +890,8 @@ async function computeCheckoutAmounts(request, ctx) {
     // 会員種別は登録定型。旧フロントの mode パラメータは互換のため受け取るが判定には使わない。
     // ポイント残高の確認にも使うため users ドキュメントは常に読む。
     ctx.stage = 'read-user';
-    const userSnap = await db.collection('users').doc(uid).get();
-    const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+    const userSnap = uid ? await db.collection('users').doc(uid).get() : null;
+    const userData = userSnap && userSnap.exists ? (userSnap.data() || {}) : {};
     let effectiveMode = 'personal';
     let tier = null;
     let discountAmount = 0; // 法人会員割引額
@@ -1040,7 +1050,7 @@ async function createCheckoutSessionHandler(request, ctx) {
           duration: 'once',
           name: parts.join('・').slice(0, 100),
           metadata: {
-            uid,
+            uid: uid || '',
             tier: tier ? tier.name : '',
             couponCode,
             pointsUsed: String(pointsUsed),
@@ -1067,7 +1077,7 @@ async function createCheckoutSessionHandler(request, ctx) {
         phone: shippingAddress.phone,
         address: stripeAddressOf(shippingAddress),
       },
-      metadata: { uid },
+      metadata: { uid: uid || '', guest: uid ? '' : '1' },
     };
     if (email) stripeCustomerData.email = email;
     let stripeCustomerId = String(userData.stripeCustomerId || '').trim();
@@ -1099,7 +1109,7 @@ async function createCheckoutSessionHandler(request, ctx) {
         throw checkoutStageError('customer-create', err, ctx.secretMode);
       }
       stripeCustomerId = customer.id;
-      await db.collection('users').doc(uid).set(
+      if (uid) await db.collection('users').doc(uid).set(
         { stripeCustomerId, updatedAt: admin.firestore.FieldValue.serverTimestamp() },
         { merge: true });
     }
@@ -1125,7 +1135,7 @@ async function createCheckoutSessionHandler(request, ctx) {
       discounts,
       customer: stripeCustomerId,
       customer_update: { address: 'auto', shipping: 'auto' },
-      client_reference_id: uid,
+      client_reference_id: uid || undefined,
       shipping_address_collection: { allowed_countries: ['JP'] },
       // 送料は当サイト入力の都道府県から確定済みのため単一選択肢。
       // 決済ページで住所が変更され送料が不足した場合は webhook の
@@ -1151,7 +1161,9 @@ async function createCheckoutSessionHandler(request, ctx) {
       // metadata 单值上限 500 字符；购物车摘要足够放下（超长时截断，
       // 完整明细以 Stripe line_items 为准，webhook 会重新拉取）
       metadata: {
-        uid,
+        uid: uid || '',
+        guest: uid ? '' : '1',
+        customerEmail: email || '',
         mode: effectiveMode,
         tier: tier ? tier.name : '',
         // discountAmount は割引合計（法人＋クーポン＋ポイント）、
@@ -1671,7 +1683,7 @@ async function fulfillPayPalOrder(pending, capture) {
     const pointsBalanceShortage = pending.pointsUsed > currentPoints;
     const personalRank = personalRankFor(userData.totalSpent);
     const pointRate = pending.mode === 'b2b' ? 0.01 : personalRank.pointRate;
-    const pointsEarned = Math.floor(pointsBase * pointRate);
+    const pointsEarned = pending.uid ? Math.floor(pointsBase * pointRate) : 0; // ゲスト付与なし
     const newPoints =
       Math.max(0, currentPoints - pending.pointsUsed) + pointsEarned;
 
@@ -1769,9 +1781,6 @@ exports.capturePayPalOrder = onCall(
   { cors: [SITE],
     memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'ログインが必要です。');
-    }
     const paypalOrderId = String(
       (request.data && request.data.paypalOrderId) || '').trim();
     if (!/^[A-Za-z0-9_-]{6,64}$/.test(paypalOrderId)) {
@@ -1788,7 +1797,7 @@ exports.capturePayPalOrder = onCall(
         'PayPal注文が見つかりませんでした。お手数ですが再度お試しください。');
     }
     const pending = { ...pendingSnap.data(), paypalOrderId };
-    if (pending.uid !== request.auth.uid) {
+    if (pending.uid && pending.uid !== (request.auth && request.auth.uid)) {
       throw new HttpsError('permission-denied',
         'このPayPal注文はご本人のものではありません。');
     }
@@ -2468,7 +2477,7 @@ async function fulfillOrder(stripe, session) {
     const orderMode = (session.metadata && session.metadata.mode) || 'personal';
     const personalRank = personalRankFor(userData.totalSpent);
     const pointRate = orderMode === 'b2b' ? 0.01 : personalRank.pointRate;
-    const pointsEarned = Math.floor(pointsBase * pointRate);
+    const pointsEarned = uid ? Math.floor(pointsBase * pointRate) : 0;
     const newPoints = Math.max(0, currentPoints - pointsUsed) + pointsEarned;
 
     // ── 写订单 ──
