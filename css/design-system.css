@@ -2249,8 +2249,13 @@ body.nav-dark-hero #main-nav:not(.nav-scrolled) .nav-action-label { color: rgba(
 .footer-luxe-v2 .footer-chip.amex{background:#2e77bc;border-color:#2e77bc;color:#fff}
 .footer-luxe-v2 .footer-chip.applepay{color:#000;font-size:10.5px;font-weight:600}
 .footer-luxe-v2 .footer-chip.gpay{color:#3c4043;font-size:10.5px;font-weight:500}
-.footer-luxe-v2 .footer-chip.alipay{background:#1677ff;border-color:#1677ff;color:#fff;font-size:12px}
-.footer-luxe-v2 .footer-chip.wechat{background:#07c160;border-color:#07c160}
+.footer-luxe-v2 .footer-chip.alipay,.footer-luxe-v2 .footer-chip.wechat{width:56px;padding:0 5px;gap:3px;justify-content:center;background:#fff;color:#222}
+.footer-luxe-v2 .pay-logo-icon{display:grid;place-items:center;flex:0 0 auto;width:16px;height:16px;border-radius:4px;background:#1677ff;color:#fff;font-size:11px;font-weight:700;line-height:1}
+.footer-luxe-v2 .pay-logo-wechat{width:17px;height:17px;flex:0 0 auto}
+.footer-luxe-v2 .pay-logo-text{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.08;white-space:nowrap}
+.footer-luxe-v2 .pay-logo-text>span:first-child{font-size:8px;font-weight:700;letter-spacing:.02em}
+.footer-luxe-v2 .pay-logo-en{font-size:5px;font-weight:600;letter-spacing:.14em}
+.footer-luxe-v2 .pay-logo-en.wechat-en{letter-spacing:.01em}
 .footer-luxe-v2 .footer-chip.paypal{font-style:italic;font-size:10.5px}
 .footer-luxe-v2 .footer-chip .pp-dark{color:#253b80}
 .footer-luxe-v2 .footer-chip .pp-light{color:#179bd7}
