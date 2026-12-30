@@ -1,5 +1,5 @@
 /* js/admin-picker.js — admin 实体选择器统一为法人页同款下拉格式
-   (Hua 2026-12-30 喜欢的设计：浅灰圆角搜索框 + 右侧玻璃圆箭头，
+   (Hua 2026-12-30 喜欢的设计：浅灰圆角搜索框 + 右侧＋号，
     下拉暖白玻璃面板，左圆角缩略图/头像，右名称粗体 + 代码/副信息小字两行)
    原理：保留原 <select> 作为数据源（隐藏），外层套搜索框+玻璃下拉；
    选中时写回 select.value 并派发 input/change，原有逻辑零改动。
@@ -163,10 +163,13 @@
         '</button>';
     }).join('') : '<div class="ap-empty">該当する候補がありません</div>';
   }
-  function openList(state) {
+  function openList(state, clearInput) {
     if (openState && openState !== state) closeList(openState, true);
     openState = state;
     state.query = '';
+    /* 打开时清空显示值供搜索（关闭时 syncDisplay 恢复已选），
+       不再全选文字，避免 iOS 蓝色选区/自动填充条 */
+    if (clearInput) state.input.value = '';
     state.wrap.classList.add('open');
     state.input.setAttribute('aria-expanded', 'true');
     renderList(state);
@@ -191,6 +194,7 @@
     state.sel.dispatchEvent(new Event('input', { bubbles: true }));
     state.sel.dispatchEvent(new Event('change', { bubbles: true }));
     syncDisplay(state);
+    state.input.blur();
   }
   function enhance(sel) {
     if (sel.dataset.apEnhanced) return;
@@ -211,7 +215,8 @@
     sel.setAttribute('aria-hidden', 'true');
     sel.tabIndex = -1;
     var input = document.createElement('input');
-    input.type = 'text';
+    /* type=search: iOS 不再把它当联系人信息框弹自动填充 */
+    input.type = 'search';
     if (sel.id) {
       input.id = sel.id + 'Picker';
       var lab = document.querySelector('label[for="' + sel.id + '"]');
@@ -219,6 +224,12 @@
     }
     input.className = 'ap-input';
     input.autocomplete = 'off';
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'none');
+    input.spellcheck = false;
+    input.setAttribute('enterkeyhint', 'search');
+    input.setAttribute('data-form-type', 'other');
+    input.setAttribute('data-lpignore', 'true');
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-expanded', 'false');
     input.setAttribute('aria-label', sel.getAttribute('aria-label') || PLACEHOLDERS[kind]);
@@ -226,7 +237,7 @@
     btn.type = 'button';
     btn.className = 'ap-btn';
     btn.setAttribute('aria-label', 'リストを開く');
-    btn.textContent = '▾';
+    btn.textContent = '＋';
     var list = document.createElement('div');
     list.className = 'ap-list';
     list.setAttribute('role', 'listbox');
@@ -241,9 +252,9 @@
     enhanced.push(state);
     syncDisplay(state);
 
-    input.addEventListener('focus', function () { openList(state); input.select(); });
+    input.addEventListener('focus', function () { openList(state, true); });
     input.addEventListener('click', function () {
-      if (state.list.hidden) openList(state);
+      if (state.list.hidden) openList(state, true);
     });
     input.addEventListener('input', function () {
       if (state.list.hidden) openList(state);
@@ -255,7 +266,7 @@
       if (e.key === 'Escape') { closeList(state, true); input.blur(); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        if (state.list.hidden) { openList(state); return; }
+        if (state.list.hidden) { openList(state, true); return; }
         var d = e.key === 'ArrowDown' ? 1 : -1;
         state.active = Math.min(state.items.length - 1,
           Math.max(0, state.active + d));
@@ -273,8 +284,8 @@
     });
     btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
     btn.addEventListener('click', function () {
-      if (state.list.hidden) { input.focus(); openList(state); input.select(); }
-      else closeList(state, true);
+      if (state.list.hidden) { input.focus(); openList(state, true); }
+      else { closeList(state, true); input.blur(); }
     });
     list.addEventListener('mousedown', function (e) { e.preventDefault(); });
     list.addEventListener('click', function (e) {

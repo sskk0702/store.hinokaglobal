@@ -102,9 +102,12 @@
 
     .quote-combo{position:relative}
     .quote-combo input{padding-right:40px}
-    .quote-combo-btn{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid rgba(201,169,110,.45);background:rgba(250,246,238,.85);color:#8a6420;font-size:12px;cursor:pointer;display:grid;place-items:center;transition:transform .3s cubic-bezier(.32,1.3,.38,1),background .2s}
+    .quote-combo-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#8a6420;font-size:17px;font-weight:600;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;transition:transform .3s cubic-bezier(.32,1.3,.38,1)}
+    .quote-combo input{appearance:none;-webkit-appearance:none}
+    .quote-combo input::-webkit-search-cancel-button,.quote-combo input::-webkit-search-decoration{display:none;-webkit-appearance:none}
+    .quote-combo input::selection{background:rgba(201,169,110,.4)}
     .quote-combo-btn:active{transform:translateY(-50%) scale(.92)}
-    .quote-combo.open .quote-combo-btn{transform:translateY(-50%) rotate(180deg)}
+    .quote-combo.open .quote-combo-btn{transform:translateY(-50%) rotate(45deg)}
     .quote-combo-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;max-height:264px;overflow-y:auto;-webkit-overflow-scrolling:touch;border-radius:17px;padding:6px;background:rgba(250,246,238,.88);backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 54px rgba(7,13,24,.24),inset 0 1px 0 rgba(255,255,255,.7);transform-origin:top center;animation:quoteComboIn .32s cubic-bezier(.32,1.16,.38,1)}
     @keyframes quoteComboIn{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
     .quote-combo-item{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:7px 9px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left;font-family:inherit;transition:background .15s}
@@ -260,7 +263,7 @@
             </div>
             <div class="form-group full">
               <label for="quote-product">商品名 / 商品コード<span class="req">*</span></label>
-              <div class="quote-combo"><input type="text" id="quote-product" name="product" placeholder="商品名・コードで検索／選択" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="quoteProductList" required><button type="button" class="quote-combo-btn" id="quoteProductBtn" aria-label="商品リストを開く">▾</button><div class="quote-combo-list" id="quoteProductList" role="listbox" hidden></div></div>
+              <div class="quote-combo"><input type="search" id="quote-product" name="product" placeholder="商品名・コードで検索／選択" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" data-form-type="other" data-lpignore="true" role="combobox" aria-expanded="false" aria-controls="quoteProductList" required><button type="button" class="quote-combo-btn" id="quoteProductBtn" aria-label="商品リストを開く">＋</button><div class="quote-combo-list" id="quoteProductList" role="listbox" hidden></div></div>
             </div>
             <div class="form-group">
               <label for="quote-qty">希望数量<span class="req">*</span></label>
@@ -468,10 +471,11 @@
       function close(){list.hidden=true;wrap.classList.remove('open');input.setAttribute('aria-expanded','false')}
       input.addEventListener('focus',open);
       input.addEventListener('input',open);
-      btn.addEventListener('click',function(){list.hidden? (input.focus(),open()) : close()});
+      btn.addEventListener('mousedown',function(e){e.preventDefault()});
+      btn.addEventListener('click',function(){list.hidden? (input.focus(),open()) : (close(),input.blur())});
       list.addEventListener('click',function(e){
         var it=e.target.closest('.quote-combo-item');if(!it)return;
-        input.value=it.getAttribute('data-v');close();input.focus();
+        input.value=it.getAttribute('data-v');close();input.blur();
       });
       document.addEventListener('click',function(e){if(!wrap.contains(e.target))close()});
       input.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
