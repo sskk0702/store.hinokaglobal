@@ -4760,36 +4760,52 @@
   // （審査中・承認済みなら重ねて申請する必要はない）。
   function showDuplicateAccountGuide(email, isB2B) {
     var el = document.getElementById('reg-error');
-    if (!el) return;
-    el.innerHTML =
-      'このメールアドレスはすでにご登録いただいております。新規登録は不要です。' +
+    if (el) { el.innerHTML = ''; el.style.display = 'none'; }
+    var old = document.getElementById('dupGuideMask');
+    if (old) old.remove();
+    var mask = document.createElement('div');
+    mask.id = 'dupGuideMask';
+    mask.className = 'dup-guide-mask';
+    mask.innerHTML =
+      '<div class="dup-guide-modal" role="alertdialog" aria-modal="true" aria-label="ご登録済みのお知らせ">' +
+      '<button type="button" class="dup-guide-close" id="dupGuideClose" aria-label="閉じる">×</button>' +
+      '<p class="dup-guide-title">すでにご登録済みです</p>' +
+      '<p class="dup-guide-body">このメールアドレスはすでにご登録いただいております。新規登録は不要です。' +
       (isB2B
         ? '法人会員をお申し込み済みの場合は、ログイン後「法人会員」画面で審査状況（審査中／承認済み）をご確認いただけます。重ねてお申し込みいただく必要はございません。'
         : '') +
-      '<span style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">' +
-      '<button type="button" id="dupGoLogin" class="pa-login-btn" style="width:auto;padding:8px 22px;">ログインする</button>' +
-      '<button type="button" id="dupGoReset" class="pa-text-link">パスワードをお忘れの方はこちら</button></span>';
-    el.style.display = 'block';
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    document.getElementById('dupGoLogin').addEventListener('click', function () {
+      '</p>' +
+      '<button type="button" id="dupGoLogin" class="dup-guide-login">ログインする</button>' +
+      '<button type="button" id="dupGoReset" class="dup-guide-reset">パスワードをお忘れの方はこちら</button>' +
+      '</div>';
+    document.body.appendChild(mask);
+    requestAnimationFrame(function () { mask.classList.add('show'); });
+    function close() {
+      mask.classList.remove('show');
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () { mask.remove(); }, 220);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    document.getElementById('dupGuideClose').addEventListener('click', close);
+    function goLoginTab() {
       document.querySelectorAll('[data-auth-tab]').forEach(function (t) {
         t.classList.toggle('active', t.dataset.authTab === 'login');
       });
       document.querySelectorAll('.auth-panel').forEach(function (panel) {
         panel.classList.toggle('active', panel.id === 'auth-login');
       });
+    }
+    document.getElementById('dupGoLogin').addEventListener('click', function () {
+      close(); goLoginTab();
       var loginEmail = document.getElementById('login-email');
       if (loginEmail) loginEmail.value = email;
       var loginPass = document.getElementById('login-pass');
       if (loginPass) loginPass.focus();
     });
     document.getElementById('dupGoReset').addEventListener('click', function () {
-      document.querySelectorAll('[data-auth-tab]').forEach(function (t) {
-        t.classList.toggle('active', t.dataset.authTab === 'login');
-      });
-      document.querySelectorAll('.auth-panel').forEach(function (panel) {
-        panel.classList.toggle('active', panel.id === 'auth-login');
-      });
+      close(); goLoginTab();
       document.getElementById('loginCard').style.display = 'none';
       document.getElementById('resetPanel').style.display = 'block';
       document.getElementById('reset-email').value = email;
