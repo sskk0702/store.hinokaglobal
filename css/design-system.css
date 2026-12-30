@@ -3198,3 +3198,30 @@ body .store-footer .footer-col a{color:#dbe2ef!important}
 body .store-footer .footer-col a:hover{color:#fff!important}
 body .store-footer .footer-copy,body .store-footer .footer-shipping-badge{color:#b9c6dc!important}
 body .store-footer .footer-chip{border-color:rgba(255,255,255,.28)}
+
+/* 20261230footerbrown1: 页脚深暖棕黑+金色青海波细纹（Hua: 浅蓝不和谐、花纹高调；暖香槟压不住页脚，改深暖棕黑与暖白/香槟金全站呼应） */
+body .store-footer,body .store-footer.footer-luxe-v2{
+  color:#e8ddc9!important;
+  background:
+    radial-gradient(760px 320px at 50% -90px,rgba(216,188,130,.16),rgba(216,188,130,0) 65%),
+    radial-gradient(520px 260px at 88% 115%,rgba(160,110,60,.14),rgba(160,110,60,0) 70%),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='28' viewBox='0 0 56 28'><g fill='none' stroke='%23d8bc82' stroke-opacity='.055'><circle cx='0' cy='28' r='28'/><circle cx='56' cy='28' r='28'/><circle cx='28' cy='28' r='28'/><circle cx='0' cy='28' r='18'/><circle cx='56' cy='28' r='18'/><circle cx='28' cy='28' r='18'/><circle cx='0' cy='28' r='8'/><circle cx='56' cy='28' r='8'/><circle cx='28' cy='28' r='8'/></g></svg>"),
+    linear-gradient(180deg,#2e2318 0%,#241a11 55%,#181009 100%)!important;
+  background-size:auto,auto,56px 28px,auto!important;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-top:1px solid rgba(216,188,130,.45)!important;
+  box-shadow:0 -14px 38px rgba(24,16,9,.28),inset 0 1px 0 rgba(255,244,220,.10),inset 0 2px 0 rgba(216,188,130,.22)}
+body .store-footer .store-footer-grid{border-bottom:1px solid rgba(216,188,130,.20)!important}
+body .store-footer .footer-brand-logo{color:#f8f1e1!important}
+body .store-footer .footer-brand-sub{color:#e3cd9c!important}
+body .store-footer .footer-tagline{color:#e8ddc9!important}
+body .store-footer .footer-contact{color:#d8cbb2!important}
+body .store-footer .footer-contact a{color:#efe3c6!important}
+body .store-footer .footer-contact a:hover{color:#fff!important}
+body .store-footer .footer-col h4{color:#e3cd9c!important}
+body .store-footer .footer-col a{color:#e2d6bf!important}
+body .store-footer .footer-col a:hover{color:#fff!important}
+body .store-footer .footer-copy,body .store-footer .footer-shipping-badge{color:#b3a284!important}
+body .store-footer .footer-chip{border-color:rgba(255,244,220,.30)}
+body .hinoka-back-top,body .footer-top{background:rgba(36,26,17,.90)!important;color:#e8d5a8!important;border-color:rgba(216,188,130,.65)!important}
+body .hinoka-back-top:hover,body .footer-top:hover{background:linear-gradient(160deg,rgba(216,188,130,.95),rgba(184,148,63,.85))!important;color:#241a11!important}
