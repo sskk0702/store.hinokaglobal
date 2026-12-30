@@ -7,7 +7,7 @@
  *  - 上部バー右: 検索・マイアカウント・ショッピングバッグのアイコン直行
  *    （旧・右ドロワーは廃止。両側ハンバーガーの重複を解消）
  *  - 左ドロワー: 特集／新着の近道 → 実在カテゴリのみのアコーディオン →
- *    サービスリンク。法人向けは「法人会員について」1件のみ残す
+ *    サービスリンク。法人向けは「法人向けサービス」1件のみ残す
  *    （法人価格・請求書払いの申込導線として必要。左右重複はしない）。
  *    人気商品／季節特集／おすすめ等の空カテゴリは載せない。
  */
@@ -87,8 +87,8 @@
       <div class="menu-service-links">
         <a href="account.html">${ICONS.account}マイアカウント</a>
         <a href="cart.html">${ICONS.bag}ショッピングバッグ<span class="drawer-badge" id="drawerCartBadge">0</span></a>
-        <a href="b2b.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>法人会員について</a>
-        <a id="navB2BApplyLink" href="account.html#register-b2b" class="menu-service-sub">法人会員のお申し込み（審査制）</a>
+        <a href="b2b.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M9 21v-4h6v4M8 7h2M8 11h2M14 7h2M14 11h2"/></svg>法人向けサービス</a>
+        <a id="navB2BApplyLink" href="account.html#register-b2b" class="menu-service-sub">法人会員のお申し込み</a>
         <a href="help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>ヘルプ・よくある質問</a>
         <a href="mailto:info@hinokaglobal.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>お問い合わせ</a>
       </div>
