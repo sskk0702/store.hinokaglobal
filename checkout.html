@@ -573,7 +573,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261230loginprompt1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261230paytitle1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1428,14 +1428,32 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 .pay-tab-paypal .pay-brands{justify-content:center!important}
 .pay-tab-paypal .pay-tab-sub{white-space:nowrap}
 </style>
+<style id="checkout-paytitle1">
+/* 20261230paytitle1: ご注文手続きはアイコンを外し文字ガラスカプセルへ */
+.co-header{grid-template-columns:1fr auto 1fr !important}
+.co-back{grid-column:1;justify-self:start;width:auto !important;height:auto !important;
+  display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.92) !important;
+  background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.42)) !important;
+  backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:0 10px 28px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+  font-size:12.5px;font-weight:600;letter-spacing:.04em;color:#1c1c1e !important;
+  text-decoration:none;white-space:nowrap;opacity:1 !important}
+.co-back::after{display:none !important;content:none !important}
+.co-title{grid-column:2;justify-self:center;display:inline-flex;align-items:center;
+  padding:9px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.92);
+  background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.42));
+  backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:0 10px 28px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95);
+  color:#1c1c1e !important;white-space:nowrap}
+</style>
 </head>
 <body class="apple-all">
 
   <!-- ── チェックアウト専用ヘッダー（ステップ表示・横幅は置かず、低調に） ── -->
   <div class="co-header">
-    <a class="co-back" href="cart.html" aria-label="カートに戻る" title="カートに戻る" data-tooltip="カートに戻る">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 3h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20 7H6"/></svg>
-    </a>
+    <a class="co-back" href="cart.html" aria-label="ショッピングバッグに戻る">‹ バッグ</a>
     <h1 class="co-title">ご注文手続き</h1>
   </div>
   <!-- ── メインコンテンツ ── -->
@@ -1761,7 +1779,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             <div class="pay-group-label">オンライン決済</div>
             <div class="pay-tabs pay-tabs-online">
               <button type="button" aria-pressed="true" class="pay-tab active" data-tab="stripe">
-                <span class="pay-tab-title">Card</span>
+                <span class="pay-tab-title">オンライン決済</span>
                 <span class="pay-brands" aria-hidden="true">
                   <span class="brand-chip visa">VISA</span>
                   <span class="brand-chip"><span class="mc-circles"></span></span>

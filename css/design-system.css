@@ -3104,3 +3104,6 @@ body .cart-sidebar-header .hui-bag-title-text{
 body .cart-sidebar-header .hui-bag-title-glass .hui-title-badge{
   position:static;flex:none;min-width:20px;height:20px;padding:0 6px;
   line-height:20px;font-size:11px}
+
+/* 20261230paytitle1: お会計へ進むはシャンパン地に濃色文字（visitedのクリーム色上書きを打ち消す） */
+body .cart-sidebar-checkout,body .cart-sidebar-checkout:visited,body .cart-sidebar-checkout:hover{color:#0d1526 !important}
