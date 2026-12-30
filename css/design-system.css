@@ -3065,3 +3065,26 @@ body.apple-all .soldout-toggle,body.apple-all .list-count{
   body.apple-all .sort-bar{gap:8px!important;row-gap:8px!important}
   body.apple-all .subcat-tabs{gap:8px!important}
 }
+
+/* 20261230countcenter1: 全○件を絞り込み行の正中央へ（スマホ）
+   旧: .list-count{margin-left:auto} で右の価格カプセル側へ寄っていた。
+   1fr / auto / 1fr の3カラムで件数を中央カラムに固定し、左右カプセルの
+   幅が違っても画面中央に来る。カテゴリ表示時は2行目左、トグルは3行目へ。 */
+@media(max-width:900px){
+  body.apple-all .sort-bar{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    align-items:center!important}
+  body.apple-all .sort-bar .sort-bar-label{display:none!important}
+  body.apple-all .sort-bar #sortSelect{grid-row:1;grid-column:1;justify-self:start}
+  body.apple-all .sort-bar .list-count{
+    grid-row:1;grid-column:2;justify-self:center;justify-content:center;
+    margin:0!important;text-align:center}
+  body.apple-all .sort-bar #priceFilterWrap{grid-row:1;grid-column:3;justify-self:end}
+  body.apple-all .sort-bar #categoryFilterWrap{grid-row:2;grid-column:1;justify-self:start}
+  body.apple-all .sort-bar .soldout-toggle{
+    grid-row:2;grid-column:1;justify-self:start;margin-left:0!important}
+  body.apple-all .sort-bar .filter-clear{grid-row:2;grid-column:3;justify-self:end}
+  body.apple-all .sort-bar:has(#categoryFilterWrap:not([hidden])) .soldout-toggle{grid-row:3}
+  body.apple-all .sort-bar:has(#categoryFilterWrap:not([hidden])) .filter-clear{grid-row:3}
+  body.apple-all .sort-bar .filter-clear[hidden]{display:none!important}
+}
