@@ -4335,7 +4335,7 @@
   }
   function blockB2BSocialRegister() {
     if (!isB2BRegisterSelected()) return false;
-    showError('reg-error', '法人会員は審査制のため、Google／LINEでの登録はご利用いただけません。法人番号と審査書類（登記簿謄本または印鑑証明書）をご提出のうえ、上のフォームからお申し込みください。');
+    showError('reg-error', '法人会員は審査制のため、Google／LINEでの登録はご利用いただけません。法人番号と審査書類（登記簿謄本または印鑑証明書）をご提出のうえ、上のフォームからお申し込みください。ご登録・審査完了後、マイアカウントのセキュリティ設定からGoogle／LINEを連携いただけます。');
     var err = document.getElementById('reg-error');
     if (err) err.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return true;
