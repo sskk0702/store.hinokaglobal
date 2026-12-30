@@ -1439,6 +1439,14 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
   box-shadow:0 12px 32px rgba(13,21,38,.14),inset 0 1px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(138,100,32,.35);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
   font-size:16px;font-weight:700;letter-spacing:.08em;color:#101623 !important;white-space:nowrap}
+
+/* 20261230couponhide4: 未ログイン時は入力欄を確実に隠し、タイトル上下余白を対称に */
+#discountSection:not(.discount-logged-in) #discountMethodNote,
+#discountSection:not(.discount-logged-in) #couponRow,
+#discountSection:not(.discount-logged-in) #pointsRow{display:none !important}
+.co-header{padding:14px 16px 0 !important;margin:0 auto !important}
+.co-title{line-height:1.25 !important}
+.checkout-wrap{padding-top:14px !important}
 </style>
 </head>
 <body class="apple-all">
@@ -1612,28 +1620,6 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           <div class="discount-label">保有クーポン（タップして選択）</div>
           <div class="coupon-cards" id="couponCards">
             <p style="font-size:11px;color:var(--co-text-sub);margin:0;">クーポンを読み込んでおります…</p>
-          </div>
-              <div class="hnk-picker-list" id="postalPickerList" role="listbox" aria-label="住所候補"></div>
-            </div>
-          </div>
-          <div class="hnk-picker-backdrop" id="banchiPickerModal" role="dialog" aria-modal="true" aria-label="丁目・番を選択">
-            <div class="hnk-picker-sheet">
-              <div class="hnk-picker-head">
-                <span class="hnk-picker-title">丁目・番・号をお選びください</span>
-              </div>
-              <div class="hnk-picker-list">
-                <div class="bp-addr-top" id="bpAddrTop" aria-live="polite"></div>
-                <div class="bp-sec"><div class="bp-label">丁目・番</div><div class="bp-native-row"><select class="native-select" id="bpChomeSel" aria-label="丁目を選択"></select><select class="native-select" id="bpBanSel" aria-label="番を選択"></select></div></div>
-                <div class="bp-sec"><div class="bp-label">号（任意）</div>
-                  <div class="bp-go"><select class="native-select" id="bpGoSel" aria-label="号を選択" style="flex:1;min-width:0"></select><input type="text" id="bpGo" inputmode="numeric" placeholder="手入力" aria-label="号を手入力" style="display:none"><span id="bpGoUnit" style="font-size:13px;color:#4a4438;display:none">号</span></div>
-                </div>
-                <div class="bp-preview" id="bpPreview"></div>
-                <div class="bp-actions">
-                  <button type="button" class="bp-cancel" data-picker-close>キャンセル</button>
-                  <button type="button" class="bp-ok" id="bpOk">この番地で入力</button>
-                </div>
-              </div>
-            </div>
           </div>
           <div class="coupon-claim-row">
             <label class="discount-label" for="couponCodeInput">コードをお持ちの方（同一コードの受け取りはお一人様1枚まで）</label>
@@ -2022,6 +2008,25 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     </div>
   </footer>
 
+          <div class="hnk-picker-backdrop" id="banchiPickerModal" role="dialog" aria-modal="true" aria-label="丁目・番を選択">
+            <div class="hnk-picker-sheet">
+              <div class="hnk-picker-head">
+                <span class="hnk-picker-title">丁目・番・号をお選びください</span>
+              </div>
+              <div class="hnk-picker-list">
+                <div class="bp-addr-top" id="bpAddrTop" aria-live="polite"></div>
+                <div class="bp-sec"><div class="bp-label">丁目・番</div><div class="bp-native-row"><select class="native-select" id="bpChomeSel" aria-label="丁目を選択"></select><select class="native-select" id="bpBanSel" aria-label="番を選択"></select></div></div>
+                <div class="bp-sec"><div class="bp-label">号（任意）</div>
+                  <div class="bp-go"><select class="native-select" id="bpGoSel" aria-label="号を選択" style="flex:1;min-width:0"></select><input type="text" id="bpGo" inputmode="numeric" placeholder="手入力" aria-label="号を手入力" style="display:none"><span id="bpGoUnit" style="font-size:13px;color:#4a4438;display:none">号</span></div>
+                </div>
+                <div class="bp-preview" id="bpPreview"></div>
+                <div class="bp-actions">
+                  <button type="button" class="bp-cancel" data-picker-close>キャンセル</button>
+                  <button type="button" class="bp-ok" id="bpOk">この番地で入力</button>
+                </div>
+              </div>
+            </div>
+          </div>
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261230nox1"></script>
   <script src="js/products.js?v=20261229zh2ja1"></script>
@@ -3595,6 +3600,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
 
       function setDiscountVisibility(loggedIn) {
         section.style.display = '';
+        section.classList.toggle('discount-logged-in', !!loggedIn); // 20261230couponhide4
         var prompt = document.getElementById('discountLoginPrompt');
         if (prompt) prompt.style.display = loggedIn ? 'none' : 'flex';
         ['discountMethodNote', 'couponRow', 'pointsRow'].forEach(function (id) {
