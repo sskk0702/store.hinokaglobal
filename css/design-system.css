@@ -3107,3 +3107,43 @@ body .cart-sidebar-header .hui-bag-title-glass .hui-title-badge{
 
 /* 20261230paytitle1: お会計へ進むはシャンパン地に濃色文字（visitedのクリーム色上書きを打ち消す） */
 body .cart-sidebar-checkout,body .cart-sidebar-checkout:visited,body .cart-sidebar-checkout:hover{color:#0d1526 !important}
+
+/* 20261230cartemptyglass1: 空カート（ページ＋抽屉）は覚えた質感のApple透明ガラス */
+body .cart-empty{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+  background:linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.08))!important;
+  backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.85)!important;border-radius:28px;
+  box-shadow:0 12px 32px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(201,169,110,.35)}
+body .cart-empty-illustration{
+  background:linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,.12))!important;
+  backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 22px rgba(13,21,38,.07)}
+body .cart-empty-title{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif!important;
+  font-weight:700!important;letter-spacing:.04em!important;text-indent:.04em!important;color:#1c1c1e!important}
+body .cart-empty a.cart-empty-primary,body .cart-empty a.cart-empty-primary:visited{
+  background:linear-gradient(160deg,rgba(244,233,210,.85),rgba(226,205,164,.55))!important;
+  backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.9)!important;color:#0d1526!important;font-weight:700;
+  box-shadow:0 8px 22px rgba(13,21,38,.10),inset 0 1px 0 rgba(255,255,255,.95)}
+body .cart-empty a.cart-empty-secondary,body .cart-empty a.cart-empty-secondary:visited,
+body .cart-empty a.cart-empty-chip,body .cart-empty a.cart-empty-chip:visited{
+  background:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,.10))!important;
+  backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.85)!important;color:#3a3a3c!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+body .cart-sidebar-empty{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+  margin:18px 14px;padding:36px 20px 30px!important;border-radius:24px;
+  background:linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.08));
+  backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 12px 32px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(201,169,110,.35);
+  color:#3a3a3c!important}
+body .cart-sidebar-empty-icon{
+  background:linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,.12))!important;
+  backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 22px rgba(13,21,38,.07)}
