@@ -1010,7 +1010,7 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
       const rate = viewer.isB2B ? 0.01 : viewer.rank.rate;
       const pts = Math.floor(pointsBase * rate);
       if (pts > 0) {
-        ptsEl.textContent = pts.toLocaleString() + 'pt 付与予定（' + (viewer.isB2B ? '法人会員 1%' : viewer.rank.name + ' ' + Math.round(rate*100) + '%') + '）';
+        ptsEl.textContent = pts.toLocaleString() + 'pt 付与予定（' + (viewer.isB2B ? '法人会員 1%' : viewer.rank.name + ' ' + Math.round(rate*100) + '%') + (viewer.loggedIn ? '' : '・ログインで獲得') + '）';
         ptsEl.title = 'オンライン決済が対象。送料・割引分を除く実支払商品額に対して付与し、クーポン・ポイント利用時は変動いたします。';
         ptsEl.style.display = '';
       } else ptsEl.style.display = 'none';
