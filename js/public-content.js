@@ -1,6 +1,6 @@
 /**
  * js/public-content.js — 前台共通コンテンツ
- * - お知らせ公告バー（announcements：公開中・表示期間内の最新1件）
+ * - お知らせ公告バー（announcements：公開中・表示期間内を優先度順に常駐バーと一緒にスクロール (20261231annmarquee1)）
  * - 公開レビューの取得／レビュー投稿（reviews：投稿時は審査中）
  * - 検索キーワードの匿名記録（search_logs：キーワードと結果件数のみ）
  * 前提：Firebase compat SDK と firebase-sync.js（初期化）の後に読み込む。
@@ -93,6 +93,38 @@
     syncAnnouncementOffset(host);
   }
 
+
+  function staticSeq() {
+    return '<strong>ポイント最大5%還元</strong><span class="sep">◆</span>' +
+      '<span>全国配送対応</span><span class="sep">◆</span>' +
+      '<span>法人会員3〜8%OFF</span><span class="sep">◆</span>' +
+      '<span>請求書払い対応</span><span class="sep">◆</span>' +
+      '<span>返品は到着後7日以内</span><span class="sep">◆</span>' +
+      '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a><span class="sep">◆</span>';
+  }
+  function announcementSeq(item) {
+    var link = safeLink(item.linkUrl);
+    return '<strong>' + esc(item.title || 'お知らせ') + '</strong>' +
+      (item.body ? '<span>' + esc(item.body) + '</span>' : '') +
+      (link ? '<a href="' + esc(link) + '">' + esc(item.linkText || '詳しく見る') + '</a>' : '') +
+      '<span class="sep">◆</span>';
+  }
+  function renderMarquee(host, seq, dismissKey) {
+    ensureAnnouncementStyle();
+    host.hidden = false;
+    host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
+      '<div class="hinoka-marquee"><div class="hinoka-marquee-track">' +
+      '<span style="display:inline-flex;align-items:center;gap:34px;padding-right:34px">' + seq + '</span>' +
+      '<span aria-hidden="true" style="display:inline-flex;align-items:center;gap:34px;padding-right:34px">' + seq + '</span>' +
+      '</div></div>' +
+      '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
+    watchAnnouncementOffset(host);
+    host.querySelector('.hinoka-announcement-close').addEventListener('click', function () {
+      try { sessionStorage.setItem(dismissKey, '1'); } catch (e) {}
+      hideAnnouncement(host);
+    });
+  }
+
   // 公告が無い間の常駐バー（個人客向け：ポイント・送料が主、法人案内は弱いリンク）。
   // 公告が公開されればそちらを優先。
   function renderStaticAnnouncement(host) {
@@ -100,12 +132,7 @@
     try { if (sessionStorage.getItem(dismissKey)) { hideAnnouncement(host); return; } } catch (e) {}
     ensureAnnouncementStyle();
     host.hidden = false;
-    var seq = '<strong>ポイント最大5%還元</strong><span class="sep">◆</span>' +
-      '<span>全国配送対応</span><span class="sep">◆</span>' +
-      '<span>法人会員3〜8%OFF</span><span class="sep">◆</span>' +
-      '<span>請求書払い対応</span><span class="sep">◆</span>' +
-      '<span>返品は到着後7日以内</span><span class="sep">◆</span>' +
-      '<a class="hinoka-announcement-sub" href="b2b.html">法人会員のご案内</a><span class="sep">◆</span>';
+    var seq = staticSeq();
     host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
        '<div class="hinoka-marquee"><div class="hinoka-marquee-track"><span style="display:inline-flex;align-items:center;gap:34px;padding-right:34px">' + seq + '</span><span aria-hidden="true" style="display:inline-flex;align-items:center;gap:34px;padding-right:34px">' + seq + '</span></div></div>' +
       '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button></div>';
@@ -141,30 +168,19 @@
         return (b._updatedObj ? b._updatedObj.getTime() : 0) -
                (a._updatedObj ? a._updatedObj.getTime() : 0);
       });
-      var item = items[0];
-      if (!item) { renderStaticAnnouncement(host); return; }
-      var dismissKey = 'hinoka_announcement_dismissed_' + item._id + '_' +
-        (item._updatedObj ? item._updatedObj.getTime() : 0);
+      if (!items.length) { renderStaticAnnouncement(host); return; }
+      // 期間限定公告は常駐バーと一緒にスクロールする。
+      // 優先度が高い順に先頭へ並べ、優先度4以上は1周に2回出して目立たせる。
+      var dismissKey = 'hinoka_announcement_dismissed_' + items.map(function (i) {
+        return i._id + '_' + (i._updatedObj ? i._updatedObj.getTime() : 0);
+      }).join('-');
       try {
-        if (sessionStorage.getItem(dismissKey)) {
-          hideAnnouncement(host); return;
-        }
+        if (sessionStorage.getItem(dismissKey)) { hideAnnouncement(host); return; }
       } catch (e) {}
-      ensureAnnouncementStyle();
-      var link = safeLink(item.linkUrl);
-      host.hidden = false;
-      host.innerHTML = '<div class="hinoka-announcement" role="region" aria-label="お知らせ">' +
-        '<strong>' + esc(item.title || 'お知らせ') + '</strong>' +
-        '<span>' + esc(item.body || '') + '</span>' +
-        (link ? '<a href="' + esc(link) + '">' +
-          esc(item.linkText || '詳しく見る') + '</a>' : '') +
-        '<button type="button" class="hinoka-announcement-close" aria-label="お知らせを閉じる">×</button>' +
-        '</div>';
-      watchAnnouncementOffset(host);
-      host.querySelector('.hinoka-announcement-close').addEventListener('click', function () {
-        try { sessionStorage.setItem(dismissKey, '1'); } catch (e) {}
-        hideAnnouncement(host);
-      });
+      var seq = items.map(announcementSeq).join('') + staticSeq() +
+        items.filter(function (i) { return (Number(i.priority) || 0) >= 4; })
+          .map(announcementSeq).join('');
+      renderMarquee(host, seq, dismissKey);
     } catch (e) {
       // 公告取得に失敗しても店舗表示を止めない（常駐バーに切替）
       renderStaticAnnouncement(host);
