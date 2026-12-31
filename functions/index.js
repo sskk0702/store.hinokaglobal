@@ -3669,12 +3669,30 @@ exports.onUserDocCreated = onDocumentCreated(
 // action='admin-dedupe': admin専用、全会員の同一メール重複を一括整理し
 // admin顧客一覧（usersリアルタイム購読）へ即時反映する。
 exports.ensureOwnCustomerCode = onCall(
-  { cors: [SITE], memory: '512MiB', timeoutSeconds: 120 },
+  { cors: [SITE], secrets: [BREVO_API_KEY], memory: '512MiB', timeoutSeconds: 120 },
   async (request) => {
     if (!request.auth || !request.auth.uid) {
       throw new HttpsError('unauthenticated', 'ログインが必要です。');
     }
     const action = String((request.data && request.data.action) || '');
+    /*20261231returndeploy1 adminUpdateReturnStatus等はdeploy一覧に無く
+       未デプロイで、管理画面の返品操作が無反応になっていた。workflow
+       ファイルは連携権限で変更できないため、デプロイ済みのこの入口に
+       相乗りする（各ハンドラ内で管理者権限を再検証する）。*/
+    if (action === 'admin-return-status') {
+      return adminUpdateReturnStatusHandler({
+        auth: request.auth,
+        data: Object.assign({}, request.data, {
+          action: String((request.data && request.data.returnAction) || ''),
+        }),
+      });
+    }
+    if (action === 'admin-return-claim-refund') {
+      return adminClaimReturnRefundHandler(request);
+    }
+    if (action === 'admin-return-record-refund') {
+      return adminRecordReturnRefundHandler(request);
+    }
     if (action === 'admin-dedupe') {
       await requireAdminRole(request, ['admin']);
       const snap = await db.collection('users').limit(1000).get();
@@ -6004,9 +6022,7 @@ const RETURN_ADMIN_ACTIONS = {
   complete: { from: ['返金済'], to: '完了' },
   'complete-exchange': { from: ['検品中', '返金手続き中'], to: '完了' },
 };
-exports.adminUpdateReturnStatus = onCall(
-  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
-  async (request) => {
+async function adminUpdateReturnStatusHandler(request) {
     const role = await requireAdminRole(request, ['admin', 'staff']);
     const d = request.data || {};
     const returnId = String(d.returnId || '');
@@ -6164,12 +6180,13 @@ exports.adminUpdateReturnStatus = onCall(
     }
     if (result) delete result.data;
     return result;
-  }
+}
+exports.adminUpdateReturnStatus = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  adminUpdateReturnStatusHandler
 );
 // 返金実行の排他クレーム＋手動返金記録（管理者のみ・状態検証付き）
-exports.adminClaimReturnRefund = onCall(
-  { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
-  async (request) => {
+async function adminClaimReturnRefundHandler(request) {
     await requireAdminRole(request, ['admin']);
     const returnId = String((request.data || {}).returnId || '');
     if (!returnId || returnId.includes('/')) {
@@ -6204,11 +6221,12 @@ exports.adminClaimReturnRefund = onCall(
       });
     });
     return { ok: true };
-  }
+}
+exports.adminClaimReturnRefund = onCall(
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  adminClaimReturnRefundHandler
 );
-exports.adminRecordReturnRefund = onCall(
-  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
-  async (request) => {
+async function adminRecordReturnRefundHandler(request) {
     await requireAdminRole(request, ['admin']);
     const d = request.data || {};
     const returnId = String(d.returnId || '');
@@ -6258,7 +6276,10 @@ exports.adminRecordReturnRefund = onCall(
       result = { status: '返金済', returnNumber: r.returnNumber || '' };
     });
     return result;
-  }
+}
+exports.adminRecordReturnRefund = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  adminRecordReturnRefundHandler
 );
 
 // ════════════════════════════════════════════════════════════

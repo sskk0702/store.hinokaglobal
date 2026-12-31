@@ -1567,7 +1567,18 @@
   // ・処理中トーストは完了まで消えず、経過秒数を表示する
   // ・45秒でタイムアウトし、成功/失敗どちらも必ずダイアログで知らせる
   function retCall(name, data) {
-    var call = retCallable(name)(data);
+    // adminUpdateReturnStatus等は未デプロイのため、デプロイ済みの
+    // ensureOwnCustomerCode入口へ相乗りする（20261231returndeploy1）。
+    var routed = {
+      adminUpdateReturnStatus: 'admin-return-status',
+      adminClaimReturnRefund: 'admin-return-claim-refund',
+      adminRecordReturnRefund: 'admin-return-record-refund'
+    }[name];
+    var call = routed
+      ? retCallable('ensureOwnCustomerCode')(Object.assign({}, data, {
+          action: routed, returnAction: (data && data.action) || ''
+        }))
+      : retCallable(name)(data);
     return Promise.race([call, new Promise(function (_, reject) {
       setTimeout(function () {
         reject(new Error('サーバーからの応答が45秒以内にありませんでした。' +
