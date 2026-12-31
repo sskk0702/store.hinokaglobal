@@ -3322,6 +3322,7 @@
   //  保有クーポン（users/{uid}/coupons）
   // ══════════════════════════════════
   var heldCouponsCache = null; // null=未取得, []=保有なし
+  var couponDedupeRequested = false; /*20261231coupondedupe1*/
   function loadHeldCoupons() {
     if (!state.user) return;
     db.collection('users').doc(state.user.uid).collection('coupons')
@@ -3336,6 +3337,28 @@
           if (exp && exp <= now) return;
           heldCouponsCache.push({ id: doc.id, data: d, expiresMs: exp });
         });
+        // 同一コードは1枚だけ表示する。重複があればサーバー側でも
+        // 余分を削除してもらい、完了後に再読み込みする
+        // （20261231coupondedupe1）。
+        var seenCodes = {};
+        var hasDuplicateCoupon = false;
+        heldCouponsCache = heldCouponsCache.filter(function (h) {
+          var code = String((h.data && h.data.code) || '').trim().toUpperCase();
+          if (!code) return true;
+          if (seenCodes[code]) { hasDuplicateCoupon = true; return false; }
+          seenCodes[code] = true;
+          return true;
+        });
+        if (hasDuplicateCoupon && !couponDedupeRequested &&
+            typeof firebase !== 'undefined' && firebase.app) {
+          couponDedupeRequested = true;
+          try {
+            firebase.app().functions('asia-northeast1')
+              .httpsCallable('ensureOwnCustomerCode')({ action: 'dedupe-coupons' })
+              .then(function () { loadHeldCoupons(); })
+              .catch(function () {});
+          } catch (e) { /* 表示上の重複除去は済んでいる */ }
+        }
         heldCouponsCache.sort(function (a, b) {
           return (a.expiresMs || Infinity) - (b.expiresMs || Infinity);
         });

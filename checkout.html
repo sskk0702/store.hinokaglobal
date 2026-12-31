@@ -3388,6 +3388,16 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             if (exp && exp <= now) return;
             heldCoupons.push({ id: doc.id, data: data });
           });
+          // 同一コードは1枚だけ表示する（重複保有の余分は
+          // サーバー側でも削除される。20261231coupondedupe1）
+          var seenCouponCodes = {};
+          heldCoupons = heldCoupons.filter(function (h) {
+            var code = String((h.data && h.data.code) || '').trim().toUpperCase();
+            if (!code) return true;
+            if (seenCouponCodes[code]) return false;
+            seenCouponCodes[code] = true;
+            return true;
+          });
           heldCoupons.sort(function (a, b) {
             var ea = couponDateValue(a.data.expiresAt) || Infinity;
             var eb = couponDateValue(b.data.expiresAt) || Infinity;

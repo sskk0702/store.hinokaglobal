@@ -1179,11 +1179,22 @@
         .httpsCallable('issueCouponToUser');
       var result = await issueCouponToUser({ code: code, email: email, uid: uid, customerCode: customerCode });
       var data = result.data || {};
-      A.writeAdminLog('クーポン配布', code, data.email || data.uid || '');
-      var nt = data.notified || {};
-      adminAlert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。' +
-        '\nマイアカウントのメッセージ：' + (nt.message ? '送信済み' : '未送信') +
-        '\nメール通知：' + (nt.email ? '送信済み' : '未送信（メールアドレス未登録等）'));
+      if (data.alreadyHeld) {
+        // 同一コードはお一人様1枚まで（20261231coupondedupe1）
+        adminAlert('クーポン「' + code + '」は ' + (data.email || data.uid) +
+          (data.alreadyUsed
+            ? ' がすでにご利用済みのため、再配布いたしませんでした。'
+            : ' がすでに保有しているため、再配布いたしませんでした。') +
+          (data.deletedDuplicates
+            ? '\n重複していた余分な保有分 ' + data.deletedDuplicates + ' 枚を削除いたしました。'
+            : ''));
+      } else {
+        A.writeAdminLog('クーポン配布', code, data.email || data.uid || '');
+        var nt = data.notified || {};
+        adminAlert('クーポン「' + code + '」を ' + (data.email || data.uid) + ' へ配布いたしました。' +
+          '\nマイアカウントのメッセージ：' + (nt.message ? '送信済み' : '未送信') +
+          '\nメール通知：' + (nt.email ? '送信済み' : '未送信（メールアドレス未登録等）'));
+      }
       $('couponIssueForm').reset();
       renderCpIssueCustomerList();
       renderCpIssueCouponList();

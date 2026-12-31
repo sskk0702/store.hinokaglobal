@@ -1525,6 +1525,66 @@ function heldCouponSummary(heldId, held) {
   };
 }
 
+
+// ── 同一コード重複保有の整理（20261231coupondedupe1）──────────
+// 同一コードはお一人様1枚・1回まで。過去の無限受け取り／繰り返し
+// 配布で同じコードを複数枚保有している場合は、未使用分を1枚だけ
+// 残して余分を削除する。すでに1枚使用済みなら、残りの未使用分は
+// すべて削除する（同じコードで二度割引を受けられない）。
+function heldCouponClaimedMs(held) {
+  const ms = parseDateValue((held || {}).claimedAt);
+  return (ms != null && !Number.isNaN(ms)) ? ms : Number.MAX_SAFE_INTEGER;
+}
+async function dedupeHeldCouponsForUser(uid, onlyCode, keepHeldId) {
+  const col = db.collection('users').doc(uid).collection('coupons');
+  const snap = onlyCode
+    ? await col.where('code', '==', onlyCode).get()
+    : await col.limit(500).get();
+  const groups = new Map();
+  snap.forEach((doc) => {
+    const held = doc.data() || {};
+    const code = String(held.code || '').trim().toUpperCase();
+    if (!code) return;
+    if (!groups.has(code)) groups.set(code, []);
+    groups.get(code).push({ id: doc.id, ref: doc.ref, held });
+  });
+  let deleted = 0;
+  const kept = {};
+  for (const [code, list] of groups) {
+    const used = list.filter((x) => x.held.status === 'used');
+    const unused = list.filter((x) => !x.held.status || x.held.status === 'unused');
+    const invalid = list.filter((x) =>
+      x.held.status && x.held.status !== 'used' && x.held.status !== 'unused');
+    // 残す1枚：結帳で選択中の分を優先し、次に管理者配布分、
+    // 次に受け取りが最も早い分。
+    unused.sort((a, b) => {
+      if (keepHeldId) {
+        if (a.id === keepHeldId) return -1;
+        if (b.id === keepHeldId) return 1;
+      }
+      const aa = heldIsAdminIssued(a.id, a.held) ? 0 : 1;
+      const bb = heldIsAdminIssued(b.id, b.held) ? 0 : 1;
+      if (aa !== bb) return aa - bb;
+      return heldCouponClaimedMs(a.held) - heldCouponClaimedMs(b.held);
+    });
+    const keep = used.length ? null : (unused[0] || null);
+    if (keep) kept[code] = keep.id;
+    const remove = [
+      ...(used.length ? unused : unused.slice(1)),
+      // 無効化済みの重複分も残さない（表示・再利用の対象外）
+      ...invalid,
+    ];
+    for (let i = 0; i < remove.length; i += 450) {
+      const batch = db.batch();
+      remove.slice(i, i + 450).forEach((x) => batch.delete(x.ref));
+      await batch.commit();
+      deleted += Math.min(450, remove.length - i);
+    }
+    if (used.length) kept[code] = '';
+  }
+  return { deleted, kept };
+}
+
 // 法人会员等级（与 checkout.html / cart.html 保持一致）
 const B2B_TIERS = [
   { name: 'STANDARD', discount: 3, min: 0 },
@@ -1984,6 +2044,20 @@ async function computeCheckoutAmounts(request, ctx) {
               throw err;
             }
           }
+        }
+      }
+      // 同一コードの重複保有は結帳時にも整理する。使用済みが
+      // 別にある場合は選択分も含め未使用分を削除し、利用不可
+      // （20261231coupondedupe1）。
+      if (couponCode) {
+        const sameSnap = await db.collection('users').doc(uid)
+          .collection('coupons').where('code', '==', couponCode).get();
+        const otherUsed = sameSnap.docs.some((d) =>
+          d.id !== userCouponId && (d.data() || {}).status === 'used');
+        await dedupeHeldCouponsForUser(uid, couponCode, userCouponId);
+        if (otherUsed) {
+          throw new HttpsError('failed-precondition',
+            `クーポンコード「${couponCode}」はすでにご利用済みのため、再度ご利用いただけません（同一コードはお一人様1回まで）。`);
         }
       }
       couponDiscount = heldCouponDiscount(held, targetAmount);
@@ -3234,6 +3308,19 @@ async function claimCouponForUser(uid, rawCode) {
     await assertCouponCodeClaimAllowed(
       uid, code, masterSnap.exists ? (masterSnap.data() || {}) : null);
   }
+  // 過去の重複保有はここで整理する：未使用は1枚だけ残し、
+  // 使用済みがある場合は残りの未使用分をすべて削除する
+  // （20261231coupondedupe1）。
+  const deduped = await dedupeHeldCouponsForUser(uid, code);
+  const anyUsed = sameCodeSnap.docs.some(
+    (d) => (d.data() || {}).status === 'used');
+  if (anyUsed) {
+    throw new HttpsError('failed-precondition',
+      `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません（同一コードの受け取りはお一人様1枚まで）。`);
+  }
+  if (deduped.kept[code]) {
+    return { heldId: deduped.kept[code], alreadyClaimed: true };
+  }
   let alreadyClaimed = false;
   let existingHeldId = '';
   await db.runTransaction(async (tx) => {
@@ -3244,24 +3331,11 @@ async function claimCouponForUser(uid, rawCode) {
         throw new HttpsError('failed-precondition',
           `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません（同一コードの受け取りはお一人様1枚まで）。`);
       }
-      alreadyClaimed = true; // 保有中（未使用）— 新規発行しない
-      return;
-    }
-    if (!sameCodeSnap.empty) {
-      const anyUsed = sameCodeSnap.docs.some(
-        (d) => (d.data() || {}).status === 'used');
-      const anyUnused = sameCodeSnap.docs.some(
-        (d) => (d.data() || {}).status !== 'used');
-      if (anyUnused) {
-        alreadyClaimed = true;
-        existingHeldId = sameCodeSnap.docs.find(
-          (d) => (d.data() || {}).status !== 'used').id;
+      if (!held.status || held.status === 'unused') {
+        alreadyClaimed = true; // 保有中（未使用）— 新規発行しない
         return;
       }
-      if (anyUsed) {
-        throw new HttpsError('failed-precondition',
-          `クーポンコード「${code}」はすでにご利用済みのため、再度受け取ることはできません（同一コードの受け取りはお一人様1枚まで）。`);
-      }
+      // 無効化済みの残骸は上書きして受け取り直せるようにする
     }
     tx.set(heldRef, {
       ...snapshot,
@@ -3484,6 +3558,9 @@ async function mergeDeleteDuplicate(primary, dup) {
     if (!exists.exists) await dest.set(doc.data());
     await doc.ref.delete();
   }
+  // 移転で同一コードが重なった分は1枚に整理する
+  // （20261231coupondedupe1）
+  await dedupeHeldCouponsForUser(primary.uid);
   // LINE連携の付け替え（20261231linkone1: 1LINE＝1会員。正本に既に
   // 別のLINEが連携済みなら付け替えず、重複側の連携だけ解除する）
   const pSnapPre = await pRef.get();
@@ -3658,6 +3735,11 @@ exports.ensureOwnCustomerCode = onCall(
       report.customerCodes = await backfillCustomerCodes();
       return report;
     }
+    if (action === 'dedupe-coupons') { /*20261231coupondedupe1*/
+      // 本人の保有クーポンの重複（同一コード複数枚）を整理する。
+      // アカウント画面で重複が見つかった時に呼ばれる。
+      return dedupeHeldCouponsForUser(request.auth.uid);
+    }
     if (action === 'admin-backfill-customer-codes') { /*20261231memberid1*/
       await requireAdminRole(request, ['admin']);
       return backfillCustomerCodes();
@@ -3808,7 +3890,7 @@ function couponIssueEmailHtml(recipient, held) {
 
 // 管理者が指定ユーザーへ既存コードのクーポンを配布する。
 // 入参 { code, uid? , email? }（uid / email のどちらか必須）。
-// 配布分は自動IDで毎回新規発行される（同一コードの複数枚配布可）。
+// 同一コードはお一人様1枚まで（保有中・使用済みへの再配布はしない）。
 exports.issueCouponToUser = onCall(
   { cors: [SITE], secrets: [BREVO_API_KEY] },
   async (request) => {
@@ -3855,6 +3937,35 @@ exports.issueCouponToUser = onCall(
     const publicByCode = !!masterData &&
       masterData.claimableByCode === true &&
       masterData.claimableByCodeSource === 'admin';
+    // 同一コードはお一人様1枚まで：すでに保有（未使用）または
+    // 使用済みの会員へは再配布せず、過去の重複分を整理して
+    // その旨を返す（20261231coupondedupe1）。通知メールも再送しない。
+    const existingSame = await db.collection('users').doc(targetUid)
+      .collection('coupons').where('code', '==', code).get();
+    if (!existingSame.empty) {
+      const deduped = await dedupeHeldCouponsForUser(targetUid, code);
+      const usedDoc = existingSame.docs.find(
+        (d) => (d.data() || {}).status === 'used');
+      const keptId = deduped.kept[code] || '';
+      const keptDoc = keptId
+        ? existingSame.docs.find((d) => d.id === keptId) : null;
+      if (usedDoc || keptDoc) {
+        const userData0 = userSnap.data() || {};
+        return {
+          uid: targetUid,
+          customerCode: userData0.customerCode || targetCustomerCode || '',
+          email: userData0.email || targetEmail || '',
+          notified: { message: false, email: false },
+          claimableByCode: publicByCode,
+          alreadyHeld: true,
+          alreadyUsed: !!usedDoc,
+          deletedDuplicates: deduped.deleted,
+          coupon: heldCouponSummary(
+            keptDoc ? keptDoc.id : usedDoc.id,
+            (keptDoc || usedDoc).data() || {}),
+        };
+      }
+    }
     const heldRef = db.collection('users').doc(targetUid)
       .collection('coupons').doc();
     const held = {
