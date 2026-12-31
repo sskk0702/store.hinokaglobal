@@ -278,12 +278,11 @@ function toast(msg, opts) {
   void t.offsetWidth;
   requestAnimationFrame(function () { t.classList.add('hui-show'); });
   clearTimeout(toastTimer);
-  /*20261231toastlong1 表示時間は文の長さに合わせる。短い案内でも
-     最低4.5秒、長い案内（連携済み等の見出し＋補足）は最大9秒まで
-     伸ばし、読み終わる前に消えないようにする。明示指定がこれより
-     長い場合はそちらを優先する。*/
+  /*20261231toastscale1 表示時間は文の長さに比例させる。短い確認
+     （削除しました等）は約2秒で消し、長い案内だけ最大9秒まで伸ばす。
+     明示指定がこれより長い場合はそちらを優先する。*/
   var textLength = (parts.title + parts.sub).length;
-  var readableDuration = Math.min(9000, Math.max(4500, 3500 + textLength * 90));
+  var readableDuration = Math.min(9000, Math.max(1900, 1300 + textLength * 65));
   var duration = Math.max(Number(opts.duration) || 0, readableDuration);
   toastTimer = setTimeout(function () { t.classList.remove('hui-show'); }, duration);
 }

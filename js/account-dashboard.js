@@ -1081,8 +1081,8 @@
     el.style.whiteSpace='pre-line'; el.textContent = String(text).replace(/を(ショッピングバッグ|お気に入り)/,'\n$1').replace(/。(?=.)/,'\n');
     el.classList.add('show');
     clearTimeout(showToast._timer);
-    /*20261231toastlong1 HinokaUIが無い場合も同じ基準で長く出す*/
-    var toastDuration = Math.min(9000, Math.max(4500, 3500 + String(text).length * 90));
+    /*20261231toastscale1 HinokaUIが無い場合も同じ基準（短文は約2秒、長文だけ伸ばす）*/
+    var toastDuration = Math.min(9000, Math.max(1900, 1300 + String(text).length * 65));
     showToast._timer = setTimeout(function () { el.classList.remove('show'); }, toastDuration);
   }
   function uiConfirm(message, opts) {
