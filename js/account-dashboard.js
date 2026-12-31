@@ -3927,8 +3927,12 @@
         }
         return t;
       }), state.orderFilter, 'data-order-tab', 'orders-head-tabs');
+    // 20261231orderssticky1: 状態タブ行は頭部カードの外に出し、
+    // 画面上部（大ナビ+お知らせバー+モバイルナビの下）に吸着固定する。
+    // カード内だとカードの高さ分しか追従できず、注文一覧を下まで
+    // スクロールすると見えなくなるため。
     var ordersHead =
-      '<div class="orders-head-card">' + orderTabsHtml +
+      '<div class="orders-head-card">' +
         '<div class="acct-head-row orders-head-row"><span class="acct-head-title">注文履歴</span>' +
           '<span class="orders-head-count">全' + all.length + '件</span>' +
           '<span class="orders-head-en">ORDERS</span></div>' +
@@ -3939,7 +3943,7 @@
           '<div><span>要対応</span><strong>' + todoCount + '件</strong></div></div>' +
       toolbar + '</div>';
     document.getElementById('view-orders').innerHTML =
-      ordersHead + notice +
+      orderTabsHtml + ordersHead + notice +
       (state.orderFilter === 'refund' ? returnsListHtml() : '') +
       '<div class="order-list">' + (list.length ? listHtml :
         (state.ordersLoading ? '' : (state.orderFilter === 'refund' && state.returns.length ? '' : empty(all.length === 0
@@ -3952,6 +3956,18 @@
     var activeTab = tabsStrip ? tabsStrip.querySelector('.tab-btn.active') : null;
     if (tabsStrip && activeTab) {
       tabsStrip.scrollLeft = Math.max(0, activeTab.offsetLeft - (tabsStrip.clientWidth - activeTab.offsetWidth) / 2);
+    }
+    // 吸着位置の実測: モバイルナビの高さ分だけタブ行を下げる
+    // （デスクトップはモバイルナビ非表示で0）。リサイズでも追従。
+    var syncOrdersStickyOffset = function () {
+      var mn = document.getElementById('mobileNav');
+      var h = (mn && window.getComputedStyle(mn).display !== 'none') ? mn.offsetHeight : 0;
+      document.documentElement.style.setProperty('--acct-mobile-nav-h', h + 'px');
+    };
+    syncOrdersStickyOffset();
+    if (!window.__ordersStickyResize) {
+      window.__ordersStickyResize = true;
+      window.addEventListener('resize', syncOrdersStickyOffset);
     }
     var periodSel = document.getElementById('orderPeriodSel');
     if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
