@@ -2239,3 +2239,8 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   #accountShell .st-summary-card{gap:9px}
   #accountShell .st-summary-head{gap:10px}
 }
+
+/*20270101acctsecuritycopy1 セキュリティシート頭部の情報格は
+  ログイン方法（LINE／Google／メール）が1行に収まるよう中央を広げる*/
+#accountShell .st-head-grid-security{grid-template-columns:minmax(0,.85fr) minmax(0,1.45fr) minmax(0,.85fr)}
+#accountShell #stSheetLoginMethods{font-size:clamp(10.5px,3vw,12.5px)}
