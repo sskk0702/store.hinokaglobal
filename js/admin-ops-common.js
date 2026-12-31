@@ -161,8 +161,46 @@
     return '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') +
       '" alt="株式会社HINOKA 社印">';
   }
-  function companyBlock() {
-    return '<div class="co">株式会社HINOKA' + sealImg() + '</div>' +
+  // 帳票防伪（20261231docpreview1）: メール添付PDF（document-pdf.js）と
+  // 同仕様をプレビュー／印刷HTMLにも適用する。社印は会社名・住所に圧字、
+  // 約50%淡水印＋外周微字リング（帳票番号・発行日）＋円内斜圧敷き詰め
+  // （同色暗紅・約18%、金額なし）＋帳票ごとに異なる傾き。
+  function sealHash(text) {
+    var h = 0, str = String(text || '');
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  function sealHtml(docNo, dateText) {
+    var label = String(docNo || '') + (dateText ? '・' + dateText : '');
+    var angle = (sealHash(label) % 13) - 6;
+    var fill = esc((label.replace(/・/g, ' ') + ' ').repeat(3));
+    var rows = '';
+    for (var i = 0; i < 11; i++) rows += '<span>' + fill + '</span>';
+    var ringId = 'sealRing' + sealHash(label + Math.random());
+    var micro = esc((label + '・').repeat(2));
+    return '<span class="seal-wrap" style="transform:rotate(' + angle + 'deg)">' +
+      sealImg() +
+      '<span class="seal-fill" aria-hidden="true"><span class="seal-fill-inner">' +
+        rows + '</span></span>' +
+      '<svg class="seal-ring" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<defs><path id="' + ringId + '" d="M50,50 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs>' +
+        '<text><textPath href="#' + ringId + '">' + micro + '</textPath></text></svg>' +
+      '</span>';
+  }
+  // 全面ほぼ見えない透明水印（会社名・帳票番号・発行日の斜め反復＋中央
+  // HINOKA、opacity約0.03）。PDF版と同仕様。
+  function watermarkHtml(docNo, dateText) {
+    var line = '株式会社HINOKA　' + String(docNo || '') +
+      (dateText ? '　' + dateText : '') + '　';
+    var rows = '';
+    for (var i = 0; i < 10; i++) {
+      rows += '<div class="doc-watermark-row">' + esc(line.repeat(3)) + '</div>';
+    }
+    return '<div class="doc-watermark" aria-hidden="true">' + rows +
+      '<div class="doc-watermark-center">HINOKA</div></div>';
+  }
+  function companyBlock(docNo, dateText) {
+    return '<div class="co">株式会社HINOKA' + sealHtml(docNo, dateText) + '</div>' +
       '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
       '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
       '<div>メール：info@hinokaglobal.com</div>';
@@ -191,6 +229,7 @@
       return '<div>' + esc(r[0]) + '：' + esc(r[1]) + '</div>';
     }).join('');
     var html =
+      watermarkHtml(opts.docNo, fmtDate(opts.issueDate)) +
       '<h1>' + esc(opts.title) + '</h1>' +
       '<div class="doc-head"><div class="doc-to-wrap">' +
         '<div class="doc-to">' + esc(opts.addressee || 'お客様') +
@@ -201,7 +240,7 @@
       '</div><div class="doc-from">' +
         '<div>' + esc(opts.docNoLabel || '書類番号') + '：' + esc(opts.docNo || '—') + '</div>' +
         '<div>発行日：' + fmtJpDate(opts.issueDate) + '</div>' + meta +
-        companyBlock() +
+        companyBlock(opts.docNo, fmtDate(opts.issueDate)) +
       '</div></div>' +
       '<div class="doc-amount"><span class="lbl">' +
         esc(opts.amountLabel || '合計金額') + '（税込）</span>' +
@@ -402,6 +441,7 @@
     editingInside: function (el) { return A.editingInside(el); },
     onShow: onShow, onOrders: onOrders, onCustomers: onCustomers,
     printHtml: printHtml, printDocument: printDocument, sealImg: sealImg,
+    sealHtml: sealHtml, watermarkHtml: watermarkHtml,
     buildDocumentHtml: buildDocumentHtml,
     previewDocument: previewDocument, previewHtml: previewHtml,
     closePreview: closePreview

@@ -319,6 +319,17 @@
       #printArea .company-seal { width:64px; height:64px; object-fit:contain; vertical-align:middle; margin:-20px -4px -20px -12px; opacity:.9; transform:rotate(-3deg); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       #printArea .doc-footer { margin-top:24px; border-top:1px solid #bbb; padding-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#333; }
       #printArea .doc-footer .company-seal { width:48px; height:48px; margin:-12px 0 -12px 8px; }
+      #printArea{position:relative;overflow:hidden}
+      #printArea .seal-wrap{position:relative;display:inline-block;width:60px;height:60px;vertical-align:middle;margin:-22px -6px -22px -14px}
+      #printArea .seal-wrap .company-seal{width:60px;height:60px;margin:0;opacity:.55;transform:none}
+      #printArea .seal-fill{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none}
+      #printArea .seal-fill-inner{position:absolute;left:-60%;top:-35%;width:220%;transform:rotate(-24deg);color:rgba(158,46,41,.18);font-size:4.8px;line-height:7px;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      #printArea .seal-fill-inner span{display:block}
+      #printArea .seal-ring{position:absolute;left:-9px;top:-9px;width:78px;height:78px;overflow:visible;pointer-events:none}
+      #printArea .seal-ring text{font-size:6.2px;letter-spacing:.5px;fill:rgba(184,64,56,.55);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      #printArea .doc-watermark{position:absolute;inset:-12% -18%;pointer-events:none;overflow:hidden;z-index:0}
+      #printArea .doc-watermark-row{transform:rotate(-24deg);white-space:nowrap;font-size:15px;line-height:118px;color:rgba(138,100,32,.035);letter-spacing:.08em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      #printArea .doc-watermark-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:110px;font-weight:700;letter-spacing:.18em;color:rgba(138,100,32,.03);transform:rotate(-24deg);-webkit-print-color-adjust:exact;print-color-adjust:exact}
       #printArea button, #printArea input, #printArea select { display:none !important; }
       #printArea svg { max-width:100%; height:auto; }
       #printArea .report-summary { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
@@ -595,9 +606,10 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formapple1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231docpreview1">
   <style>
-    .adm-modal-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
+    /* 20261231docpreview1: 書類プレビュー(z10000)より上。従来9999で送信確認がプレビュー裏に隠れ無反応に見えた */
+    .adm-modal-wrap{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
     .adm-modal-wrap.open{opacity:1}
     .adm-modal{width:min(300px,calc(100vw - 40px));box-sizing:border-box;border-radius:30px;overflow:hidden;text-align:center;padding:22px 0 0;background:linear-gradient(150deg,rgba(255,255,255,.62),rgba(252,249,243,.38) 42%,rgba(255,255,255,.22));backdrop-filter:blur(42px) saturate(2.1) brightness(1.07);-webkit-backdrop-filter:blur(42px) saturate(2.1) brightness(1.07);border:1px solid rgba(255,255,255,.9);box-shadow:0 24px 64px rgba(7,13,24,.26),inset 0 1px 0 rgba(255,255,255,1),inset 0 -1px 0 rgba(255,255,255,.4);transform:scale(1.08);opacity:0;transition:transform .34s cubic-bezier(.3,1.28,.36,1),opacity .22s ease;will-change:transform,opacity}
     .adm-modal-wrap.open .adm-modal{transform:scale(1);opacity:1}
@@ -3346,7 +3358,9 @@ function formatDialogMessage(msg) {
           '<td class="num">' + yen(price * qty) + '</td></tr>';
       }).join('');
       if (!itemRows) itemRows = '<tr><td colspan="5">商品明細は確認中です。</td></tr>';
-      return '<h1>' + title + '</h1>' +
+      return ((window.HINOKA_OPS && window.HINOKA_OPS.watermarkHtml)
+          ? window.HINOKA_OPS.watermarkHtml(docNo, today.getFullYear() + '/' + (today.getMonth() + 1) + '/' + today.getDate()) : '') +
+        '<h1>' + title + '</h1>' +
         '<div class="doc-head"><div class="doc-to-wrap">' +
           '<div class="doc-to">' + esc(addressee) + honorific + '</div>' +
           (!isReceipt && o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：' + esc(o.addr) + '</div>' : '') +
@@ -3361,7 +3375,9 @@ function formatDialogMessage(msg) {
           '<div>注文番号：' + esc(orderNo) + '</div>' +
           '<div>注文日：' + esc(fmtDate(o) || '—') + '</div>' +
           (!isInvoice && !isReceipt ? '<div>納品日：' + fmtD(today) + '</div>' : '') +
-          '<div class="co">株式会社HINOKA<img class="company-seal" src="' + (window.HINOKA_SEAL || '') + '" alt="株式会社HINOKA 社印"></div>' +
+          '<div class="co">株式会社HINOKA' + ((window.HINOKA_OPS && window.HINOKA_OPS.sealHtml)
+            ? window.HINOKA_OPS.sealHtml(docNo, today.getFullYear() + '/' + (today.getMonth() + 1) + '/' + today.getDate())
+            : '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') + '" alt="株式会社HINOKA 社印">') + '</div>' +
           '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
           '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
           '<div>メール：info@hinokaglobal.com</div>' +
@@ -4436,7 +4452,7 @@ function formatDialogMessage(msg) {
   })();
   </script>
   <script src="js/admin-extras.js?v=20261229zh2ja1"></script>
-  <script src="js/admin-ops-common.js?v=20261230nox1"></script>
+  <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
   <script src="js/admin-ops-sales.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-security.js?v=20261229rtall1"></script>
