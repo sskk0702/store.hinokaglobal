@@ -3331,9 +3331,16 @@
     }
     document.getElementById('view-orders').innerHTML =
       head(biHead('ORDERS', '注文履歴'), 'ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。') +
+      // 20261231orderbadge1: 進行中の状態（お支払い待ち／発送待ち／
+      // 発送済み／レビュー待ち／返品・返金）はタブに件数バッジを出す。
+      // ホームの「ご注文状況」と同じ数え方（期間・検索で絞らない全件）。
+      // すべて／完了／キャンセルは履歴のためバッジなし。0件も出さない。
       tabsHtml(orderTabs.map(function (t) {
         if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
         if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
+        if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
+          return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
+        }
         return t;
       }), state.orderFilter, 'data-order-tab') + toolbar + notice +
       (state.orderFilter === 'refund' ? returnsListHtml() : '') +
