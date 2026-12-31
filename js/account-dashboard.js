@@ -999,6 +999,23 @@
         list.sort(function (a, b) {
           return orderTimestampRaw(b.createdAt) - orderTimestampRaw(a.createdAt);
         });
+        // リアルタイム反映を目に見える形にする（20261231returncomplete1）：
+        // 初回読み込み以外で状態が変わったら、その場でお知らせする。
+        if (state.returnsLoadedOnce) {
+          var prevById = {};
+          (state.returns || []).forEach(function (r) {
+            prevById[r._docId] = (r.status || '') + '|' + (r.cancelRequestPending ? '1' : '0');
+          });
+          list.forEach(function (r) {
+            var key = (r.status || '') + '|' + (r.cancelRequestPending ? '1' : '0');
+            if (prevById[r._docId] && prevById[r._docId] !== key) {
+              showToast('返品申請 ' + (r.returnNumber || '') + ' の状態が「' +
+                (r.status || '') + (r.cancelRequestPending ? '・取消申請確認中' : '') +
+                '」に更新されました。');
+            }
+          });
+        }
+        state.returnsLoadedOnce = true;
         state.returns = list;
         buildNavigation();
         if (['orders', 'overview'].indexOf(state.activeView) !== -1) {
@@ -3085,6 +3102,37 @@
     }
     return html;
   }
+
+  // 現在状態・担当・次の一手を常時明示（20261231returncomplete1）
+  function returnCurrentHtml(r) {
+    var ownerNext = r.cancelRequestPending
+      ? ['当店で取消申請を確認中', '承認・却下の結果をご案内するまで、商品は返送しないでください。']
+      : ({
+          '申請受付': ['当店で申請内容を確認中', '承認・却下の結果をご案内いたします。承認までは返送しないでください。'],
+          '受付': ['当店で申請内容を確認中', '承認・却下の結果をご案内いたします。承認までは返送しないでください。'],
+          '承認': ['お客様のご発送待ち', '期限日中に下記の返送先へご発送ください。追跡番号の登録は任意です。'],
+          '返送待ち': ['お客様のご発送待ち', '期限日中に下記の返送先へご発送ください。追跡番号の登録は任意です。'],
+          '返送済み': ['当店への到着待ち', '商品が到着したら、そのまま検品へ進みます。追加のお手続きは不要です。'],
+          '検品中': ['当店で検品中', '検品が終わったら返金手続きへ進みます。追加のお手続きは不要です。'],
+          '返金手続き中': ['当店で返金手続き中', '返金処理が完了したらご案内いたします。反映時期はお支払い方法により異なります。'],
+          '返金済': ['返金処理完了', '入金反映をご確認ください。反映時期はお支払い方法・金融機関により異なります。'],
+          '完了': ['すべての手続き完了', '追加のお手続きはございません。'],
+          '却下': ['申請終了（却下）', '理由は下記・メール・メッセージをご確認ください。'],
+          '取消': ['申請終了（取消）', '商品の返送は不要です。']
+        })[r.status] || ['当店で確認中', '結果をご案内いたします。'];
+    var updatedMs = orderTimestampRaw(r.statusChangedAt) ||
+      orderTimestampRaw(r.updatedAt) || orderTimestampRaw(r.createdAt);
+    return '<div style="margin:12px 0;padding:13px 15px;border-radius:16px;' +
+      'background:linear-gradient(135deg,rgba(244,233,210,.92),rgba(255,255,255,.72));' +
+      'border:1px solid rgba(176,141,62,.38);line-height:1.75;">' +
+      '<div style="font-size:11px;letter-spacing:.08em;color:#8a6d2f;font-weight:800;">現在の状態（リアルタイム自動更新）</div>' +
+      '<div style="font-size:19px;font-weight:800;color:#16233c;">' +
+      esc(r.status || '申請受付') + (r.cancelRequestPending ? '・取消申請確認中' : '') + '</div>' +
+      '<div style="font-size:13px;color:#2c3852;"><strong>' + esc(ownerNext[0]) + '</strong><br>' +
+      esc(ownerNext[1]) + '</div>' +
+      (updatedMs ? '<div style="font-size:11px;color:#8a8f98;margin-top:5px;">最終更新：' +
+        esc(orderDateText(null, updatedMs)) + '</div>' : '') + '</div>';
+  }
   function returnsListHtml() {
     if (!state.returns.length) {
       return '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">' +
@@ -3110,7 +3158,7 @@
           (r.shippingPayer ? '／返送料：' + esc(r.shippingPayer) : '') + '</div>' +
         '</div><div class="item-price">' +
           (r.refundAmount ? yen(r.refundAmount) : '') + '</div></div></div>' +
-        returnTimelineHtml(r) + returnGuideHtml(r) +
+        returnCurrentHtml(r) + returnTimelineHtml(r) + returnGuideHtml(r) +
         '</article>';
     }).join('') + '</div>';
   }

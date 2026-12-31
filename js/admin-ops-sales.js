@@ -52,7 +52,7 @@
     return '<span class="status-badge ' + cls + '">' + esc(label) + '</span>';
   }
   function btnStyle() { return ' style="padding:4px 10px;font-size:10px;margin:2px 2px 2px 0;"'; }
-  function btnPrimaryStyle() { return ' style="padding:6px 14px;font-size:11px;font-weight:700;margin:2px 2px 2px 0;background:#b08d3e;color:#fff;border-color:#b08d3e;"'; }
+  function btnPrimaryStyle() { return ' data-ret-next="1" style="padding:6px 14px;font-size:11px;font-weight:700;margin:2px 2px 2px 0;background:#b08d3e;color:#fff;border-color:#b08d3e;"'; }
   // 連打防止：処理中はボタンを無効化し、完了後に戻す
   function busy(btn, fn) {
     if (btn && btn.disabled) return Promise.resolve();
@@ -1063,6 +1063,7 @@
   }
   var retDetailId = '';
   var retHighlightId = '';
+  var retForceRender = false;
   // 次の操作ガイド：現在の状態から次に押すボタンを1つに絞って明示する
   // （20261231returntpl1）。検品中はまず「検品完了・返金手続きへ」、
   // その後に「返金処理」という単線フローに統一し、迷子にならない。
@@ -1086,6 +1087,33 @@
       '取消': '終了（再開不可）',
       '完了': '終了'
     }[r.status] || '';
+  }
+
+  // 完全な進捗表示（20261231returncomplete1）：各行で現在地と残り工程を
+  // 詳細を開かなくても確認できる。終端状態は進捗ではなく終了理由を示す。
+  function retProgressHtml(r) {
+    if (['却下', '取消'].indexOf(r.status) !== -1) {
+      return '<div style="margin-top:7px;padding:7px 9px;border-radius:10px;background:#f7ecea;color:#8a332c;font-size:11px;font-weight:700;white-space:normal;">終了：' +
+        esc(r.status) + (retIsAutoCancelled(r) ? '（期限超過自動取消・到着時のみ再開可）' : '（再開不可）') + '</div>';
+    }
+    var steps = ['申請受付', '承認', '返送', '検品中', '返金手続き中', '返金済', '完了'];
+    var cur = ({ '申請受付':0, '受付':0, '承認':1, '返送待ち':2, '返送済み':2,
+      '検品中':3, '返金手続き中':4, '返金済':5, '完了':6 })[r.status];
+    if (cur === undefined) cur = 0;
+    return '<div aria-label="返品進捗" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;white-space:normal;">' +
+      steps.map(function (label, i) {
+        var style = i < cur
+          ? 'background:#e7f2e7;color:#2f6b35;border-color:#b9d6ba;'
+          : i === cur
+            ? 'background:#0d1526;color:#fff;border-color:#0d1526;box-shadow:0 4px 12px rgba(13,21,38,.22);'
+            : 'background:rgba(255,255,255,.55);color:#8a8f98;border-color:#e3ded2;';
+        return '<span style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border:1px solid;border-radius:999px;font-size:10px;font-weight:700;' + style + '">' +
+          (i < cur ? '✓ ' : i === cur ? '● ' : '') + esc(label) + '</span>' +
+          (i < steps.length - 1 ? '<span style="align-self:center;color:#c6b98f;font-size:10px;">›</span>' : '');
+      }).join('') + '</div>' +
+      '<div class="seed-label" style="margin-top:5px;white-space:normal;">最終更新：' +
+      esc(OPS.fmtDateTime(r.statusChangedAt || r.updatedAt || r.createdAt) || '—') +
+      '／お客様画面へリアルタイム反映・メールとメッセージで自動通知</div>';
   }
   // 理由テンプレート（20261231returntpl1）：却下・管理者取消・誤操作訂正
   // すべてタップで入力欄へ入り、そのまま使っても書き換えてもよい。
@@ -1241,7 +1269,7 @@
     if (el) { el.textContent = open; el.style.display = open ? 'inline-block' : 'none'; }
     var area = $('retListArea');
     if (!area) return;
-    if (OPS.editingInside(area)) return; // 詳細編集中は入力を消さない
+    if (!retForceRender && OPS.editingInside(area)) return; // 詳細編集中は入力を消さない（状態変更直後は強制再描画）
     var sf = val('retStatusFilter');
     var q = val('retSearch').toLowerCase();
     var list = returnsList.filter(function (r) {
@@ -1380,7 +1408,7 @@
           '<br>' + retStatusBadge(r.status) +
           (r.cancelRequestPending ? '<br><span class="seed-label" style="color:#b3261e;font-weight:700;">お客様より取消申請・判定待ち</span>' : '') +
           (retNextGuide(r) ? '<br><span class="seed-label" style="color:#8a6d2f;font-weight:700;white-space:normal;">' +
-            esc(retNextGuide(r)) + '</span>' : '') + '</td>' +
+            esc(retNextGuide(r)) + '</span>' : '') + retProgressHtml(r) + '</td>' +
         '<td>' + esc(r.orderNumber || '—') +
           '<br><span class="seed-label">' + esc(r.customerName || '—') + '／' +
           esc(r.paymentMethod || '—') + '</span></td>' +
@@ -1398,7 +1426,7 @@
               '">返送期限 ' + dl.text + '中' +
               (Date.now() > dl.endMs ? '（超過）' : '') + '</span>'; })() +
           '</td>' +
-        '<td style="white-space:normal;min-width:210px;"><span data-accountant-hide>' + actions + '</span></td></tr>' + detailRow;
+        '<td style="white-space:normal;min-width:210px;"><span data-accountant-hide style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' + actions + '</span></td></tr>' + detailRow;
     }).join('');
     area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:920px;">' +
       '<thead><tr><th>受付番号</th><th>注文／お客様</th><th>理由・対象商品</th><th>返金方法・予定額</th><th>状態</th><th>操作</th></tr></thead>' +
@@ -1526,7 +1554,8 @@
   function focusReturnRow(id) {
     retDetailId = id;
     retHighlightId = id;
-    renderReturns();
+    retForceRender = true;
+    try { renderReturns(); } finally { retForceRender = false; }
     setTimeout(function () {
       var row = document.querySelector('[data-ret-row="' + id + '"]');
       if (row && row.scrollIntoView) {
@@ -1536,10 +1565,11 @@
   }
   function updateReturnStatus(r, action, btn, reason) {
     if (!guardWrite()) return Promise.resolve();
+    if (window.adminToast) window.adminToast('処理中…返品状態を更新しています', 'loading');
     return busy(btn, function () {
       return retCallable('adminUpdateReturnStatus')({
         returnId: r._id, action: action, reason: reason || ''
-      }).then(function (res) {
+      }).then(async function (res) {
         var d = (res && res.data) || {};
         OPS.log('返品の状態を変更', r.returnNumber || r._id,
           (d.from || r.status || '') + ' → ' + (d.status || action) +
@@ -1553,10 +1583,15 @@
         }
         var sf = $('retStatusFilter');
         if (sf && sf.value && sf.value !== r.status) sf.value = '';
+        retDetailId = r._id; retHighlightId = r._id;
+        retForceRender = true;
+        try { renderReturns(); } finally { retForceRender = false; }
+        // 短いトーストだけでは見落とすため、成功は必ず確認ダイアログで
+        // 現在状態と次に押す操作を明示する（20261231returncomplete1）。
+        await adminAlert('返品状態を更新しました。\n受付番号：' + (r.returnNumber || '') +
+          '\n現在の状態：「' + r.status + '」\n' + retNextGuide(r) +
+          '\nお客様のマイアカウントへリアルタイム反映され、メールとメッセージでも自動通知されます。');
         focusReturnRow(r._id);
-        if (window.adminToast) {
-          window.adminToast('「' + r.status + '」になりました。' + retNextGuide(r), 'ok');
-        }
         return loadReturns();
       }).catch(function (e) {
         failAlert('状態を更新できませんでした。最新の状態を再読み込みします。', e);
@@ -1595,9 +1630,11 @@
               r.status = '返金済';
               var sf2 = $('retStatusFilter');
               if (sf2 && sf2.value && sf2.value !== r.status) sf2.value = '';
-              focusReturnRow(r._id);
-              adminAlert('手動返金済みとして記録いたしました。次は「完了にする」を押してください。');
-              return loadReturns();
+              retDetailId = r._id; retHighlightId = r._id;
+              retForceRender = true;
+              try { renderReturns(); } finally { retForceRender = false; }
+              return adminAlert('手動返金済みとして記録いたしました。\n現在の状態：「返金済」\n次：金色の「完了にする」を押してください。\nお客様画面へリアルタイム反映され、メールとメッセージでも自動通知されます。')
+                .then(function () { focusReturnRow(r._id); return loadReturns(); });
             });
         }
         if (!OPS.isAdmin()) {
@@ -1632,10 +1669,12 @@
             r.status = '返金済';
             var sf3 = $('retStatusFilter');
             if (sf3 && sf3.value && sf3.value !== r.status) sf3.value = '';
-            focusReturnRow(r._id);
-            adminAlert((d.message || '返金処理が完了いたしました。') +
-              '\n次は「完了にする」を押してください。');
-            return loadReturns();
+            retDetailId = r._id; retHighlightId = r._id;
+            retForceRender = true;
+            try { renderReturns(); } finally { retForceRender = false; }
+            return adminAlert((d.message || '返金処理が完了いたしました。') +
+              '\n現在の状態：「返金済」\n次：金色の「完了にする」を押してください。\nお客様画面へリアルタイム反映され、メールとメッセージでも自動通知されます。')
+              .then(function () { focusReturnRow(r._id); return loadReturns(); });
           }).catch(function (e) {
             adminAlert('返金は実行されました（返金ID：' + (d.refundId || '不明') +
               '）が、返品受付側の状態更新に失敗しました。二重返金を防ぐため再度実行せず、' +
@@ -1798,7 +1837,7 @@
           retDetailId = retDetailId === r._id ? '' : r._id;
           renderReturns();
         } else if (act === 'approve') {
-          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の返品申請を承認いたします。返送期限は承認日の7日後の日付いっぱいとなり、お客様へ返送方法が自動案内されます。よろしいですか。')) {
+          if (await adminConfirm('返品申請を承認します。\n受付番号：' + (r.returnNumber || '') + '\n対象商品：' + (r.targetItems || '—') + '\n返金予定額：' + yen(r.refundAmount) + '（検品後に確定）\n返送料：' + (r.shippingPayer || '—') + '\n承認すると返送期限は承認日の7日後の日付いっぱいとなり、お客様へ返送方法が自動案内されます。よろしいですか。')) {
             updateReturnStatus(r, 'approve', t);
           }
         } else if (act === 'received') {
@@ -1812,7 +1851,7 @@
             updateReturnStatus(r, 'reopen-auto', t);
           }
         } else if (act === 'refund-processing') {
-          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の検品が完了し、「返金手続き中」に進めます。次に「返金処理」ボタンが表示されます。よろしいですか。')) {
+          if (await adminConfirm('検品完了の最終確認です。\n受付番号：' + (r.returnNumber || '') + '\n対象商品：' + (r.targetItems || '—') + '\n返金額：' + yen(r.refundAmount) + '\n返金方法：' + (r.refundMethodLabel || r.refundMethod || '—') + '\n返送料：' + (r.shippingPayer || '—') + '\n商品・数量・状態が申請内容と一致し、返品条件を満たしていることを確認しましたか。\nOKを押すと「返金手続き中」になり、次に金色の「返金処理」ボタンが表示されます。')) {
             updateReturnStatus(r, 'refund-processing', t);
           }
         } else if (act === 'complete') {

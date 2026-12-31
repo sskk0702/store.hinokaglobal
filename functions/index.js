@@ -5635,11 +5635,11 @@ function returnNotifyText(status, r) {
         : '\n追跡番号の登録はありませんが、そのままで大丈夫です。') +
       '\n商品到着後、検品を行い結果をご案内いたします。'],
     '検品中': ['【返品商品を検品中です】受付番号：' + no,
-      '返送商品が到着し、検品を行っております。検品完了後に返金手続きへ進みます。'],
+      '返送商品が到着し、検品を行っております。検品完了後に返金手続きへ進みます。お客様の追加のお手続きは不要です。状態はマイアカウントへリアルタイム反映されます。'],
     '返金手続き中': ['【返金手続き中です】受付番号：' + no,
       '検品が完了し、返金手続きを進めております。返金額：¥' +
       (Number(r.actualRefundAmount || r.refundAmount) || 0).toLocaleString('ja-JP') +
-      '。反映時期はお支払い方法により異なります。'],
+      '。お客様の追加のお手続きは不要です。反映時期はお支払い方法により異なります。状態はマイアカウントへリアルタイム反映されます。'],
     '返金済': ['【返金が完了しました】受付番号：' + no,
       '返金手続きが完了いたしました。返金額：¥' +
       (Number(r.actualRefundAmount || r.refundAmount) || 0).toLocaleString('ja-JP') +
@@ -6079,6 +6079,10 @@ exports.adminUpdateReturnStatus = onCall(
         update.previousCancelKind = r.cancelKind || 'auto-deadline';
         update.cancelKind = admin.firestore.FieldValue.delete();
         // autoCancelledAt は履歴として保持する（消さない）
+      } else if (action === 'refund-processing') {
+        // 検品完了の記録を残す（誰がいつ確認したか追跡可能に）
+        update.inspectionCompletedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.inspectionCompletedBy = actor;
       } else if (action === 'reject') {
         if (r.refundId || r.manualRefund) {
           throw new HttpsError('failed-precondition', '返金済みの申請は却下できません。');
