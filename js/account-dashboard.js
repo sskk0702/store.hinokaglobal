@@ -1207,8 +1207,8 @@
   // 生の英語メッセージは画面に出さない。
   function authError(code) {
     return ({
-      'auth/user-not-found':             'ご入力のメールアドレスに該当するアカウントが見つかりませんでした。ご確認のうえ、再度お試しください。',
-      'auth/wrong-password':             'パスワードが正しくありません。ご確認のうえ、再度お試しください。',
+      'auth/user-not-found':             'このメールアドレスのアカウントは存在しません。メールアドレスをご確認いただくか、新規登録をお願いいたします。',
+      'auth/wrong-password':             'パスワードが正しくありません。アカウントは存在しますので、パスワードをご確認ください。お忘れの場合は「パスワードをお忘れですか？」から再設定できます。',
       'auth/invalid-credential':         'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
       'auth/invalid-login-credentials':  'メールアドレスまたはパスワードが正しくありません。ご確認のうえ、再度お試しください。',
       'auth/email-already-in-use':       'このメールアドレスはすでにご登録いただいております。ログイン画面よりお進みください。パスワードをお忘れの場合は、再設定手続きをご利用ください。',
@@ -4913,8 +4913,65 @@
           // ブロックして再送信パネルを表示する。
         });
     })
-      .catch(function (err) { showError('login-error', authError(err.code)); })
+      .catch(function (err) { return showLoginError(err, email); })
       .finally(function () { setLoading('loginBtn', false); });
+  }
+
+  // 20261231loginhint1: Firebase はメール列挙対策で「アカウントなし」
+  // も「パスワード違い」も auth/invalid-credential に統一して返すため、
+  // そのままでは客人にはどちらか分からない。失敗時にサーバーへ登録
+  // 有無だけを確認し、「存在しない／パスワード違い／Google・LINE登録」
+  // を一目で分かる文言と入力欄の赤枠で案内する。確認できない場合は
+  // 従来の汎用文言にフォールバックする。
+  function markLoginField(id) {
+    try {
+      if (window.HinokaFieldError && HinokaFieldError.showAll) {
+        HinokaFieldError.showAll([id]);
+      }
+    } catch (e) {}
+  }
+  function showLoginError(err, email) {
+    var code = err && err.code;
+    if (code === 'auth/user-not-found') {
+      markLoginField('login-email');
+      showError('login-error', authError(code));
+      return Promise.resolve();
+    }
+    if (code === 'auth/wrong-password') {
+      markLoginField('login-pass');
+      showError('login-error', authError(code));
+      return Promise.resolve();
+    }
+    if (code !== 'auth/invalid-credential' &&
+        code !== 'auth/invalid-login-credentials') {
+      showError('login-error', authError(code));
+      return Promise.resolve();
+    }
+    if (!window.firebase || !firebase.functions) {
+      showError('login-error', authError(code));
+      return Promise.resolve();
+    }
+    return withTimeout(
+      firebase.app().functions('asia-northeast1')
+        .httpsCallable('createCheckoutSession')(
+          { action: 'check-login-email', email: email }), 10000)
+      .then(function (res) {
+        var d = (res && res.data) || {};
+        if (!d.exists) {
+          markLoginField('login-email');
+          showError('login-error', authError('auth/user-not-found'));
+        } else if (!d.hasPassword) {
+          markLoginField('login-pass');
+          showError('login-error',
+            'このメールアドレスは登録済みですが、パスワードが設定されていません。' +
+            'Google／LINEでログインするか、「パスワードをお忘れですか？」から' +
+            'パスワードを設定してください。');
+        } else {
+          markLoginField('login-pass');
+          showError('login-error', authError('auth/wrong-password'));
+        }
+      })
+      .catch(function () { showError('login-error', authError(code)); });
   }
 
   // 同じメールアドレスで再登録しようとした場合の案内。

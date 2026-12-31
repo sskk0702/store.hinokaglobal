@@ -2276,6 +2276,13 @@ exports.createCheckoutSession = onCall(
       // 20261231guestmail1: 銀行振込／請求書払いは同じ入口で注文作成。
       // 新規関数は workflow 追加が要るため、デプロイ済み入口に相乗りし
       // フロントと同時に確実に反映させる。
+      /*20261231loginhint1 ログイン失敗時に「アカウントが存在しない」
+         か「パスワード違い」かを一目で分かるよう案内するため、
+         デプロイ済みのこの入口でメールアドレスの登録有無だけを返す。*/
+      if (String((request.data && request.data.action) || '') ===
+          'check-login-email') {
+        return await checkLoginEmailHandler(request);
+      }
       const pm = String((request.data && request.data.paymentMethod) || '');
       if (pm === 'bank' || pm === 'invoice') {
         return await createBankTransferOrderHandler(request);
@@ -2289,6 +2296,62 @@ exports.createCheckoutSession = onCall(
     }
   }
 );
+
+
+// ログイン案内用：メールアドレスの登録有無と利用可能なログイン方法
+// だけを返す（uid 等の個人情報は返さない）。大量照会を防ぐため
+// IP ごとに簡易レート制限をかける（インスタンス単位）。
+const loginEmailCheckHits = new Map();
+async function checkLoginEmailHandler(request) {
+  const email = String((request.data && request.data.email) || '')
+    .trim().toLowerCase().slice(0, 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpsError('invalid-argument',
+      'メールアドレスの形式が正しくありません。');
+  }
+  const ip = String((request.rawRequest &&
+    (request.rawRequest.ip ||
+     (request.rawRequest.headers || {})['x-forwarded-for'])) || 'unknown')
+    .split(',')[0].trim();
+  const now = Date.now();
+  const hits = (loginEmailCheckHits.get(ip) || [])
+    .filter((t) => now - t < 10 * 60 * 1000);
+  if (hits.length >= 30) {
+    throw new HttpsError('resource-exhausted',
+      '試行回数が上限に達しました。しばらく時間をおいてから再度お試しください。');
+  }
+  hits.push(now);
+  loginEmailCheckHits.set(ip, hits);
+  let exists = false;
+  let hasPassword = false;
+  let hasGoogle = false;
+  try {
+    const user = await admin.auth().getUserByEmail(email);
+    exists = true;
+    (user.providerData || []).forEach((pr) => {
+      if (pr.providerId === 'password') hasPassword = true;
+      if (pr.providerId === 'google.com') hasGoogle = true;
+    });
+  } catch (e) {
+    if (!e || e.code !== 'auth/user-not-found') throw e;
+  }
+  let hasLine = false;
+  if (!exists || !hasPassword) {
+    // LINE 連携アカウント等、Auth のメール検索で拾えない登録も確認する
+    const group = await findUsersByEmail(email);
+    if (group.length) {
+      exists = true;
+      hasLine = group.some((u) =>
+        String(u.uid || '').startsWith('line:') ||
+        (u.data && (u.data.provider === 'line' || u.data.lineLinked)));
+      if (!hasPassword) {
+        hasPassword = group.some((u) =>
+          u.data && u.data.provider === 'password');
+      }
+    }
+  }
+  return { exists, hasPassword, hasGoogle, hasLine };
+}
 
 // ════════════════════════════════════════════════════════════
 // 銀行振込／請求書払い注文のサーバー作成（20261231guestmail1）
