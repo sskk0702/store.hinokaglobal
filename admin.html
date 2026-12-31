@@ -2718,7 +2718,8 @@ function formatDialogMessage(msg) {
       var filterSearch = normalizeSearch(document.getElementById('filterSearch').value);
       var list = allOrders.filter(function(o) {
         if (filterStatus === '__ship_pending__') { if (!isShipPending(o)) return false; }
-        else if (filterStatus === '注文完了') { if (o.status !== '注文完了' && o.status !== '完了') return false; } /*20261231sixfix1 完了統一*/
+        else if (filterStatus === '注文完了') { if (isShipPending(o)) return false; if (o.status !== '注文完了' && o.status !== '完了') return false; } /*20261231unshippeddone1 未発送は完了に含めない*/
+        else if (filterStatus === '処理中') { if (!isShipPending(o) && o.status !== '処理中') return false; } /*20261231unshippeddone1 表示「発送待ち」と一致*/
         else if (filterStatus && o.status !== filterStatus) return false;
         if (filterSearch) {
           var haystack = normalizeSearch(
@@ -2785,7 +2786,15 @@ function formatDialogMessage(msg) {
         reminded: !!o.paymentReminderSentAt
       };
     }
-    function orderStatusLabel(st) { return (st === '注文完了' || st === '完了') ? '完了' : (st || '処理中'); } /*20261231sixfix1*/
+    /*20261231unshippeddone1 未発送は「完了」と表示しない:
+       Stripe注文は決済完了時点で status='注文完了'・追跡番号なしで作られるため、
+       そのまま出すと未発送なのに「完了」に見える。発送待ちは「発送待ち」と表示し、
+       「完了」は発送済み（追跡番号あり）か status='完了' の注文だけ。*/
+    function orderStatusLabel(o) {
+      if (isShipPending(o)) return '発送待ち';
+      var st = o && o.status;
+      return (st === '注文完了' || st === '完了') ? '完了' : (st || '処理中');
+    }
     function orderFlowStep(o) {
       if (o.status === 'キャンセル') return -1;
       if (o.status === 'お支払い待ち' || o.status === '請求書払い') return 0;
@@ -3262,6 +3271,7 @@ function formatDialogMessage(msg) {
         var statusClass = 'processing';
         if (o.status === 'お支払い待ち') statusClass = 'pay';
         else if (o.status === '発送済み') statusClass = 'shipped';
+        else if (isShipPending(o)) statusClass = 'processing'; /*20261231unshippeddone1*/
         else if (o.status === '注文完了' || o.status === '完了') statusClass = 'done';
         else if (o.status === '請求書払い') statusClass = 'invoice';
         else if (o.status === 'キャンセル') statusClass = 'cancel';
@@ -3286,7 +3296,7 @@ function formatDialogMessage(msg) {
           '<td>¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</td>' +
           '<td style="font-size:11px;">' + esc(o.paymentMethod || '—') + '</td>' +
           '<td><span class="status-badge ' + pay.cls + '">' + pay.label + '</span></td>' +
-          '<td><span class="status-badge ' + statusClass + '">' + esc(orderStatusLabel(o.status)) + '</span>' +
+          '<td><span class="status-badge ' + statusClass + '">' + esc(orderStatusLabel(o)) + '</span>' +
           (overdueRow ? '<span class="overdue-badge">24時間超・未発送</span>'
             : (shipPendingRow ? '<span class="ship-pending-badge">未発送</span>' : '')) +
           (o.status === 'お支払い待ち' && o.transferNotifiedAt
@@ -3573,7 +3583,7 @@ function formatDialogMessage(msg) {
         rows.push([fmtDate(o), o.orderNumber || o._id || '', o.name || '', o.email || '',
                    o.addr || '', items, Number(o.subtotal) || 0, Number(o.discount) || 0,
                    Number(o.shipping) || 0, Number(o.total) || 0, o.paymentMethod || '',
-                   paymentStatus(o).label, o.status || '',
+                   paymentStatus(o).label, orderStatusLabel(o), /*20261231unshippeddone1*/
                    ({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸', other:'その他' })[o.carrier] || o.carrier || '',
                    o.trackingNumber || '']);
       });
