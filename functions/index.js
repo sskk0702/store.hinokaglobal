@@ -8066,18 +8066,36 @@ function mailGreetingHtml(src) {
 
 function mailLayout(bodyHtml, options) {
   const autoNotice = !options || options.autoNotice !== false;
-  return '<div style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;background:#faf6ee;border:1px solid #eadfc6;border-radius:24px;overflow:hidden;">' +
+  // 夜间模式（20261231maildark1）：Gmail iOS会把深色文字反成浅灰，却不反转渐变背景，
+  // 造成浅字压暖白底看不清。改纯色背景让其整体反转；Apple Mail等支持媒体查询的
+  // 客户端则走下面的深暖棕+香槟金深色主题。
+  const darkStyle =
+    '<meta name="color-scheme" content="light dark">' +
+    '<meta name="supported-color-schemes" content="light dark">' +
+    '<style>:root{color-scheme:light dark;}' +
+    '@media (prefers-color-scheme:dark){' +
+    '.hk-wrap{background:#1c1712!important;border-color:#4a3d2c!important;color:#f3ead9!important;}' +
+    '.hk-body{background:#241c15!important;color:#f3ead9!important;}' +
+    '.hk-body p,.hk-body td,.hk-body th,.hk-body li,.hk-body span{color:#f3ead9!important;border-color:#4a3d2c!important;}' +
+    '.hk-body a{color:#e3c98f!important;}' +
+    '.hk-body a[style*="border-radius:999px"]{color:#ffffff!important;}' +
+    '.hk-body div[style*="background:#fffdf8"],.hk-body div[style*="background:#faf8f4"],.hk-body p[style*="background:#f8f8f6"]{background:#2b2118!important;border-color:#4a3d2c!important;}' +
+    '.hk-foot{background:#171310!important;color:#cbbfa5!important;border-color:#4a3d2c!important;}' +
+    '.hk-foot a,.hk-brand{color:#f3ead9!important;}' +
+    '}</style>';
+  return darkStyle +
+    '<div class="hk-wrap" style="font-family:\'Hiragino Kaku Gothic ProN\',\'Noto Sans JP\',sans-serif;max-width:600px;margin:0 auto;color:#333;background-color:#faf6ee;border:1px solid #eadfc6;border-radius:24px;overflow:hidden;">' +
     // 页眉：香槟金细线（暖白+香槟，与网站Apple玻璃质感呼应；邮件无backdrop-filter，用渐变近似）
     '<div style="height:6px;background:linear-gradient(90deg,#e9dcc0,#c9a96e,#e9dcc0);font-size:0;line-height:0;">&nbsp;</div>' +
-    '<div style="padding:36px 32px 36px;background:linear-gradient(180deg,#fffdf8,#faf6ee);font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
-    '<div style="background:#f5efe1;padding:20px 32px;font-size:11px;color:#8a8175;line-height:1.9;border-top:1px solid #eadfc6;">' +
+    '<div class="hk-body" style="padding:36px 32px 36px;background-color:#fffdf8;font-size:14px;line-height:2;">' + bodyHtml + '</div>' +
+    '<div class="hk-foot" style="background-color:#f5efe1;padding:20px 32px;font-size:11px;color:#8a8175;line-height:1.9;border-top:1px solid #eadfc6;">' +
     '――――――――――――――――――――<br>' +
     // 落款品牌（左对齐）：logo图片 + HINOKA衬线字横排（table布局保邮件兼容）
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:6px 0 10px;"><tr>' +
     '<td style="vertical-align:middle;padding-right:10px;">' +
     '<img src="' + MAIL_LOGO_URL + '" width="28" height="28" alt="HINOKA" style="display:block;width:28px;height:28px;border:0;">' +
     '</td>' +
-    '<td style="vertical-align:middle;font-family:Georgia,\'Times New Roman\',\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;color:#101623;font-size:16px;letter-spacing:6px;font-weight:400;">HINOKA</td>' +
+    '<td class="hk-brand" style="vertical-align:middle;font-family:Georgia,\'Times New Roman\',\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;color:#101623;font-size:16px;letter-spacing:6px;font-weight:400;">HINOKA</td>' +
     '</tr></table>' +
     '株式会社HINOKA カスタマーサービス<br>' +
     '〒556-0014 大阪府大阪市浪速区大国2丁目12番3-201号<br>' +
