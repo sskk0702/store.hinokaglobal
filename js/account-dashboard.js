@@ -796,6 +796,49 @@
     });
     return list[0] || null;
   }
+  // 20261231returnselect1: 返品済み数量（サーバー submitReturnRequest と同一判定）。
+  // 取消・却下は数量を消費しない。それ以外（申請受付〜完了）は
+  // 購入数量から差し引き、残り0の商品は選択不可にする。
+  function returnedQtyByIndex(order) {
+    var consumed = {};
+    if (!order) return consumed;
+    (state.returns || []).forEach(function (r) {
+      var sameOrder = String(r.orderNumber || '') === String(order.id) ||
+        (order.docId && String(r.orderId || '') === String(order.docId));
+      if (!sameOrder) return;
+      if (['取消', '却下'].indexOf(r.status) !== -1) return;
+      var rItems = Array.isArray(r.items) ? r.items : [];
+      if (!rItems.length) {
+        if (['返金済', '完了'].indexOf(r.status) !== -1) {
+          (order.items || []).forEach(function (oi, idx) {
+            consumed[idx] = Number(oi.qty || 1) || 1;
+          });
+        }
+        return;
+      }
+      rItems.forEach(function (it) {
+        var idx = Number(it && it.index);
+        if (!Number.isInteger(idx)) {
+          idx = (order.items || []).findIndex(function (oi) {
+            return String(oi.id || '') === String((it && it.id) || '') &&
+              String(oi.spec || '') === String((it && it.spec) || '');
+          });
+        }
+        if (idx < 0) return;
+        consumed[idx] = (consumed[idx] || 0) + (Number(it.returnQty) || 0);
+      });
+    });
+    return consumed;
+  }
+  function returnRemainingQty(order, item, i, consumed) {
+    return Math.max(0, (Number(item.qty || 1) || 1) - ((consumed || {})[i] || 0));
+  }
+  function hasReturnableItem(order) {
+    var consumed = returnedQtyByIndex(order);
+    return (order.items || []).some(function (item, i) {
+      return returnRemainingQty(order, item, i, consumed) > 0;
+    });
+  }
   // 到着日時の基準：受け取り確認日時を最優先し、完了注文は
   // 完了・ステータス更新日時で代用する（サーバー判定と一致）。
   function autoConfirmAt(order) {
@@ -2003,6 +2046,10 @@
       }
       // 返品は最後に低調な次級スタイルで（返金を促す見た目にしない）
       if (openReturnForOrder(order)) actions.push(['返品申請状況','return-status','subtle']);
+      // 20261231returnselect1: 全商品が返品手続き済みなら申請ボタンは出さず状況確認のみ。
+      else if (latestReturnForOrder(order) && !hasReturnableItem(order)) {
+        actions.push(['返品申請状況','return-status','subtle']);
+      }
       // 期限切れ／未確認でもボタンは残し、クリック時に弹窗で理由を案内する。
       else if (isReturnCompleted(order) || order.status === 'receive') {
         actions.push(['返品・返金申請','return-request','subtle']);
@@ -2355,6 +2402,16 @@
       showToast('この注文は返品申請の対象外です（完了注文・到着後7日以内が対象です）。');
       return;
     }
+    // 20261231returnselect1: 返品履歴の読込前は選択させない（済み商品の再選択防止）。
+    if (!state.returnsLoadedOnce) {
+      showToast('返品状況を確認中です。少し待ってから再度お試しください。');
+      return;
+    }
+    if (!hasReturnableItem(order)) {
+      state.orderFilter = 'refund'; switchView('orders');
+      showToast('この注文の商品はすべて返品手続き済みのため、追加で申請できません。');
+      return;
+    }
     var existing = document.getElementById('returnModal');
     if (existing) existing.remove();
     var div = document.createElement('div');
@@ -2377,22 +2434,45 @@
     div.addEventListener('click', function (e) { if (e.target === div) close(); });
 
     function renderForm(errorText) {
+      // 20261231returnselect1: 返品済み分を差し引いた残りだけ選択可能。
+      // 残り0はチェック・数量とも無効化し、理由を明示する。
+      var consumed = returnedQtyByIndex(order);
+      var draftSel = {};
+      draft.items.forEach(function (sel) { draftSel[sel.index] = sel.returnQty; });
       var itemsHtml = (order.items || []).map(function (item, i) {
+        var bought = Number(item.qty || 1) || 1;
+        var already = Math.min(bought, consumed[i] || 0);
+        var remaining = returnRemainingQty(order, item, i, consumed);
+        var selectable = remaining > 0;
+        var checked = selectable &&
+          (!draft.items.length || draftSel[i] != null);
+        var defaultQty = draftSel[i] != null
+          ? Math.min(remaining, Math.max(1, Number(draftSel[i]) || 1))
+          : remaining;
         var qtyOptions = '';
-        for (var q = 1; q <= Number(item.qty || 1); q++) {
+        for (var q = 1; q <= remaining; q++) {
           qtyOptions += '<option value="' + q + '"' +
-            (q === Number(item.qty || 1) ? ' selected' : '') + '>' + q + '</option>';
+            (q === defaultQty ? ' selected' : '') + '>' + q + '</option>';
         }
-        return '<div class="return-item-row">' +
-          '<label class="return-item-check"><input type="checkbox" data-return-item="' + i + '" checked></label>' +
+        if (!selectable) qtyOptions = '<option value="0" selected>0</option>';
+        var statusNote = !selectable
+          ? '<div class="item-spec" style="color:#8a8f98;font-weight:700;">返品手続き済み（購入数量 ' + bought + '／返品済み ' + already + '）</div>'
+          : (already > 0
+            ? '<div class="item-spec" style="color:#8a6420;font-weight:700;">返品済み ' + already + '／申請可能 ' + remaining + '</div>'
+            : '');
+        return '<div class="return-item-row"' +
+          (selectable ? '' : ' style="opacity:.45;filter:grayscale(1);" aria-disabled="true"') + '>' +
+          '<label class="return-item-check"><input type="checkbox" data-return-item="' + i + '"' +
+            (checked ? ' checked' : '') + (selectable ? '' : ' disabled') + '></label>' +
           productLinkWrap(item, productImgTag(item, 'thumb')) +
           '<div class="return-item-main">' +
             productLinkWrap(item, '<div class="item-name">' + esc(item.name) + '</div>', 'product-name-link') +
             (item.spec ? '<div class="item-spec">' + esc(item.spec) + '</div>' : '') +
-            '<div class="item-spec">' + yen(item.price) + '／購入数量 ' + Number(item.qty || 1) + '</div>' +
+            '<div class="item-spec">' + yen(item.price) + '／購入数量 ' + bought + '</div>' +
+            statusNote +
           '</div>' +
           '<label class="return-qty"><span>返品数量</span>' +
-            '<select data-return-qty="' + i + '">' + qtyOptions + '</select></label>' +
+            '<select data-return-qty="' + i + '"' + (selectable ? '' : ' disabled') + '>' + qtyOptions + '</select></label>' +
         '</div>';
       }).join('');
       shell('返品・返金申請',
@@ -2446,11 +2526,16 @@
       });
       document.getElementById('returnConfirmBtn').addEventListener('click', function () {
         draft.items = [];
+        var consumedNow = returnedQtyByIndex(order);
         div.querySelectorAll('[data-return-item]').forEach(function (cb) {
-          if (!cb.checked) return;
+          if (cb.disabled || !cb.checked) return;
           var i = Number(cb.dataset.returnItem);
+          var item = (order.items || [])[i] || {};
+          var remaining = returnRemainingQty(order, item, i, consumedNow);
+          if (remaining <= 0) return;
           var qtySel = div.querySelector('[data-return-qty="' + i + '"]');
-          draft.items.push({ index: i, returnQty: Number(qtySel && qtySel.value) || 1 });
+          var qty = Math.min(remaining, Math.max(1, Number(qtySel && qtySel.value) || 1));
+          draft.items.push({ index: i, returnQty: qty });
         });
         draft.reason = reasonSel.value;
         draft.detail = document.getElementById('returnDetail').value.trim();
