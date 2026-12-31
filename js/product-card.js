@@ -195,8 +195,9 @@ opts = opts || {};
 var info = priceInfo(p);
 var soldOut = isSoldOut(p);
 var wished = window.HinokaUI ? HinokaUI.wishlist.has(p.id) : getWishlist().some(function (e) { return (e.id || e) === p.id; });
-var img1 = (p.images && p.images[0]) || p.mainImg || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
-var img2 = (p.images && p.images[1]) || p.subImg || null;
+var _isPhImg = function (u) { return !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0; }; // 20261231photosync1
+var img1 = !_isPhImg(p.images && p.images[0]) ? p.images[0] : (!_isPhImg(p.mainImg) ? p.mainImg : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E');
+var img2 = !_isPhImg(p.images && p.images[1]) ? p.images[1] : (!_isPhImg(p.subImg) ? p.subImg : null);
 if (img2 === img1) img2 = null; // 単一画像は二重ダウンロードしない
 var eager = (opts.index || 0) < (opts.eagerCount == null? 2: opts.eagerCount);
 var agg = reviewAgg[p.id];

@@ -543,6 +543,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261227apple1"></script>
+  <script src="js/firestore-products.js?v=20261231photosync1"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -684,13 +685,20 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
         // カラーに対応した画像を取得
         const allP = window.HINOKA_PRODUCTS || [];
         const pd   = allP.find(p => p.id === item.id);
-        let itemImg = (item.img && item.img.indexOf('placeholder.jpg') === -1) ? item.img : ((pd && pd.images && pd.images[0]) || (pd && pd.mainImg) || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E');
-        if (pd && pd.images && pd.colorOptions) {
+        // 20261231photosync1: 管理画面で差し替えた実画像を、保存済み
+        // カート画像（占位図のこともある）より優先する。実画像が
+        // どこにも無い商品だけ HINOKA 占位図になる。
+        const isPhImg = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0;
+        let itemImg = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
+        if (pd && pd.colorOptions) {
           const co = pd.colorOptions.find(c => c.hex === item.color || c.name === item.colorName);
           const mapped = co && (co.img || co.image ||
-            (typeof co.imgIndex === 'number' && pd.images[co.imgIndex]));
-          if (mapped) itemImg = mapped;
+            (typeof co.imgIndex === 'number' && pd.images && pd.images[co.imgIndex]));
+          if (!isPhImg(mapped)) itemImg = mapped;
         }
+        if (isPhImg(itemImg) && pd && pd.images && !isPhImg(pd.images[0])) itemImg = pd.images[0];
+        if (isPhImg(itemImg) && pd && !isPhImg(pd.mainImg)) itemImg = pd.mainImg;
+        if (isPhImg(itemImg) && !isPhImg(item.img)) itemImg = item.img;
 
         const pdStock = pd && typeof pd.stock === 'number' ? pd.stock : null;
         const itemMoq = Math.max(1, Number(item.moq || (pd && pd.moq)) || 1);
@@ -841,6 +849,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
       }
     }
 
+    window.addEventListener('hinokaProductsUpdated', render); // 20261231photosync1
     render();
     window.addEventListener('hinokaEligibilityChanged', render);
     window.addEventListener('cartUpdated', render); // 他ページ／同期からの更新を反映

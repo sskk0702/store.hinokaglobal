@@ -216,12 +216,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-sync.js?v=20261227apple1"></script>
+  <script src="js/firestore-products.js?v=20261231photosync1"></script>
   <script>
   (function () {
     const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     // js/products.js のデータをIDキーのMapに変換
     const PRODUCT_MAP = {};
-    (window.HINOKA_PRODUCTS || []).forEach(p => { PRODUCT_MAP[p.id] = p; });
+    function rebuildProductMap() { // 20261231photosync1
+      Object.keys(PRODUCT_MAP).forEach(k => delete PRODUCT_MAP[k]);
+      (window.HINOKA_PRODUCTS || []).forEach(p => { PRODUCT_MAP[p.id] = p; });
+    }
+    rebuildProductMap();
 
     function wishKey() { try { return window.hinokaScopedKey ? window.hinokaScopedKey('hinoka_wishlist') : null; } catch (e) { return null; } }
     function getWishlist() { try { const k = wishKey(); const raw = (k && localStorage.getItem(k) !== null) ? localStorage.getItem(k) : localStorage.getItem('hinoka_wishlist'); const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
@@ -232,13 +237,17 @@
         : getWishlist().map(x => ({ id: String(x.id || x), color: x.color || '', colorName: x.colorName || '', size: x.size || '', img: x.img || '' }));
     }
     function variantImg(p, e) {
-      if (e.img) return e.img;
+      // 20261231photosync1: 商品目録（管理画面の最新画像）を保存画像より優先
+      const isPhImg = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0;
       const co = (p.colorOptions || []).find(c => c.hex === e.color || (e.colorName && c.name === e.colorName));
       if (co) {
         const mapped = co.img || co.image || (typeof co.imgIndex === 'number' && p.images && p.images[co.imgIndex]);
-        if (mapped) return mapped;
+        if (!isPhImg(mapped)) return mapped;
       }
-      return (p.images && p.images[0]) || p.mainImg || 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
+      if (p.images && !isPhImg(p.images[0])) return p.images[0];
+      if (!isPhImg(p.mainImg)) return p.mainImg;
+      if (!isPhImg(e.img)) return e.img;
+      return 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
     }
     function detailUrl(id, e) {
       return 'product-detail.html?id=' + encodeURIComponent(id) +
@@ -328,6 +337,7 @@
       });
     }
 
+    window.addEventListener('hinokaProductsUpdated', function () { rebuildProductMap(); render(); }); // 20261231photosync1
     render();
     // ログイン合算・Firestore 同期の到着後に再描画する
     window.addEventListener('wishlistUpdated', render);
