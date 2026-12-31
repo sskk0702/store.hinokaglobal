@@ -810,7 +810,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261231unverifiedmenu1"></script>
-  <script src="js/products.js?v=20261231soldoutapple1"></script>
+  <script src="js/products.js?v=20261231stockimg1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1130,8 +1130,11 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       const desc = (product.desc || product.description || product.name) +
         (Number(product.price) > 0 ? ' 価格 ¥' + Number(product.price).toLocaleString() + '（税込）。' : '') +
         'HINOKA公式オンラインストア。';
-      const img = product.images && product.images[0]
-        ? new URL(product.images[0], 'https://store.hinokaglobal.com/').href : '';
+      // 20261231stockimg1: 実写真が無い在庫あり商品にsoldout図をOGPへ出さない
+      const _seoReal = (product.images || []).find(u => u && !/(soldout|placeholder)/i.test(String(u)) && String(u).indexOf('data:image/svg') !== 0);
+      const _seoSrc = _seoReal || ((!product.madeToOrder && !(Number(product.stock) > 0)) ? 'assets/images/soldout.svg' : '');
+      const img = _seoSrc
+        ? new URL(_seoSrc, 'https://store.hinokaglobal.com/').href : '';
       const setMeta = (sel, val) => { const el = document.querySelector(sel); if (el && val) el.setAttribute('content', val); };
       setMeta('meta[name="description"]', desc);
       setMeta('meta[property="og:title"]', 'HINOKA | ' + product.name);
@@ -1173,7 +1176,9 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
           id:    product.id,
           name:  product.name,
           price: product.price,
-          img:   product.images[0] || '',
+          // 20261231stockimg1: 閲覧履歴にも共通判定の表示図を保存する
+          img:   ((product.images || []).find(u => u && !/(soldout|placeholder)/i.test(String(u)) && String(u).indexOf('data:image/svg') !== 0)
+                  || ((!product.madeToOrder && !(Number(product.stock) > 0)) ? 'assets/images/soldout.svg' : '')),
           stock: product.stock,
           category: product.category,
           date:  dateStr,
@@ -1306,13 +1311,29 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       const u = co && (co.img || co.image);
       if (u && !galleryImages.includes(u)) galleryImages.push(u);
     });
-    // 20261231soldoutapple1: 実写真なし＋在庫なしはApple風SOLD OUT整図、
-    // 実写真あり＋在庫なしは写真の上に同风格ガラス胶囊を重ねる
+    // 20261231stockimg1: 全ページ共通ルールに統一（商品カード/カート等と同一判定）
+    // 実写真あり→実写真（在庫なしはガラス胶囊を重ねる）／
+    // 実写真なし＋在庫なし→Apple風SOLD OUT整図／
+    // 実写真なし＋在庫あり・受注生産→画像準備中（soldout図を出さない）
     const _galIsPh = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0;
-    const _galSoldOut = !product.madeToOrder && !(Number(product.stock) > 0);
-    const _galHasReal = galleryImages.some(u => !_galIsPh(u));
-    if (_galSoldOut && !_galHasReal) { galleryImages.length = 0; galleryImages.push('assets/images/soldout.svg'); }
-    if (!galleryImages.length) galleryImages.push('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E');
+    const PREP_IMG = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E';
+    const _galSoldOut = () => !product.madeToOrder && !(Number(product.stock) > 0);
+    const _galRealImages = () => {
+      const list = (product.images || []).slice();
+      (product.colorOptions || []).forEach(co => {
+        const u = co && (co.img || co.image);
+        if (u && !list.includes(u)) list.push(u);
+      });
+      return list.filter(u => !_galIsPh(u));
+    };
+    const _galDisplayImages = () => {
+      const real = _galRealImages();
+      if (real.length) return real;
+      return [_galSoldOut() ? 'assets/images/soldout.svg' : PREP_IMG];
+    };
+    galleryImages.length = 0;
+    _galDisplayImages().forEach(u => galleryImages.push(u));
+    const _galHasReal = _galRealImages().length > 0;
     function colorImageIndex(co) {
       if (!co) return -1;
       const u = co.img || co.image;
@@ -1326,13 +1347,21 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       return i >= 0 ? galleryImages[i] : (galleryImages[0] || product.images[0]);
     }
 
-    if (_galSoldOut && _galHasReal) {
-      const ov = document.createElement('div');
-      ov.className = 'soldout-overlay';
-      ov.setAttribute('aria-hidden', 'true');
-      ov.innerHTML = '<span><b>SOLD OUT</b><small>完売しました</small></span>';
-      galleryMain.appendChild(ov);
+    let _soldOutOverlay = null;
+    function syncSoldOutOverlay() {
+      const show = _galSoldOut() && _galRealImages().length > 0;
+      if (show && !_soldOutOverlay) {
+        _soldOutOverlay = document.createElement('div');
+        _soldOutOverlay.className = 'soldout-overlay';
+        _soldOutOverlay.setAttribute('aria-hidden', 'true');
+        _soldOutOverlay.innerHTML = '<span><b>SOLD OUT</b><small>完売しました</small></span>';
+        galleryMain.appendChild(_soldOutOverlay);
+      } else if (!show && _soldOutOverlay) {
+        _soldOutOverlay.remove();
+        _soldOutOverlay = null;
+      }
     }
+    syncSoldOutOverlay();
     const galleryImgs = [];
     function loadGalleryImg(i) {
       const img = galleryImgs[i];
@@ -1922,11 +1951,17 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
         if ((parseInt(qtyInput.value, 10) || 0) < minQtyVal) qtyInput.value = minQtyVal;
         if (typeof product.stock === 'number' && product.stock > 0) qtyInput.max = product.stock;
       }
-      if (Array.isArray(product.images) && product.images[0]) {
+      // 20261231stockimg1: Firestore同期後も在庫×実写真の共通判定で主図を決める
+      // （在庫あり・実写真なしにsoldout図を戻さない／在庫切れはSOLD OUTへ切替）
+      {
+        const disp = _galDisplayImages();
+        galleryImages.length = 0;
+        disp.forEach(u => galleryImages.push(u));
         const mainImg = galleryMain.querySelector('img');
-        if (mainImg) mainImg.src = product.images[0];
+        if (mainImg) mainImg.src = disp[0];
         const thumbImg = galleryThumbs.querySelector('img');
-        if (thumbImg) thumbImg.src = product.images[0];
+        if (thumbImg) thumbImg.src = disp[0];
+        syncSoldOutOverlay();
       }
       renderSidebar();
       renderPriceBlock();
