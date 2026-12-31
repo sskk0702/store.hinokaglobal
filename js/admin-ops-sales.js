@@ -52,6 +52,7 @@
     return '<span class="status-badge ' + cls + '">' + esc(label) + '</span>';
   }
   function btnStyle() { return ' style="padding:4px 10px;font-size:10px;margin:2px 2px 2px 0;"'; }
+  function btnPrimaryStyle() { return ' style="padding:6px 14px;font-size:11px;font-weight:700;margin:2px 2px 2px 0;background:#b08d3e;color:#fff;border-color:#b08d3e;"'; }
   // 連打防止：処理中はボタンを無効化し、完了後に戻す
   function busy(btn, fn) {
     if (btn && btn.disabled) return Promise.resolve();
@@ -1061,6 +1062,81 @@
     return r.status === '取消' && (r.cancelKind === 'auto-deadline' || !!r.autoCancelledAt);
   }
   var retDetailId = '';
+  var retHighlightId = '';
+  // 次の操作ガイド：現在の状態から次に押すボタンを1つに絞って明示する
+  // （20261231returntpl1）。検品中はまず「検品完了・返金手続きへ」、
+  // その後に「返金処理」という単線フローに統一し、迷子にならない。
+  function retNextGuide(r) {
+    if (retIsAutoCancelled(r)) return '次：商品が実際に届いた場合のみ「期限超過取消・商品到着で再開」';
+    return {
+      '申請受付': '次：「承認する」→ お客様へ返送案内が自動送信',
+      '受付': '次：「承認する」→ お客様へ返送案内が自動送信',
+      '承認': '次：商品が届いたら「商品到着・検品へ」',
+      '返送待ち': '次：商品が届いたら「商品到着・検品へ」',
+      '返送済み': '次：商品が届いたら「商品到着・検品へ」',
+      '検品中': r.refundMethod === '返金なし（交換）'
+        ? '次：交換商品を発送したら「交換完了として記録」'
+        : '次：検品が終わったら「検品完了・返金手続きへ」→ その後「返金処理」',
+      '返金手続き中': r.refundMethod === '返金なし（交換）'
+        ? '次：交換商品を発送したら「交換完了として記録」'
+        : '次：「返金処理」を実行 → 返金済',
+      '返金済': '次：「完了にする」',
+      '却下': '終了（再開不可）',
+      '取消': '終了（再開不可）',
+      '完了': '終了'
+    }[r.status] || '';
+  }
+  // 理由テンプレート（20261231returntpl1）：却下・管理者取消・誤操作訂正
+  // すべてタップで入力欄へ入り、そのまま使っても書き換えてもよい。
+  // 入力内容はそのままお客様への案内メールに記載される。
+  var RET_REJECT_TEMPLATES = [
+    { group: '返品条件を満たさない', items: [
+      { label: '使用済み', text: '検品の結果、ご使用の形跡が確認されたため、返品条件を満たしておりませんでした' },
+      { label: '開封済み', text: '開封済みのため、返品条件を満たしておりませんでした' },
+      { label: '汚れ・臭い', text: '検品の結果、汚れ・臭いが確認されたため、返品条件を満たしておりませんでした' },
+      { label: '破損（お客様都合）', text: '検品の結果、お客様のご使用による破損と判断されるため、返品条件を満たしておりませんでした' },
+      { label: '付属品不足', text: '付属品・同梱物が不足しているため、返品条件を満たしておりませんでした' },
+      { label: '箱・タグなし', text: '商品箱・タグが同梱されていないため、返品条件を満たしておりませんでした' },
+      { label: '別商品が届いた', text: '当店でご購入の商品とは異なる商品が届いたため、お受けできませんでした' },
+      { label: '数量不足', text: '返送いただいた数量が申請内容と異なるため、お受けできませんでした' }
+    ]},
+    { group: '期限・手続き', items: [
+      { label: '返品期限超過', text: '商品到着後7日以内の返品期限を過ぎているため、お受けできませんでした' },
+      { label: '事前連絡なし', text: '事前の返品申請なく返送されたため、お受けできませんでした' },
+      { label: '着払い返送', text: '返送料のご負担条件と異なる着払いで返送されたため、お受けできませんでした' },
+      { label: '本人確認できず', text: 'ご注文内容の本人確認が取れなかったため、お受けできませんでした' }
+    ]},
+    { group: '検品結果', items: [
+      { label: '不良なし', text: '検品の結果、ご申告の不良は確認できませんでした' },
+      { label: '仕様の範囲内', text: '検品の結果、メーカー仕様の範囲内と判断されるため、返品条件を満たしておりませんでした' },
+      { label: 'イメージ違いは対象外', text: 'イメージと異なるという理由の返品はお受けしておりません' },
+      { label: 'サイズ違いは対象外', text: 'サイズが合わないという理由の返品はお受けしておりません' }
+    ]}
+  ];
+  var RET_CANCEL_TEMPLATES = [
+    { group: 'お客様からのご依頼', items: [
+      { label: 'メールで依頼', text: 'お客様よりメールにて返品申請の取消のご依頼を受けたため' },
+      { label: 'お電話で依頼', text: 'お客様よりお電話にて返品申請の取消のご依頼を受けたため' },
+      { label: 'やはり使う', text: 'お客様より、商品をそのままご使用になるとのご連絡を受けたため' },
+      { label: '交換に変更', text: 'お客様より返品から交換への変更のご希望を受けたため、改めてご案内いたします' }
+    ]},
+    { group: '店舗・手続きの都合', items: [
+      { label: '重複申請', text: '同一注文の返品申請が重複していたため、重複分を取り消しいたします' },
+      { label: '対象注文の誤り', text: '対象注文の指定に誤りがあったため取り消しいたします。改めてご申請ください' },
+      { label: '連絡が取れない', text: '長期間ご連絡が取れず、返品手続きを進められなかったため' },
+      { label: '返送されなかった', text: '返送期限を過ぎても商品の返送・ご連絡が確認できなかったため' },
+      { label: '店舗都合', text: '店舗都合により、誠に申し訳ございませんが返品申請を取り消しいたします' }
+    ]}
+  ];
+  var RET_CORRECT_TEMPLATES = [
+    { group: '誤操作の訂正', items: [
+      { label: 'お客様取消済み', text: 'お客様がすでに取り消されていた申請を誤って検品へ進めてしまったため、取消に戻しいたします' },
+      { label: 'ボタンの押し間違い', text: '管理画面の操作を誤り、検品へ進めてしまったため、取消に戻しいたします' },
+      { label: '別申請と取り違え', text: '別の返品申請と取り違えて検品へ進めてしまったため、取消に戻しいたします' },
+      { label: '商品未到着', text: '商品が実際には到着していない状態で検品へ進めてしまったため、取消に戻しいたします' },
+      { label: '重複受付の訂正', text: '同一注文の返品を重複して受け付けていたため、重複分を取り消しいたします' }
+    ]}
+  ];
 
   OPS.addNav('returns', '返品受付', 'navReturnsBadge');
   OPS.addView('returns',
@@ -1178,37 +1254,39 @@
       if (OPS.canWrite()) {
         if (r.status === '申請受付' || r.status === '受付') {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="approve" data-id="' +
-            esc(r._id) + '"' + btnStyle() + '>承認する</button>';
+            esc(r._id) + '"' + btnPrimaryStyle() + '>承認する</button>';
         }
         if (['承認', '返送待ち', '返送済み'].indexOf(r.status) !== -1) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="received" data-id="' +
-            esc(r._id) + '"' + btnStyle() + '>商品到着・検品へ</button>';
+            esc(r._id) + '"' + btnPrimaryStyle() + '>商品到着・検品へ</button>';
         }
         if (retIsAutoCancelled(r)) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="reopen" data-id="' +
-            esc(r._id) + '"' + btnStyle() + '>期限超過取消・商品到着で再開</button>';
+            esc(r._id) + '"' + btnPrimaryStyle() + '>期限超過取消・商品到着で再開</button>';
         }
-        if (r.status === '検品中') {
+        if (r.status === '検品中' && r.refundMethod !== '返金なし（交換）') {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="refund-processing" data-id="' +
-            esc(r._id) + '"' + btnStyle() + '>返金手続き中にする</button>';
+            esc(r._id) + '"' + btnPrimaryStyle() + '>検品完了・返金手続きへ</button>';
         }
-        if (r.status === '検品中' || r.status === '返金手続き中') {
+        // 返金処理は「返金手続き中」でのみ表示（検品中→返金手続き中→返金の単線）
+        if (r.status === '返金手続き中' ||
+            (r.status === '検品中' && r.refundMethod === '返金なし（交換）')) {
           var cached = findCachedOrder(r.orderId);
           var stripeAuto = r.refundMethod === '原路返金' && cached && isStripeOrder(cached);
           if (r.refundMethod === '返金なし（交換）') {
             actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
-              esc(r._id) + '"' + btnStyle() + '>交換完了として記録</button>';
+              esc(r._id) + '"' + btnPrimaryStyle() + '>交換完了として記録</button>';
           } else if (!OPS.isAdmin()) {
             actions += '<span class="note-text" style="margin:0;">返金処理は管理者のみ</span>';
           } else {
             actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
-              esc(r._id) + '"' + btnStyle() + '>' +
+              esc(r._id) + '"' + btnPrimaryStyle() + '>' +
               (stripeAuto ? '返金処理（Stripe全額返金）' : '返金処理') + '</button>';
           }
         }
         if (r.status === '返金済') {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="complete" data-id="' +
-            esc(r._id) + '"' + btnStyle() + '>完了にする</button>';
+            esc(r._id) + '"' + btnPrimaryStyle() + '>完了にする</button>';
         }
         if (['申請受付', '受付', '承認', '返送待ち', '検品中'].indexOf(r.status) !== -1) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="reject" data-id="' +
@@ -1243,6 +1321,8 @@
             }).join('<br>')
           : esc(r.targetItems || '—');
         detailRow = '<tr><td colspan="6" style="white-space:normal;background:#fdfaf3;line-height:1.9;font-size:12px;">' +
+          '<strong>現在の状態：' + esc(r.status || '受付') + '</strong>' +
+          (retNextGuide(r) ? '　<span style="color:#8a6d2f;font-weight:700;">' + esc(retNextGuide(r)) + '</span>' : '') + '<br>' +
           '<strong>申請詳細</strong>（' + (r.source === 'customer' ? 'お客様申請' : '店舗受付') + '）<br>' +
           'お客様：' + esc(r.customerName || '—') + '／' + esc(r.email || '—') + '<br>' +
           '対象商品：<br>' + itemLines + '<br>' +
@@ -1274,10 +1354,14 @@
           (r.note ? '<br>備考：' + esc(r.note) : '') +
           '</td></tr>';
       }
-      return '<tr>' +
+      return '<tr data-ret-row="' + esc(r._id) + '"' +
+        (retHighlightId === r._id ? ' style="background:#fdf3d8;outline:2px solid #b08d3e;"' : '') + '>' +
         '<td style="font-weight:500;">' + esc(r.returnNumber || '—') +
           (r.source === 'customer' ? '<br><span class="seed-label" style="color:#b3261e;font-weight:700;">お客様申請</span>' : '') +
-          '<br><span class="seed-label">受付 ' + esc(OPS.fmtDate(r.createdAt)) + '</span></td>' +
+          '<br><span class="seed-label">受付 ' + esc(OPS.fmtDate(r.createdAt)) + '</span>' +
+          '<br>' + retStatusBadge(r.status) +
+          (retNextGuide(r) ? '<br><span class="seed-label" style="color:#8a6d2f;font-weight:700;white-space:normal;">' +
+            esc(retNextGuide(r)) + '</span>' : '') + '</td>' +
         '<td>' + esc(r.orderNumber || '—') +
           '<br><span class="seed-label">' + esc(r.customerName || '—') + '／' +
           esc(r.paymentMethod || '—') + '</span></td>' +
@@ -1300,7 +1384,7 @@
     area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:920px;">' +
       '<thead><tr><th>受付番号</th><th>注文／お客様</th><th>理由・対象商品</th><th>返金方法・予定額</th><th>状態</th><th>操作</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<p class="note-text" style="margin-top:8px;">流れ：受付 → 返送待ち → 検品中 → 返金処理（返金済）→ 完了。' +
+      '<p class="note-text" style="margin-top:8px;">流れ：申請受付 → 承認 → 商品到着・検品中 → 検品完了・返金手続き中 → 返金処理（返金済）→ 完了。各行の金色ボタンが「次の操作」です。' +
       'お客様申請は「申請受付」→「承認」の順に進めてください。返送期限は承認日の7日後の日付いっぱいで、期限前後に自動リマインドが送られます。追跡番号の登録は任意で、未登録のまま商品が届いたら「商品到着・検品へ」を押してください。' +
       '状態変更のたびにお客様へメールとマイアカウントのメッセージで自動通知されます。検品の結果、返品条件を満たさない場合は理由を入力して「却下」にしてください。' +
       '却下・完了・お客様が取り消した申請は再開できません。取消から再開できるのは、返送期限超過で自動取消となった後に商品が実際に到着した場合のみです。</p>';
@@ -1420,6 +1504,17 @@
   function retCallable(name) {
     return firebase.functions().region('asia-northeast1').httpsCallable(name);
   }
+  function focusReturnRow(id) {
+    retDetailId = id;
+    retHighlightId = id;
+    renderReturns();
+    setTimeout(function () {
+      var row = document.querySelector('[data-ret-row="' + id + '"]');
+      if (row && row.scrollIntoView) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 60);
+  }
   function updateReturnStatus(r, action, btn, reason) {
     if (!guardWrite()) return Promise.resolve();
     return busy(btn, function () {
@@ -1430,6 +1525,16 @@
         OPS.log('返品の状態を変更', r.returnNumber || r._id,
           (d.from || r.status || '') + ' → ' + (d.status || action) +
           (reason ? '／' + reason : ''));
+        // 操作直後にその行が消えないよう、状態フィルターで隠れる場合は解除し、
+        // ローカル状態を即時反映して詳細を開き、行へスクロール＋強調する。
+        // （Firestoreのリアルタイム更新でも同じ状態に上書きされる）
+        if (d.status) r.status = d.status;
+        var sf = $('retStatusFilter');
+        if (sf && sf.value && sf.value !== r.status) sf.value = '';
+        focusReturnRow(r._id);
+        if (window.adminToast) {
+          window.adminToast('「' + r.status + '」になりました。' + retNextGuide(r), 'ok');
+        }
         return loadReturns();
       }).catch(function (e) {
         failAlert('状態を更新できませんでした。最新の状態を再読み込みします。', e);
@@ -1465,7 +1570,11 @@
             }).then(function () {
               OPS.log('返品の手動返金を記録', r.returnNumber || r._id,
                 yen(r.refundAmount) + '／' + r.refundMethod);
-              adminAlert('手動返金済みとして記録いたしました。');
+              r.status = '返金済';
+              var sf2 = $('retStatusFilter');
+              if (sf2 && sf2.value && sf2.value !== r.status) sf2.value = '';
+              focusReturnRow(r._id);
+              adminAlert('手動返金済みとして記録いたしました。次は「完了にする」を押してください。');
               return loadReturns();
             });
         }
@@ -1498,7 +1607,12 @@
           }).then(function () {
             OPS.log('返品の返金処理を実行', r.returnNumber || r._id,
               yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—'));
-            adminAlert(d.message || '返金処理が完了いたしました。');
+            r.status = '返金済';
+            var sf3 = $('retStatusFilter');
+            if (sf3 && sf3.value && sf3.value !== r.status) sf3.value = '';
+            focusReturnRow(r._id);
+            adminAlert((d.message || '返金処理が完了いたしました。') +
+              '\n次は「完了にする」を押してください。');
             return loadReturns();
           }).catch(function (e) {
             adminAlert('返金は実行されました（返金ID：' + (d.refundId || '不明') +
@@ -1666,7 +1780,7 @@
             updateReturnStatus(r, 'approve', t);
           }
         } else if (act === 'received') {
-          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の返品商品が実際に到着したものとして「検品中」に進めます。' +
+          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の返品商品が実際に到着したものとして「検品中」に進めます。検品が終わったら「検品完了・返金手続きへ」を押してください。' +
             (r.returnTrackingNumber ? '' : '\n追跡番号の登録がない場合も、この操作でそのまま検品へ進めます。') +
             '\nよろしいですか。')) {
             updateReturnStatus(r, 'received', t);
@@ -1676,7 +1790,7 @@
             updateReturnStatus(r, 'reopen-auto', t);
           }
         } else if (act === 'refund-processing') {
-          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の検品が完了し、「返金手続き中」に進めます。よろしいですか。')) {
+          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の検品が完了し、「返金手続き中」に進めます。次に「返金処理」ボタンが表示されます。よろしいですか。')) {
             updateReturnStatus(r, 'refund-processing', t);
           }
         } else if (act === 'complete') {
@@ -1684,22 +1798,43 @@
             updateReturnStatus(r, 'complete', t);
           }
         } else if (act === 'reject') {
-          var rejectReason = await adminPrompt(
-            '受付番号 ' + (r.returnNumber || '') + ' を却下する理由を入力してください（お客様への案内に記載されます）。却下後は再開できません。', '');
-          if (rejectReason && String(rejectReason).trim()) {
-            updateReturnStatus(r, 'reject', t, String(rejectReason).trim());
-          } else if (rejectReason !== null && rejectReason !== undefined) {
-            adminAlert('却下理由が未入力のため、却下いたしませんでした。');
+          var rejectReason = '';
+          while (true) {
+            var rr = await adminPrompt(
+              '受付番号 ' + (r.returnNumber || '') + ' を却下する理由をお選びください（必須）\n' +
+              'テンプレートをタップするか、自由にご入力ください。\n' +
+              '入力内容はそのままお客様への案内に記載されます。却下後は再開できません。',
+              rejectReason, RET_REJECT_TEMPLATES);
+            if (rr === null || rr === undefined) { rejectReason = ''; break; }
+            rejectReason = String(rr).trim();
+            if (rejectReason) break;
+            await adminAlert('却下理由は必須です。理由をお選びください。');
+          }
+          if (rejectReason &&
+              await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' を却下いたします。\n却下理由：' +
+                rejectReason + '\nこの理由をお客様へ通知します。却下後は再開できません。よろしいですか。')) {
+            updateReturnStatus(r, 'reject', t, rejectReason);
           }
         } else if (act === 'cancel-admin' || act === 'correct-cancel') {
-          var cancelReason = await adminPrompt(
-            act === 'correct-cancel'
-              ? '誤操作訂正として受付番号 ' + (r.returnNumber || '') + ' を「取消」に戻す理由を入力してください（お客様への案内に記載されます）。'
-              : '受付番号 ' + (r.returnNumber || '') + ' を管理者取消する理由を入力してください（お客様への案内に記載されます）。取消後は再開できません。', '');
-          if (cancelReason && String(cancelReason).trim()) {
-            updateReturnStatus(r, act, t, String(cancelReason).trim());
-          } else if (cancelReason !== null && cancelReason !== undefined) {
-            adminAlert('取消理由が未入力のため、取消いたしませんでした。');
+          var cancelReason = '';
+          while (true) {
+            var cr = await adminPrompt(
+              (act === 'correct-cancel'
+                ? '誤操作訂正として受付番号 ' + (r.returnNumber || '') + ' を「取消」に戻す理由をお選びください（必須）'
+                : '受付番号 ' + (r.returnNumber || '') + ' を管理者取消する理由をお選びください（必須）') +
+              '\nテンプレートをタップするか、自由にご入力ください。\n' +
+              '入力内容はそのままお客様への案内に記載されます。取消後は再開できません。',
+              cancelReason,
+              act === 'correct-cancel' ? RET_CORRECT_TEMPLATES : RET_CANCEL_TEMPLATES);
+            if (cr === null || cr === undefined) { cancelReason = ''; break; }
+            cancelReason = String(cr).trim();
+            if (cancelReason) break;
+            await adminAlert('取消理由は必須です。理由をお選びください。');
+          }
+          if (cancelReason &&
+              await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' を「取消」にいたします。\n取消理由：' +
+                cancelReason + '\nこの理由をお客様へ通知します。取消後は再開できません。よろしいですか。')) {
+            updateReturnStatus(r, act, t, cancelReason);
           }
         } else if (act === 'refund') {
           processReturnRefund(r, t);

@@ -6059,9 +6059,9 @@ exports.adminClaimReturnRefund = onCall(
       const snap = await tx.get(ref);
       if (!snap.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
       const r = snap.data() || {};
-      if (['検品中', '返金手続き中'].indexOf(r.status) === -1) {
+      if (r.status !== '返金手続き中') {
         throw new HttpsError('failed-precondition',
-          '現在の状態「' + (r.status || '不明') + '」では返金処理を行えません。検品中／返金手続き中のみ可能です。');
+          '現在の状態「' + (r.status || '不明') + '」では返金処理を行えません。検品完了後に「返金手続き中」へ進めてから実行してください。');
       }
       if (r.refundMethod === '返金なし（交換）') {
         throw new HttpsError('failed-precondition', '交換の申請に返金処理は行えません。');
@@ -6100,9 +6100,9 @@ exports.adminRecordReturnRefund = onCall(
       const snap = await tx.get(ref);
       if (!snap.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
       const r = snap.data() || {};
-      if (['検品中', '返金手続き中'].indexOf(r.status) === -1) {
+      if (r.status !== '返金手続き中') {
         throw new HttpsError('failed-precondition',
-          '現在の状態「' + (r.status || '不明') + '」では返金済みにできません。');
+          '現在の状態「' + (r.status || '不明') + '」では返金済みにできません。検品完了後に「返金手続き中」へ進めてから実行してください。');
       }
       if (r.refundId || r.manualRefund) {
         throw new HttpsError('failed-precondition', 'すでに返金済みとして記録されています。');
