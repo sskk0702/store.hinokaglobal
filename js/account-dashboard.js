@@ -3273,16 +3273,35 @@
     var hint = wrap.querySelector('.return-tracking-hint');
     if (!sel || !inp || !hint) return null;
     if (!inp.value.trim()) {
-      hint.style.display = 'none'; hint.textContent = '';
-      inp.style.borderColor = ''; return null;
+      hint.style.display = 'none'; hint.innerHTML = '';
+      hint.removeAttribute('data-th-key');
+      inp.style.borderColor = ''; inp.style.boxShadow = ''; return null;
     }
     var v = validateTrackingNumber(sel.value, inp.value);
-    hint.style.display = 'block';
-    hint.textContent = v.message;
-    hint.style.color = v.ok ? '#1e6b3a' : '#8f1d1d';
-    hint.style.background = v.ok ? 'rgba(46,125,50,.10)' : 'rgba(255,59,48,.08)';
-    hint.style.border = '1px solid ' + (v.ok ? 'rgba(46,125,50,.30)' : 'rgba(255,59,48,.35)');
-    inp.style.borderColor = v.ok ? '' : 'rgba(255,59,48,.65)';
+    var key = (v.ok ? 'ok:' : 'ng:') + v.message;
+    if (hint.getAttribute('data-th-key') !== key) {
+      hint.setAttribute('data-th-key', key);
+      /* 20261231trackinghintapple1 全幅バナーではなくApple風の小さな毛玻璃カプセル */
+      hint.style.cssText = 'display:inline-flex;align-items:' + (v.ok ? 'center' : 'flex-start') +
+        ';gap:7px;max-width:100%;box-sizing:border-box;font-size:11.5px;font-weight:600;' +
+        'letter-spacing:.02em;line-height:1.45;padding:' + (v.ok ? '5px 13px 5px 6px' : '7px 13px 7px 7px') +
+        ';border-radius:' + (v.ok ? '999px' : '16px') +
+        ';backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);' +
+        'box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 14px rgba(90,70,30,.10);' +
+        'color:' + (v.ok ? '#175c33' : '#7a1f1a') + ';background:' +
+        (v.ok ? 'linear-gradient(135deg,rgba(224,244,228,.75),rgba(193,230,202,.55))'
+              : 'linear-gradient(135deg,rgba(255,238,236,.82),rgba(255,216,212,.62))') +
+        ';border:1px solid ' + (v.ok ? 'rgba(52,199,89,.38)' : 'rgba(255,59,48,.30)');
+      hint.innerHTML = '<span aria-hidden="true" style="flex:none;width:18px;height:18px;' +
+        'border-radius:50%;display:inline-flex;align-items:center;justify-content:center;' +
+        'font-size:11px;font-weight:800;color:#fff;line-height:1;background:' +
+        (v.ok ? 'linear-gradient(145deg,#3ecf6e,#1f9d4d)' : 'linear-gradient(145deg,#ff6b61,#e5322d)') +
+        ';box-shadow:inset 0 1px 0 rgba(255,255,255,.45)">' + (v.ok ? '✓' : '!') +
+        '</span><span></span>';
+      hint.lastChild.textContent = v.message.replace(/^✓\s*/, '');
+    }
+    inp.style.borderColor = v.ok ? 'rgba(52,199,89,.55)' : 'rgba(255,59,48,.65)';
+    inp.style.boxShadow = v.ok ? '0 0 0 3px rgba(52,199,89,.15)' : '0 0 0 3px rgba(255,59,48,.14)';
     return v;
   }
   function returnGuideHtml(r) {
@@ -3323,9 +3342,7 @@
         'placeholder="追跡番号（任意）" maxlength="20" autocomplete="off">' +
         '<button class="mini-btn primary" type="button" data-return-ship-btn="' +
         esc(r._docId || r._id || '') + '">発送済みにする</button>' +
-        '<div class="return-tracking-hint" role="status" style="display:none;' +
-        'flex:1 1 100%;font-size:12px;line-height:1.6;padding:8px 12px;' +
-        'border-radius:12px;"></div></div>';
+        '<div class="return-tracking-hint" role="status" style="display:none;"></div></div>';
     }
     if (r.status === '返送済み' && !r.returnTrackingNumber) {
       html += '<div class="return-guide">返送：発送済み（追跡番号の登録なし）' +
