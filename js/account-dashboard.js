@@ -1562,6 +1562,7 @@
   }
 
   // 20261231acctsummaryall1: 頭部カードを撤去した画面の共通基盤。
+  // 20261231acctnoarrow1: 概要カード右端の灰色丸矢印は撤去（タップで詳細は自明）。
   // 外側は概要カードだけにし、タップでApple頭部線シート（grabber+
   // シャンパン地の固定ヘッダー+タイトル/状態カプセル+大字+白い
   // 情報格・中央揃え+小さい丸×）を開いて詳細・操作をその中で行う。
@@ -1574,7 +1575,7 @@
       '<span class="st-summary-main"><span class="st-summary-title">' + title +
       (capsule ? '<span class="orders-head-count st-summary-capsule">' + capsule + '</span>' : '') +
       '</span><span class="st-summary-text">' + text + '</span></span>' +
-      '<span class="st-summary-chev" aria-hidden="true">›</span></button>';
+      '</button>';
   }
   var summarySheet = null; // {id, build, bind}
   function closeSummarySheet() {
@@ -1839,10 +1840,10 @@
         '<div class="acct-summary-main"><div class="item-name">' + esc(first.name) +
         (rest > 0 ? '　ほか' + rest + '点' : '') + '</div>' +
         (first.spec ? '<div class="item-spec">' + esc(first.spec) + '</div>' : '') +
-        '</div><span class="acct-summary-chev" aria-hidden="true">›</span></div>'
+        '</div></div>'
       : '<div class="acct-summary-item"><div class="acct-summary-main">' +
         '<div class="item-spec">商品明細は詳細でご確認ください。</div></div>' +
-        '<span class="acct-summary-chev" aria-hidden="true">›</span></div>';
+        '</div>';
     return '<article class="order-card acct-summary-card" data-order-detail="' +
       esc(order.id) + '" role="button" tabindex="0" aria-label="注文 ' +
       esc(order.id) + ' の詳細を開く"><div class="order-head acct-head ' +
@@ -3749,7 +3750,7 @@
         '<div class="acct-summary-main"><div class="item-name">' +
         esc(returnItemsText(r)) + '</div>' +
         '<div class="item-spec">理由：' + esc(r.reason || '—') + '</div></div>' +
-        '<span class="acct-summary-chev" aria-hidden="true">›</span></div>' +
+        '</div>' +
         '<div class="acct-summary-hint">詳細・進捗・お手続きはこちら</div></article>';
       return typeHead + cardHtml;
     }).join('') + '</div>';
@@ -5291,7 +5292,7 @@
         '<span class="st-summary-main"><span class="st-summary-title">' + title +
         (capsule ? '<span class="orders-head-count st-summary-capsule">' + capsule + '</span>' : '') +
         '</span><span class="st-summary-text">' + summaryHtml + '</span></span>' +
-        '<span class="st-summary-chev" aria-hidden="true">›</span></button>';
+        '</button>';
     }
     var editBtn = function (id) { return '<button type="button" class="st-pill" id="' + id + '">変更</button>'; };
 
