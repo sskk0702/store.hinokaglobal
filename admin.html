@@ -1311,6 +1311,38 @@
     }
     @media (prefers-reduced-motion:reduce){.ap-list{animation:none}
       #adminBody .ap-combo .ap-btn{transition:none}}
+
+    /* ===== 発送区コンパクト化 20261231shipform1 =====
+       原因: モバイルでship-formが縦flexになり、横幅用のflex-basis(140/160px)が
+       高さとして効いて配送会社・追跡番号が巨大な空白箱になっていた。
+       対策: 配送会社+追跡番号を1行2列(高さ44px固定)、発送ボタンは金色全幅1行。
+       操作ボタンも横スクロールで見切れさせず折り返す。 */
+    #view-orders .detail-section .action-btns{flex-wrap:wrap!important;overflow:visible!important}
+    #view-orders .detail-section .action-btns button{flex:1 1 140px;min-width:0;
+      width:auto!important;height:auto;min-height:40px;padding:8px 10px;
+      white-space:normal;line-height:1.35;text-align:center}
+    #view-orders .ship-form{grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+      gap:8px;align-items:center;margin-top:10px;padding:10px;box-sizing:border-box;
+      border:1px solid rgba(201,169,110,.35);border-radius:16px;
+      background:rgba(255,255,255,.55)}
+    #view-orders .ship-form .ap-combo{width:auto;min-width:0;flex:none}
+    #view-orders .ship-form .ap-combo .ap-input,
+    #view-orders .ship-form .tracking-input{width:100%;box-sizing:border-box;
+      height:44px!important;min-height:44px!important;max-height:44px;flex:none;
+      border-radius:12px;padding:0 12px;font-size:16px}
+    #view-orders .ship-form .ap-combo .ap-input{padding-right:36px}
+    #view-orders .ship-form .tracking-input{border:1px solid rgba(201,169,110,.45);
+      background:rgba(255,255,255,.85);color:#1d2a44;font-family:inherit;outline:none}
+    #view-orders .ship-form .tracking-input:focus{box-shadow:0 0 0 3px rgba(201,169,110,.28)}
+    #view-orders .ship-form .tracking-input::placeholder{font-size:13px;color:#9a958a}
+    #view-orders .ship-form .ship-send{grid-column:1/-1;width:100%!important;
+      height:44px;min-height:44px!important;border-radius:999px;font-size:13px;
+      font-weight:700;color:#2c3852;border-color:rgba(201,169,110,.65);
+      background:linear-gradient(135deg,rgba(244,233,210,.98),rgba(222,196,148,.95))}
+    @media (max-width:360px){
+      #view-orders .ship-form{grid-template-columns:minmax(0,1fr)}
+      #view-orders .ship-form .ship-send{grid-column:auto}
+    }
     /* 印刷时去玻璃（白底黑字） */
     @media print{
       body{background:#fff}body::before{display:none}
@@ -2868,14 +2900,14 @@ function formatDialogMessage(msg) {
           '<div class="detail-section"><h4>注文の流れ・次の操作</h4>' +
           orderFlowHtml(o) +
           '<div class="action-btns">' + orderActionButtonsHtml(o) + '</div>' +
-          '<div class="ship-form" data-id="' + esc(o._id) + '" style="display:' + (_shipOpen[o._id] ? 'block' : 'none') + ';">' +
+          '<div class="ship-form" data-id="' + esc(o._id) + '" style="display:' + (_shipOpen[o._id] ? 'grid' : 'none') + ';">' + /*20261231shipform1*/
           '<select class="carrier-select">' +
           ['sagawa|佐川急便', 'yamato|ヤマト運輸', 'japanpost|日本郵便', 'seino|西濃運輸'].map(function(c) {
             var p = c.split('|');
             return '<option value="' + p[0] + '"' + ((_carrierVals[o._id] || o.carrier) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
           }).join('') +
           '</select>' +
-          '<input type="text" class="tracking-input" placeholder="追跡番号" value="' + esc(_trackingVals[o._id] || o.trackingNumber || '') + '">' +
+          '<input type="text" class="tracking-input" autocomplete="off" aria-label="追跡番号" placeholder="追跡番号を入力" value="' + esc(_trackingVals[o._id] || o.trackingNumber || '') + '">' +
           '<button class="ship-send">発送済みに更新</button>' +
           '</div>' +
           '</div>' +
@@ -2901,7 +2933,11 @@ function formatDialogMessage(msg) {
         var action = btn.dataset.action;
         if (action === 'ship') {
           var sf = tbody.querySelector('.ship-form[data-id="' + id + '"]');
-          if (sf) sf.style.display = sf.style.display === 'none' ? '' : 'none';
+          if (sf) {
+            var _opening = sf.style.display === 'none';
+            sf.style.display = _opening ? 'grid' : 'none'; /*20261231shipform1*/
+            if (_opening) { var _ti = sf.querySelector('.tracking-input'); if (_ti) setTimeout(function(){ _ti.focus(); }, 60); }
+          }
           return;
         }
         if (action === 'cancel') {
