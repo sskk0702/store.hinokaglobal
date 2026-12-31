@@ -1415,25 +1415,53 @@
     .order-detail-overlay.open .order-detail-dialog{transform:none;opacity:1}
     /* 20261231orderheadapple1 注文詳細ヘッダーをiOSシート風に:
        グラバー+大きな注文番号+副題、閉じるは右上の灰色円ボタン */
+    /* 20261231orderheadinfo1 ヘッダー内で情報完結:
+       「注文詳細」を大きく、注文番号・注文者名・メール・注文日・合計・
+       ステータスにすべてラベルを付け、閉じるボタンは小さな正円に */
     .order-detail-head{position:relative;flex:none;display:flex;align-items:flex-start;
-      justify-content:space-between;gap:14px;padding:22px 20px 14px;
+      justify-content:space-between;gap:12px;padding:20px 18px 14px;
       background:rgba(255,255,255,.36);
       border-bottom:.5px solid rgba(60,60,67,.16)}
-    .order-detail-grabber{position:absolute;top:8px;left:50%;transform:translateX(-50%);
-      width:38px;height:5px;border-radius:999px;background:rgba(60,60,67,.28)}
-    .order-detail-title-wrap{min-width:0;padding-top:2px}
-    .order-detail-kicker{font-size:11px;font-weight:600;letter-spacing:.08em;
-      color:rgba(60,60,67,.55)}
-    .order-detail-number{font-size:21px;font-weight:700;color:#1c1c1e;
-      letter-spacing:-.01em;line-height:1.3;word-break:break-all}
-    .order-detail-customer{font-size:13px;color:rgba(60,60,67,.62);line-height:1.45;
-      overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .order-detail-close{flex:none;width:32px;height:32px;margin-top:4px;padding:0;
+    .order-detail-grabber{position:absolute;top:7px;left:50%;transform:translateX(-50%);
+      width:36px;height:5px;border-radius:999px;background:rgba(60,60,67,.28)}
+    .order-detail-title-wrap{flex:1;min-width:0;padding-top:4px}
+    .order-detail-head-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .order-detail-kicker{font-size:16px;font-weight:700;letter-spacing:.02em;
+      color:#1c1c1e;line-height:1.3}
+    .order-detail-status{font-size:11px;font-weight:700;line-height:1;
+      padding:5px 10px;border-radius:999px;white-space:nowrap;
+      background:rgba(118,118,128,.14);color:rgba(60,60,67,.8)}
+    .order-detail-status.ship-pending{background:rgba(0,122,255,.13);color:#0062cc}
+    .order-detail-status.pay{background:rgba(255,149,0,.16);color:#9a5b00}
+    .order-detail-status.shipped,.order-detail-status.done{background:rgba(52,199,89,.16);color:#1e7a38}
+    .order-detail-status.cancel{background:rgba(255,59,48,.13);color:#c81e14}
+    .order-detail-status.invoice{background:rgba(175,82,222,.14);color:#7d2fa0}
+    .order-detail-number-row{display:flex;align-items:baseline;gap:9px;
+      margin-top:5px;min-width:0}
+    .order-detail-number-label{flex:none;font-size:11px;font-weight:600;
+      letter-spacing:.06em;color:rgba(60,60,67,.55)}
+    .order-detail-number{font-size:20px;font-weight:700;color:#1c1c1e;
+      letter-spacing:-.01em;line-height:1.3;word-break:break-all;
+      font-variant-numeric:tabular-nums}
+    .order-detail-meta{display:grid;grid-template-columns:1.2fr .9fr .8fr;
+      gap:8px 14px;margin:11px 0 0;padding:10px 12px;border-radius:14px;
+      background:rgba(255,255,255,.55);
+      border:.5px solid rgba(60,60,67,.10)}
+    .order-detail-meta>div{min-width:0}
+    .order-detail-meta dt{font-size:10.5px;font-weight:600;letter-spacing:.05em;
+      color:rgba(60,60,67,.55);line-height:1.35}
+    .order-detail-meta dd{margin:1px 0 0;font-size:13px;font-weight:600;
+      color:#1c1c1e;line-height:1.4;overflow-wrap:anywhere;
+      font-variant-numeric:tabular-nums}
+    .order-detail-meta .order-detail-meta-wide{grid-column:1/-1}
+    .order-detail-meta .order-detail-meta-wide dd{font-size:12.5px;font-weight:500}
+    .order-detail-close,#adminBody .order-detail-close{flex:none;width:28px;height:28px;
+      min-width:28px;min-height:28px;margin-top:6px;padding:0;
       display:flex;align-items:center;justify-content:center;border-radius:50%;
       border:none;background:rgba(118,118,128,.16);color:rgba(60,60,67,.75);
       font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;
       transition:background .15s ease,transform .15s ease}
-    .order-detail-close svg{width:13px;height:13px;display:block}
+    .order-detail-close svg{width:11px;height:11px;display:block}
     .order-detail-close:active{background:rgba(118,118,128,.30);transform:scale(.92)}
     .order-detail-body{overflow-y:auto;-webkit-overflow-scrolling:touch;
       overscroll-behavior:contain;padding:2px 18px 22px}
@@ -3028,9 +3056,16 @@ function formatDialogMessage(msg) {
         '<div class="order-detail-dialog" role="dialog" aria-modal="true" aria-label="注文詳細">' +
         '<div class="order-detail-head"><div class="order-detail-grabber"></div>' +
         '<div class="order-detail-title-wrap">' +
-        '<div class="order-detail-kicker">注文詳細</div>' +
-        '<div class="order-detail-number"></div>' +
-        '<div class="order-detail-customer"></div></div>' +
+        '<div class="order-detail-head-top"><span class="order-detail-kicker">注文詳細</span>' +
+        '<span class="order-detail-status"></span></div>' +
+        '<div class="order-detail-number-row"><span class="order-detail-number-label">注文番号</span>' +
+        '<span class="order-detail-number"></span></div>' +
+        '<dl class="order-detail-meta">' +
+        '<div><dt>注文者名</dt><dd class="order-detail-customer-name"></dd></div>' +
+        '<div><dt>注文日</dt><dd class="order-detail-date"></dd></div>' +
+        '<div><dt>合計（税込）</dt><dd class="order-detail-total"></dd></div>' +
+        '<div class="order-detail-meta-wide"><dt>メールアドレス</dt>' +
+        '<dd class="order-detail-customer-email"></dd></div></dl></div>' +
         '<button type="button" class="order-detail-close" aria-label="閉じる">' +
         '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg>' +
         '</button></div>' +
@@ -3073,10 +3108,30 @@ function formatDialogMessage(msg) {
       var html = _orderDetailHtmlById[_orderDetailModalId];
       if (html == null) { closeOrderDetailModal(); return; }
       var order = allOrders.find(function(x) { return x._id === _orderDetailModalId; }) || {};
+      /*20261231orderheadinfo1 ヘッダーにラベル付きで情報完結*/
       overlay.querySelector('.order-detail-number').textContent =
         order.orderNumber || _orderDetailModalId;
-      overlay.querySelector('.order-detail-customer').textContent =
-        [order.name || '', order.email || ''].filter(Boolean).join('／');
+      var _headStatus = overlay.querySelector('.order-detail-status');
+      _headStatus.textContent = orderStatusLabel(order);
+      _headStatus.className = 'order-detail-status ' +
+        (order.status === 'キャンセル' ? 'cancel'
+          : isShipPending(order) ? 'ship-pending'
+          : order.status === 'お支払い待ち' ? 'pay'
+          : order.status === '請求書払い' ? 'invoice'
+          : order.status === '発送済み' ? 'shipped' : 'done');
+      overlay.querySelector('.order-detail-customer-name').textContent =
+        order.name || '—';
+      overlay.querySelector('.order-detail-customer-email').textContent =
+        order.email || '—';
+      var _headDate = order._dateObj ||
+        (order.date && order.date.toDate ? order.date.toDate()
+          : order.date ? new Date(order.date) : null);
+      overlay.querySelector('.order-detail-date').textContent =
+        (_headDate && !isNaN(_headDate.getTime()))
+          ? _headDate.getFullYear() + '/' + (_headDate.getMonth() + 1) + '/' + _headDate.getDate()
+          : '—';
+      overlay.querySelector('.order-detail-total').textContent =
+        '¥' + (Number(order.total) || 0).toLocaleString('ja-JP');
       var oldForm = body.querySelector('.ship-form');
       var shipOpen = !!(!resetScroll && oldForm && oldForm.style.display !== 'none'); /*20261231sixfix1*/
       var oldInput = oldForm ? oldForm.querySelector('.tracking-input') : null;
