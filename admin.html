@@ -2852,11 +2852,11 @@ function formatDialogMessage(msg) {
        佐川10桁・西濃10桁・日本郵便11/12桁・EMS等13文字(S10検査数字)。
        桁不足/超過・他社形式・検査数字不一致をその場で明示する。 */
     var TRACKING_CARRIERS = {
-      yamato: { label: 'ヤマト運輸', desc: '12桁の数字' },
-      sagawa: { label: '佐川急便', desc: '10桁または12桁の数字' },
-      japanpost: { label: '日本郵便', desc: '11桁・12桁の数字、または英字2文字＋数字9桁＋英字2文字' },
-      seino: { label: '西濃運輸', desc: '10桁の数字' },
-      other: { label: 'その他', desc: '配送会社により形式が異なります' }
+      yamato: { label: 'ヤマト運輸', desc: '12桁' },
+      sagawa: { label: '佐川急便', desc: '10桁または12桁' },
+      japanpost: { label: '日本郵便', desc: '11桁・12桁、または英字2文字＋数字9桁＋英字2文字' },
+      seino: { label: '西濃運輸', desc: '10桁' },
+      other: { label: 'その他', desc: '配送会社により異なります' }
     };
     function normalizeTrackingNumber(v) {
       return String(v == null ? '' : v)
@@ -2904,50 +2904,48 @@ function formatDialogMessage(msg) {
           .map(function (c) { return TRACKING_CARRIERS[c].label; });
         return { ok: false, normalized: n, formatted: formatTrackingNumber(carrier, n),
           message: message + (cand.length
-            ? 'この形式は' + cand.join('／') + 'の番号の可能性があります。配送会社の選択もご確認ください。'
+            ? '。配送会社は' + cand.join('／') + 'の可能性があります。'
             : '') };
       }
       if (!n) return { ok: false, empty: true, normalized: '', formatted: '',
-        message: '追跡番号をご入力ください（' + spec.label + '：' + spec.desc + '）。' };
+        message: '追跡番号を入力してください（' + spec.label + '：' + spec.desc + '）' };
       if (carrier === 'other') {
         if (!/^[A-Z0-9]{6,30}$/.test(n)) {
-          return ng('追跡番号は英数字6〜30文字でご入力ください。');
+          return ng('6〜30文字の英数字で入力してください');
         }
         return { ok: true, normalized: n, formatted: n,
-          message: 'その他の配送会社のため、形式の自動確認はできません。伝票の番号と見比べてください。' };
+          message: '自動確認の対象外です。伝票と照合してください' };
       }
       if (carrier === 'japanpost' && /^[A-Z]/.test(n)) {
         if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) {
-          return ng('日本郵便の英字入り番号は「英字2文字＋数字9桁＋英字2文字」（例：EJ123456789JP）です。現在' + n.length + '文字です。');
+          return ng('英字2文字＋数字9桁＋英字2文字で入力してください（現在' + n.length + '文字）');
         }
         if (!trackingS10Ok(n)) {
-          return ng('日本郵便の番号形式と合いません（検査数字が一致しません）。打ち間違いの可能性があります。伝票の番号と見比べてください。');
+          return ng('番号が一致しません。伝票をご確認ください');
         }
         return { ok: true, normalized: n, formatted: n,
-          message: '✓ 日本郵便の形式に合っています。' };
+          message: '確認済み · 日本郵便' };
       }
       if (!/^\d+$/.test(n)) {
-        return ng(spec.label + 'の追跡番号は数字のみです。英字などが含まれています。');
+        return ng('数字のみで入力してください（' + spec.label + '）');
       }
       var lens = { yamato: [12], sagawa: [10, 12], japanpost: [11, 12], seino: [10] }[carrier];
       if (lens.indexOf(n.length) === -1) {
         var near = lens.reduce(function (a, b) {
           return Math.abs(b - n.length) < Math.abs(a - n.length) ? b : a;
         });
-        return ng(spec.label + 'の追跡番号は' + spec.desc + 'です。現在' + n.length + '桁です。' +
-          (n.length < Math.min.apply(null, lens)
-            ? 'あと' + (Math.min.apply(null, lens) - n.length) + '桁足りません。入力漏れがないかご確認ください。'
-            : n.length > Math.max.apply(null, lens)
-              ? (n.length - Math.max.apply(null, lens)) + '桁多いです。余分な数字が入っていないかご確認ください。'
-              : '桁数が合いません。入力漏れ・余分な数字がないかご確認ください。'));
+        return ng((n.length < Math.min.apply(null, lens)
+          ? 'あと' + (Math.min.apply(null, lens) - n.length) + '桁必要です'
+          : n.length > Math.max.apply(null, lens)
+            ? (n.length - Math.max.apply(null, lens)) + '桁多いようです'
+            : '桁数が合いません') + '（' + spec.label + '：' + spec.desc + '）');
       }
       if ((carrier === 'yamato' || (carrier === 'sagawa' && n.length === 12)) &&
           !trackingMod7Ok(n)) {
-        return ng(spec.label + 'の番号形式と合いません（末尾の検査数字が一致しません）。' +
-          '1桁の打ち間違いの可能性があります（1と7、0と6など）。伝票の番号と見比べてください。');
+        return ng('番号が一致しません。伝票をご確認ください');
       }
       return { ok: true, normalized: n, formatted: formatTrackingNumber(carrier, n),
-        message: '✓ ' + spec.label + 'の形式に合っています（' + n.length + '桁）。' };
+        message: '確認済み · ' + spec.label + ' ' + n.length + '桁' };
     }
 
     function updateTrackingHint(form) {
