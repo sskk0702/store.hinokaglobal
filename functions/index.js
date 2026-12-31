@@ -3046,6 +3046,51 @@ async function assignCustomerCode(uid) {
   });
 }
 
+// 存量会員（個人会員を含む）の会員ID一括補発（20261231memberid1）。
+// 会員ID導入前に登録した会員は onUserDocCreated が走っていないため
+// customerCode が空のまま残る。admin顧客管理を開いた時に自動で
+// 登録順（createdAt昇順）に補発する。既存IDの最大値より採番カウンタが
+// 遅れている場合は先にカウンタを引き上げ、重複発行を防ぐ。
+// duplicateOf が付いた重複アカウント（整理・削除対象）には発行しない。
+async function backfillCustomerCodes() {
+  const snap = await db.collection('users').limit(1000).get();
+  const missing = [];
+  let maxIssued = 0;
+  let skippedDuplicate = 0;
+  snap.forEach((doc) => {
+    const d = doc.data() || {};
+    const code = String(d.customerCode || '');
+    const m = /^HNK-C(\d{6,})$/.exec(code);
+    if (m) {
+      maxIssued = Math.max(maxIssued, Number(m[1]) || 0);
+      return;
+    }
+    if (d.duplicateOf) { skippedDuplicate += 1; return; }
+    missing.push({ uid: doc.id, data: d });
+  });
+  missing.sort((a, b) => createdMs(a.data) - createdMs(b.data));
+  if (missing.length) {
+    const counterRef = db.collection('settings').doc('customerCounter');
+    await db.runTransaction(async (tx) => {
+      const counterSnap = await tx.get(counterRef);
+      const next = counterSnap.exists
+        ? Number((counterSnap.data() || {}).next) || 1 : 1;
+      if (next <= maxIssued) {
+        tx.set(counterRef, { next: maxIssued + 1 }, { merge: true });
+      }
+    });
+  }
+  const issued = [];
+  for (const u of missing) {
+    const customerCode = await assignCustomerCode(u.uid);
+    if (customerCode) {
+      issued.push({ uid: u.uid, customerCode, kind: memberKindOf(u.data) });
+    }
+  }
+  return { issued, issuedCount: issued.length, skippedDuplicate,
+    scanned: snap.size };
+}
+
 // ════════════════════════════════════════════════════════════
 // 1メール1区分（20261231acctkind1）
 // 個人会員・法人会員ともメール登録後にGoogle/LINEを連携でき、
@@ -3303,7 +3348,13 @@ exports.ensureOwnCustomerCode = onCall(
           report.merged.push({ phone, email: String(dup.data.email || ''), ...m });
         }
       }
+      // 整理後に残った存量会員（個人会員含む）の会員IDも補発する
+      report.customerCodes = await backfillCustomerCodes();
       return report;
+    }
+    if (action === 'admin-backfill-customer-codes') { /*20261231memberid1*/
+      await requireAdminRole(request, ['admin']);
+      return backfillCustomerCodes();
     }
     if (action === 'admin-delete-useless') { /*20261231dedupe2*/
       await requireAdminRole(request, ['admin']);

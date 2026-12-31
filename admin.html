@@ -3600,6 +3600,7 @@ function formatDialogMessage(msg) {
         });
         allCustomers = list;
         renderCustomers();
+        maybeBackfillCustomerCodes(list); /*20261231memberid1*/
         // 法人申請の新規・状態変更も自動反映（件数が変わった時だけ再読込）
         var pendingSig = list.filter(function(c){return c.b2bStatus==='pending';})
           .map(function(c){return c._uid + '|' + (c.b2bDocumentPath || '') + '|' +
@@ -3620,6 +3621,34 @@ function formatDialogMessage(msg) {
         customersRetryTimer = setTimeout(loadCustomers, customersRetryDelay);
         customersRetryDelay = Math.min(customersRetryDelay * 2, 60000);
       });
+    }
+    /*20261231memberid1 会員ID導入前の存量会員（個人会員含む）は
+       customerCode が空のまま残るため、顧客一覧に未発行があれば
+       サーバーへ一括補発を依頼する（登録順・重複発行防止はサーバー側）。
+       発行結果はusersリアルタイム購読で一覧へ即時反映される。
+       同じ未発行集合では再送しない（失敗時の無限リトライ防止）。*/
+    var customerCodeBackfillSig = '';
+    function maybeBackfillCustomerCodes(list) {
+      if (currentAdminRole !== 'admin') return;
+      var missing = list.filter(function(c) {
+        return !/^HNK-C\d{6,}$/.test(String(c.customerCode || '')) && !c.duplicateOf;
+      });
+      if (!missing.length) { customerCodeBackfillSig = ''; return; }
+      var sig = missing.map(function(c) { return c._uid; }).sort().join(',');
+      if (sig === customerCodeBackfillSig) return;
+      customerCodeBackfillSig = sig;
+      firebase.app().functions('asia-northeast1')
+        .httpsCallable('ensureOwnCustomerCode')(
+          { action: 'admin-backfill-customer-codes' })
+        .then(function(r) {
+          var d = (r && r.data) || {};
+          if (d.issuedCount) {
+            writeAdminLog('会員ID補発', '', 'issued=' + d.issuedCount);
+          }
+        })
+        .catch(function() { /* 次回一覧更新時に再試行できるよう署名を戻す */
+          if (customerCodeBackfillSig === sig) customerCodeBackfillSig = '';
+        });
     }
     function renderCustomers() {
       var area = document.getElementById('customersArea');
@@ -3671,7 +3700,7 @@ function formatDialogMessage(msg) {
           : spent >= 2000000 ? 'PLATINUM（8%OFF）'
           : spent >= 500000 ? 'GOLD（5%OFF）'
           : 'STANDARD（3%OFF）';
-        return '<tr><td>' + (c.customerCode ? '<span class="customer-code">' + esc(c.customerCode) + '</span>' : '—') + '</td><td>' + dateStr + '</td>' +
+        return '<tr><td>' + (/^HNK-C\d{6,}$/.test(String(c.customerCode || '')) ? '<span class="customer-code">' + esc(c.customerCode) + '</span>' : (c.duplicateOf ? '—' : '<span style="color:#999;">発行中…</span>')) + '</td><td>' + dateStr + '</td>' + /*20261231memberid1*/
           '<td style="font-weight:500;">' + esc(name) + '</td>' +
           '<td>' + esc(c.contactName || '—') + '</td>' +
           '<td style="font-size:11px;">' + esc(c.email || '—') + '</td>' +
