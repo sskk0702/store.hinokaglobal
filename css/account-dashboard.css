@@ -2139,3 +2139,36 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 /* 20261231accthome1 会員カード右上: ランク名の下に会員種別チップを集約 */
 #accountShell .member-card-rank{display:flex;flex-direction:column;align-items:flex-end;gap:7px;text-align:right}
 #accountShell .member-card-rank .mode-chip-single{letter-spacing:.05em}
+
+/*20261231acctcouponfirst1 クーポン・ポイントシートの並び替え:
+  クーポンを上に、ポイントの大きなカードはコンパクトな1枚に縮小、
+  ルールはテーマごとに統合した1ブロック。*/
+#accountShell .lx-assets-sec{margin:2px 2px 10px}
+#accountShell .lx-assets-sec-head{display:flex;align-items:center;gap:8px}
+#accountShell .lx-assets-sec-head h3{margin:0;font-size:15px;font-weight:700;color:#1d2a44;letter-spacing:.02em}
+#accountShell .lx-assets-sec-count{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.8);border:1px solid rgba(138,109,47,.25);font-size:11px;font-weight:700;color:#8a6d2f;font-variant-numeric:tabular-nums;white-space:nowrap}
+#accountShell .lx-assets-sec-link{margin-left:auto;font-size:11.5px;font-weight:600;color:#8a6420;text-decoration:none;white-space:nowrap}
+#accountShell .lx-assets-sec-note{margin:6px 0 0;font-size:11.5px;line-height:1.65;color:rgba(60,60,67,.62)}
+#accountShell .sum-sheet-body .lx-coupon-card{padding:16px 18px;margin-bottom:10px}
+#accountShell .sum-sheet-body .lx-coupon-value{font-size:30px;margin-top:5px}
+#accountShell .sum-sheet-body .lx-coupon-cta{min-height:34px;padding:6px 15px}
+#accountShell .lx-points-compact{margin:14px 0 4px;padding:16px 18px;border-radius:20px;border:1px solid rgba(227,211,174,.9);background:linear-gradient(150deg,rgba(255,253,249,.96),rgba(250,243,231,.85));box-shadow:0 8px 24px rgba(138,100,32,.10);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}
+#accountShell .lx-points-compact.is-urgent{border-color:rgba(198,90,70,.55)}
+#accountShell .lx-points-compact-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#accountShell .lx-points-compact-main{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+#accountShell .lx-points-compact-label{font-size:12px;font-weight:600;color:rgba(60,60,67,.62);letter-spacing:.04em;white-space:nowrap}
+#accountShell .lx-points-compact-num{font-family:'Cormorant Garamond',serif;font-size:34px;line-height:1;font-weight:600;background:linear-gradient(92deg,#8a6420,#c9a96e 55%,#6f5518);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums;white-space:nowrap}
+#accountShell .lx-points-compact-num small{font-size:14px;margin-left:3px;color:#a9833f;-webkit-text-fill-color:#a9833f}
+#accountShell .lx-points-compact-cta{flex:none}
+#accountShell .lx-points-compact-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:13px;padding-top:12px;border-top:.5px solid rgba(138,109,47,.22);text-align:center}
+#accountShell .lx-points-compact-facts span{display:block;font-size:10.5px;color:rgba(60,60,67,.62);letter-spacing:.05em}
+#accountShell .lx-points-compact-facts strong{display:block;margin-top:3px;font-size:12.5px;font-weight:700;color:#1d2a44;font-variant-numeric:tabular-nums;white-space:nowrap}
+#accountShell .lx-points-compact .asset-note{margin-top:10px}
+#accountShell .lx-rule-item p strong{color:#8a6420;font-weight:700}
+@media(max-width:640px){
+  #accountShell .sum-sheet-body .lx-coupon-card{padding:15px 16px}
+  #accountShell .sum-sheet-body .lx-coupon-value{font-size:27px}
+  #accountShell .lx-points-compact{padding:15px 16px}
+  #accountShell .lx-points-compact-num{font-size:30px}
+  #accountShell .lx-points-compact-facts strong{font-size:11.5px}
+}

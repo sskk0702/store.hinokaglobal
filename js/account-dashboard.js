@@ -3318,7 +3318,7 @@
         switchView(el.dataset.heroGo);
         if (el.dataset.assetFilter) {
           var _ac = document.querySelector('[data-sum-open="assets"]');
-          if (_ac) { if (el.dataset.assetFilter === 'coupons') _ac.dataset.sumAnchor = 'sumCouponsSec'; _ac.click(); }
+          if (_ac) { _ac.dataset.sumAnchor = el.dataset.assetFilter === 'coupons' ? 'sumCouponsSec' : 'sumPointsSec'; _ac.click(); }
         }
       });
     });
@@ -3331,7 +3331,7 @@
         switchView(b.dataset.go);
         if (b.dataset.assetFilter) {
           var _ac2 = document.querySelector('[data-sum-open="assets"]');
-          if (_ac2) { if (b.dataset.assetFilter === 'coupons') _ac2.dataset.sumAnchor = 'sumCouponsSec'; _ac2.click(); }
+          if (_ac2) { _ac2.dataset.sumAnchor = b.dataset.assetFilter === 'coupons' ? 'sumCouponsSec' : 'sumPointsSec'; _ac2.click(); }
         }
       });
     });
@@ -4214,71 +4214,86 @@
       タップしても、ポイントとクーポンを統一した1ページの頭部線
       シートが開く（クーポン側はクーポン位置までスクロール）。*/
     if (heldCouponsCache === null) loadHeldCoupons();
+    /*20261231acctcouponfirst1 シート内はクーポンを上に、ポイントは
+      大きなカードをやめてコンパクトな1枚に。ルールはクーポン／
+      ポイント別々の2ブロックをやめ、テーマごとに1つへ統合する
+      （各テーマ内でクーポン→ポイントの順に明記し、内容は落とさない）。*/
+    function couponsBodyHtml() {
+      return '<section id="sumCouponsSec" class="lx-assets-sec">' +
+          '<div class="lx-assets-sec-head"><h3>保有クーポン</h3>' +
+            '<span class="lx-assets-sec-count">' +
+              (heldCouponsCache ? heldCouponsCache.length + '枚' : '—') + '</span>' +
+            '<a class="lx-assets-sec-link" href="cart.html">お買い物を続ける</a></div>' +
+          '<p class="lx-assets-sec-note">ご注文手続き画面でカードからお選びいただけます。コードをお持ちの場合は、同画面の「受け取る」から追加してください。</p>' +
+        '</section>' +
+        (heldCouponsCache === null
+          ? '<p class="asset-note">保有クーポンを読み込んでおります…</p>'
+          : heldCouponsCache.length
+            ? heldCouponsCache.map(heldCouponCardHtml).join('')
+            : '<p class="asset-note">現在、保有クーポンはございません。</p>');
+    }
     function pointsBodyHtml() {
       var pts = calcPoints();
       var rank = getMemberRank(calcTotalSpend());
-    var ptsDays = pts.expiry ? Math.ceil((pts.expiry.getTime() - Date.now()) / 86400000) : null;
-    var ptsUrgent = ptsDays !== null && ptsDays <= 30 && pts.available > 0;
-    var ptsLeft = ptsDays === null ? '有効期限12か月' : ptsDays <= 0 ? '本日まで' : '残り ' + ptsDays + ' 日';
-    return '<section id="sumPointsSec" class="asset-panel lx-points-card' + (ptsUrgent ? ' is-urgent' : '') + '">' +
-        '<div class="asset-panel-main">' +
-          '<div class="asset-eyebrow lx-points-eyebrow">AVAILABLE POINTS<span class="lx-points-left">' + ptsLeft + '</span></div>' +
-          '<div class="asset-big-num lx-points-num">' + pts.available.toLocaleString('ja-JP') + '<span>pt</span></div>' +
-          '<div class="asset-sub">¥' + pts.available.toLocaleString('ja-JP') + '分のお買い物にそのまま使えます。1ポイント ＝ 1円、使わないと失効します。</div>' +
-          (pts.available > 0 ? '<a class="lx-coupon-cta lx-points-cta" href="store.html">今すぐ使う</a>' : '') +
-        '</div>' +
-        '<dl class="asset-facts">' +
-          '<div><dt>利用可能額</dt><dd>¥' + pts.available.toLocaleString('ja-JP') + '</dd></div>' +
-          '<div><dt>現在の付与率</dt><dd>' + rank.pointRate + '（' + rank.label + '）</dd></div>' +
-          '<div><dt>有効期限</dt><dd>' + (pts.expiry ? formatDateJa(pts.expiry) + 'まで' : '付与・利用時に12か月先へ更新') + '</dd></div>' +
-        '</dl>' +
-        (pts.expired ? '<p class="asset-note">有効期限を過ぎたポイントは失効しております。</p>' : '') +
-      '</section>' +
-      '<section class="lx-rules-apple"><h3 class="rules-title">ポイントのルール</h3>' +
-        '<details class="lx-rule-item"><summary>付与</summary><p>クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜5%）で付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。</p></details>' +
-        '<details class="lx-rule-item"><summary>付与時期</summary><p>決済完了時に自動で付与いたします。受け取り確認による追加付与はございません。</p></details>' +
-        '<details class="lx-rule-item"><summary>利用</summary><p>1ポイント＝1円。1回のご注文で利用できる上限は、保有ポイントと「法人会員割引・クーポン割引適用後の商品小計の50%」のうち小さい方です。送料にはご利用いただけません。</p></details>' +
-        '<details class="lx-rule-item"><summary>併用</summary><p>法人会員割引とは併用いただけます。クーポンと法人会員割引は併用できず、割引額の大きい方を適用いたします。</p></details>' +
-        '<details class="lx-rule-item"><summary>有効期限</summary><p>最後にポイントが付与または利用された日から12か月です。期限を過ぎたポイントは失効し、再発行はいたしません。</p></details>' +
-        '<details class="lx-rule-item"><summary>返品・返金時</summary><p>ご注文がキャンセル・返金となった場合、そのご注文で付与したポイントは取り消し、利用したポイントは原則としてお戻しいたします。処理内容は個別にご案内いたします。</p></details>' +
-        '<details class="lx-rule-item"><summary>その他</summary><p>ポイントの現金への交換、第三者への譲渡はできません。銀行振込・請求書払い等、クレジットカード以外の決済では、ポイントの付与・利用は自動処理されません。ご希望の場合は事前にご相談ください。</p></details>' +
+      var ptsDays = pts.expiry ? Math.ceil((pts.expiry.getTime() - Date.now()) / 86400000) : null;
+      var ptsUrgent = ptsDays !== null && ptsDays <= 30 && pts.available > 0;
+      var ptsLeft = ptsDays === null ? '有効期限12か月' : ptsDays <= 0 ? '本日まで' : '残り ' + ptsDays + ' 日';
+      var expiryShort = pts.expiry
+        ? pts.expiry.getFullYear() + '/' + (pts.expiry.getMonth() + 1) + '/' + pts.expiry.getDate()
+        : '12か月';
+      return '<section id="sumPointsSec" class="lx-points-compact' + (ptsUrgent ? ' is-urgent' : '') + '">' +
+          '<div class="lx-points-compact-head">' +
+            '<div class="lx-points-compact-main">' +
+              '<span class="lx-points-compact-label">ポイント残高</span>' +
+              '<span class="lx-points-compact-num">' + pts.available.toLocaleString('ja-JP') + '<small>pt</small></span>' +
+              '<span class="lx-points-left">' + ptsLeft + '</span>' +
+            '</div>' +
+            (pts.available > 0 ? '<a class="lx-coupon-cta lx-points-compact-cta" href="store.html">今すぐ使う</a>' : '') +
+          '</div>' +
+          '<div class="lx-points-compact-facts">' +
+            '<div><span>利用可能額</span><strong>¥' + pts.available.toLocaleString('ja-JP') + '</strong></div>' +
+            '<div><span>付与率</span><strong>' + rank.pointRate + '（' + rank.label + '）</strong></div>' +
+            '<div><span>有効期限</span><strong>' + expiryShort + (pts.expiry ? 'まで' : '') + '</strong></div>' +
+          '</div>' +
+          (pts.expired ? '<p class="asset-note">有効期限を過ぎたポイントは失効しております。</p>' : '') +
         '</section>';
     }
-    function couponsBodyHtml() {
-    return '<section id="sumCouponsSec" class="asset-panel asset-panel-quiet">' +
-        '<div class="asset-eyebrow">MY COUPONS</div>' +
-        '<p class="asset-lead">保有クーポンは、ご注文手続き画面でカードからお選びいただけます。コードをお持ちの場合は、同画面の「受け取る」から保有クーポンへ追加してください。</p>' +
-        '<a class="asset-cta" href="cart.html">お買い物を続ける</a>' +
-      '</section>' +
-      (heldCouponsCache === null
-        ? '<p class="asset-note">保有クーポンを読み込んでおります…</p>'
-        : heldCouponsCache.length
-          ? heldCouponsCache.map(heldCouponCardHtml).join('')
-          : '<p class="asset-note">現在、保有クーポンはございません。</p>') +
-      '<section class="lx-rules-apple"><h3 class="rules-title">クーポンのルール</h3>' +
-        '<details class="lx-rule-item"><summary>受け取り</summary><p>キャンペーン等のクーポンコードは、ご注文手続き画面の「受け取る」から保有クーポンへ追加してください。同一コードの受け取りはお一人様1枚までです。当店から直接配布する場合もございます。</p></details>' +
-        '<details class="lx-rule-item"><summary>利用方法</summary><p>ご注文手続き画面で、保有クーポンのカードから1つお選びください。割引額は合計金額に反映されます。決済完了時に使用済みとなります。</p></details>' +
-        '<details class="lx-rule-item"><summary>併用</summary><p>1回のご注文につきクーポンは1つのみご利用いただけます（複数のクーポンの併用はできません）。法人会員割引とは併用できず、割引額の大きい方を自動適用いたします。ポイントとは併用いただけます。</p></details>' +
-        '<details class="lx-rule-item"><summary>対象金額</summary><p>割引は商品小計に対して適用され、送料は対象外です。クーポンごとに最低利用金額が設定されている場合は、その金額以上でご利用いただけます。</p></details>' +
-        '<details class="lx-rule-item"><summary>有効期限・上限</summary><p>クーポンごとに有効期限が設定されています。期限切れの保有クーポンはご利用いただけません。コードの受け取りには全体の上限が設定されている場合がございます。</p></details>' +
-        '<details class="lx-rule-item"><summary>返品・返金時</summary><p>クーポンをご利用のご注文がキャンセル・返金となった場合、クーポンの再発行は原則として行いません。</p></details>' +
-        '<details class="lx-rule-item"><summary>その他</summary><p>クーポンの現金への交換、第三者への譲渡・転売はできません。不正利用が確認された場合は、割引を取り消すことがございます。</p></details>' +
+    function assetsRulesHtml() {
+      return '<section class="lx-rules-apple"><h3 class="rules-title">クーポン・ポイントのルール</h3>' +
+        '<details class="lx-rule-item"><summary>受け取り・付与</summary>' +
+          '<p><strong>クーポン</strong>　キャンペーン等のコードは、ご注文手続き画面の「受け取る」から保有クーポンへ追加してください。同一コードの受け取りはお一人様1枚までです。当店から直接配布する場合もございます。</p>' +
+          '<p><strong>ポイント</strong>　クレジットカード決済が完了したご注文について、送料と各種割引を除く実支払商品額に対し、個人会員ランクに応じた率（1〜5%）で決済完了時に自動付与いたします。1ポイント未満は切り捨てます。法人会員のご注文は一律1%です。受け取り確認による追加付与はございません。</p></details>' +
+        '<details class="lx-rule-item"><summary>利用方法・上限</summary>' +
+          '<p><strong>クーポン</strong>　ご注文手続き画面で保有クーポンのカードから1つお選びください。割引は商品小計に適用され、送料は対象外です。最低利用金額が設定されている場合は、その金額以上でご利用いただけます。決済完了時に使用済みとなります。</p>' +
+          '<p><strong>ポイント</strong>　1ポイント＝1円。1回のご注文で利用できる上限は、保有ポイントと「法人会員割引・クーポン割引適用後の商品小計の50%」のうち小さい方です。送料にはご利用いただけません。</p></details>' +
+        '<details class="lx-rule-item"><summary>併用</summary>' +
+          '<p>クーポンは1回のご注文につき1つのみご利用いただけます。クーポンと法人会員割引は併用できず、割引額の大きい方を自動適用いたします。ポイントはクーポン・法人会員割引のいずれとも併用いただけます。</p></details>' +
+        '<details class="lx-rule-item"><summary>有効期限</summary>' +
+          '<p><strong>クーポン</strong>　クーポンごとに有効期限が設定されています。期限切れの保有クーポンはご利用いただけません。コードの受け取りには全体の上限が設定されている場合がございます。</p>' +
+          '<p><strong>ポイント</strong>　最後にポイントが付与または利用された日から12か月です。期限を過ぎたポイントは失効し、再発行はいたしません。</p></details>' +
+        '<details class="lx-rule-item"><summary>返品・返金時</summary>' +
+          '<p><strong>クーポン</strong>　クーポンをご利用のご注文がキャンセル・返金となった場合、クーポンの再発行は原則として行いません。</p>' +
+          '<p><strong>ポイント</strong>　ご注文がキャンセル・返金となった場合、そのご注文で付与したポイントは取り消し、利用したポイントは原則としてお戻しいたします。処理内容は個別にご案内いたします。</p></details>' +
+        '<details class="lx-rule-item"><summary>その他</summary>' +
+          '<p>クーポン・ポイントの現金への交換、第三者への譲渡・転売はできません。不正利用が確認された場合は、割引を取り消すことがございます。銀行振込・請求書払い等、クレジットカード以外の決済では、ポイントの付与・利用は自動処理されません。ご希望の場合は事前にご相談ください。</p></details>' +
         '</section>' +
-      '<p class="asset-note">チャージ残高（預け金）の仕組みはございません。返金は、原則としてご購入時のお支払い方法へお戻しいたします。</p>';
+        '<p class="asset-note">チャージ残高（預け金）の仕組みはございません。返金は、原則としてご購入時のお支払い方法へお戻しいたします。</p>';
     }
     function assetsSheetMeta() {
       var pts = calcPoints();
       var rank = getMemberRank(calcTotalSpend());
       return {
         title: 'クーポン・ポイント',
-        capsule: pts.available.toLocaleString('ja-JP') + 'pt ／ ' +
-          (heldCouponsCache ? heldCouponsCache.length + '枚' : '—'),
-        bigLabel: 'ポイント残高',
-        bigValue: pts.available.toLocaleString('ja-JP') + 'pt',
-        cells: [['保有クーポン', heldCouponsCache ? heldCouponsCache.length + '枚' : '—'],
-                ['付与率', rank.pointRate + '（' + rank.label + '）'],
-                ['有効期限', pts.expiry ? formatDateJa(pts.expiry) + 'まで' : '12か月']],
-        body: pointsBodyHtml() + couponsBodyHtml()
+        capsule: (heldCouponsCache ? heldCouponsCache.length + '枚' : '—') + ' ／ ' +
+          pts.available.toLocaleString('ja-JP') + 'pt',
+        bigLabel: '保有クーポン',
+        bigValue: heldCouponsCache ? heldCouponsCache.length + '枚' : '—',
+        cells: [['ポイント残高', pts.available.toLocaleString('ja-JP') + 'pt'],
+                ['付与率', rank.pointRate],
+                ['ポイント期限', pts.expiry
+                  ? pts.expiry.getFullYear() + '/' + (pts.expiry.getMonth() + 1) + '/' + pts.expiry.getDate()
+                  : '12か月']],
+        body: couponsBodyHtml() + pointsBodyHtml() + assetsRulesHtml()
       };
     }
     var pts = calcPoints();
@@ -4290,16 +4305,16 @@
     document.getElementById('view-assets').innerHTML =
       '<div class="st-summary-list">' +
       sumCard('assets', ICONS.ticket, 'クーポン・ポイント',
-        'ポイント ' + pts.available.toLocaleString('ja-JP') + 'pt（¥' +
+        (heldCouponsCache === null ? '保有クーポンを読み込んでおります…'
+          : heldCouponsCache.length
+            ? 'クーポン 保有 ' + heldCouponsCache.length + '枚' +
+              (nearest && nearest.expiresMs ? ' ・ 最も近い期限 ' + formatDateJa(new Date(nearest.expiresMs)) + 'まで' : '')
+            : 'クーポン 現在、保有クーポンはございません。') +
+          '<br>ポイント ' + pts.available.toLocaleString('ja-JP') + 'pt（¥' +
           pts.available.toLocaleString('ja-JP') + '分 ・ 付与率 ' + rank.pointRate +
-          (pts.expiry ? ' ・ 有効期限 ' + formatDateJa(pts.expiry) + 'まで' : '') + '）' +
-          '<br>' + (heldCouponsCache === null ? '保有クーポンを読み込んでおります…'
-            : heldCouponsCache.length
-              ? 'クーポン 保有 ' + heldCouponsCache.length + '枚' +
-                (nearest && nearest.expiresMs ? ' ・ 最も近い期限 ' + formatDateJa(new Date(nearest.expiresMs)) + 'まで' : '')
-              : 'クーポン 現在、保有クーポンはございません。'),
-        pts.available.toLocaleString('ja-JP') + 'pt ／ ' +
-          (heldCouponsCache ? heldCouponsCache.length + '枚' : '—')) +
+          (pts.expiry ? ' ・ 有効期限 ' + formatDateJa(pts.expiry) + 'まで' : '') + '）',
+        (heldCouponsCache ? heldCouponsCache.length + '枚' : '—') + ' ／ ' +
+          pts.available.toLocaleString('ja-JP') + 'pt') +
       '</div>';
     document.querySelectorAll('[data-sum-open="assets"]').forEach(function (b) {
       b.addEventListener('click', function () {
