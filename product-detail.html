@@ -467,7 +467,7 @@
     body .product-info .delivery-note .dn-date{font-weight:700;color:#232a3d}
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formapple1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231reviewapple1">
   <script src="js/hinoka-ui.js?v=20261230warnall1"></script>
 <style id="detail-apple-20261230">
 /* 20261230checkoutfix1 商品详情明显Apple质感: 玻璃选项胶囊+玻璃购买按钮 */
@@ -478,6 +478,55 @@ body .color-dot.selected{box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(201,169,110,.9
 body .add-to-cart-btn{border-radius:999px!important;background:linear-gradient(180deg,rgba(22,35,63,.92),rgba(13,21,38,.92))!important;backdrop-filter:blur(14px);box-shadow:0 14px 32px rgba(13,21,38,.25),inset 0 1px 0 rgba(255,255,255,.25)!important;font-size:14px!important;letter-spacing:.08em!important;padding:17px!important}
 body .buy-now-btn{border-radius:999px!important;background:linear-gradient(160deg,rgba(244,233,210,.9),rgba(226,205,164,.55))!important;backdrop-filter:blur(16px) saturate(1.6);border:1px solid rgba(201,169,110,.7)!important;box-shadow:0 10px 26px rgba(201,169,110,.25),inset 0 1px 0 rgba(255,255,255,.95)!important;font-size:14px!important;letter-spacing:.08em!important;padding:16px!important;font-weight:600}
 body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(255,255,255,.4));backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.85);border-radius:28px;box-shadow:0 24px 60px rgba(13,21,38,.09),inset 0 1px 0 rgba(255,255,255,.95)}
+</style>
+<style id="review-apple-20261231">
+/* 20261231reviewapple1 カスタマーレビュー Appleガラス質感: 汇总玻璃面板+件数横排固定+分布弹性宽(窄屏整宽换行)+评论卡/空状态玻璃+香槟胶囊投稿+iOS分组表单 */
+body .reviews-section{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:lining-nums tabular-nums}
+body .reviews-section h2{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Hiragino Sans","Noto Sans JP",sans-serif!important;font-size:20px!important;font-weight:700!important;letter-spacing:.01em!important;color:#1c1c1e;margin:8px 0 14px}
+body #reviewSummary{display:flex!important;align-items:center;flex-wrap:wrap;gap:14px 26px;margin-bottom:18px;padding:20px 22px;border:1px solid rgba(255,255,255,.9);border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.74),rgba(255,255,255,.42));backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 18px 44px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95)}
+body .review-score-block{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+body #reviewAvgScore{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Hiragino Sans",sans-serif!important;font-size:42px!important;font-weight:750!important;letter-spacing:-.02em;line-height:1.05;color:#1c1c1e;min-height:44px}
+body #reviewAvgScore:empty{min-height:0}
+body #reviewAvgStars{font-size:17px!important;letter-spacing:.14em;color:#bf943f;line-height:1.3;white-space:nowrap}
+body #reviewCount{font-size:11.5px;color:#6e6e73;letter-spacing:.02em;white-space:nowrap;margin-top:2px}
+body .reviews-section .review-dist{display:grid;gap:6px;flex:1 1 210px;min-width:0;max-width:440px;margin-left:auto}
+body .reviews-section .review-dist-row{display:flex;align-items:center;gap:9px;font-size:11.5px;color:#6e6e73;white-space:nowrap}
+body .reviews-section .review-dist-row>span:first-child{flex:none;width:30px;font-weight:600;color:#8a6420}
+body .reviews-section .review-dist-row>span:last-child{flex:none;width:38px;text-align:right}
+body .reviews-section .review-dist-bar{flex:1;min-width:0;height:8px;background:rgba(201,169,110,.16);border-radius:99px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(138,100,32,.14)}
+body .reviews-section .review-dist-fill{height:100%;background:linear-gradient(90deg,#e3c98f,#c9a96e 55%,#a8823d);border-radius:99px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+body #reviewList{display:grid;gap:14px;margin-bottom:24px}
+body .review-card{padding:18px 20px;border:1px solid rgba(255,255,255,.9);border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.68),rgba(255,255,255,.4));backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 14px 36px rgba(13,21,38,.07),inset 0 1px 0 rgba(255,255,255,.95)}
+body .review-card-head{display:flex;align-items:center;gap:9px;margin-bottom:7px;flex-wrap:wrap}
+body .review-card-stars{font-size:15px;letter-spacing:.1em;color:#bf943f;white-space:nowrap}
+body .review-card-score{font-size:13px;font-weight:700;color:#1c1c1e}
+body .reviews-section .verified-badge{display:inline-block;font-size:10px;font-weight:650;letter-spacing:.1em;color:#a8823d;white-space:nowrap;padding:3px 9px;border-radius:999px;background:rgba(201,169,110,.14);border:1px solid rgba(201,169,110,.32)}
+body .review-card-date{margin-left:auto;font-size:11px;color:#8e8e93;white-space:nowrap}
+body .review-card-author{font-size:11.5px;color:#6e6e73;margin-bottom:6px;line-height:1.6}
+body .review-card-text{font-size:13.5px;color:#1c1c1e;line-height:1.8;overflow-wrap:anywhere}
+body .review-empty{font-size:12.5px;color:#6e6e73;text-align:center;line-height:1.9;padding:24px 20px;border:1px solid rgba(255,255,255,.9);border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(255,255,255,.38));backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 14px 36px rgba(13,21,38,.06),inset 0 1px 0 rgba(255,255,255,.95)}
+body .reviews-section .review-form-toggle{padding:12px 28px;font-size:13px;font-weight:650;letter-spacing:.05em;color:#0d1526;background:linear-gradient(160deg,rgba(244,233,210,.92),rgba(226,205,164,.58));border:1px solid rgba(201,169,110,.72);border-radius:999px;backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);box-shadow:0 10px 26px rgba(201,169,110,.26),inset 0 1px 0 rgba(255,255,255,.95);cursor:pointer;font-family:inherit;transition:transform .18s ease,box-shadow .18s ease}
+body .reviews-section .review-form-toggle:active{transform:scale(.97)}
+body #reviewFormWrap{margin-top:16px;padding:22px;border:1px solid rgba(255,255,255,.9);border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.42));backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 18px 44px rgba(13,21,38,.08),inset 0 1px 0 rgba(255,255,255,.95)}
+body #reviewFormWrap h3{font-size:15px;font-weight:700;letter-spacing:.02em;color:#1c1c1e;margin-bottom:16px}
+body #reviewLoginNotice{font-size:13px;color:#6e6e73;line-height:1.85;padding:6px 0}
+body #reviewLoginNotice a{color:#8a6420;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+body .review-field-label{font-size:12px;font-weight:650;letter-spacing:.04em;color:#3c4459;margin-bottom:9px}
+body #starSelect{display:inline-flex;gap:7px;font-size:30px;line-height:1;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 14px rgba(13,21,38,.05);cursor:pointer}
+body #reviewText{width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,.92);border-radius:16px;padding:13px 15px;font-size:15px;font-family:inherit;color:#1c1c1e;line-height:1.75;background:rgba(255,255,255,.62);box-shadow:inset 0 1px 3px rgba(13,21,38,.05);outline:none;resize:vertical;transition:border-color .2s,box-shadow .2s,background .2s}
+body #reviewText::placeholder{color:#aeaeb2}
+body #reviewText:focus{border-color:rgba(201,169,110,.85);background:rgba(255,255,255,.86);box-shadow:0 0 0 4px rgba(201,169,110,.22)}
+body #reviewSubmitBtn{padding:13px 36px;border:none;border-radius:999px;background:linear-gradient(180deg,rgba(22,35,63,.94),rgba(13,21,38,.94));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#f3e9d2;font-size:13px;font-weight:650;letter-spacing:.07em;cursor:pointer;font-family:inherit;box-shadow:0 12px 28px rgba(13,21,38,.24),inset 0 1px 0 rgba(255,255,255,.28);transition:transform .18s ease,opacity .2s}
+body #reviewSubmitBtn:active{transform:scale(.97)}
+body #reviewSubmitBtn:disabled{opacity:.55;cursor:default}
+body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
+@media (max-width:640px){
+  body #reviewSummary{gap:12px 18px;padding:17px 18px;border-radius:22px}
+  body #reviewAvgScore{font-size:38px!important;min-height:40px}
+  body .reviews-section .review-dist{flex-basis:168px}
+  body .review-card{padding:16px 17px;border-radius:20px}
+  body #reviewFormWrap{padding:19px 17px;border-radius:22px}
+}
 </style>
   <link rel="apple-touch-icon" sizes="180x180" href="https://asia-northeast1-hinoka-0304.cloudfunctions.net/logoImage?type=icon&amp;v=pngicon1">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -610,28 +659,28 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
 
   <!-- ── カスタマーレビュー ── -->
   <section class="reviews-section" id="reviewsSection" style="width:100%;max-width:960px;margin:0 auto;padding:40px 48px 60px;">
-    <h2 style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:400;letter-spacing:0.12em;margin-bottom:8px;">カスタマーレビュー</h2>
-    <div id="reviewSummary" style="display:flex;align-items:center;gap:16px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #ebe6dc;">
-      <div id="reviewAvgStars" style="font-size:28px;letter-spacing:0.05em;color:#c9a96e;"></div>
-      <div>
-        <div id="reviewAvgScore" style="font-family:'Cormorant Garamond',serif;font-size:36px;color:#2a1c0e;line-height:1;"></div>
-        <div id="reviewCount" style="font-size:11px;color:#888;margin-top:4px;letter-spacing:0.05em;"></div>
+    <h2>カスタマーレビュー</h2>
+    <div id="reviewSummary">
+      <div class="review-score-block">
+        <div id="reviewAvgScore"></div>
+        <div id="reviewAvgStars"></div>
+        <div id="reviewCount"></div>
       </div>
       <div class="review-dist" id="reviewDist" style="display:none;"></div>
     </div>
-    <div id="reviewList" style="display:grid;gap:16px;margin-bottom:32px;"></div>
+    <div id="reviewList"></div>
 
     <button type="button" class="review-form-toggle" id="reviewFormToggle" aria-expanded="false">レビューを投稿する</button>
     <!-- レビュー投稿フォーム -->
-    <div id="reviewFormWrap" data-collapsed="1" style="display:none;margin-top:16px;background:#faf7f2;border:1px solid rgba(201,169,110,0.2);padding:24px;border-radius:4px;">
-      <h3 style="font-size:13px;letter-spacing:0.1em;margin-bottom:16px;font-weight:500;">レビューを投稿する</h3>
-      <div id="reviewLoginNotice" style="display:none;font-size:12px;color:#888;padding:12px 0;">
+    <div id="reviewFormWrap" data-collapsed="1" style="display:none;">
+      <h3>レビューを投稿する</h3>
+      <div id="reviewLoginNotice" style="display:none;">
         <a href="account.html" style="color:#8b6f47;text-decoration:underline;">ログイン</a> するとレビューを投稿できます。
       </div>
       <div id="reviewFormInner">
         <div style="margin-bottom:14px;">
-          <p style="font-size:11px;letter-spacing:0.1em;margin-bottom:8px;">評価</p>
-          <div id="starSelect" role="radiogroup" aria-label="評価（5段階）" style="display:flex;gap:6px;font-size:28px;cursor:pointer;">
+          <p class="review-field-label">評価</p>
+          <div id="starSelect" role="radiogroup" aria-label="評価（5段階）">
             <span class="star-sel" data-v="1" role="radio" tabindex="0" aria-checked="false" aria-label="1点" style="color:#ddd;transition:color 0.15s;">★</span>
             <span class="star-sel" data-v="2" role="radio" tabindex="0" aria-checked="false" aria-label="2点" style="color:#ddd;transition:color 0.15s;">★</span>
             <span class="star-sel" data-v="3" role="radio" tabindex="0" aria-checked="false" aria-label="3点" style="color:#ddd;transition:color 0.15s;">★</span>
@@ -640,11 +689,11 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
           </div>
         </div>
         <div style="margin-bottom:14px;">
-          <p style="font-size:11px;letter-spacing:0.1em;margin-bottom:8px;"><label for="reviewText">コメント</label></p>
-          <textarea id="reviewText" rows="3" placeholder="ご使用感やおすすめポイントをお聞かせください（任意）" style="width:100%;border:1px solid #ddd;padding:10px 12px;font-size:12px;font-family:inherit;outline:none;resize:vertical;line-height:1.8;background:rgba(255,255,255,0.8);"></textarea>
+          <p class="review-field-label"><label for="reviewText">コメント</label></p>
+          <textarea id="reviewText" rows="3" placeholder="ご使用感やおすすめポイントをお聞かせください（任意）"></textarea>
         </div>
-        <button type="button" id="reviewSubmitBtn" style="padding:11px 28px;background:#2a1c0e;color:#e8d5a8;font-size:11px;letter-spacing:0.18em;border:none;cursor:pointer;font-family:inherit;transition:opacity 0.2s;">投稿する</button>
-        <span id="reviewSubmitMsg" role="status" style="margin-left:14px;font-size:11px;color:#2e7d32;display:none;">レビューを受け付けました。審査後に公開いたします。</span>
+        <button type="button" id="reviewSubmitBtn">投稿する</button>
+        <span id="reviewSubmitMsg" role="status" style="display:none;">レビューを受け付けました。審査後に公開いたします。</span>
       </div>
     </div>
   </section>
@@ -2040,7 +2089,7 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
             titleSummary.innerHTML = '<span class="trs-stars">☆☆☆☆☆</span><span>レビューはまだありません</span>';
             titleSummary.style.display = 'flex';
           }
-          list.innerHTML = '<p style="font-size:12px;color:#999;padding:4px 0 8px;">まだ公開レビューはございません。投稿されたレビューは審査後に公開いたします。</p>';
+          list.innerHTML = '<p class="review-empty">まだ公開レビューはございません。投稿されたレビューは審査後に公開いたします。</p>';
         } else {
           const avg = reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length;
           reviewAgg = { avg: avg, count: reviews.length }; updateSeoMeta();
@@ -2068,15 +2117,15 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
               ? r._dateObj.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })
               : '';
             return `
-            <div style="padding:16px;background:#fff;border:1px solid rgba(201,169,110,0.18);border-radius:4px;">
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-                <span style="font-size:14px;" aria-label="評価 ${rating}点（5点満点）">${renderStars(rating)}</span>
-                <span style="font-size:11px;font-weight:500;color:#2a1c0e;">${rating}.0</span>
+            <div class="review-card">
+              <div class="review-card-head">
+                <span class="review-card-stars" aria-label="評価 ${rating}点（5点満点）">${renderStars(rating)}</span>
+                <span class="review-card-score">${rating}.0</span>
                 <span class="verified-badge">✓ Verified Purchase</span>
-                <span style="margin-left:auto;font-size:10px;color:#aaa;">${escHtml(date)}</span>
+                <span class="review-card-date">${escHtml(date)}</span>
               </div>
-              <p style="font-size:11px;color:#888;margin-bottom:4px;">匿名の購入者${r.region ? "（" + escHtml(r.region) + "）" : ""}${r.memberTier ? "・" + escHtml(r.memberTier) + "会員" : ""}／受け取り確認後に投稿</p>
-              ${r.text ? `<p style="font-size:13px;color:#444;line-height:1.9;overflow-wrap:anywhere;">${escHtml(r.text)}</p>` : ''}
+              <p class="review-card-author">匿名の購入者${r.region ? "（" + escHtml(r.region) + "）" : ""}${r.memberTier ? "・" + escHtml(r.memberTier) + "会員" : ""}／受け取り確認後に投稿</p>
+              ${r.text ? `<p class="review-card-text">${escHtml(r.text)}</p>` : ''}
             </div>`;
           }).join('');
         }
@@ -2118,7 +2167,7 @@ body .product-info{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(
         } catch (e) {
           publishedReviews = [];
           const list = document.getElementById('reviewList');
-          if (list) list.innerHTML = '<p style="font-size:12px;color:#999;text-align:center;padding:20px 0;">レビューを読み込めませんでした。時間をおいて再度お試しください。</p>';
+          if (list) list.innerHTML = '<p class="review-empty">レビューを読み込めませんでした。時間をおいて再度お試しください。</p>';
           document.getElementById('reviewCount').textContent = '';
           return;
         }
