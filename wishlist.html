@@ -247,7 +247,8 @@
       if (p.images && !isPhImg(p.images[0])) return p.images[0];
       if (!isPhImg(p.mainImg)) return p.mainImg;
       if (!isPhImg(e.img)) return e.img;
-      return 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
+      if (!p.madeToOrder && !(Number(p.stock) > 0)) return 'assets/images/soldout.jpg'; // 20261231soldoutimg1
+      return 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E';
     }
     function detailUrl(id, e) {
       return 'product-detail.html?id=' + encodeURIComponent(id) +
@@ -285,7 +286,7 @@
           ? p.priceBySize[entry.size] : p.price;
         card.innerHTML = `
           <div class="product-image-wrapper">
-            <a href="${detailUrl(id, entry)}" aria-label="${escHtml(p.name)}の商品詳細を見る"><img class="main-img" src="${escHtml(img1)}" alt="${escHtml(p.name)}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'"></a>
+            <a href="${detailUrl(id, entry)}" aria-label="${escHtml(p.name)}の商品詳細を見る"><img class="main-img" src="${escHtml(img1)}" alt="${escHtml(p.name)}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'"></a>
             ${p.madeToOrder ? '<div class="soldout-overlay"><span>受注生産</span></div>' : (!(p.stock > 0) ? '<div class="soldout-overlay"><span>在庫なし</span></div>' : '')}
             <button type="button" class="remove-wish hui-trash-btn" title="削除" aria-label="${escHtml(p.name)}${spec ? '（' + escHtml(spec) + '）' : ''}をウィッシュリストから削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button>
           </div>

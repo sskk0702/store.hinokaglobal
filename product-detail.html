@@ -928,7 +928,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       var bn = document.getElementById('breadName'); if (bn) bn.textContent = '商品が見つかりませんでした';
       return;
     }
-    if (!Array.isArray(product.images) || product.images.length === 0) product.images = ['data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'];
+    if (!Array.isArray(product.images) || product.images.length === 0) product.images = ['data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'];
     if (!Array.isArray(product.sizes)) product.sizes = [];
 
     // ── ページ情報セット ──
@@ -1304,7 +1304,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       const u = co && (co.img || co.image);
       if (u && !galleryImages.includes(u)) galleryImages.push(u);
     });
-    if (!galleryImages.length) galleryImages.push('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E');
+    if (!galleryImages.length) galleryImages.push('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E');
     function colorImageIndex(co) {
       if (!co) return -1;
       const u = co.img || co.image;
@@ -1331,7 +1331,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       img.alt = product.name;
       galleryImgs.push(img);
       img.className = i === 0 ? 'active' : '';
-      img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'; };
+      img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'; };
       galleryMain.insertBefore(img, document.getElementById('galleryPrev'));
 
       const thumb = document.createElement('img');
@@ -1341,7 +1341,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       thumb.className = i === 0 ? 'active' : '';
       thumb.tabIndex = 0; thumb.setAttribute('role', 'button');
       thumb.setAttribute('aria-label', product.name + 'の画像' + (i + 1) + 'を表示');
-      thumb.onerror = () => { thumb.onerror = null; thumb.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'; };
+      thumb.onerror = () => { thumb.onerror = null; thumb.src = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'; };
       thumb.addEventListener('click', () => goTo(i));
       thumb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(i); } });
       galleryThumbs.appendChild(thumb);
@@ -1657,7 +1657,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
           subtotal += lineTotal;
           // 20261231photosync1: 商品目録の実画像を保存画像より優先
           const isPhImg = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0;
-          let itemImg = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
+          let itemImg = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E';
           if (pd && pd.colorOptions) {
             const co = pd.colorOptions.find(c => c.hex === item.color || c.name === item.colorName);
             const mapped = co && (co.img || co.image ||
@@ -1667,12 +1667,13 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
           if (isPhImg(itemImg) && pd && pd.images && !isPhImg(pd.images[0])) itemImg = pd.images[0];
           if (isPhImg(itemImg) && pd && !isPhImg(pd.mainImg)) itemImg = pd.mainImg;
           if (isPhImg(itemImg) && !isPhImg(item.img)) itemImg = item.img;
+          if (isPhImg(itemImg) && pd && !pd.madeToOrder && !(Number(pd.stock) > 0)) itemImg = 'assets/images/soldout.jpg'; // 20261231soldoutimg1
           const el = document.createElement('div');
           el.className = 'cart-sidebar-item';
           const detailUrl = 'product-detail.html?id=' + encodeURIComponent(item.id);
           el.innerHTML = `
             <a href="${detailUrl}" aria-label="${escHtml(item.name)}の商品詳細を見る"><img src="${escHtml(itemImg)}" alt="${escHtml(item.name)}"
-                 onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E'"></a>
+                 onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'"></a>
             <div class="cart-sidebar-item-info">
               <div class="cart-sidebar-item-name"><a href="${detailUrl}" style="color:inherit;">${escHtml(item.name)}</a></div>
               <div class="cart-sidebar-item-opts">${item.colorName && item.colorName !== item.color ? `カラー：${escHtml(item.colorName)}` : ''}${item.size ? `　サイズ：${escHtml(item.size)}` : ''}</div>
@@ -1922,11 +1923,11 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
     // ── 関連商品・最近チェックした商品 ──
     function relatedCard(p) {
       const _isPh = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0; // 20261231photosync1
-      const img = (!_isPh(p.images && p.images[0]) ? p.images[0] : (!_isPh(p.mainImg) ? p.mainImg : (!_isPh(p.img) ? p.img : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E')));
+      const img = (!_isPh(p.images && p.images[0]) ? p.images[0] : (!_isPh(p.mainImg) ? p.mainImg : (!_isPh(p.img) ? p.img : ((!p.madeToOrder && !(Number(p.stock) > 0)) ? 'assets/images/soldout.jpg' : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E')))); // 20261231soldoutimg1
       const stockTxt = p.madeToOrder ? '受注生産'
         : (typeof p.stock === 'number' ? (p.stock > 0 ? '在庫あり' : '在庫なし') : '');
       return '<a class="related-card" href="product-detail.html?id=' + encodeURIComponent(p.id) + '">' +
-        '<img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E\'">' +
+        '<img src="' + escHtml(img) + '" alt="' + escHtml(p.name) + '" loading="lazy" onerror="this.onerror=null;this.src=\'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E\'">' +
         '<div class="related-card-body"><p class="related-card-name">' + escHtml(p.name) + '</p>' +
         '<p class="related-card-price">' + (Number(p.price) > 0 ? yen(p.price) + '（税込）' : '価格はお問い合わせください') + '</p>' +
         (stockTxt ? '<p class="related-card-stock">' + stockTxt + (p.moq > 1 ? '／最低注文数量 ' + Number(p.moq) + '点' : '') + '</p>' : '') +

@@ -289,7 +289,7 @@
   }
   // 商品画像の占位（実ファイルに依存しない data URI。旧
   // assets/images/placeholder.jpg は存在せず破図になっていた）。
-  var PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
+  var PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E';
   window.__hinokaPlaceholder = PLACEHOLDER_IMG;
   function isPlaceholderImg(v) {
     // 20261231syncfix1: data URI占位図・soldout図も占位として扱い、
@@ -353,6 +353,11 @@
       if (master.mainImg && !isPlaceholderImg(master.mainImg)) return master.mainImg;
     }
     if (!isPlaceholderImg(item.img || item.image)) return item.img || item.image;
+    // 20261231soldoutimg1: 実写真なし＋在庫なしはsoldout図を表示する
+    // （在庫ありで写真だけ無い商品は画像準備中の占位図のまま）
+    if (master && !master.madeToOrder && !(Number(master.stock) > 0)) {
+      return 'assets/images/soldout.jpg';
+    }
     return PLACEHOLDER_IMG;
   }
   function productDetailId(item) {
@@ -985,7 +990,7 @@
       var price = (p.priceBySize && e.size && p.priceBySize[e.size] !== undefined) ? p.priceBySize[e.size] : p.price;
       return {
         id: p.id, name: p.name, price: price, oldPrice: p.oldPrice || null,
-        img: (!isPlaceholderImg(e.img) && e.img) || mapped || (p.images && p.images[0]) || p.mainImg || PLACEHOLDER_IMG,
+        img: productImageFor({ id: p.id, name: p.name, img: e.img, color: e.color, colorName: e.colorName }), // 20261231soldoutimg1
         stock: '在庫あり', entry: e,
         spec: variantLabelFor({ id: p.id, name: p.name, color: e.color, colorName: e.colorName, size: e.size }) /*20261231syncfix1*/
       };
