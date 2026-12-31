@@ -6322,7 +6322,7 @@ exports.cancelReturnRequest = onCall(
   }
 );
 
-/* 20261231trackingcheck1 追跡番号チェック: 配送会社ごとの形式+検査数字で打ち間違いを止める。
+/* 20261231trackingnodigits1 追跡番号チェック（表示文案に桁数・会社名を出さない。ヤマト/佐川は同形式で判別不可）: 配送会社ごとの形式+検査数字で打ち間違いを止める。
    ヤマト12桁/佐川12桁は末尾が先頭11桁を7で割った余り(モジュラス7)。
    佐川10桁・西濃10桁・日本郵便11/12桁・EMS等13文字(S10検査数字)。
    桁不足/超過・他社形式・検査数字不一致をその場で明示する。 */
@@ -6383,26 +6383,26 @@ function validateTrackingNumber(carrier, raw) {
         : '') };
   }
   if (!n) return { ok: false, empty: true, normalized: '', formatted: '',
-    message: '追跡番号を入力してください（' + spec.label + '：' + spec.desc + '）' };
+    message: '追跡番号を入力してください' };
   if (carrier === 'other') {
     if (!/^[A-Z0-9]{6,30}$/.test(n)) {
-      return ng('6〜30文字の英数字で入力してください');
+      return ng('英数字で入力してください');
     }
     return { ok: true, normalized: n, formatted: n,
       message: '自動確認の対象外です。伝票と照合してください' };
   }
   if (carrier === 'japanpost' && /^[A-Z]/.test(n)) {
     if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) {
-      return ng('英字2文字＋数字9桁＋英字2文字で入力してください（現在' + n.length + '文字）');
+      return ng('形式をご確認ください。伝票の番号と見比べてください');
     }
     if (!trackingS10Ok(n)) {
       return ng('番号が一致しません。伝票をご確認ください');
     }
     return { ok: true, normalized: n, formatted: n,
-      message: '確認済み · 日本郵便' };
+      message: '確認済み' };
   }
   if (!/^\d+$/.test(n)) {
-    return ng('数字のみで入力してください（' + spec.label + '）');
+    return ng('数字のみで入力してください');
   }
   var lens = { yamato: [12], sagawa: [10, 12], japanpost: [11, 12], seino: [10] }[carrier];
   if (lens.indexOf(n.length) === -1) {
@@ -6413,14 +6413,14 @@ function validateTrackingNumber(carrier, raw) {
           ? 'あと' + (Math.min.apply(null, lens) - n.length) + '桁必要です'
           : n.length > Math.max.apply(null, lens)
             ? (n.length - Math.max.apply(null, lens)) + '桁多いようです'
-            : '桁数が合いません') + '（' + spec.label + '：' + spec.desc + '）');
+            : '桁数が合いません'));
   }
   if ((carrier === 'yamato' || (carrier === 'sagawa' && n.length === 12)) &&
       !trackingMod7Ok(n)) {
     return ng('番号が一致しません。伝票をご確認ください');
   }
   return { ok: true, normalized: n, formatted: formatTrackingNumber(carrier, n),
-    message: '確認済み · ' + spec.label + ' ' + n.length + '桁' };
+    message: '確認済み' };
 }
 
 exports.registerReturnShipment = onCall(
