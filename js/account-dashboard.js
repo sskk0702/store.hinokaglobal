@@ -1705,7 +1705,19 @@
     extra += pendingReviewSectionHtml(order);
     extra += returnStatusNoteHtml(order);
     extra += bankPanelHtml(order);
-    return '<article class="order-card"><div class="order-head"><span class="order-id">注文番号：' + esc(order.id) + '</span><span class="order-time">' + esc(order.date) + '</span><span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div><div class="order-body">' + items + '</div>' + extra + '<div class="order-foot"><div class="order-total">合計 <strong>' + yen(order.total) + '</strong></div><div class="action-row">' + orderActions(order) + '</div></div></article>';
+    var _qty = (order.items || []).reduce(function (s, it) { return s + Number(it.qty || 1); }, 0);
+    return '<article class="order-card"><div class="order-head acct-head">' +
+      '<div class="acct-head-row"><span class="acct-head-title">注文詳細</span>' +
+      '<span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div>' +
+      '<div class="acct-head-numrow"><span class="acct-head-label">注文番号</span>' +
+      '<span class="acct-head-number">' + esc(order.id) + '</span></div>' +
+      '<div class="acct-head-grid">' +
+      '<div><span>注文日</span><strong>' + esc(order.date || '—') + '</strong></div>' +
+      '<div><span>合計（税込）</span><strong>' + yen(order.total) + '</strong></div>' +
+      '<div><span>商品点数</span><strong>' + _qty + '点</strong></div></div></div>' +
+      '<div class="order-body">' + items + '</div>' + extra +
+      '<div class="order-foot"><div class="order-total">合計 <strong>' + yen(order.total) + '</strong></div>' +
+      '<div class="action-row">' + orderActions(order) + '</div></div></article>'; /*20261231accthead1*/
   }
 
   // レビュー待ち商品を注文カード内に1件ずつ列挙する
@@ -3421,12 +3433,18 @@
         ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb')) : '';
       return '<article class="order-card return-card' +
         (r.status === '完了' ? ' is-return-done' : '') +
-        '"><div class="order-head">' +
-        '<span class="order-id">受付番号：' + esc(r.returnNumber || '—') + '</span>' +
-        '<span class="order-time">' +
-          esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '') + '</span>' +
+        '"><div class="order-head acct-head">' +
+        '<div class="acct-head-row"><span class="acct-head-title">返品詳細</span>' +
         '<span class="status refund">' + esc(r.status || '申請受付') +
           (r.cancelRequestPending ? '・取消申請確認中' : '') + '</span></div>' +
+        '<div class="acct-head-numrow"><span class="acct-head-label">受付番号</span>' +
+        '<span class="acct-head-number">' + esc(r.returnNumber || '—') + '</span></div>' +
+        '<div class="acct-head-grid">' +
+        '<div><span>申請日</span><strong>' +
+          esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '—') + '</strong></div>' +
+        '<div><span>返金額</span><strong>' +
+          ((r.actualRefundAmount || r.refundAmount) ? yen(r.actualRefundAmount || r.refundAmount) : '—') + '</strong></div>' +
+        '<div><span>注文番号</span><strong>' + esc(r.orderNumber || '—') + '</strong></div></div></div>' + /*20261231accthead1*/
         '<div class="order-body"><div class="order-item">' + imgHtml +
         '<div><div class="item-name">' + esc(returnItemsText(r)) + '</div>' +
         '<div class="item-spec">注文番号：' + esc(r.orderNumber || '—') +

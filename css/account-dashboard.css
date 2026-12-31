@@ -1912,3 +1912,15 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .return-done-details .return-guide{margin:10px 0 0}
 #accountShell .return-done-details .return-card-note{padding:10px 2px 0}
 @media(prefers-reduced-motion:reduce){#accountShell .return-done-chevron{transition:none}}
+
+/*20261231accthead1 客人端同款Apple头部（注文/返品カード）*/
+#accountShell .order-head.acct-head{display:block;padding:16px 18px 14px;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(250,246,238,.55));backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border-bottom:.5px solid rgba(60,60,67,.14)}
+#accountShell .acct-head-row{display:flex;align-items:center;gap:10px}
+#accountShell .acct-head-title{font-size:16px;font-weight:700;letter-spacing:.04em;color:#1d2a44}
+#accountShell .acct-head-numrow{display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap}
+#accountShell .acct-head-label{font-size:12px;color:rgba(60,60,67,.62);letter-spacing:.06em}
+#accountShell .acct-head-number{font-size:21px;font-weight:800;letter-spacing:.02em;color:#101623;font-variant-numeric:tabular-nums;word-break:break-all}
+#accountShell .acct-head-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px;margin-top:12px;padding:12px 14px;background:rgba(255,255,255,.66);border:1px solid rgba(231,221,203,.9);border-radius:16px}
+#accountShell .acct-head-grid span{display:block;font-size:11px;color:rgba(60,60,67,.62);letter-spacing:.05em}
+#accountShell .acct-head-grid strong{display:block;margin-top:3px;font-size:14px;font-weight:700;color:#1d2a44;font-variant-numeric:tabular-nums;word-break:break-all}
+@media(max-width:640px){#accountShell .acct-head-number{font-size:19px}#accountShell .acct-head-grid{grid-template-columns:1.15fr 1fr .8fr;padding:11px 12px}}
