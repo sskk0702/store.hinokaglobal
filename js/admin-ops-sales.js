@@ -1691,13 +1691,134 @@
       }
     }, 80);
   }
+  // 20261231returnspin1: 云函数部署切替・コールドスタート等で応答が
+  // 遅い時に「回り続けて次へ進まない」を起こさない。6秒応答が無ければ、
+  // Firestoreトランザクションで同じ遷移規則を検証して直接進める
+  // （firestore.rules側でも遷移を検証。返金・完了は証跡検証が要るため対象外）。
+  // 遅れて返る云函数側は既に遷移済みで弾かれるため二重遷移にはならない。
+  function retDirectFallback(r, action, reason) {
+    var specs = {
+      approve: { from: ['申請受付', '受付'], to: '承認' },
+      received: { from: ['承認', '返送待ち', '返送済み'], to: '検品中' },
+      'reopen-auto': { from: ['取消'], to: '検品中' },
+      'refund-processing': { from: ['検品中'], to: '返金手続き中' },
+      reject: { from: ['申請受付', '受付', '承認', '返送待ち', '検品中'], to: '却下' },
+      'cancel-admin': { from: ['申請受付', '受付', '承認', '返送待ち'], to: '取消' },
+      'approve-cancel-request': { from: ['申請受付', '受付', '承認', '返送待ち'], to: '取消' },
+    };
+    var spec = specs[action];
+    if (!spec) {
+      var err = new Error('direct-fallback-not-available');
+      err.directFailed = true;
+      return Promise.reject(err);
+    }
+    var FV = firebase.firestore.FieldValue;
+    var actor = OPS.actorEmail();
+    var ref = db.collection('returns').doc(r._id);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (snap) {
+        if (!snap.exists) throw new Error('返品受付が見つかりません。');
+        var cur = snap.data() || {};
+        var to = spec.to || cur.status;
+        if (cur.status === to && action !== 'reject-cancel-request') {
+          return { data: { status: to, from: cur.status, direct: true } };
+        }
+        if (spec.from.indexOf(cur.status) === -1) {
+          throw new Error('現在の状態「' + (cur.status || '不明') +
+            '」からはこの操作を行えません。画面を再読み込みしてください。');
+        }
+        var isCancelDecision = action === 'approve-cancel-request' ||
+          action === 'reject-cancel-request';
+        if (cur.cancelRequestPending && !isCancelDecision) {
+          throw new Error('お客様の取消申請を確認中です。先に判定してください。');
+        }
+        if (isCancelDecision && !cur.cancelRequestPending) {
+          throw new Error('確認待ちの取消申請がありません。再読み込みしてください。');
+        }
+        if ((action === 'reject' || action === 'cancel-admin' ||
+             action === 'correct-cancel') &&
+            (cur.refundId || cur.manualRefund || cur.refundClaimAt)) {
+          throw new Error('返金処理中・返金済みの申請は変更できません。');
+        }
+        var update = {
+          status: to,
+          statusChangedAt: FV.serverTimestamp(),
+          updatedBy: actor,
+          updatedAt: FV.serverTimestamp(),
+          statusHistory: FV.arrayUnion({
+            from: cur.status, to: to, actor: actor, action: action,
+            reason: reason || '', at: new Date().toISOString(), direct: true
+          })
+        };
+        if (action === 'approve') {
+          if (cur.approvedAt) throw new Error('すでに承認済みです。');
+          update.approvedAt = FV.serverTimestamp();
+          update.shipDeadlineBaseAt = FV.serverTimestamp();
+        } else if (action === 'received' || action === 'reopen-auto') {
+          if (action === 'reopen-auto' &&
+              !(cur.cancelKind === 'auto-deadline' || cur.autoCancelledAt)) {
+            throw new Error('再開できるのは返送期限超過の自動取消後の到着のみです。');
+          }
+          update.returnReceivedAt = FV.serverTimestamp();
+          update.returnReceivedWithoutTracking = !cur.returnTrackingNumber;
+          if (action === 'reopen-auto') {
+            update.reopenedAt = FV.serverTimestamp();
+            update.reopenCount = (Number(cur.reopenCount) || 0) + 1;
+            update.previousCancelKind = cur.cancelKind || 'auto-deadline';
+            update.cancelKind = FV.delete();
+          }
+        } else if (action === 'refund-processing') {
+          update.inspectionCompletedAt = FV.serverTimestamp();
+          update.inspectionCompletedBy = actor;
+        } else if (action === 'reject') {
+          update.rejectReason = reason || '';
+          update.rejectedAt = FV.serverTimestamp();
+          update.rejectedBy = actor;
+        } else if (action === 'cancel-admin' || action === 'correct-cancel') {
+          update.cancelKind = action === 'correct-cancel' ? 'correction' : 'admin';
+          update.cancelReason = reason || '';
+          update.cancelledBy = actor;
+          update.cancelledAt = FV.serverTimestamp();
+        } else if (action === 'approve-cancel-request') {
+          update.cancelKind = 'customer';
+          update.cancelReason = 'お客様の取消申請を当店が承認';
+          update.cancelledBy = actor;
+          update.cancelledAt = FV.serverTimestamp();
+          update.cancelRequestPending = false;
+          update.cancelRequestDecidedAt = FV.serverTimestamp();
+          update.cancelRequestDecidedBy = actor;
+          update.cancelRequestDecisionReason = '承認';
+        } else if (action === 'reject-cancel-request') {
+          update.cancelRequestPending = false;
+          update.cancelRequestDecidedAt = FV.serverTimestamp();
+          update.cancelRequestDecidedBy = actor;
+          update.cancelRequestDecisionReason = reason || '';
+          if (['承認', '返送待ち'].indexOf(cur.status) !== -1) {
+            update.shipDeadlineBaseAt = FV.serverTimestamp();
+          }
+        }
+        tx.update(ref, update);
+        return { data: { status: to, from: cur.status, direct: true } };
+      });
+    }).catch(function (e) { e.directFailed = true; throw e; });
+  }
   function updateReturnStatus(r, action, btn, reason) {
     if (!guardWrite()) return Promise.resolve();
     var stopLoading = retLoadingToast('処理中…返品状態を更新しています');
     return busy(btn, function () {
-      return retCall('adminUpdateReturnStatus', {
+      var callPromise = retCall('adminUpdateReturnStatus', {
         returnId: r._id, action: action, reason: reason || ''
-      }).then(async function (res) {
+      });
+      var raced = Promise.race([callPromise, new Promise(function (resolve, reject) {
+        setTimeout(function () {
+          retDirectFallback(r, action, reason || '').then(resolve, reject);
+        }, 6000);
+      })]).catch(function (e) {
+        // 直接遷移が失敗した場合は云函数の応答（最大45秒）を待つ。
+        if (e && e.directFailed) return callPromise;
+        throw e;
+      });
+      return raced.then(async function (res) {
         stopLoading();
         var d = (res && res.data) || {};
         OPS.log('返品の状態を変更', r.returnNumber || r._id,
