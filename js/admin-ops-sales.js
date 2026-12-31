@@ -1064,6 +1064,7 @@
   var retDetailId = '';
   var retHighlightId = '';
   var retForceRender = false;
+  var retRenderRetryTimer = null; // 20261231returnnext1
   // 次の操作ガイド：現在の状態から次に押すボタンを1つに絞って明示する
   // （20261231returntpl1）。検品中はまず「検品完了・返金手続きへ」、
   // その後に「返金処理」という単線フローに統一し、迷子にならない。
@@ -1269,7 +1270,18 @@
     if (el) { el.textContent = open; el.style.display = open ? 'inline-block' : 'none'; }
     var area = $('retListArea');
     if (!area) return;
-    if (!retForceRender && OPS.editingInside(area)) return; // 詳細編集中は入力を消さない（状態変更直後は強制再描画）
+    if (!retForceRender && OPS.editingInside(area)) {
+      // 編集中に届いた状態変更を捨てない。フォーカスが外れたら必ず再描画し、
+      // 「OKを押したのに次のボタンが出ない」状態で止まらないようにする。
+      if (!retRenderRetryTimer) {
+        retRenderRetryTimer = setTimeout(function () {
+          retRenderRetryTimer = null;
+          renderReturns();
+        }, 900);
+      }
+      return;
+    }
+    if (retRenderRetryTimer) { clearTimeout(retRenderRetryTimer); retRenderRetryTimer = null; }
     var sf = val('retStatusFilter');
     var q = val('retSearch').toLowerCase();
     var list = returnsList.filter(function (r) {
@@ -1551,6 +1563,15 @@
   function retCallable(name) {
     return firebase.functions().region('asia-northeast1').httpsCallable(name);
   }
+  // サーバー更新の結果を一覧側の最新オブジェクトにも必ず反映する。
+  // リアルタイム購読で returnsList が差し替わった後に古い r だけを
+  // 書き換えると、画面は旧状態のままで次の操作ボタンが出ない（20261231returnnext1）。
+  function syncReturnLocal(r, status) {
+    var entry = returnById(r._id) || r;
+    if (status) { entry.status = status; r.status = status; }
+    entry.statusChangedAt = new Date().toISOString();
+    return entry;
+  }
   function focusReturnRow(id) {
     retDetailId = id;
     retHighlightId = id;
@@ -1558,10 +1579,24 @@
     try { renderReturns(); } finally { retForceRender = false; }
     setTimeout(function () {
       var row = document.querySelector('[data-ret-row="' + id + '"]');
-      if (row && row.scrollIntoView) {
-        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!row) return;
+      // 行全体ではなく「次の操作」ボタン自体を画面中央へ運ぶ。
+      // モバイルでは1行が縦に長く、行中央へ寄せてもボタンが画面外になる。
+      var nextBtn = row.querySelector('[data-ret-next="1"]');
+      var target = nextBtn || row;
+      if (target.scrollIntoView) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    }, 60);
+      if (nextBtn) {
+        var prevOutline = nextBtn.style.outline;
+        nextBtn.style.outline = '3px solid #0d1526';
+        nextBtn.style.outlineOffset = '3px';
+        setTimeout(function () {
+          nextBtn.style.outline = prevOutline;
+          nextBtn.style.outlineOffset = '';
+        }, 2600);
+      }
+    }, 80);
   }
   function updateReturnStatus(r, action, btn, reason) {
     if (!guardWrite()) return Promise.resolve();
@@ -1577,9 +1612,17 @@
         // 操作直後にその行が消えないよう、状態フィルターで隠れる場合は解除し、
         // ローカル状態を即時反映して詳細を開き、行へスクロール＋強調する。
         // （Firestoreのリアルタイム更新でも同じ状態に上書きされる）
-        if (d.status) r.status = d.status;
+        var expectedStatus = {
+          approve: '承認', received: '検品中', 'reopen-auto': '検品中',
+          'refund-processing': '返金手続き中', reject: '却下',
+          'cancel-admin': '取消', 'correct-cancel': '取消',
+          'approve-cancel-request': '取消', complete: '完了',
+          'complete-exchange': '完了'
+        }[action];
+        var synced = syncReturnLocal(r, d.status || expectedStatus || r.status);
         if (action === 'approve-cancel-request' || action === 'reject-cancel-request') {
           r.cancelRequestPending = false;
+          synced.cancelRequestPending = false;
         }
         var sf = $('retStatusFilter');
         if (sf && sf.value && sf.value !== r.status) sf.value = '';
@@ -1589,7 +1632,8 @@
         // 短いトーストだけでは見落とすため、成功は必ず確認ダイアログで
         // 現在状態と次に押す操作を明示する（20261231returncomplete1）。
         await adminAlert('返品状態を更新しました。\n受付番号：' + (r.returnNumber || '') +
-          '\n現在の状態：「' + r.status + '」\n' + retNextGuide(r) +
+          '\n現在の状態：「' + synced.status + '」\n' + retNextGuide(synced) +
+          '\nOKを押すと、この返品の金色の「次の操作」ボタンへ自動で移動します。' +
           '\nお客様のマイアカウントへリアルタイム反映され、メールとメッセージでも自動通知されます。');
         focusReturnRow(r._id);
         return loadReturns();
@@ -1627,7 +1671,7 @@
             }).then(function () {
               OPS.log('返品の手動返金を記録', r.returnNumber || r._id,
                 yen(r.refundAmount) + '／' + r.refundMethod);
-              r.status = '返金済';
+              syncReturnLocal(r, '返金済');
               var sf2 = $('retStatusFilter');
               if (sf2 && sf2.value && sf2.value !== r.status) sf2.value = '';
               retDetailId = r._id; retHighlightId = r._id;
@@ -1666,7 +1710,7 @@
           }).then(function () {
             OPS.log('返品の返金処理を実行', r.returnNumber || r._id,
               yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—'));
-            r.status = '返金済';
+            syncReturnLocal(r, '返金済');
             var sf3 = $('retStatusFilter');
             if (sf3 && sf3.value && sf3.value !== r.status) sf3.value = '';
             retDetailId = r._id; retHighlightId = r._id;
