@@ -2143,9 +2143,9 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             for (var i = TIERS.length - 1; i >= 0; i--) {
               if (spent >= TIERS[i].min) { tier = TIERS[i]; break; }
             }
-            emit({ eligible: true, tier: tier.name, discount: tier.discount, userData: data, email: user.email });
+            emit({ eligible: true, tier: tier.name, discount: tier.discount, userData: data, email: user.email, uid: user.uid, displayName: user.displayName || '', phoneNumber: user.phoneNumber || '' }); /*20261231checkoutauto1*/
           } else {
-            emit({ eligible: false, pending: data.b2bStatus === 'pending', userData: data, email: user.email });
+            emit({ eligible: false, pending: data.b2bStatus === 'pending', userData: data, email: user.email, uid: user.uid, displayName: user.displayName || '', phoneNumber: user.phoneNumber || '' }); /*20261231checkoutauto1*/
           }
         }).catch(function() {
           if (seq !== fetchSeq) return;
@@ -2267,12 +2267,77 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     var selectedAddressId = null;
     var addressBookAppliedUid = null;
     var addressFormTouched = false;
-    ['company-name','department-name','contact-name','last-name','first-name','phone','postal','prefecture','city','address','address2']
+    var addressAutoCleared = false;
+    var manualFields = {};
+    var autoFieldValues = {};
+    ['company-name','department-name','contact-name','last-name','first-name','email','phone','postal','prefecture','city','address','address2']
       .forEach(function (id) {
         var el = document.getElementById(id);
-        if (el) el.addEventListener('input', function () { addressFormTouched = true; });
-        if (el) el.addEventListener('change', function () { addressFormTouched = true; });
+        var mark = function () { addressFormTouched = true; manualFields[id] = true; };
+        if (el) el.addEventListener('input', mark);
+        if (el) el.addEventListener('change', mark);
       });
+    // 20261231checkoutauto1: ログイン中は会員情報・既定住所・直近注文から
+    // 空欄だけ自動入力する。手入力した欄は決して上書きしない。自動入力
+    // した値は、後から届いた既定住所など優先度の高い情報で置き換え可。
+    function fillCheckoutField(id, value, force) {
+      if (value == null || String(value).trim() === '') return false;
+      var el = document.getElementById(id);
+      if (!el) return false;
+      var v = String(value).trim();
+      if (id === 'postal') {
+        var z = v.replace(/\D/g, '');
+        if (!z) return false;
+        v = z.length > 3 ? z.slice(0, 3) + '-' + z.slice(3, 7) : z;
+      }
+      if (!force) {
+        if (manualFields[id]) return false;
+        if (el.value && el.value !== autoFieldValues[id]) return false;
+      }
+      if (id === 'prefecture') {
+        var idx = -1;
+        for (var i = 0; i < el.options.length; i++) {
+          if (el.options[i].value === v || el.options[i].text === v) { idx = i; break; }
+        }
+        if (idx < 0) return false;
+        el.selectedIndex = idx;
+        v = el.value;
+      } else {
+        el.value = v;
+      }
+      autoFieldValues[id] = v;
+      if (force) delete manualFields[id];
+      if (window.HinokaFieldError && el.value) HinokaFieldError.clearOne(el);
+      return true;
+    }
+    function fillCheckoutName(last, first, full, force) {
+      var parts = String(full || '').split(/[\s\u3000]+/).filter(Boolean);
+      fillCheckoutField('last-name', last || parts[0] || '', force);
+      fillCheckoutField('first-name', first || parts.slice(1).join(' ') || '', force);
+    }
+    // 住所録／直近注文／会員情報のどれでも同じ形で流し込む。
+    // profile のときだけ会社名は入れない（会社情報カードの明示タップ専用）。
+    function applyCheckoutData(a, mode) {
+      if (!a) return;
+      var force = mode === 'explicit';
+      fillCheckoutName(a.lastName, a.firstName, a.name || a.displayName || a.contactName, force);
+      if (mode !== 'profile') fillCheckoutField('company-name', a.companyName || a.company, force);
+      fillCheckoutField('department-name', a.departmentName || a.department, force);
+      fillCheckoutField('contact-name', a.contactName || a.contact, force);
+      fillCheckoutField('email', a.email, force);
+      fillCheckoutField('phone', a.phone || a.phoneNumber, force);
+      formatPhoneField(false);
+      var phoneEl = document.getElementById('phone');
+      if (phoneEl && phoneEl.value && autoFieldValues.phone) autoFieldValues.phone = phoneEl.value;
+      fillCheckoutField('postal', a.postalCode || a.zip || a.postal, force);
+      fillCheckoutField('prefecture', a.prefecture || a.pref, force);
+      fillCheckoutField('city', a.city, force);
+      var detail = String(a.detail || '');
+      var sp = detail.indexOf(' ');
+      fillCheckoutField('address', a.line1 || a.address || (sp >= 0 ? detail.slice(0, sp) : detail), force);
+      fillCheckoutField('address2', a.line2 || a.address2 || (sp >= 0 ? detail.slice(sp + 1) : ''), force);
+      if (typeof renderSummary === 'function') renderSummary();
+    }
     // 住所保存と既定の連動：既定は保存が前提。保存を外すと既定も自動で外れ、
     // 既定は選択不可（グレー）になる。既定を付けると保存も自動で付く。
     function syncSaveAddressChecks() {
@@ -2340,38 +2405,22 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       el.addEventListener('blur', function () { formatPhoneField(true); });
       if (el.value) formatPhoneField(false);
     })();
-    function applySavedAddress(def) {
+    function applySavedAddress(def, mode) {
       if (!def) return;
       selectedAddressId = def.id || null;
-      var parts = String(def.name || '').split(/\s+/).filter(Boolean);
-      document.getElementById('last-name').value  = parts[0] || '';
-      document.getElementById('first-name').value = parts.slice(1).join(' ') || '';
-      document.getElementById('company-name').value    = def.companyName || def.company || '';
-      document.getElementById('department-name').value = def.departmentName || def.department || '';
-      document.getElementById('contact-name').value    = def.contactName || def.contact || '';
-      document.getElementById('phone').value = def.phone || '';
-      formatPhoneField(false);
-      var z = String(def.zip || '').replace(/\D/g, '');
-      document.getElementById('postal').value = z.length > 3 ? z.slice(0,3)+'-'+z.slice(3,7) : z;
-      var sel = document.getElementById('prefecture');
-      sel.selectedIndex = 0;
-      for (var i = 0; i < sel.options.length; i++) {
-        if (sel.options[i].value === def.pref || sel.options[i].text === def.pref) { sel.selectedIndex = i; break; }
-      }
-      document.getElementById('city').value = def.city || '';
-      var detail = String(def.detail || '');
-      var sp = detail.indexOf(' ');
-      document.getElementById('address').value  = def.line1 || (sp >= 0 ? detail.slice(0, sp) : detail);
-      document.getElementById('address2').value = def.line2 || (sp >= 0 ? detail.slice(sp + 1) : '');
+      applyCheckoutData(def, mode === 'explicit' ? 'explicit' : 'auto');
       var chk = document.getElementById('saveAddressCheck');
       if (chk) chk.checked = false;
       syncSaveAddressChecks();
-      if (window.HinokaFieldError) ['last-name','first-name','phone','postal','prefecture','city','address'].forEach(function(id){var el=document.getElementById(id); if(el&&el.value) HinokaFieldError.clearOne(el);});
       renderAddressBook();
       renderSummary();
     }
     function clearAddressForm() {
       selectedAddressId = null;
+      addressAutoCleared = true;
+      addressFormTouched = true;
+      ['company-name','department-name','contact-name','last-name','first-name','phone','postal','prefecture','city','address','address2']
+        .forEach(function (id) { delete autoFieldValues[id]; manualFields[id] = true; });
       ['company-name','department-name','contact-name','last-name','first-name','phone','postal','city','address','address2']
         .forEach(function (id) { document.getElementById(id).value = ''; });
       document.getElementById('prefecture').selectedIndex = 0;
@@ -2408,7 +2457,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       cards.querySelectorAll('[data-address-id]').forEach(function (b) {
         b.addEventListener('click', function () {
           var a = savedAddresses().find(function (x) { return x.id === b.dataset.addressId; });
-          if (a) { addressFormTouched = false; applySavedAddress(a); }
+          if (a) { addressFormTouched = false; addressAutoCleared = false; applySavedAddress(a, 'explicit'); }
         });
       });
       var nb = cards.querySelector('[data-address-new]');
@@ -2419,7 +2468,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     function fillDefaultAddress() {
       var uid = checkoutUid();
       renderAddressBook();
-      if (!uid || addressBookAppliedUid === uid || addressFormTouched) return;
+      if (!uid || addressBookAppliedUid === uid || addressAutoCleared) return;
       var addresses = savedAddresses();
       if (!addresses.length) {
         var chk = document.getElementById('saveAddressCheck');
@@ -2435,9 +2484,79 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     var companyProfileData = null;
     var companyProfileUid = null;
     var companyProfileApplied = null;
+    var orderAutofillUid = null;
+    function checkoutMissingRequired() {
+      return ['last-name','first-name','email','phone','postal','prefecture','city','address']
+        .some(function (id) { var el = document.getElementById(id); return !el || !el.value; });
+    }
+    // 住所録も会員情報も無い欄は、直近注文のお届け先で補う（空欄のみ）。
+    function fillFromLatestOrder(uid) {
+      if (!uid || orderAutofillUid === uid || addressAutoCleared) return;
+      if (!checkoutMissingRequired()) { orderAutofillUid = uid; return; }
+      if (!(window.firebase && firebase.firestore)) return;
+      orderAutofillUid = uid;
+      firebase.firestore().collection('orders').where('uid', '==', uid).limit(20).get()
+        .then(function (snap) {
+          if (checkoutUid() !== uid || addressAutoCleared) return;
+          var list = [];
+          snap.forEach(function (doc) { list.push(doc.data() || {}); });
+          var ts = function (o) {
+            var c = o.createdAt;
+            if (!c) return 0;
+            if (typeof c.toMillis === 'function') return c.toMillis();
+            if (c.seconds) return c.seconds * 1000;
+            var t = Date.parse(c);
+            return isNaN(t) ? 0 : t;
+          };
+          list.sort(function (a, b) { return ts(b) - ts(a); });
+          var pick = list.find(function (o) {
+            return o.shippingAddress && !/cancel/i.test(String(o.status || ''));
+          }) || list.find(function (o) { return o.shippingAddress; });
+          if (!pick) return;
+          var a = Object.assign({}, pick.shippingAddress);
+          if (!a.name) a.name = pick.name || pick.customerName || '';
+          if (!a.phone) a.phone = pick.phone || '';
+          if (!a.email) a.email = pick.email || pick.customerEmail || '';
+          applyCheckoutData(a, 'auto');
+        }).catch(function () { /* 補完できなくても手入力で進める */ });
+    }
+    function applyProfileAutofill(info) {
+      var d = (info && info.userData) || {};
+      var uid = checkoutUid();
+      if (!uid || addressAutoCleared) return;
+      applyCheckoutData({
+        lastName: d.lastName, firstName: d.firstName,
+        name: d.displayName || info.displayName || d.contactName,
+        departmentName: d.departmentName || d.department,
+        contactName: d.contactName,
+        email: info.email || d.email,
+        phone: d.phone || d.phoneNumber || info.phoneNumber,
+        postalCode: d.postalCode || d.zip || d.postal,
+        prefecture: d.prefecture || d.pref,
+        city: d.city, line1: d.line1 || d.address,
+        line2: d.line2 || d.address2
+      }, 'profile');
+      fillFromLatestOrder(uid);
+    }
     function renderCompanyProfile(info) {
       var row = document.getElementById('companyProfileRow');
       if (!row) return;
+      // ログアウト時は自動入力分だけ消す（手入力・ゲスト入力は残す）
+      if (info && info.eligible === false && !info.userData && !checkoutUid()) {
+        Object.keys(autoFieldValues).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && el.value === autoFieldValues[id]) {
+            if (id === 'prefecture') el.selectedIndex = 0; else el.value = '';
+          }
+        });
+        autoFieldValues = {};
+        selectedAddressId = null;
+        addressBookAppliedUid = null;
+        orderAutofillUid = null;
+        renderAddressBook();
+        if (typeof renderSummary === 'function') renderSummary();
+      }
+      if (info && info.userData) applyProfileAutofill(info);
       var d = info && info.userData;
       var uid = checkoutUid();
       if (!uid || !d || !(d.companyName || d.company)) {
@@ -2491,6 +2610,9 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       set('address', d.address);
       selectedAddressId = null;
       addressFormTouched = true;
+      addressAutoCleared = false;
+      ['company-name','department-name','contact-name','phone','postal','prefecture','city','address']
+        .forEach(function (id) { manualFields[id] = true; });
       addressBookAppliedUid = companyProfileUid;
       companyProfileApplied = {};
       ['company-name','department-name','contact-name','phone','postal','prefecture','city','address']
@@ -2543,8 +2665,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     // ログイン中ユーザーのメールを自動入力（未入力時のみ）
     if (window.firebase && firebase.auth) {
       firebase.auth().onAuthStateChanged(function (user) {
-        var emailEl = document.getElementById('email');
-        if (user && user.email && emailEl && !emailEl.value) emailEl.value = user.email;
+        if (user && user.email) fillCheckoutField('email', user.email);
       });
     }
     // 決済・注文保存へ渡すお届け先（全お支払い方法共通）
