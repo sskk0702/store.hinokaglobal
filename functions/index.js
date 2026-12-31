@@ -3097,6 +3097,39 @@ function dedupeConflict(primary, dup) {
   return kindPriority(primary.data) >= 2 && kindPriority(dup.data) >= 2 &&
     a && b && a !== b;
 }
+function normalizePhone(v) { /*20261231dedupe2*/
+  let d = String(v || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('81') && d.length >= 11) d = '0' + d.slice(2);
+  return d;
+}
+function isUselessAccount(data) { /*20261231dedupe2 無用アカウント判定*/
+  const d = data || {};
+  return !(Number(d.totalSpent) > 0) && !(Number(d.points) > 0) &&
+    d.b2bStatus !== 'approved' && d.accountType !== 'b2b' &&
+    d.role !== 'admin' && d.role !== 'staff';
+}
+async function deleteUselessAccount(uid) { /*20261231dedupe2*/
+  const ref = db.collection('users').doc(uid);
+  const snap = await ref.get();
+  if (!snap.exists) return { deleted: false, reason: 'not-found' };
+  const data = snap.data() || {};
+  if (!isUselessAccount(data)) return { deleted: false, reason: 'not-useless' };
+  for (const field of ['uid', 'userId']) {
+    const orders = await db.collection('orders').where(field, '==', uid).limit(1).get();
+    if (!orders.empty) return { deleted: false, reason: 'has-orders' };
+  }
+  const links = await db.collection('line_links').where('uid', '==', uid).limit(20).get();
+  for (const doc of links.docs) await doc.ref.delete();
+  for (const sub of ['coupons', 'sync']) {
+    const subSnap = await ref.collection(sub).limit(200).get();
+    for (const doc of subSnap.docs) await doc.ref.delete();
+  }
+  await ref.delete();
+  try { await admin.auth().deleteUser(uid); } catch (e) {
+    if (e.code !== 'auth/user-not-found') console.error('deleteUseless deleteUser', uid, e.message);
+  }
+  return { deleted: true, uid, email: String(data.email || '') };
+}
 async function mergeDeleteDuplicate(primary, dup) {
   const pRef = db.collection('users').doc(primary.uid);
   const dRef = db.collection('users').doc(dup.uid);
@@ -3238,7 +3271,47 @@ exports.ensureOwnCustomerCode = onCall(
         report.merged.push(...r.merged.map((m) => ({ email, ...m })));
         report.skipped.push(...r.skipped.map((s) => ({ email, ...s })));
       }
+      /*20261231dedupe2 同一電話番号の重複（メール入力ミス等のテスト・無用
+         アカウント）も整理する。無用側（購入・ポイント0、法人未承認）だけを
+         正本へ統合・削除し、実績のあるアカウント同士は自動統合しない。*/
+      const alive = new Map();
+      const snap2 = await db.collection('users').limit(1000).get();
+      snap2.forEach((doc) => alive.set(doc.id, { uid: doc.id, data: doc.data() || {} }));
+      const phoneGroups = new Map();
+      for (const u of alive.values()) {
+        const phone = normalizePhone(u.data.phone || u.data.phoneNumber);
+        if (phone.length < 10) continue;
+        if (!phoneGroups.has(phone)) phoneGroups.set(phone, []);
+        phoneGroups.get(phone).push(u);
+      }
+      for (const [phone, group] of phoneGroups) {
+        if (group.length < 2) continue;
+        const emails = new Set(group.map((u) =>
+          String(u.data.emailLower || u.data.email || '').trim().toLowerCase()));
+        if (emails.size < 2) continue; // 同一メールは上で処理済み
+        const primary = pickPrimaryAccount(group);
+        let counted = false;
+        for (const dup of group) {
+          if (dup.uid === primary.uid) continue;
+          if (!isUselessAccount(dup.data) || dedupeConflict(primary, dup)) {
+            report.skipped.push({ phone, uid: dup.uid,
+              reason: 'phone-duplicate-has-activity' });
+            continue;
+          }
+          if (!counted) { report.groups += 1; counted = true; }
+          const m = await mergeDeleteDuplicate(primary, dup);
+          report.merged.push({ phone, email: String(dup.data.email || ''), ...m });
+        }
+      }
       return report;
+    }
+    if (action === 'admin-delete-useless') { /*20261231dedupe2*/
+      await requireAdminRole(request, ['admin']);
+      const targetUid = String((request.data && request.data.uid) || '');
+      if (!targetUid || targetUid === request.auth.uid) {
+        throw new HttpsError('invalid-argument', '削除対象が不正です。');
+      }
+      return deleteUselessAccount(targetUid);
     }
     if (action === 'dedupe-check') {
       const uid = request.auth.uid;

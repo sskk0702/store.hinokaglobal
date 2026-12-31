@@ -3681,27 +3681,54 @@ function formatDialogMessage(msg) {
           '<td>¥' + spent.toLocaleString('ja-JP') + '</td>' +
           '<td>' + ((c.tags && c.tags.length) ? c.tags.map(function(t) {
             return '<span class="count-badge" style="margin:1px;">' + esc(t) + '</span>';
-          }).join('') : '—') + '</td></tr>';
+          }).join('') : '—') + '</td>' +
+          /*20261231dedupe2 無用アカウント（購入・ポイント0、法人未承認）は
+             その場で削除できる。注文有無はサーバーでも再確認する。*/
+          '<td>' + ((!(spent > 0) && !(Number(c.points) > 0) &&
+            c.b2bStatus !== 'approved' && c.accountType !== 'b2b')
+            ? '<button type="button" class="toolbar-btn" onclick="window.__deleteUselessAdmin(this,\'' +
+              esc(c._uid || '') + '\')">削除</button>'
+            : '—') + '</td></tr>';
       }).join('');
       /*20261231acctkind1 1メール1区分: 同一メールの重複アカウント検出と一括整理。
          正本（法人承認済み＞法人審査中＞古い方）へ注文・ポイント・クーポンを
          移し、無用な重複アカウントを削除する。削除はusersリアルタイム購読で
          この一覧へ即時反映される。*/
       var dupMap = {};
+      var phoneMap = {}; /*20261231dedupe2 同一電話（メール入力ミス等）も検出*/
       allCustomers.forEach(function(c) {
         var k = String(c.emailLower || c.email || '').trim().toLowerCase();
         if (k) dupMap[k] = (dupMap[k] || 0) + 1;
+        var ph = String(c.phone || c.phoneNumber || '').replace(/[^0-9]/g, '');
+        if (ph.indexOf('81') === 0 && ph.length >= 11) ph = '0' + ph.slice(2);
+        if (ph.length >= 10) {
+          if (!phoneMap[ph]) phoneMap[ph] = [];
+          phoneMap[ph].push(c);
+        }
       });
       var dupEmails = Object.keys(dupMap).filter(function(k) { return dupMap[k] > 1; });
-      var dupBanner = dupEmails.length
+      var dupPhones = Object.keys(phoneMap).filter(function(ph) {
+        var g = phoneMap[ph];
+        if (g.length < 2) return false;
+        var emails = {};
+        g.forEach(function(c) { emails[String(c.emailLower || c.email || '').toLowerCase()] = 1; });
+        return Object.keys(emails).length > 1 && g.some(function(c) {
+          return !(Number(c.totalSpent) > 0) && !(Number(c.points) > 0) &&
+            c.b2bStatus !== 'approved' && c.accountType !== 'b2b';
+        });
+      });
+      var dupBanner = (dupEmails.length || dupPhones.length)
         ? '<div class="note-text" style="margin:0 0 10px;padding:12px 14px;border:1px solid rgba(217,45,32,.35);border-radius:14px;">' +
-          '同一メールアドレスの重複アカウントが ' + dupEmails.length + ' 件あります（' +
-          esc(dupEmails.join('、')) + '）。1メール1区分に整理できます。' +
+          '重複アカウントがあります（同一メール ' + dupEmails.length + ' 件' +
+          (dupEmails.length ? '：' + esc(dupEmails.join('、')) : '') +
+          '／同一電話番号 ' + dupPhones.length + ' 件' +
+          (dupPhones.length ? '：' + esc(dupPhones.join('、')) : '') +
+          '）。1メール1区分に整理できます。' +
           '法人会員を正本として注文・ポイント・クーポンを移し、無用な重複アカウントを削除します。' +
           '<div style="margin-top:8px;"><button type="button" class="toolbar-btn" onclick="window.__dedupeAccountsAdmin(this)">重複アカウントを整理する</button></div></div>'
         : '';
       area.innerHTML = dupBanner + '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
-        '<th>会員ID</th><th>登録日</th><th>氏名・会社名</th><th>ご担当者</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>ポイント残高</th><th>累計購入額</th><th>タグ</th>' +
+        '<th>会員ID</th><th>登録日</th><th>氏名・会社名</th><th>ご担当者</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>ポイント残高</th><th>累計購入額</th><th>タグ</th><th>操作</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<p class="note-text" style="margin-top:8px;">最大200名まで表示します。区分は1メール1区分（個人→法人は審査制、法人→個人への変更は不可）。</p>';
     }
@@ -3712,7 +3739,7 @@ function formatDialogMessage(msg) {
     });
     window.__dedupeAccountsAdmin = async function(btn) { /*20261231acctkind1*/
       if (btn.disabled) return;
-      if (!await adminConfirm('同一メールアドレスの重複アカウントを整理しますか？\n法人会員（承認済み＞審査中）を正本として注文・ポイント・クーポンを移し、無用な重複アカウント（個人・法人とも）を削除します。法人番号が異なる法人同士は自動統合せず残します。')) return;
+      if (!await adminConfirm('重複アカウントを整理しますか？\n同一メールは法人会員（承認済み＞審査中）を正本として注文・ポイント・クーポンを移し、無用な重複を削除します。同一電話番号（メール入力ミス等）は購入・ポイント0の無用側だけを削除します。法人番号が異なる法人同士は自動統合せず残します。')) return;
       btn.disabled = true;
       try {
         var r = await firebase.app().functions('asia-northeast1')
@@ -3728,6 +3755,33 @@ function formatDialogMessage(msg) {
       } catch(e) {
         btn.disabled = false;
         adminAlert('整理できませんでした。時間をおいて再度お試しください。');
+      }
+    };
+
+
+    window.__deleteUselessAdmin = async function(btn, uid) { /*20261231dedupe2*/
+      if (btn.disabled || !uid) return;
+      var target = allCustomers.filter(function(c) { return c._uid === uid; })[0] || {};
+      var label = (target.companyName || target.company || target.displayName || '') +
+        '（' + (target.email || '') + '）';
+      if (!await adminConfirm('無用アカウントを削除しますか？\n' + label +
+        '\n購入・ポイント0で注文が無い場合のみ削除できます。削除するとログインもできなくなります。')) return;
+      btn.disabled = true;
+      try {
+        var r = await firebase.app().functions('asia-northeast1')
+          .httpsCallable('ensureOwnCustomerCode')({ action: 'admin-delete-useless', uid: uid });
+        var d = r.data || {};
+        if (d.deleted) {
+          writeAdminLog('無用アカウント削除', uid, label);
+          adminAlert('削除しました。顧客一覧へ自動反映されます。');
+          loadCustomers();
+        } else {
+          btn.disabled = false;
+          adminAlert('削除できませんでした（注文・ポイント・購入実績があるか、法人承認済みのアカウントです）。');
+        }
+      } catch(e) {
+        btn.disabled = false;
+        adminAlert('削除できませんでした。時間をおいて再度お試しください。');
       }
     };
 
