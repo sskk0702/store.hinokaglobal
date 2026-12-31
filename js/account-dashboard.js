@@ -3227,8 +3227,8 @@
   }
   function empty(text) { return '<div class="empty">' + text + '</div>'; }
 
-  function tabsHtml(tabs, active, attr) {
-    return '<div class="tabs">' + tabs.map(function (t) {
+  function tabsHtml(tabs, active, attr, extraClass) {
+    return '<div class="tabs' + (extraClass ? ' ' + extraClass : '') + '">' + tabs.map(function (t) {
       var badge = t[2] ? '<span class="tab-count">' + t[2] + '</span>' : '';
       return '<button class="tab-btn ' + (active === t[0] ? 'active' : '') + '" type="button" ' + attr + '="' + t[0] + '">' + t[1] + badge + '</button>';
     }).join('') + '</div>';
@@ -3912,8 +3912,23 @@
     var todoCount = all.filter(function (o) {
       return o.status === 'pay' || o.status === 'ship' || o.status === 'receive';
     }).length + pendingReviewCount() + openReturnsCount();
+    // 20261231orderstabsup1: 状態タブの横スライド行は「注文履歴」
+    // タイトルより上、頭部カード最上段のApple頭部線ストリップへ移す
+    // （毛ガラス地+下端hairlineでタイトル以下と分ける）。
+    // 20261231orderbadge1: 進行中の状態（お支払い待ち／発送待ち／
+    // 発送済み／レビュー待ち／返品・返金）はタブに件数バッジを出す。
+    // ホームの「ご注文状況」と同じ数え方（期間・検索で絞らない全件）。
+    // すべて／完了／キャンセルは履歴のためバッジなし。0件も出さない。
+    var orderTabsHtml = tabsHtml(orderTabs.map(function (t) {
+        if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
+        if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
+        if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
+          return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
+        }
+        return t;
+      }), state.orderFilter, 'data-order-tab', 'orders-head-tabs');
     var ordersHead =
-      '<div class="orders-head-card">' +
+      '<div class="orders-head-card">' + orderTabsHtml +
         '<div class="acct-head-row orders-head-row"><span class="acct-head-title">注文履歴</span>' +
           '<span class="orders-head-count">全' + all.length + '件</span>' +
           '<span class="orders-head-en">ORDERS</span></div>' +
@@ -3922,18 +3937,7 @@
           '<div><span>全注文</span><strong>' + all.length + '件</strong></div>' +
           '<div><span>表示中</span><strong>' + list.length + '件</strong></div>' +
           '<div><span>要対応</span><strong>' + todoCount + '件</strong></div></div>' +
-      // 20261231orderbadge1: 進行中の状態（お支払い待ち／発送待ち／
-      // 発送済み／レビュー待ち／返品・返金）はタブに件数バッジを出す。
-      // ホームの「ご注文状況」と同じ数え方（期間・検索で絞らない全件）。
-      // すべて／完了／キャンセルは履歴のためバッジなし。0件も出さない。
-      tabsHtml(orderTabs.map(function (t) {
-        if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
-        if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
-        if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
-          return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
-        }
-        return t;
-      }), state.orderFilter, 'data-order-tab') + toolbar + '</div>';
+      toolbar + '</div>';
     document.getElementById('view-orders').innerHTML =
       ordersHead + notice +
       (state.orderFilter === 'refund' ? returnsListHtml() : '') +
@@ -3944,6 +3948,11 @@
             ? 'レビュー待ちの商品はありません。受け取り確認が完了した商品がこちらに表示されます。'
             : '条件に該当するご注文はありません。期間・検索条件をご確認ください。')))) + '</div>';
     document.querySelectorAll('[data-order-tab]').forEach(function (b) { b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); }); });
+    var tabsStrip = document.querySelector('#view-orders .orders-head-tabs');
+    var activeTab = tabsStrip ? tabsStrip.querySelector('.tab-btn.active') : null;
+    if (tabsStrip && activeTab) {
+      tabsStrip.scrollLeft = Math.max(0, activeTab.offsetLeft - (tabsStrip.clientWidth - activeTab.offsetWidth) / 2);
+    }
     var periodSel = document.getElementById('orderPeriodSel');
     if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
     var sortSel = document.getElementById('orderSortSel');
