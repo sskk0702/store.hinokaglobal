@@ -1544,6 +1544,28 @@
       (action ? '<div class="view-head-action">' + action + '</div>' : '') + '</div>';
   }
 
+  // 20261231acctheadall1: 個人ページ全画面の頭部を注文履歴と同じ
+  // Apple頭部線スタイルに統一する共通ヘッダー。シャンパン地の
+  // 頭部カードにタイトル+件数/状態カプセル・説明・白い情報格
+  // （各列中央揃え）を収め、本文（白）と色分けする。
+  // cells: [[ラベル, 値], ...]（省略可）。action は右端に置く。
+  function pageHead(en, ja, desc, capsule, cells, action) {
+    var grid = '';
+    if (cells && cells.length) {
+      grid = '<div class="acct-head-grid orders-head-grid page-head-grid" style="grid-template-columns:repeat(' + cells.length + ',minmax(0,1fr))">' +
+        cells.map(function (c) {
+          return '<div><span>' + c[0] + '</span><strong>' + c[1] + '</strong></div>';
+        }).join('') + '</div>';
+    }
+    return '<div class="orders-head-card page-head-card">' +
+      '<div class="acct-head-row orders-head-row"><span class="acct-head-title">' + ja + '</span>' +
+      (capsule ? '<span class="orders-head-count">' + capsule + '</span>' : '') +
+      (action ? '<span class="page-head-action">' + action + '</span>'
+              : '<span class="orders-head-en">' + en + '</span>') + '</div>' +
+      (desc ? '<p class="orders-head-desc">' + desc + '</p>' : '') +
+      grid + '</div>';
+  }
+
   // 旧データ（クーポン名等）に残る絵文字を表示時に除去する
   function cleanTitle(v) {
     return String(v == null ? '' : v)
@@ -3094,7 +3116,8 @@
   // ══════════════════════════════════
   function renderBusiness() {
     document.getElementById('view-business').innerHTML =
-    head(biHead('BUSINESS', '法人会員'), '法人会員の審査状況とお申し込みはこちらです。会員種別は登録時に確定し、個人から法人への移行は審査制です。') +
+    pageHead('BUSINESS', '法人会員', '法人会員の審査状況とお申し込みはこちらです。会員種別は登録時に確定し、個人から法人への移行は審査制です。',
+      state.b2bEligible ? '承認済み' : (state.b2bPending ? '審査中' : (state.b2bStatus === 'rejected' ? '再申請可' : '未申請'))) +
     modeCardHtml();
     bindModeCard();
     bindB2BDocUpload();
@@ -3124,12 +3147,19 @@
       : '<button type="button" class="biz-link-btn" data-go="business">' +
         (state.b2bPending ? '法人会員：審査中' : '法人会員について') +
         '<span aria-hidden="true">›</span></button>';
+    var todoOrders = orders.filter(function (o) {
+      return o.status === 'pay' || o.status === 'ship' || o.status === 'receive';
+    }).length + pendingReviewCount();
     var greeting =
-      '<div class="overview-greeting">' +
-        '<div><h2 class="overview-hello">ようこそ、' + esc(name) + ' 様</h2>' +
-        '<div class="overview-sub">' + modeChip +
-        tierChip + '</div></div>' +
-        '<div class="overview-mode">' + modeControl + '</div>' +
+      '<div class="orders-head-card page-head-card overview-head-card">' +
+        '<div class="acct-head-row orders-head-row"><span class="acct-head-title overview-head-title">ようこそ、' + esc(name) + ' 様</span>' +
+        (modeControl ? '<span class="page-head-action">' + modeControl + '</span>'
+                     : '<span class="orders-head-en">MY ACCOUNT</span>') + '</div>' +
+        '<div class="overview-head-sub">' + modeChip + tierChip + '</div>' +
+        '<div class="acct-head-grid orders-head-grid page-head-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+          '<div><span>要対応のご注文</span><strong>' + todoOrders + '件</strong></div>' +
+          '<div><span>返品・返金</span><strong>' + openReturnsCount() + '件</strong></div>' +
+          '<div><span>未読メッセージ</span><strong>' + unread + '件</strong></div></div>' +
       '</div>' +
       (state.b2bPending
         ? '<button type="button" class="notice-bar" data-go="business">' +
@@ -4107,9 +4137,13 @@
     var pts = calcPoints();
     var spend = calcTotalSpend();
     var rank = getMemberRank(spend);
-    var html = head(biHead('POINTS & COUPONS', 'クーポン・ポイント'),
-      'ポイント残高と、クーポンのご利用条件をご案内します。') +
-      tabsHtml(assetTabs, state.assetFilter, 'data-asset-tab');
+    var html = tabsHtml(assetTabs, state.assetFilter, 'data-asset-tab', 'orders-head-tabs page-head-tabs') +
+      pageHead('POINTS & COUPONS', 'クーポン・ポイント',
+      'ポイント残高と、クーポンのご利用条件をご案内します。',
+      state.assetFilter === 'points' ? pts.available.toLocaleString('ja-JP') + 'pt' : (heldCouponsCache ? '全' + heldCouponsCache.length + '枚' : '保有クーポン'),
+      [['ポイント残高', pts.available.toLocaleString('ja-JP') + 'pt'],
+       ['保有クーポン', heldCouponsCache ? heldCouponsCache.length + '枚' : '—'],
+       ['付与率', rank.pointRate + '（' + rank.label + '）']]);
 
     if (state.assetFilter === 'points') {
       var ptsDays = pts.expiry ? Math.ceil((pts.expiry.getTime() - Date.now()) / 86400000) : null;
@@ -4213,7 +4247,12 @@
 
   function renderWishlist() {
     var list = getWishlistProducts();
-    document.getElementById('view-wishlist').innerHTML = head(biHead('WISHLIST', 'お気に入り'), 'お気に入り商品を確認し、ショッピングバッグに追加できます。', '<a class="view-action-link" href="store.html">商品を見る</a>') + '<div class="product-grid">' + (list.length ? list.map(function (p, i) { return wishlistCard(p, i); }).join('') : empty('お気に入り商品はありません。')) + '</div>';
+    var wishTotal = list.reduce(function (sum, p) { return sum + (Number(p.price) || 0); }, 0);
+    document.getElementById('view-wishlist').innerHTML =
+      pageHead('WISHLIST', 'お気に入り', 'お気に入り商品を確認し、ショッピングバッグに追加できます。',
+        '全' + list.length + '件',
+        [['登録商品', list.length + '件'], ['合計金額', yen(wishTotal)]],
+        '<a class="view-action-link" href="store.html">商品を見る</a>') + '<div class="product-grid">' + (list.length ? list.map(function (p, i) { return wishlistCard(p, i); }).join('') : empty('お気に入り商品はありません。')) + '</div>';
     document.querySelectorAll('[data-wishlist-remove]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var item = list[Number(btn.dataset.wishlistRemove)];
@@ -4247,7 +4286,10 @@
     });
 
     document.getElementById('view-history').innerHTML =
-      head(biHead('BROWSING HISTORY', '閲覧履歴'), '最近閲覧した商品（最大10件）。', '<button class="view-action-btn" id="clearHistoryBtn" type="button">履歴を削除</button>') +
+      pageHead('BROWSING HISTORY', '閲覧履歴', '最近閲覧した商品（最大10件）。',
+        '全' + items.length + '件',
+        [['閲覧商品', items.length + '件'], ['表示日数', grouped.length + '日'], ['保存上限', '10件']],
+        items.length ? '<button class="view-action-btn" id="clearHistoryBtn" type="button">履歴を削除</button>' : '') +
       (grouped.length
         ? grouped.map(function(group) {
             return '<div class="section-title-row" style="margin-top:18px;"><h3 class="section-title">' + esc(group.date) + '</h3></div>' +
@@ -4373,7 +4415,12 @@
       ? '<button type="button" id="cartToCheckoutBtn" style="margin-top:12px;width:100%;padding:16px;background:linear-gradient(135deg,rgba(244,233,210,.95),rgba(226,205,164,.95));color:#0d1526;border:1px solid rgba(201,169,110,.55);border-radius:999px;font-weight:700;font-size:14px;letter-spacing:.12em;cursor:pointer;box-shadow:0 6px 20px rgba(139,111,71,.35);font-family:inherit;transition:transform .2s,box-shadow .2s;">お会計へ進む &nbsp;—&nbsp; ' + yen(total) + '</button>'
       : '';
     document.getElementById('view-cart').innerHTML =
-      head(biHead('SHOPPING BAG', 'ショッピングバッグ'), '現在のバッグ内容を確認・編集できます。', '<a class="view-action-link" href="store.html">買い物を続ける</a>') +
+      pageHead('SHOPPING BAG', 'ショッピングバッグ', '現在のバッグ内容を確認・編集できます。',
+        items.reduce(function (s2, i) { return s2 + Number(i.qty || 1); }, 0) + '点',
+        [['商品種類', items.length + '種類'],
+         ['商品点数', items.reduce(function (s2, i) { return s2 + Number(i.qty || 1); }, 0) + '点'],
+         ['合計', yen(total)]],
+        '<a class="view-action-link" href="store.html">買い物を続ける</a>') +
       (items.length ? cartRows : '<div style="padding:40px;text-align:center;color:var(--muted);font-size:13px;">ショッピングバッグは空です。</div>') +
       checkoutBtn;
     if (document.getElementById('cartToCheckoutBtn')) {
@@ -4395,7 +4442,13 @@
   // ══════════════════════════════════
   function renderAddresses() {
     var list = getAddresses();
-    document.getElementById('view-addresses').innerHTML = head(biHead('ADDRESS', 'お届け先住所'), '最大20件までお届け先住所を登録できます。', '<button class="add-action-btn" id="addAddressBtn" type="button">＋ 住所を追加</button>') +
+    document.getElementById('view-addresses').innerHTML =
+      pageHead('ADDRESS', 'お届け先住所', '最大20件までお届け先住所を登録できます。',
+        '全' + list.length + '件',
+        [['登録住所', list.length + '件'],
+         ['既定の住所', list.some(function (a) { return a.isDefault; }) ? '設定済み' : '未設定'],
+         ['残り登録枠', Math.max(0, 20 - list.length) + '件']],
+        '<button class="add-action-btn" id="addAddressBtn" type="button">＋ 住所を追加</button>') +
       '<div class="address-list">' + (list.length ? list.map(function (a) {
         return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc([a.companyName || a.company, a.name].filter(Boolean).join('　')) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button class="hui-trash-btn" style="margin-left:auto;" title="削除" aria-label="お届け先住所を削除" data-delete-address="' + esc(a.id) + '" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button></div></article>';
       }).join('') : empty('お届け先住所が登録されていません。<br>「住所を追加」ボタンから登録できます。')) + '</div>';
@@ -4549,8 +4602,11 @@
     var list = allReviews.filter(function (r) {
       return state.reviewFilter === 'pending' ? r.status === 'pending' : state.reviewFilter === 'photo' ? r.hasPhoto : r.status === 'done';
     });
-    document.getElementById('view-reviews').innerHTML = head(biHead('REVIEWS', 'レビュー'), '受け取り確認が完了したご購入商品のみレビューを投稿いただけます。') +
-      tabsHtml(reviewTabs, state.reviewFilter, 'data-review-tab') +
+    document.getElementById('view-reviews').innerHTML =
+      tabsHtml(reviewTabs, state.reviewFilter, 'data-review-tab', 'orders-head-tabs page-head-tabs') +
+      pageHead('REVIEWS', 'レビュー', '受け取り確認が完了したご購入商品のみレビューを投稿いただけます。',
+        pendingCnt ? 'レビュー待ち ' + pendingCnt + '件' : '全' + allReviews.length + '件',
+        [['レビュー待ち', pendingCnt + '件'], ['投稿済み', doneCnt + '件'], ['写真付き', photoCnt + '件']]) +
       '<div class="review-list">' + (list.length ? list.map(function (r) {
         var actionBtn = r.status === 'pending'
           ? '<button class="mini-btn primary" type="button" data-review-id="' + esc(r.id) + '">レビューを書く</button>'
@@ -4786,8 +4842,13 @@
     var list    = allMsgs.filter(function (m) { return state.messageFilter === 'all' || m.type === state.messageFilter; });
 
     document.getElementById('view-messages').innerHTML =
-      head(biHead('MESSAGES', 'メッセージ'), '注文、配送、キャンペーン、システム通知を確認できます。', '<button class="view-action-btn" id="markReadBtn" type="button">すべて既読</button>') +
-      tabsHtml(messageTabs, state.messageFilter, 'data-message-tab') +
+      tabsHtml(messageTabs, state.messageFilter, 'data-message-tab', 'orders-head-tabs page-head-tabs') +
+      pageHead('MESSAGES', 'メッセージ', '注文、配送、キャンペーン、システム通知を確認できます。',
+        '全' + allMsgs.length + '件',
+        [['全メッセージ', allMsgs.length + '件'],
+         ['未読', allMsgs.filter(function (m) { return m.unread; }).length + '件'],
+         ['表示中', list.length + '件']],
+        '<button class="view-action-btn" id="markReadBtn" type="button">すべて既読</button>') +
       (list.length ? '<div class="message-list">' + list.map(messageCard).join('') + '</div>' : empty('メッセージはありません。'));
 
     document.querySelectorAll('[data-message-tab]').forEach(function (b) { b.addEventListener('click', function () { state.messageFilter = b.dataset.messageTab; renderMessages(); }); });
@@ -4829,10 +4890,11 @@
       }).join('') + '</div>';
     }
     document.getElementById('view-member').innerHTML =
-    head(biHead('MEMBER RANK', '会員ランク'),
+    pageHead('MEMBER RANK', '会員ランク',
     isBiz ? '法人会員区分です。割引は自動適用され、ポイント付与は一律1%です。'
           : (state.b2bPending ? '個人会員ランクです。法人会員は審査中です（承認までは個人会員として適用されます）。'
-                              : '個人会員ランクです。累計対象金額に応じてポイント付与率が上がります。')) +
+                              : '個人会員ランクです。累計対象金額に応じてポイント付与率が上がります。'),
+    cur.name + '（' + cur.label + '）') +
     '<section class="lx-rank-hero lx-rank-' + cur.name.toLowerCase() + '">' +
     '<div class="lx-rank-hero-main">' +
     '<div class="lx-eyebrow lx-eyebrow-light">' + (isBiz ? 'BUSINESS MEMBERSHIP' : 'PERSONAL MEMBERSHIP') + '</div>' +
@@ -4889,7 +4951,9 @@
       { icon: ICONS.help, title: 'よくある質問', desc: 'クーポン・ポイント・会員ランクなど。', href: 'legal.html', btn: 'FAQを見る' }
     ];
     document.getElementById('view-service').innerHTML =
-      head(biHead('SUPPORT', 'カスタマーサポート'), 'サポート、ヘルプ、返品・返金ポリシーはこちらです。') +
+      pageHead('SUPPORT', 'カスタマーサポート', 'サポート、ヘルプ、返品・返金ポリシーはこちらです。',
+        '窓口 ' + services.length + '件',
+        [['メール返答', '通常24時間以内'], ['サポート窓口', services.length + '件'], ['受付', 'メール・ヘルプ']]) +
       '<div class="service-grid">' + services.map(function (s) {
         return '<article class="service-card-v2">' +
           '<div class="service-icon-lg">' + svgIcon(s.icon, 30) + '</div>' +
@@ -4971,7 +5035,8 @@
       : empty('ログイン記録はありません。');
 
     document.getElementById('view-settings').innerHTML =
-      head(biHead('SETTINGS', 'アカウント設定'), 'プロフィール、安全設定、通知を管理します。') +
+      pageHead('SETTINGS', 'アカウント設定', 'プロフィール、安全設定、通知を管理します。',
+        (user.emailVerified || isExternallyVerifiedUser(user)) ? 'メール確認済み' : 'メール未確認') +
 
       '<div class="st-hero">' +
         '<div class="st-avatar">' + (user.photoURL ? '<img src="' + esc(user.photoURL) + '" alt="">' : esc(initial)) + '</div>' +
@@ -5365,6 +5430,11 @@
 
   function renderCurrentView() {
     applyRankTheme();
+    // 20261231acctheadall1: 吸着タブ行（注文・クーポン/ポイント・
+    // レビュー・メッセージ）の位置をモバイルナビ実測高さに合わせる。
+    var _mn = document.getElementById('mobileNav');
+    var _mnh = (_mn && window.getComputedStyle(_mn).display !== 'none') ? _mn.offsetHeight : 0;
+    document.documentElement.style.setProperty('--acct-mobile-nav-h', _mnh + 'px');
     if      (state.activeView === 'overview')  renderOverview();
     else if (state.activeView === 'orders')    renderOrders();
     else if (state.activeView === 'assets')    renderAssets();

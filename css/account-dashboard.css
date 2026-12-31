@@ -2050,3 +2050,20 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   #accountShell .orders-head-tabs{transform:translateY(0);transition:transform .4s cubic-bezier(.4,0,.2,1);will-change:transform}
   body.acct-mainnav-hidden #accountShell .orders-head-tabs{transform:translateY(calc(-100% - var(--nav-h) - var(--hinoka-announce-h,0px) - var(--acct-mobile-nav-h,0px) - 24px));pointer-events:none}
 }
+
+/*20261231acctheadall1 個人ページ全画面の頭部をApple頭部線に統一。
+  注文履歴の頭部カード（シャンパン地+白い情報格）を共通化し、
+  ホーム挨拶・クーポン/ポイント・お気に入り・閲覧履歴・バッグ・
+  住所・レビュー・メッセージ・会員ランク・法人会員・サポート・
+  アカウント設定の旧タイトル行を置き換える。タブのある画面
+  （クーポン/ポイント・レビュー・メッセージ）は注文履歴と同じ
+  吸着タブ行（orders-head-tabs）で、大ナビ+アカウントナビと
+  一緒に出現・非表示が連動する。*/
+#accountShell .page-head-card{margin:2px 0 14px}
+#accountShell .page-head-action{margin-left:auto;display:inline-flex;align-items:center;flex:none}
+#accountShell .page-head-grid strong{overflow:hidden;text-overflow:ellipsis}
+#accountShell .overview-head-title{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#accountShell .overview-head-sub{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#accountShell .page-head-tabs .tab-btn{background:rgba(255,255,255,.62)!important;border-color:rgba(138,109,47,.20)!important}
+#accountShell .page-head-tabs .tab-btn.active{background:rgba(255,255,255,.96)!important;border-color:rgba(138,109,47,.45)!important;color:#1d2a44!important;box-shadow:0 4px 14px rgba(138,109,47,.18)}
+@media(max-width:640px){#accountShell .overview-head-title{font-size:15.5px}}
