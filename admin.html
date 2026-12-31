@@ -1847,7 +1847,7 @@ function formatDialogMessage(msg) {
               <form id="announcementForm" novalidate>
                 <div class="form-grid">
                   <div class="form-field wide"><label for="anTitle">タイトル *</label>
-                    <input type="text" id="anTitle" required maxlength="120" placeholder="例：年末年始の配送について"></div>
+                    <input type="text" id="anTitle" required maxlength="120" placeholder="例：年末年始休業（短く）"></div>
                   <div class="form-field"><label for="anPriority">優先度（5が最優先）</label>
                     <select id="anPriority">
                       <option value="5">5・最優先（休業・緊急）</option>
@@ -1858,7 +1858,7 @@ function formatDialogMessage(msg) {
                     </select>
                     <div class="an-priority-note">公告バーには1件だけ表示されます。公開中・表示期間内で優先度が一番高いもの（同順位は新しいもの）が出ます。</div></div>
                   <div class="form-field full"><label for="anBody">本文 *</label>
-                    <textarea id="anBody" rows="3" required maxlength="1000" placeholder="公告バーに表示する本文をご入力ください"></textarea></div>
+                    <textarea id="anBody" rows="2" required maxlength="1000" placeholder="例：【12/31〜1/4】発送・対応休止"></textarea><div class="an-priority-note">公告バーはスマホでも1行表示です。タイトル＋本文は合計32文字目安で短くし、詳しい内容はリンク先ページでご案内ください。</div></div>
                   <div class="form-field wide"><label for="anLinkUrl">リンクURL（任意）</label>
                     <input type="text" id="anLinkUrl" placeholder="help.html または https://..."></div>
                   <div class="form-field"><label for="anLinkText">リンク文言</label>
@@ -4560,7 +4560,7 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261229zh2ja1"></script>
+  <script src="js/admin-extras.js?v=20261231antemplates1"></script>
   <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
   <script src="js/admin-ops-sales.js?v=20261231cancelreason1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>

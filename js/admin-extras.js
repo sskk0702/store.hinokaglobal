@@ -2105,38 +2105,42 @@
   }
   // お知らせテンプレート庫：タップでフォームに生成（編集可）。
   // when=いつ出すか / days=おすすめ表示日数（開始日は今日に自動設定）
+  // 公告バーはスマホでも1行表示（タイトル＋本文＋リンク、溢れは省略表示）。
+  // そのためテンプレートは「短いタイトル＋一言本文」にし、詳しい内容は
+  // リンク先ページで見せる。詳細ページがあるものだけリンクを自動設定し、
+  // 無いもの（メンテナンス）はリンク無しにする (20261231antemplates1)。
   var AN_TEMPLATES = [
     { name: '年末年始休業', when: '12月中旬〜休業明けまで', priority: 5, days: 21,
-      title: '年末年始休業のお知らせ',
-      body: '【12月○日〜1月○日】は年末年始休業のため、発送・お問い合わせ対応をお休みいたします。休業前の最終発送は【12月○日】ご注文分までです。',
+      title: '年末年始休業',
+      body: '【12/31〜1/4】発送・対応休止',
       linkUrl: 'help.html', linkText: '詳しく見る' },
     { name: '連休・夏季休業', when: '連休の1〜2週間前〜明けまで', priority: 5, days: 14,
-      title: '休業期間のお知らせ',
-      body: '【○月○日〜○月○日】は休業のため、発送・お問い合わせ対応をお休みいたします。期間中のご注文は【○月○日】より順次発送いたします。',
+      title: '休業のお知らせ',
+      body: '【○/○〜○/○】発送・対応休止',
       linkUrl: 'help.html', linkText: '詳しく見る' },
     { name: '配送遅延', when: '台風・大雪・繁忙期、遅れが見込まれたらすぐ', priority: 4, days: 7,
-      title: '配送遅延のお知らせ',
-      body: '【天候・交通事情】の影響により、お届けに通常より【○日ほど】遅れが生じる場合がございます。ご迷惑をおかけし申し訳ございません。',
-      linkUrl: 'help.html', linkText: '詳しく見る' },
+      title: '配送遅延',
+      body: 'お届けに【○日】ほど遅れ',
+      linkUrl: 'legal.html#shipping', linkText: '詳しく見る' },
     { name: 'メンテナンス', when: '実施の1週間前〜当日まで', priority: 4, days: 7,
-      title: 'システムメンテナンスのお知らせ',
-      body: '【○月○日 ○時〜○時】にメンテナンスを実施いたします。期間中はご注文・ログインがご利用いただけない場合がございます。',
+      title: 'メンテナンス',
+      body: '【○/○ ○時〜○時】ご注文不可',
       linkUrl: '', linkText: '' },
     { name: 'クーポン配布', when: '配布開始〜有効期限の前日まで', priority: 3, days: 14,
       title: 'クーポン配布中',
-      body: '【○％OFF】クーポン【コード】を配布中です。【○月○日】まで。ぜひこの機会にご利用ください。',
+      body: '【○％OFF】コード【○○○】',
       linkUrl: 'store.html', linkText: 'お買い物する' },
     { name: '新商品', when: '発売日〜2週間ほど', priority: 3, days: 14,
-      title: '新商品のご案内',
-      body: '新商品【商品名】の販売を開始いたしました。ぜひご覧ください。',
+      title: '新商品',
+      body: '【商品名】販売開始',
       linkUrl: 'product-list.html', linkText: '商品を見る' },
     { name: '送料無料キャンペーン', when: 'キャンペーン開始〜終了前日まで', priority: 3, days: 14,
-      title: '送料無料キャンペーン実施中',
-      body: '期間中、【○円以上】のご注文で送料無料。【○月○日】まで実施中です。',
-      linkUrl: 'store.html', linkText: 'お買い物する' },
+      title: '送料無料',
+      body: '【○円以上】で送料無料',
+      linkUrl: 'legal.html#shipping', linkText: '詳しく見る' },
     { name: '再入荷・在庫僅少', when: '再入荷した日〜1週間ほど', priority: 2, days: 7,
-      title: '再入荷のお知らせ',
-      body: '人気商品【商品名】が再入荷いたしました。数量に限りがございますので、お早めにご検討ください。',
+      title: '再入荷',
+      body: '【商品名】再入荷しました',
       linkUrl: 'product-list.html', linkText: '商品を見る' }
   ];
   function renderAnnouncementTemplates() {
@@ -2177,7 +2181,10 @@
       hint.style.display = 'block';
       hint.textContent = '「' + t.name + '」を生成しました。出す時期の目安：' + t.when +
         '。表示期間は本日から' + t.days + '日間に設定済みです。' +
-        '【　】内を実際の日付・金額・商品名に書き換えてから「公開する」にチェックして保存してください。';
+        '【　】内を実際の日付・金額・商品名に書き換えてから「公開する」にチェックして保存してください。' +
+        '公告バーは1行表示のため、タイトル＋本文は短く（合計32文字目安）してください。' +
+        (t.linkUrl ? '「' + t.linkText + '」のリンク先（' + t.linkUrl + '）は自動設定済みです。'
+                   : 'このお知らせは詳細ページが無いため、リンクは付けていません。');
     }
     $('announcementForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('anTitle').focus();
@@ -2317,6 +2324,11 @@
       return;
     }
     var published = $('anPublished').checked;
+    // 公告バーは1行表示：長すぎるとスマホで末尾が省略され読めなくなる
+    if ((title + body).length > 32 &&
+        !await adminConfirm('タイトル＋本文が' + (title + body).length +
+          '文字あります。公告バーは1行表示のため、スマホでは末尾が省略されて読めなくなる場合があります。\n' +
+          '短くするか、詳しい内容はリンク先ページに書くことをおすすめします。このまま保存しますか？')) return;
     if (!await adminConfirm('お知らせ「' + title + '」を' +
       (editingAnnouncementId ? '更新' : '作成') + 'しますか？\n状態：' +
       (published ? '公開' : '下書き') + '／優先度：' + anPriorityLabel(priority))) return;
