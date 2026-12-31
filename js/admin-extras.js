@@ -984,8 +984,11 @@
         : i.expired ? '<span class="status-badge pay">期限切れ</span>'
         : '<span class="status-badge ok">有効</span>';
       var issued = toDate(c.createdAt || c.issuedAt);
-      var target = c.targetEmail || c.issuedTo || c.recipient || '全会員（コード配布）';
-      return '<tr><td style="font-weight:700;">' + esc(c._code) + '</td>' +
+      var distribution = c.claimableByCode === true
+        ? '全会員（コード入力可）' : '指定会員専用（コード入力不可）';
+      var target = c.targetEmail || c.issuedTo || c.recipient || distribution;
+      return '<tr><td style="font-weight:700;">' + esc(c._code) +
+        '<div style="font-size:10.5px;font-weight:400;color:#999;">' + esc(distribution) + '</div></td>' +
         '<td>' + (type === 'percent' ? value + '％OFF' : yen(value) + 'OFF') + '</td>' +
         '<td>' + fmtDate(i.exp) + '</td>' +
         '<td>' + num(used) + ' / ' + (limit ? num(limit) + '回' : '無制限') + '</td>' +
@@ -1049,6 +1052,7 @@
     $('cpUsageLimit').value = limit || '';
     $('cpMinAmount').value = Number(c.minAmount != null ? c.minAmount : c.minimumAmount) || 0;
     $('cpActive').checked = c.active != null ? !!c.active : true;
+    if ($('cpClaimable')) $('cpClaimable').value = c.claimableByCode === true ? 'public' : 'targeted';
     $('couponFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function setCouponActive(code, active, btn) {
@@ -1120,12 +1124,16 @@
       usedCount: existing ? (Number(existing.usedCount) || 0) : 0,
       minAmount: minAmount, minimumAmount: minAmount,
       active: $('cpActive').checked, enabled: $('cpActive').checked,
+      claimableByCode: !!($('cpClaimable') && $('cpClaimable').value === 'public'),
+      claimableByCodeSource: 'admin',
       updatedBy: actorEmail(), updatedAt: serverTs()
     };
     if (!existing) data.createdAt = serverTs();
     if (!await adminConfirm('クーポン「' + code + '」（' +
       (type === 'percent' ? value + '％OFF' : yen(value) + 'OFF') +
-      '、有効期限 ' + expiry + '）を' + (existing ? '更新' : '発行') + 'しますか？')) return;
+      '、有効期限 ' + expiry + '、' +
+      (data.claimableByCode ? 'コード入力で全会員が受け取れる' : '指定会員への配布のみ') +
+      '）を' + (existing ? '更新' : '発行') + 'しますか？')) return;
     var btn = $('cpSubmit');
     btn.disabled = true;
     try {
@@ -2865,11 +2873,11 @@
         var now = new Date();
         var ym = '' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0');
         var T = {
-          welcome:  { code: 'WELCOME' + ym,  type: 'percent', value: 10, days: 30, min: 0,     limit: 1 },
-          birthday: { code: 'BIRTHDAY' + ym, type: 'percent', value: 15, days: 30, min: 0,     limit: 1 },
-          repeat:   { code: 'THANKYOU' + ym, type: 'percent', value: 5,  days: 60, min: 5000,  limit: '' },
-          business: { code: 'BUSINESS' + ym, type: 'percent', value: 8,  days: 90, min: 30000, limit: '' },
-          season:   { code: 'SEASON' + ym,   type: 'percent', value: 10, days: 45, min: 0,     limit: '' }
+          welcome:  { code: 'WELCOME' + ym,  type: 'percent', value: 10, days: 30, min: 0,     limit: 1, claimable: 'public' },
+          birthday: { code: 'BIRTHDAY' + ym, type: 'percent', value: 15, days: 30, min: 0,     limit: 1, claimable: 'targeted' },
+          repeat:   { code: 'THANKYOU' + ym, type: 'percent', value: 5,  days: 60, min: 5000,  limit: '', claimable: 'targeted' },
+          business: { code: 'BUSINESS' + ym, type: 'percent', value: 8,  days: 90, min: 30000, limit: '', claimable: 'targeted' },
+          season:   { code: 'SEASON' + ym,   type: 'percent', value: 10, days: 45, min: 0,     limit: '', claimable: 'public' }
         }[btn.dataset.couponTemplate];
         if (!T) return;
         var exp = new Date(now.getTime() + T.days * 864e5);
@@ -2880,6 +2888,7 @@
         $('cpMinAmount').value = T.min;
         if ($('cpUsageLimit')) $('cpUsageLimit').value = T.limit;
         $('cpActive').checked = true;
+        if ($('cpClaimable')) $('cpClaimable').value = T.claimable || 'targeted';
         if (window.adminToast) adminToast('テンプレートを入力しました', 'ok');
         $('cpCode').focus();
       });

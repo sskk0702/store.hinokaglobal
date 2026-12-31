@@ -1405,6 +1405,91 @@ function validateMasterCoupon(code, coupon, targetAmount) {
   };
 }
 
+
+// ── 指定会員専用クーポン（20261231coupontarget1）──────────────
+// 管理者が指定ユーザーへ配布したクーポンは、その会員専用であり、
+// コードを知った他の会員がコード入力で受け取ることはできない。
+// コード入力で全会員が受け取れるのは、管理画面で明示的に
+// claimableByCode=true（claimableByCodeSource='admin'）に設定した
+// 公開キャンペーン用コードだけ。配布時に自動で専用化する。
+function couponTargetedError(code) {
+  return new HttpsError('failed-precondition',
+    `クーポンコード「${code}」は対象のお客様専用です。` +
+    '配布を受けたアカウントでログインして、保有クーポンからご利用ください。');
+}
+function heldIsAdminIssued(heldId, held) {
+  const h = held || {};
+  return h.source === 'admin' ||
+    (!h.source && !String(heldId || '').startsWith('code_'));
+}
+// 旧マスター（claimableByCode 未設定）は、過去に指定配布された
+// 実績があるかを確認して一度だけ判定を確定する。指定配布の実績が
+// あれば専用化し、配布先以外がコード入力で受け取った保有分は
+// 無効化する。実績が無ければ従来どおりコード公開として確定する
+// （後から指定配布した場合は issueCouponToUser が専用化する）。
+async function resolveLegacyCouponTargeting(code, master) {
+  if (!master || master.claimableByCode === true ||
+      master.claimableByCode === false) return master;
+  const usersSnap = await db.collection('users').limit(500).get();
+  const recipients = [];
+  const wrongClaimRefs = [];
+  const docs = usersSnap.docs;
+  for (let i = 0; i < docs.length; i += 25) {
+    await Promise.all(docs.slice(i, i + 25).map(async (userDoc) => {
+      const heldSnap = await userDoc.ref.collection('coupons')
+        .where('code', '==', code).get();
+      let isRecipient = false;
+      heldSnap.forEach((heldDoc) => {
+        if (heldIsAdminIssued(heldDoc.id, heldDoc.data() || {})) {
+          isRecipient = true;
+        }
+      });
+      if (isRecipient) { recipients.push(userDoc.id); return; }
+      heldSnap.forEach((heldDoc) => {
+        const held = heldDoc.data() || {};
+        if (held.status === 'unused' &&
+            !heldIsAdminIssued(heldDoc.id, held)) {
+          wrongClaimRefs.push(heldDoc.ref);
+        }
+      });
+    }));
+  }
+  const patch = recipients.length
+    ? {
+      claimableByCode: false,
+      claimableByCodeSource: 'legacy-admin-issue',
+      issuedToUids: recipients,
+    }
+    : { claimableByCode: true, claimableByCodeSource: 'legacy-auto' };
+  await db.collection('coupons').doc(code).set(
+    { ...patch, targetingResolvedAt: admin.firestore.FieldValue.serverTimestamp() },
+    { merge: true });
+  if (recipients.length && wrongClaimRefs.length) {
+    const batch = db.batch();
+    wrongClaimRefs.slice(0, 450).forEach((ref) => {
+      batch.set(ref, {
+        status: 'invalid',
+        invalidReason: 'targeted-coupon-not-recipient',
+        invalidatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+    });
+    await batch.commit();
+  }
+  return { ...master, ...patch };
+}
+async function assertCouponCodeClaimAllowed(uid, code, masterRaw) {
+  if (!uid) {
+    throw new HttpsError('unauthenticated',
+      'クーポンを受け取るにはログインが必要です。');
+  }
+  const master = await resolveLegacyCouponTargeting(code, masterRaw);
+  if (master && master.claimableByCode === true) return master;
+  const recipients = Array.isArray(master && master.issuedToUids)
+    ? master.issuedToUids : [];
+  if (recipients.includes(uid)) return master;
+  throw couponTargetedError(code);
+}
+
 /** 保有クーポンのスナップショットから割引額を算出する（対象は送料除く） */
 function heldCouponDiscount(held, targetAmount) {
   const minAmount = Math.max(0, Number(held.minAmount) || 0);
@@ -1880,7 +1965,25 @@ async function computeCheckoutAmounts(request, ctx) {
       if (couponCode) {
         const masterSnap = await db.collection('coupons').doc(couponCode).get();
         if (masterSnap.exists) {
-          validateMasterCoupon(couponCode, masterSnap.data() || {}, null);
+          const masterData = masterSnap.data() || {};
+          validateMasterCoupon(couponCode, masterData, null);
+          // 指定会員専用クーポンをコード入力で受け取った保有分は
+          // 利用不可とし、無効化する（20261231coupontarget1）。
+          // 管理者から配布された保有分は本人のものとして利用可。
+          if (!heldIsAdminIssued(userCouponId, held)) {
+            try {
+              await assertCouponCodeClaimAllowed(uid, couponCode, masterData);
+            } catch (err) {
+              if (err && String(err.message || '').includes('専用')) {
+                await heldRef.set({
+                  status: 'invalid',
+                  invalidReason: 'targeted-coupon-not-recipient',
+                  invalidatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                }, { merge: true }).catch(() => {});
+              }
+              throw err;
+            }
+          }
         }
       }
       couponDiscount = heldCouponDiscount(held, targetAmount);
@@ -3122,6 +3225,15 @@ async function claimCouponForUser(uid, rawCode) {
   // 同一コードはお一人様1枚まで：コード受け取り分だけでなく、
   // 当店から配布済みの同一コード保有分も含めて二重受け取りを防ぐ。
   const sameCodeSnap = await heldCol.where('code', '==', code).get();
+  // 指定会員専用クーポンは、配布を受けた本人以外はコード入力で
+  // 受け取れない（20261231coupontarget1）。配布済み保有がある
+  // 本人は対象者として扱う（アカウント統合で移転した場合を含む）。
+  const hasAdminIssued = sameCodeSnap.docs.some(
+    (d) => heldIsAdminIssued(d.id, d.data() || {}));
+  if (!hasAdminIssued) {
+    await assertCouponCodeClaimAllowed(
+      uid, code, masterSnap.exists ? (masterSnap.data() || {}) : null);
+  }
   let alreadyClaimed = false;
   let existingHeldId = '';
   await db.runTransaction(async (tx) => {
@@ -3169,8 +3281,10 @@ exports.claimCoupon = onCall(
   async (request) => {
     // 20261231guestmail1: ゲストは注文番号＋注文時メールで本人照合。
     const uid = request.auth ? request.auth.uid : null;
-    const guestEmail = String(
-      (request.data && request.data.email) || '').trim().toLowerCase();
+    if (!uid) {
+      throw new HttpsError('unauthenticated',
+        'クーポンを受け取るにはログインが必要です。');
+    }
     const claim = await claimCouponForUser(
       uid, request.data && request.data.code);
     const heldSnap = await db.collection('users').doc(uid)
@@ -3733,21 +3847,39 @@ exports.issueCouponToUser = onCall(
         '配布先のユーザーが見つかりませんでした。メールアドレスまたはユーザーIDをご確認ください。');
     }
     const masterSnap = await db.collection('coupons').doc(code).get();
-    const snapshot = validateMasterCoupon(
-      code, masterSnap.exists ? (masterSnap.data() || {}) : null, null);
+    const masterData = masterSnap.exists ? (masterSnap.data() || {}) : null;
+    const snapshot = validateMasterCoupon(code, masterData, null);
+    // 管理画面で明示的にコード公開に設定したキャンペーン用コード
+    // 以外は、指定配布した時点で対象会員専用に確定する。他の会員が
+    // コード入力で受け取ることはできない（20261231coupontarget1）。
+    const publicByCode = !!masterData &&
+      masterData.claimableByCode === true &&
+      masterData.claimableByCodeSource === 'admin';
     const heldRef = db.collection('users').doc(targetUid)
       .collection('coupons').doc();
     const held = {
       ...snapshot,
       status: 'unused',
       source: 'admin',
+      targetUid,
+      distribution: publicByCode ? 'public' : 'targeted',
       issuedBy: String(
         (request.auth.token && request.auth.token.email) || ''),
       claimedAt: admin.firestore.FieldValue.serverTimestamp(),
       usedAt: null,
       usedOrderId: null,
     };
-    await heldRef.set(held);
+    const issueBatch = db.batch();
+    issueBatch.set(heldRef, held);
+    issueBatch.set(db.collection('coupons').doc(code), {
+      issuedToUids: admin.firestore.FieldValue.arrayUnion(targetUid),
+      lastIssuedAt: admin.firestore.FieldValue.serverTimestamp(),
+      ...(publicByCode ? {} : {
+        claimableByCode: false,
+        claimableByCodeSource: 'admin-issue',
+      }),
+    }, { merge: true });
+    await issueBatch.commit();
     // 配布通知：マイアカウントのメッセージ＋メール（失敗しても配布自体は成立）
     const userData = userSnap.data() || {};
     let notifyEmail = userData.email || targetEmail || '';
@@ -3785,6 +3917,7 @@ exports.issueCouponToUser = onCall(
       customerCode: userData.customerCode || targetCustomerCode || '',
       email: notifyEmail,
       notified,
+      claimableByCode: publicByCode,
       coupon: heldCouponSummary(heldRef.id, held),
     };
   }

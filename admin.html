@@ -1767,6 +1767,8 @@ function formatDialogMessage(msg) {
                     <input type="number" id="cpUsageLimit" min="1" step="1" placeholder="無制限"></div>
                   <div class="form-field"><label for="cpMinAmount">最低金額（円）</label>
                     <input type="number" id="cpMinAmount" min="0" step="1" value="0"></div>
+                  <div class="form-field"><label for="cpClaimable">受け取り方法 *</label>
+                    <select id="cpClaimable"><option value="targeted">指定会員への配布のみ（他の会員はコード入力で受け取れません）</option><option value="public">コード入力で全会員が受け取れる（公開キャンペーン用）</option></select><span style="font-size:11px;color:#999;">指定会員へ配布したクーポンは、配布を受けたアカウント専用です。コードを知った他の会員が入力しても受け取れません。</span></div>
                   <div class="form-check"><input type="checkbox" id="cpActive" checked>
                     <label for="cpActive" style="margin:0;font-size:12px;color:#333;letter-spacing:0;">有効にする</label></div>
                 </div>
@@ -1795,7 +1797,7 @@ function formatDialogMessage(msg) {
                 </div>
                 <div class="form-actions">
                   <button type="submit" class="primary" id="cpIssueSubmit">このユーザーへ配布する</button>
-                  <span style="font-size:11px;color:#999;">発行済みコードの内容を、指定ユーザーの保有クーポン（users/{uid}/coupons）として配布します。お客様は結帳画面・マイページでカードから選択して利用できます。配布は管理者のみ可能です。</span>
+                  <span style="font-size:11px;color:#999;">発行済みコードの内容を、指定ユーザーの保有クーポンとして配布します。配布したクーポンはそのアカウント専用となり、他の会員がコードを入力しても受け取ることはできません（受け取り方法を「コード入力で全会員が受け取れる」に設定した公開キャンペーン用コードを除く）。お客様は結帳画面・マイページでカードから選択して利用できます。配布は管理者のみ可能です。</span>
                 </div>
               </form>
             </div>
@@ -4748,7 +4750,7 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261231syncfix1"></script>
+  <script src="js/admin-extras.js?v=20261231coupontarget1"></script>
   <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
   <script src="js/admin-ops-sales.js?v=20261231cancelreason1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>

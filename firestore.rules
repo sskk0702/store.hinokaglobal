@@ -27,8 +27,9 @@
 //   - b2b_orders（users 配下とトップレベル両対応）: 本人作成・読み取り、
 //     管理者は全件読み取り可、更新は staff 以上、削除は admin のみ。
 //   - products/{id}: 公開読み取り、書き込みは admin のみ。
-//   - coupons/{CODE}: マスター。読み取りはログイン済み可（受け取り前の
-//     事前確認用）、書き込みは admin のみ。
+//   - coupons/{CODE}: マスター。指定会員専用は管理者のみ読み取り可、
+//     コード公開用（claimableByCode=true）のみログイン済み可。
+//     書き込みは admin のみ。
 //   - users/{uid}/coupons/{heldId}: 保有クーポン（受け取り・配布時の
 //     スナップショット、status: unused/used）。本人と管理者のみ読み取り
 //     可。作成・使用済み化はサーバー側（claimCoupon /
@@ -591,13 +592,16 @@ service cloud.firestore {
     }
 
     // ── クーポン（マスター）──────────────────────────────────
-    // coupons/{CODE}：ログイン済みユーザーは読み取り可（受け取り前の
-    // 事前確認用）。作成・変更・削除は admin のみ。
-    // 注意：読み取り許可には一覧取得も含まれるため、未公開コードを
-    // 先行登録しないこと。受け取り・保有判定・使用済み化・使用回数の
-    // 加算はサーバー側（Admin SDK）で行う。
+    // coupons/{CODE}：指定会員専用クーポン（claimableByCode != true）
+    // は管理者のみ読み取り可とし、コードや配布先一覧が他の会員へ
+    // 漏れないようにする（20261231coupontarget1）。コード入力で
+    // 全会員が受け取れる公開キャンペーン用（claimableByCode == true）
+    // だけログイン済みユーザーが読み取れる。作成・変更・削除は
+    // admin のみ。受け取り・保有判定・使用済み化・使用回数の加算は
+    // サーバー側（Admin SDK）で行う。
     match /coupons/{code} {
-      allow read:  if isSignedIn();
+      allow read:  if isAdmin()
+                   || (isSignedIn() && resource.data.claimableByCode == true);
       allow write: if isFullAdmin();
     }
 
