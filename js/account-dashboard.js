@@ -3073,7 +3073,7 @@
       : channel === 'bank-transfer'
         ? 'この表示は当店の振込手続き完了のお知らせであり、着金完了とは限りません。着金は通常、振込実施日の当日中から翌営業日が目安ですが、受付時間、土日祝日・年末年始、金融機関の取扱いにより翌営業日以降になる場合がございます。通帳・入出金明細でご確認ください。翌営業日を過ぎても着金が確認できない場合は、受付番号を添えて info@hinokaglobal.com へご連絡ください。'
         : 'この表示は返金手続き完了のお知らせであり、アカウント・口座・明細への反映完了とは限りません。反映時期は決済事業者・金融機関により異なります。10営業日を過ぎても反映が確認できない場合は、受付番号と返金取引番号を添えて info@hinokaglobal.com へご連絡ください。';
-    return '<div class="return-guide"><strong>返金手続き完了の明細</strong><br>' +
+    return '<div class="return-guide">' +
       lines.map(function (line) { return esc(line); }).join('<br>') +
       '<br>' + esc(arrival) + '</div>';
   }
@@ -3131,8 +3131,18 @@
         (url ? '　<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">配送状況を確認する →</a>' : '') +
         '</div>';
     }
-    html += returnRefundEvidenceHtml(r);
-    html += '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>';
+    // 20261231returngrey1: 完了後は明細を折りたたみ、矢印で開く。未完了は折りたたまない。
+    if (r.status === '完了') {
+      html += '<details class="return-done-details"><summary>' +
+        '<span>返金手続き完了の明細</span>' +
+        '<span class="return-done-chevron" aria-hidden="true"></span></summary>' +
+        '<div class="return-done-details-body">' + returnRefundEvidenceHtml(r) +
+        '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>' +
+        '</div></details>';
+    } else {
+      html += returnRefundEvidenceHtml(r);
+      html += '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>';
+    }
     if (['申請受付', '受付', '承認', '返送待ち'].indexOf(r.status) !== -1 &&
         !r.cancelRequestPending) {
       html += '<div class="return-card-actions">' +
@@ -3162,7 +3172,7 @@
         })[r.status] || ['当店で確認中', '結果をご案内いたします。'];
     var updatedMs = orderTimestampRaw(r.statusChangedAt) ||
       orderTimestampRaw(r.updatedAt) || orderTimestampRaw(r.createdAt);
-    return '<div style="margin:12px 0;padding:13px 15px;border-radius:16px;' +
+    return '<div class="return-current" style="margin:12px 0;padding:13px 15px;border-radius:16px;' +
       'background:linear-gradient(135deg,rgba(244,233,210,.92),rgba(255,255,255,.72));' +
       'border:1px solid rgba(176,141,62,.38);line-height:1.75;">' +
       '<div style="font-size:11px;letter-spacing:.08em;color:#8a6d2f;font-weight:800;">現在の状態（リアルタイム自動更新）</div>' +
@@ -3183,7 +3193,9 @@
       var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
       var imgHtml = firstItem
         ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb')) : '';
-      return '<article class="order-card return-card"><div class="order-head">' +
+      return '<article class="order-card return-card' +
+        (r.status === '完了' ? ' is-return-done' : '') +
+        '"><div class="order-head">' +
         '<span class="order-id">受付番号：' + esc(r.returnNumber || '—') + '</span>' +
         '<span class="order-time">' +
           esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '') + '</span>' +
