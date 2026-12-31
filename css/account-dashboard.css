@@ -2116,3 +2116,19 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .sum-page-action{display:flex;justify-content:center;margin:4px 0 14px}
 #accountShell .sum-page-action-top{justify-content:flex-end;margin:0 0 6px}
 #accountShell .sum-sheet-action{display:flex;justify-content:flex-end;margin:0 0 12px}
+
+/*20261231acctsheetfixed1 シートのトップ固定を管理画面と同方式で徹底する。
+  従来はシート高さが内容量で決まるため、内容が短い画面（セキュリティ等）
+  ではシート上端が画面中ほどに浮き、ヘッダーが「トップに固定」されて
+  見えなかった。管理画面の注文詳細は内容が長く常に最大高（92dvh）まで
+  伸びてヘッダーが画面上部に固定される。客人端もスマホではシート高さを
+  92dvh に固定し、内容量によらずヘッダーを常に画面上部へ固定する。
+  スクロールするのは本文だけ。本文の overscroll-behavior:contain で後ろの
+  ページへのスクロール伝播（iPhoneでシート全体が動いて見える原因）を断つ。*/
+#accountShell .acct-sheet-body{touch-action:pan-y}
+@media(max-width:640px){
+  #accountShell .acct-sheet-mask{align-items:flex-end;padding:0}
+  #accountShell .acct-sheet{height:92dvh;max-height:92dvh}
+  #accountShell .acct-sheet-head{flex:0 0 auto}
+  #accountShell .acct-sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+}
