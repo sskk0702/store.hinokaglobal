@@ -1568,13 +1568,17 @@
   // 情報格・中央揃え+小さい丸×）を開いて詳細・操作をその中で行う。
   // build は毎回最新データで組み直すので、シート内の操作で再描画
   // されても中身が古くならない（スクロール位置は保持）。
+  /*20270101acctsummaryrow1 アイコンとタイトルは1行に並べ、説明文は
+    その下に置く。見出し行も説明文もカード左端に揃える（説明文が
+    アイコンの分だけ字下げされないようにする）。*/
   function sumCard(id, icon, title, text, capsule, thumbHtml) {
     return '<button type="button" class="st-summary-card" data-sum-open="' + esc(id) + '">' +
+      '<span class="st-summary-head">' +
       (thumbHtml ? '<span class="sum-thumb">' + thumbHtml + '</span>'
                  : '<span class="st-ico">' + svgIcon(icon, 17) + '</span>') +
-      '<span class="st-summary-main"><span class="st-summary-title">' + title +
+      '<span class="st-summary-title">' + title +
       (capsule ? '<span class="orders-head-count st-summary-capsule">' + capsule + '</span>' : '') +
-      '</span><span class="st-summary-text">' + text + '</span></span>' +
+      '</span></span><span class="st-summary-text">' + text + '</span>' +
       '</button>';
   }
   var summarySheet = null; // {id, build, bind}
@@ -5273,11 +5277,13 @@
     }
     var verified = !!(user.emailVerified || isExternallyVerifiedUser(user));
     function summaryCard(id, icon, title, summaryHtml, capsule) {
+      /*20270101acctsummaryrow1 設定の概要カードも同じ並び:
+        アイコン+タイトルを1行にし、説明文は下で左端に揃える。*/
       return '<button type="button" class="st-summary-card" data-st-open="' + id + '">' +
-        '<span class="st-ico">' + svgIcon(icon, 17) + '</span>' +
-        '<span class="st-summary-main"><span class="st-summary-title">' + title +
+        '<span class="st-summary-head"><span class="st-ico">' + svgIcon(icon, 17) + '</span>' +
+        '<span class="st-summary-title">' + title +
         (capsule ? '<span class="orders-head-count st-summary-capsule">' + capsule + '</span>' : '') +
-        '</span><span class="st-summary-text">' + summaryHtml + '</span></span>' +
+        '</span></span><span class="st-summary-text">' + summaryHtml + '</span>' +
         '</button>';
     }
     var editBtn = function (id) { return '<button type="button" class="st-pill" id="' + id + '">変更</button>'; };

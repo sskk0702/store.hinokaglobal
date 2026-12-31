@@ -2224,3 +2224,18 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   #accountShell .st-summary-title{font-size:15px}
   #accountShell .st-summary-text{padding:8px 10px}
 }
+
+/*20270101acctsummaryrow1 概要カードの並び。アイコンとタイトルを
+  1行に並べ、説明文はその下に置く。見出し行と説明文の左端を
+  どちらもカードの左端に揃える（説明文がアイコンの幅の分だけ
+  字下げされていたのをやめる）。クーポン・ポイント/レビュー/
+  メッセージ/バッグ/お気に入り/閲覧履歴/アカウント設定の
+  概要カード共通。商品サムネイルのカードも同じ並び。*/
+#accountShell .st-summary-card{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;text-align:left}
+#accountShell .st-summary-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;box-sizing:border-box;text-align:left}
+#accountShell .st-summary-head .st-summary-title{flex:1;min-width:0;justify-content:flex-start;text-align:left}
+#accountShell .st-summary-card>.st-summary-text{position:relative;z-index:1;width:100%;box-sizing:border-box;text-align:left}
+@media(max-width:640px){
+  #accountShell .st-summary-card{gap:9px}
+  #accountShell .st-summary-head{gap:10px}
+}
