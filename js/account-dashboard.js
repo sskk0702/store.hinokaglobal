@@ -4529,7 +4529,7 @@
           linkGoogleBtn.disabled = false;
           if (err && (err.code === 'auth/credential-already-in-use' ||
               err.code === 'auth/account-exists-with-different-credential'))
-            showToast('このGoogleアカウントは別の会員に連携済みです。1つのGoogleアカウントは1つの会員アカウントにだけ連携できます。');
+            showToast('このGoogleアカウントは別の会員に連携済みです。');
           else if (err && err.code === 'auth/provider-already-linked')
             showToast('すでにGoogle連携済みです。');
           else if (err && err.code !== 'auth/popup-closed-by-user') showToast(authError(err && err.code));
@@ -4767,8 +4767,8 @@
     if (failed === 'linked-other' || failed === 'linked-already') { /*20261231linkone1*/
       if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
       setTimeout(function(){ showToast(failed === 'linked-already'
-        ? 'すでに別のLINEアカウントが連携済みです。1つの会員アカウントに連携できるLINEアカウントは1つだけです。'
-        : 'このLINEアカウントは別の会員に連携済みです。1つのLINEアカウントは1つの会員アカウントにだけ連携できます。'); }, 600);
+        ? 'すでに別のLINEアカウントが連携済みです。'
+        : 'このLINEアカウントは別の会員に連携済みです。'); }, 600);
       return;
     }
     if (!code && !failed) return;

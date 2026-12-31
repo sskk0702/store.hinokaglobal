@@ -8726,7 +8726,7 @@ async function startLineLinkForUser(uid) {
   const subs = await accountLineSubs(uid);
   if (subs.length) {
     throw new HttpsError('failed-precondition',
-      'すでにLINE連携済みです。1つの会員アカウントに連携できるLINEアカウントは1つだけです。');
+      'すでにLINE連携済みです。');
   }
   const state = lineRandomToken();
   const nonce = lineRandomToken();
@@ -8773,7 +8773,7 @@ async function recordGoogleLink(uid) {
   others.forEach((doc) => { if (doc.id !== uid) conflict = true; });
   if (conflict) {
     throw new HttpsError('already-exists',
-      'このGoogleアカウントは別の会員に連携済みです。1つのGoogleアカウントは1つの会員アカウントにだけ連携できます。');
+      'このGoogleアカウントは別の会員に連携済みです。');
   }
   await db.collection('users').doc(uid).set({
     googleUserId,
