@@ -2268,7 +2268,7 @@ async function createCheckoutSessionHandler(request, ctx) {
 exports.createCheckoutSession = onCall(
   // index.js 全体（pdf-lib 等）を読み込むため既定メモリでは
   // コールドスタートが不安定になり得る（LINE 関数で実績あり）。
-  { secrets: [STRIPE_SECRET_KEY], cors: [SITE],
+  { secrets: [STRIPE_SECRET_KEY, BREVO_API_KEY], cors: [SITE],
     memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
     const ctx = { stage: 'validate', secretMode: null };
@@ -2282,6 +2282,13 @@ exports.createCheckoutSession = onCall(
       if (String((request.data && request.data.action) || '') ===
           'check-login-email') {
         return await checkLoginEmailHandler(request);
+      }
+      /*20261231verifyformal1 確認メール正式化：Firebase標準テンプレート
+         （素朴な文面）ではなく、注文メールと同じ正式レイアウトで
+         Brevoから送信する。デプロイ済みのこの入口に相乗り。*/
+      if (String((request.data && request.data.action) || '') ===
+          'send-verification-email') {
+        return await sendVerificationEmailHandler(request);
       }
       const pm = String((request.data && request.data.paymentMethod) || '');
       if (pm === 'bank' || pm === 'invoice') {
@@ -2351,6 +2358,111 @@ async function checkLoginEmailHandler(request) {
     }
   }
   return { exists, hasPassword, hasGoogle, hasLine };
+}
+
+
+// ════════════════════════════════════════════════════════════
+// メールアドレス確認メール（正式版・20261231verifyformal1）
+// Firebase標準テンプレートは文面・署名とも簡素で正式感に欠けるため、
+// 確認リンクだけAdmin SDKで発行し、注文確認メールと共通の
+// mailLayout（ブランド署名付き）でBrevoから送信する。
+// 件名・宛名・確認期限（発行から24時間の日時）を明記する。
+// 送信先はログイン中アカウント本人のメールアドレスのみ
+// （任意アドレスへの送信＝迷惑メール踏み台を防ぐ）。
+// ════════════════════════════════════════════════════════════
+async function sendVerificationEmailHandler(request) {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) {
+    throw new HttpsError('unauthenticated',
+      'ログイン状態を確認できませんでした。再度ログインしてください。');
+  }
+  const user = await admin.auth().getUser(uid);
+  const email = String(user.email || '').trim();
+  if (!email) {
+    throw new HttpsError('failed-precondition',
+      'メールアドレスが登録されておりません。');
+  }
+  if (user.emailVerified) return { sent: false, alreadyVerified: true };
+  // 60秒以内の再送信を制限（連打・踏み台防止。インスタンスを跨いでも効くようFirestoreで判定）
+  const rateRef = db.collection('mailRateLimits').doc(uid);
+  const rateSnap = await rateRef.get().catch(() => null);
+  const lastSentMs = rateSnap && rateSnap.exists
+    ? Number((rateSnap.data() || {}).verificationEmailSentAtMs || 0) : 0;
+  if (Date.now() - lastSentMs < 60 * 1000) {
+    throw new HttpsError('resource-exhausted',
+      '確認メールは送信済みです。しばらく時間をおいてから再度お試しください。');
+  }
+  // 宛名（法人：会社名 御中／ご担当者様、個人：氏名様）
+  let profile = {};
+  try {
+    const snap = await db.collection('users').doc(uid).get();
+    if (snap.exists) profile = snap.data() || {};
+  } catch (e) { /* 宛名が取れなくても送信自体は止めない */ }
+  const clean = (v) => String(v || '').trim().replace(/\s*(御中|様)$/, '');
+  const company = clean(profile.companyName || profile.company);
+  const dept = clean(profile.departmentName || profile.department);
+  const contact = clean(profile.contactName || profile.contact);
+  const person = contact ||
+    clean(profile.displayName || profile.name || user.displayName);
+  let greeting = '';
+  if (company) {
+    greeting = '<p style="margin:0 0 ' + (person ? '2px' : '16px') + ';">' +
+      escHtml(company) + (dept ? ' ' + escHtml(dept) : '') + ' 御中</p>' +
+      (person ? '<p style="margin:0 0 16px;">' + escHtml(person) + ' 様</p>' : '');
+  } else {
+    greeting = '<p>' + escHtml(person || 'お客様') + ' 様</p>';
+  }
+  const link = await admin.auth().generateEmailVerificationLink(email, {
+    url: SITE + '/account.html',
+  });
+  const deadlineText = formatJst(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const detailRow = (label, val) =>
+    '<tr><td style="padding:8px 16px 8px 0;color:#8a8175;white-space:nowrap;font-size:12px;">' +
+    label + '</td><td style="padding:8px 0;font-size:13px;color:#2c3852;">' +
+    escHtml(val) + '</td></tr>';
+  const html = mailLayout(
+    '<div style="display:none;max-height:0;overflow:hidden;">' +
+      'HINOKA会員登録に伴うメールアドレス確認のお願い（確認期限：' +
+      escHtml(deadlineText) + 'まで）</div>' +
+    greeting +
+    '<p>このたびは、HINOKAオンラインストアへご登録いただき、' +
+    '誠にありがとうございます。</p>' +
+    '<p>本メールは、ご登録いただいたメールアドレスの確認のため、' +
+    '株式会社HINOKAよりお送りしております。<br>' +
+    '下記のボタンより確認手続きを完了してくださいますよう、' +
+    'お願い申し上げます。</p>' +
+    '<p style="text-align:center;margin:28px 0 8px;">' +
+      '<a href="' + escHtml(link) + '" style="display:inline-block;' +
+      'background:linear-gradient(135deg,#c9a96e,#a98a52);color:#ffffff;' +
+      'text-decoration:none;font-size:14px;font-weight:600;letter-spacing:1px;' +
+      'padding:14px 44px;border-radius:999px;">メールアドレスの確認を完了する</a></p>' +
+    '<p style="text-align:center;margin:0 0 20px;font-size:11px;color:#8a8175;">' +
+      'ボタンが開けない場合は、下記URLをブラウザへ直接ご入力ください。<br>' +
+      '<a href="' + escHtml(link) + '" style="color:#8a6420;word-break:break-all;">' +
+      escHtml(link) + '</a></p>' +
+    '<table style="border-collapse:collapse;margin:8px 0 4px;">' +
+      detailRow('ご登録メールアドレス', email) +
+      detailRow('確認期限', deadlineText + 'まで（発行から24時間以内）') +
+      detailRow('確認完了後', 'ログイン画面よりそのままご利用いただけます') +
+    '</table>' +
+    '<p style="font-size:12px;color:#8a8175;line-height:1.9;">' +
+    '※ 確認期限を過ぎた場合は、ログイン画面より確認メールを' +
+    '再送信してください。<br>' +
+    '※ 本メールにお心当たりがない場合は、誠に恐れ入りますが' +
+    '本メールを破棄してください。確認手続きが完了しない限り、' +
+    '会員登録は完了いたしません。<br>' +
+    '※ 確認用リンクはご本人様専用です。第三者へ共有なさらないよう' +
+    'お願いいたします。</p>' +
+    '<p>今後とも、皆様にご満足いただける商品とサービスをお届けできるよう、' +
+    'スタッフ一同努めてまいります。<br>' +
+    '引き続きHINOKAをよろしくお願い申し上げます。</p>');
+  const subject = '【株式会社HINOKA】会員登録に伴うメールアドレス確認のお願い';
+  await sendBrevoMail(email, person || company || email, subject, html);
+  await rateRef.set({
+    verificationEmailSentAtMs: Date.now(),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  }, { merge: true }).catch(() => {});
+  return { sent: true, deadlineText };
 }
 
 // ════════════════════════════════════════════════════════════
@@ -5971,7 +6083,7 @@ function mailLayout(bodyHtml, options) {
     '<td style="vertical-align:middle;font-family:Georgia,\'Times New Roman\',\'Hiragino Mincho ProN\',\'Yu Mincho\',serif;color:#101623;font-size:16px;letter-spacing:6px;font-weight:400;">HINOKA</td>' +
     '</tr></table>' +
     '株式会社HINOKA カスタマーサービス<br>' +
-    '〒556-0014 大阪市浪速区大国2丁目12番3号<br>' +
+    '〒556-0014 大阪府大阪市浪速区大国2丁目12番3-201号<br>' +
     'TEL：<a href="tel:+81671669902" style="color:#101623;text-decoration:none;">06-7166-9902</a>（平日9:00～17:00）<br>' +
     'E-mail：<a href="mailto:info@hinokaglobal.com" style="color:#101623;text-decoration:none;">info@hinokaglobal.com</a><br>' +
     '<a href="' + SITE + '" style="color:#101623;text-decoration:none;">' + SITE + '</a><br>' +

@@ -635,6 +635,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
   <script>
     var _firebaseConfig = {
       apiKey: 'AIzaSyCCbyBIRyglhmvyfbppp8jxO8Pzytr49TA',
@@ -892,7 +893,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
       var btn = document.getElementById('gateResendBtn');
       if (btn && user) btn.addEventListener('click', function() {
         btn.disabled = true;
-        user.sendEmailVerification().then(function() {
+        /*20261231verifyformal1 確認メールはサーバー正式版で送信（失敗時のみFirebase標準へ）*/
+        firebase.app().functions('asia-northeast1')
+          .httpsCallable('createCheckoutSession')({ action: 'send-verification-email' })
+          .catch(function(err) {
+            if (err && String(err.code || '').indexOf('resource-exhausted') !== -1) throw err;
+            return user.sendEmailVerification();
+          }).then(function() {
           document.getElementById('gateMsg').textContent = '確認メールを再送信いたしました。メール内のリンクをクリックして確認を完了してください。';
           setTimeout(function() { btn.disabled = false; }, 60000);
         }).catch(function() {

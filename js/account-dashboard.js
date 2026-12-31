@@ -2,6 +2,26 @@
   var auth = firebase.auth();
   var db = firebase.firestore();
 
+  // ── 確認メール送信（正式版・20261231verifyformal1）──────────────
+  // Firebase標準テンプレートではなく、サーバー（Brevo）から
+  // 注文メールと共通の正式レイアウトで送信する。サーバー送信に
+  // 失敗した場合のみFirebase標準メールへフォールバックし、
+  // 登録・再送信を止めない（送信済み制限のときは除く）。
+  function sendVerificationEmail(user) {
+    user = user || auth.currentUser;
+    if (!user) return Promise.reject({ code: 'auth/user-not-found' });
+    return firebase.app().functions('asia-northeast1')
+      .httpsCallable('createCheckoutSession')(
+        { action: 'send-verification-email' })
+      .then(function (res) { return res && res.data; })
+      .catch(function (err) {
+        var code = (err && err.code) || '';
+        if (code.indexOf('resource-exhausted') !== -1) throw err;
+        if (user.sendEmailVerification) return user.sendEmailVerification();
+        throw err;
+      });
+  }
+
   // スタイルは css/account-dashboard.css に集約（注入スタイルは廃止）
 
   // ── 認証セキュリティ定数 ─────────────────────────────────────
@@ -110,7 +130,7 @@
   function checkRankUpgradeCoupon() { /* 旧ローカル特典は廃止：実在しないクーポンを付与・表示しない */ }
 
   function showNewDeviceModal(user) {
-    if (user.sendEmailVerification) user.sendEmailVerification().catch(function(){});
+    sendVerificationEmail(user).catch(function(){});
     var div = document.createElement('div');
     div.className = 'modal-mask show';
     div.innerHTML =
@@ -124,7 +144,7 @@
       '</div>';
     document.body.appendChild(div);
     document.getElementById('newDevResendBtn').addEventListener('click', function() {
-      auth.currentUser && auth.currentUser.sendEmailVerification().then(function(){ showToast('確認メールを再送信しました'); }).catch(function(){ showToast('送信に失敗しました'); });
+      auth.currentUser && sendVerificationEmail(auth.currentUser).then(function(){ showToast('確認メールを再送信しました'); }).catch(function(){ showToast('送信に失敗しました'); });
     });
     var closeModal = function() { div.remove(); auth.signOut(); };
     document.getElementById('newDevCloseBtn').addEventListener('click', closeModal);
@@ -1257,6 +1277,7 @@
       'auth/user-disabled':              'このアカウントは現在ご利用いただけません。恐れ入りますが、カスタマーサービス（info@hinokaglobal.com）までお問い合わせください。',
       'auth/operation-not-allowed':      'このログイン方法は現在ご利用いただけません。恐れ入りますが、カスタマーサービスまでお問い合わせください。',
       'auth/too-many-requests':          '試行回数が上限に達しました。しばらく時間をおいてから再度お試しください。',
+      'functions/resource-exhausted':    '確認メールは送信済みです。しばらく時間をおいてから再度お試しください。',
       'auth/network-request-failed':     '通信エラーが発生しました。接続環境をご確認のうえ、再度お試しください。',
       'auth/popup-blocked':              'ポップアップがブロックされました。ブラウザの設定でポップアップを許可してから、再度お試しください。',
       'auth/popup-closed-by-user':       'ログイン手続きが中断されました。再度お試しください。',
@@ -4290,7 +4311,7 @@
       if (!auth.currentUser || btn.disabled) return;
       if (auth.currentUser.emailVerified) { showToast('メールアドレスは確認済みです。'); return; }
       btn.disabled = true;
-      auth.currentUser.sendEmailVerification()
+      sendVerificationEmail(auth.currentUser)
         .then(function () { showToast('確認メールを再送信しました。メール内のリンクをクリックして確認を完了してください。'); })
         .catch(function (err) { showToast(authError(err && err.code)); })
         .finally(function () { btn.disabled = false; });
@@ -4648,10 +4669,10 @@
       false, {
         onResend: function () {
           var u = auth.currentUser || user;
-          if (!u || !u.sendEmailVerification) {
+          if (!u) {
             return Promise.reject({ code: 'auth/user-not-found' });
           }
-          return u.sendEmailVerification();
+          return sendVerificationEmail(u);
         },
         onClose: function () {
           if (notice) notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4833,7 +4854,7 @@
       if (!u) { showError('login-error', 'セッションが切れております。恐れ入りますが、再度ログインしてください。'); return; }
       resendBtn.disabled = true;
       var originalText = resendBtn.textContent;
-      u.sendEmailVerification()
+      sendVerificationEmail(u)
         .then(function () {
           showSuccess('login-success', '確認メールを再送信いたしました。メール内のリンクをクリックして確認を完了してください。届かない場合は、迷惑メールフォルダもご確認ください。');
           var sec = 60;
@@ -4869,8 +4890,8 @@
             false, {
               onResend: function () {
                 var cu = auth.currentUser || u;
-                if (!cu || !cu.sendEmailVerification) return Promise.reject({ code: 'auth/user-not-found' });
-                return cu.sendEmailVerification();
+                if (!cu) return Promise.reject({ code: 'auth/user-not-found' });
+                return sendVerificationEmail(cu);
               }
             });
         }
@@ -5154,7 +5175,7 @@
             .catch(function () { docUploaded = false; });
         })
         .then(function () { return createUserDoc(user, extra); })
-        .then(function () { return user.sendEmailVerification(); })
+        .then(function () { return sendVerificationEmail(user); })
         .then(function () {
           var successText = isB2B
             ? (docUploaded
