@@ -212,7 +212,8 @@
     returnsLoadedUid: null,
     returnsUnsub: null,
     expandedBankOrderId: '', // お支払い待ち（銀行振込）の手続きパネルを開いている注文
-    detailSheet: '' // 20261231acctdetail1 開いている詳細シート 'order:<id>' | 'return:<docId>'
+    detailSheet: '', // 20261231acctdetail1 開いている詳細シート 'order:<id>' | 'return:<docId>'
+    ordersHeadSheet: false // 20261231orderssummary1 注文履歴の概要→頭部シート
   };
 
   // 線画SVGアイコン（24x24, stroke=currentColor）。絵文字は使わない。
@@ -1493,6 +1494,7 @@
   }
 
   function switchView(viewId) {
+    if (viewId !== 'orders' && state.ordersHeadSheet) closeOrdersHeadSheet();
     state.activeView = viewId;
     try { history.replaceState(null, '', '#' + viewId); } catch(e) {}
     document.querySelectorAll('.view-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'view-' + viewId); });
@@ -3824,6 +3826,20 @@
     closeDetailSheet();
   });
 
+  // 20261231orderssummary1: 注文履歴も「外は概要、タップでApple頭部線シート」。
+  // 外側は件数と現在の条件だけ。状態タブ・期間・並び替え・検索はシート内。
+  function closeOrdersHeadSheet() {
+    state.ordersHeadSheet = false;
+    var el = document.getElementById('ordersHeadSheet');
+    if (el) el.remove();
+    if (!state.detailSheet) document.body.style.overflow = '';
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !state.ordersHeadSheet) return;
+    if (document.querySelector('.modal-mask.show')) return;
+    closeOrdersHeadSheet();
+  });
+
   function renderOrders() {
     if (state.user) {
       loadRemoteOrders(state.user.uid);
@@ -3906,36 +3922,32 @@
       notice = '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">ご注文履歴を読み込めませんでした。通信環境をご確認のうえ、再度お試しください。<br>' +
         '<button class="mini-btn primary" type="button" id="ordersRetryBtn" style="margin-top:12px;">再読み込みする</button></div>';
     }
-    // 20261231ordershead1: 注文履歴の頭部も詳細シートと同じApple頭部線
-    // スタイルに統一（シャンパン地で本文と分け、タイトル+件数カプセル、
-    // 白い情報格、状態タブ、期間/並び替え/検索を一つの頭部カードに収める）。
+    // 20261231orderssummary1: 外側は概要だけ（タイトル・全件数・表示中/
+    // 要対応・現在の条件）。タップするとApple頭部線シートが開き、説明・
+    // 情報格・状態タブ・期間/並び替え/検索はすべてシート内で完結する。
     var todoCount = all.filter(function (o) {
       return o.status === 'pay' || o.status === 'ship' || o.status === 'receive';
     }).length + pendingReviewCount() + openReturnsCount();
-    var ordersHead =
-      '<div class="orders-head-card">' +
+    var filterLabel = (orderTabs.find(function (t) { return t[0] === state.orderFilter; }) || orderTabs[0])[1];
+    var sortLabel = ({ type: '種類（状態）順', newest: '注文日：新しい順',
+      oldest: '注文日：古い順', 'total-desc': '金額：高い順',
+      'total-asc': '金額：低い順' })[state.orderSort] || '種類（状態）順';
+    var periodLabel = ({ all: 'すべての期間', '30d': '直近30日',
+      '90d': '直近3か月', year: '今年' })[state.orderPeriod] || 'すべての期間';
+    var condText = filterLabel + '・' + periodLabel + '・' + sortLabel +
+      (state.orderQuery.trim() ? '・「' + state.orderQuery.trim() + '」' : '');
+    var ordersSummary =
+      '<div class="orders-summary-card" id="ordersSummaryCard" role="button" tabindex="0" ' +
+        'aria-haspopup="dialog" aria-label="注文履歴の条件を開く">' +
         '<div class="acct-head-row orders-head-row"><span class="acct-head-title">注文履歴</span>' +
           '<span class="orders-head-count">全' + all.length + '件</span>' +
-          '<span class="orders-head-en">ORDERS</span></div>' +
-        '<p class="orders-head-desc">ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。</p>' +
-        '<div class="acct-head-grid orders-head-grid">' +
-          '<div><span>全注文</span><strong>' + all.length + '件</strong></div>' +
-          '<div><span>表示中</span><strong>' + list.length + '件</strong></div>' +
-          '<div><span>要対応</span><strong>' + todoCount + '件</strong></div></div>' +
-      // 20261231orderbadge1: 進行中の状態（お支払い待ち／発送待ち／
-      // 発送済み／レビュー待ち／返品・返金）はタブに件数バッジを出す。
-      // ホームの「ご注文状況」と同じ数え方（期間・検索で絞らない全件）。
-      // すべて／完了／キャンセルは履歴のためバッジなし。0件も出さない。
-      tabsHtml(orderTabs.map(function (t) {
-        if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
-        if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
-        if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
-          return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
-        }
-        return t;
-      }), state.orderFilter, 'data-order-tab') + toolbar + '</div>';
+          '<span class="acct-summary-chev" aria-hidden="true">›</span></div>' +
+        '<div class="orders-summary-meta"><span>表示中 <strong>' + list.length + '件</strong></span>' +
+          '<span>要対応 <strong>' + todoCount + '件</strong></span></div>' +
+        '<p class="orders-summary-cond">' + esc(condText) + '</p>' +
+        '<p class="orders-summary-hint">状態・期間・並び替え・検索はこちら</p></div>';
     document.getElementById('view-orders').innerHTML =
-      ordersHead + notice +
+      ordersSummary + notice +
       (state.orderFilter === 'refund' ? returnsListHtml() : '') +
       '<div class="order-list">' + (list.length ? listHtml :
         (state.ordersLoading ? '' : (state.orderFilter === 'refund' && state.returns.length ? '' : empty(all.length === 0
@@ -3943,23 +3955,97 @@
           : state.orderFilter === 'review'
             ? 'レビュー待ちの商品はありません。受け取り確認が完了した商品がこちらに表示されます。'
             : '条件に該当するご注文はありません。期間・検索条件をご確認ください。')))) + '</div>';
-    document.querySelectorAll('[data-order-tab]').forEach(function (b) { b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); }); });
-    var periodSel = document.getElementById('orderPeriodSel');
-    if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
-    var sortSel = document.getElementById('orderSortSel');
-    if (sortSel) sortSel.addEventListener('change', function () { state.orderSort = sortSel.value; renderOrders(); });
-    var queryInput = document.getElementById('orderQueryInput');
-    if (queryInput) {
-      var queryTimer = null;
-      queryInput.addEventListener('input', function () {
-        clearTimeout(queryTimer);
-        queryTimer = setTimeout(function () {
-          state.orderQuery = queryInput.value;
-          renderOrders();
-          var again = document.getElementById('orderQueryInput');
-          if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
-        }, 350);
+    var summaryCard = document.getElementById('ordersSummaryCard');
+    if (summaryCard) {
+      var openHead = function () { state.ordersHeadSheet = true; renderOrders(); };
+      summaryCard.addEventListener('click', openHead);
+      summaryCard.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHead(); }
       });
+    }
+    // シート内（開いているときだけ描画。条件変更で再描画しても開いたまま、
+    // 検索のフォーカスとスクロール位置は保持する）
+    var existingSheet = document.getElementById('ordersHeadSheet');
+    if (state.ordersHeadSheet) {
+      var sheetScroll = 0, searchFocused = false;
+      if (existingSheet) {
+        var oldSheetBody = existingSheet.querySelector('.acct-sheet-body');
+        if (oldSheetBody) sheetScroll = oldSheetBody.scrollTop;
+        searchFocused = document.activeElement &&
+          document.activeElement.id === 'orderQueryInput';
+      }
+      // 20261231orderbadge1: 進行中の状態はタブに件数バッジ（全件基準）。
+      var tabs = tabsHtml(orderTabs.map(function (t) {
+        if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
+        if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
+        if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
+          return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
+        }
+        return t;
+      }), state.orderFilter, 'data-order-tab');
+      var sheetHtml =
+        '<section class="acct-sheet" role="dialog" aria-modal="true" aria-label="注文履歴の条件">' +
+          '<div class="acct-sheet-grabber" aria-hidden="true"></div>' +
+          '<div class="order-head acct-head acct-sheet-head orders-sheet-head">' +
+            '<div class="acct-head-row orders-head-row"><span class="acct-head-title">注文履歴</span>' +
+              '<span class="orders-head-count">全' + all.length + '件</span>' +
+              '<span class="orders-head-en">ORDERS</span></div>' +
+            '<p class="orders-head-desc">ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。</p>' +
+            '<div class="acct-head-grid orders-head-grid">' +
+              '<div><span>全注文</span><strong>' + all.length + '件</strong></div>' +
+              '<div><span>表示中</span><strong>' + list.length + '件</strong></div>' +
+              '<div><span>要対応</span><strong>' + todoCount + '件</strong></div></div>' +
+            '<button class="acct-sheet-close" type="button" data-orders-head-close aria-label="閉じる">×</button>' +
+          '</div>' +
+          '<div class="acct-sheet-body orders-sheet-body">' +
+            '<div class="orders-head-card orders-sheet-card">' + tabs + toolbar + '</div>' +
+            '<button class="orders-sheet-apply" type="button" data-orders-head-close>' +
+              'この条件で表示する（' + list.length + '件）</button>' +
+          '</div></section>';
+      var mask = existingSheet;
+      if (!mask) {
+        mask = document.createElement('div');
+        mask.id = 'ordersHeadSheet';
+        mask.className = 'acct-sheet-mask';
+        (document.getElementById('accountShell') || document.body).appendChild(mask);
+        mask.addEventListener('click', function (e) {
+          if (e.target === mask) closeOrdersHeadSheet();
+        });
+      }
+      mask.innerHTML = sheetHtml;
+      document.body.style.overflow = 'hidden';
+      var sheetBody = mask.querySelector('.acct-sheet-body');
+      if (sheetBody && sheetScroll) sheetBody.scrollTop = sheetScroll;
+      mask.querySelectorAll('[data-orders-head-close]').forEach(function (b) {
+        b.addEventListener('click', closeOrdersHeadSheet);
+      });
+      mask.querySelectorAll('[data-order-tab]').forEach(function (b) {
+        b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); });
+      });
+      var periodSel = mask.querySelector('#orderPeriodSel');
+      if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
+      var sortSel = mask.querySelector('#orderSortSel');
+      if (sortSel) sortSel.addEventListener('change', function () { state.orderSort = sortSel.value; renderOrders(); });
+      var queryInput = mask.querySelector('#orderQueryInput');
+      if (queryInput) {
+        var queryTimer = null;
+        queryInput.addEventListener('input', function () {
+          clearTimeout(queryTimer);
+          queryTimer = setTimeout(function () {
+            state.orderQuery = queryInput.value;
+            renderOrders();
+            var again = document.getElementById('orderQueryInput');
+            if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+          }, 350);
+        });
+        if (searchFocused) {
+          queryInput.focus();
+          queryInput.setSelectionRange(queryInput.value.length, queryInput.value.length);
+        }
+      }
+    } else if (existingSheet) {
+      existingSheet.remove();
+      if (!state.detailSheet) document.body.style.overflow = '';
     }
     bindSummaryCards(document.getElementById('view-orders'));
     renderDetailSheet(false);
