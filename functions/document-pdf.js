@@ -6,9 +6,9 @@
  * 版式方針（大手企業の正式帳票に準拠）:
  * - A4 / 余白 52pt、宛名（左）と発行情報（右）は独立カラムで重ならない
  * - 挨拶文はヘッダーブロックの下に全幅で配置し、必ず折り返す
- * - 社印は防伪仕様（20261231sealfill1）: 発行者名・住所に圧字で重ね、
+ * - 社印は防伪仕様（20261231sealfill2）: 発行者名・住所に圧字で重ね、
  *   半透明＋外周に帳票番号・発行日の微字リング＋帳票ごとに異なる傾き。
- *   さらに印章の円内全体に、印章と同色・約13%の透明度で帳票番号・
+ *   さらに印章の円内全体に、印章と同色・約18%の透明度で帳票番号・
  *   発行日を斜めに一行ずつ敷き詰める（金額は入れない）。通常はほぼ
  *   見えず、拡大して初めて気づく濃さ。切り抜き転用を難しくし、
  *   流出元帳票を追跡できるようにする。
@@ -282,13 +282,13 @@ async function generateDocumentPdf(d) {
         width: sealSize, height: sealSize, opacity: 0.5,
         rotate: degrees(sealAngle),
       });
-      // 印章内斜圧敷き詰め（20261231sealfill1）: 帳票番号・発行日を
-      // 印章と同色の暗紅・約13%透明度で斜めに一行ずつ円内全体へ。
+      // 印章内斜圧敷き詰め（20261231sealfill2）: 帳票番号・発行日を
+      // 印章と同色の暗紅・約18%透明度で斜めに一行ずつ円内全体へ。
       // 金額は入れない。通常サイズではほぼ見えず、切り抜いたどの部分
       // にも番号の断片が残る。
       {
         const fillText = ((docNumber ? docNumber + ' ' : '') + issueDate + ' ').repeat(4);
-        const fillSize = 3.1;
+        const fillSize = 3.6;
         const diag = sealAngle - 20;
         const drad = diag * Math.PI / 180;
         const cosD = Math.cos(drad); const sinD = Math.sin(drad);
@@ -309,7 +309,7 @@ async function generateDocumentPdf(d) {
             x: rcx - (rowW / 2) * cosD,
             y: rcy - (rowW / 2) * sinD - fillSize / 2,
             size: fillSize, font, color: rgb(0.62, 0.18, 0.16),
-            opacity: 0.13, rotate: degrees(diag),
+            opacity: 0.18, rotate: degrees(diag),
           });
         }
       }
