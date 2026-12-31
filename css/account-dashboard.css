@@ -2008,16 +2008,13 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .orders-head-en{margin-left:auto;font-size:10px;letter-spacing:.26em;color:rgba(138,109,47,.72);white-space:nowrap}
 #accountShell .orders-head-desc{margin:7px 0 0;font-size:11.5px;line-height:1.65;color:rgba(60,60,67,.62)}
 #accountShell .orders-head-grid{grid-template-columns:1fr 1fr 1fr;background:rgba(255,255,255,.80);border-color:rgba(138,109,47,.18)}
-#accountShell .orders-head-card .tabs{margin:13px 0 0;padding:2px 1px}
-#accountShell .orders-head-tabs .tab-btn{background:rgba(255,255,255,.62)!important;border-color:rgba(138,109,47,.20)!important}
-#accountShell .orders-head-tabs .tab-btn.active{background:rgba(255,255,255,.96)!important;border-color:rgba(138,109,47,.45)!important;color:#1d2a44!important;box-shadow:0 4px 14px rgba(138,109,47,.18)}
 #accountShell .orders-head-card .order-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:12px 0 0;padding:12px 14px;background:rgba(255,255,255,.80);border:1px solid rgba(138,109,47,.18);border-radius:16px}
 #accountShell .orders-head-card .order-tool{min-width:0}
 #accountShell .orders-head-card .order-tool>span{font-size:11px;letter-spacing:.05em;color:rgba(60,60,67,.62)}
 #accountShell .orders-head-card .order-tool select,#accountShell .orders-head-card .order-tool input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid transparent;border-radius:12px;background:rgba(120,120,128,.12);font-size:13.5px;color:#1d2a44;white-space:nowrap}
 #accountShell .orders-head-card .order-tool input::placeholder{color:rgba(60,60,67,.45)}
 #accountShell .orders-head-card .order-tool select:focus,#accountShell .orders-head-card .order-tool input:focus{border-color:rgba(201,169,110,.65);background:rgba(255,255,255,.92);box-shadow:0 0 0 3px rgba(201,169,110,.18)}
-#accountShell .orders-head-card .order-tool-search{grid-column:1/-1;min-width:0}
+#accountShell .orders-head-card .order-tool-search{grid-column:auto;min-width:0}
 @media(max-width:640px){#accountShell .orders-head-card{padding:15px 14px 13px;border-radius:22px}#accountShell .orders-head-en{display:none}}
 
 /*20261231orderssticky1 状態タブの横スライド行を頭部線として画面上部に固定。
@@ -2029,9 +2026,6 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 :root{--acct-mobile-nav-h:0px}
 @media(max-width:960px){:root{--acct-mobile-nav-h:50px}}
 #accountShell .content-area{overflow-x:clip!important}
-#accountShell .orders-head-tabs{position:sticky;top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + var(--acct-mobile-nav-h,0px) + 12px);z-index:890;margin:0 0 12px;padding:10px 12px;border-radius:18px;background:linear-gradient(180deg,rgba(248,238,219,.94),rgba(240,226,198,.92));border:1px solid rgba(201,169,110,.42);border-bottom:.5px solid rgba(138,109,47,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.90),0 10px 26px rgba(138,109,47,.20);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);-webkit-overflow-scrolling:touch;scrollbar-width:none}
-#accountShell .orders-head-tabs::-webkit-scrollbar{display:none}
-@media(max-width:640px){#accountShell .orders-head-tabs{padding:9px 10px;border-radius:16px}}
 
 /*20261231acctnavtight1 アカウントのモバイルナビ（ホーム／注文履歴／クーポン…）を
   大ナビの真下に隙間なく吸着させ、大ナビの表示・非表示と連動させる。
@@ -2046,8 +2040,6 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   /*20261231orderstabsync1 注文履歴の状態タブ行も、大ナビ+アカウント
     ナビと一緒に出現・非表示を連動させる。ナビが隠れる間だけ上に残さず、
     同じ0.4sで画面外へ収め、戻るときも一緒に下りてくる。*/
-  #accountShell .orders-head-tabs{transform:translateY(0);transition:transform .4s cubic-bezier(.4,0,.2,1);will-change:transform}
-  body.acct-mainnav-hidden #accountShell .orders-head-tabs{transform:translateY(calc(-100% - var(--nav-h) - var(--hinoka-announce-h,0px) - var(--acct-mobile-nav-h,0px) - 24px));pointer-events:none}
 }
 
 /*20261231acctheadall1 個人ページ全画面の頭部をApple頭部線に統一。
@@ -2172,3 +2164,5 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 }
 
 /*20261231acctnoarrow1 概要カードの灰色丸矢印を撤去*/
+
+/*20261231ordersfilterin1 注文履歴の状態は横スライド行を撤去し、期間/並び替え/検索と同じセレクトで絞り込みパネルへ統合（状態→期間→並び替え→検索の2x2、検索は右下の1格）*/

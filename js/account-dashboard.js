@@ -3979,8 +3979,26 @@
       if (state.orderSort === 'total-asc') return a.total - b.total || b.timestamp - a.timestamp;
       return b.timestamp - a.timestamp;
     });
+    // 20261231ordersfilterin1: 状態の横スライド行（旧①）は撤去し、
+    // 期間/並び替え/検索と同じセレクト方式で絞り込みパネル（②）へ統合。
+    // 並びは 状態→期間→並び替え→検索（絞り込み→並び→検索）。
+    // 既定は「すべて」。進行中状態の件数は旧バッジの代わりに
+    // 選択肢名へ（○件）で残す（すべて/完了/キャンセルは件数なし）。
+    var orderStatusOptions = orderTabs.map(function (t) {
+      var cnt = 0;
+      if (t[0] === 'review') cnt = pendingReviewCount();
+      else if (t[0] === 'refund') cnt = openReturnsCount();
+      else if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
+        cnt = all.filter(function (o) { return o.status === t[0]; }).length;
+      }
+      return [t[0], t[1] + (cnt ? '（' + cnt + '件）' : '')];
+    });
     var toolbar =
       '<div class="order-toolbar">' +
+        '<label class="order-tool"><span>状態</span><select id="orderStatusSel">' +
+          orderStatusOptions.map(function (o) {
+            return '<option value="' + o[0] + '"' + (state.orderFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label>' +
         '<label class="order-tool"><span>期間</span><select id="orderPeriodSel">' +
           [['all','すべての期間'],['30d','直近30日'],['90d','直近3か月'],['year','今年']].map(function (o) {
             return '<option value="' + o[0] + '"' + (state.orderPeriod === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
@@ -4031,29 +4049,10 @@
     }
     // 20261231ordershead1: 注文履歴の頭部も詳細シートと同じApple頭部線
     // スタイルに統一（シャンパン地で本文と分け、タイトル+件数カプセル、
-    // 白い情報格、状態タブ、期間/並び替え/検索を一つの頭部カードに収める）。
+    // 白い情報格、状態/期間/並び替え/検索を一つの頭部カードに収める）。
     var todoCount = all.filter(function (o) {
       return o.status === 'pay' || o.status === 'ship' || o.status === 'receive';
     }).length + pendingReviewCount() + openReturnsCount();
-    // 20261231orderstabsup1: 状態タブの横スライド行は「注文履歴」
-    // タイトルより上、頭部カード最上段のApple頭部線ストリップへ移す
-    // （毛ガラス地+下端hairlineでタイトル以下と分ける）。
-    // 20261231orderbadge1: 進行中の状態（お支払い待ち／発送待ち／
-    // 発送済み／レビュー待ち／返品・返金）はタブに件数バッジを出す。
-    // ホームの「ご注文状況」と同じ数え方（期間・検索で絞らない全件）。
-    // すべて／完了／キャンセルは履歴のためバッジなし。0件も出さない。
-    var orderTabsHtml = tabsHtml(orderTabs.map(function (t) {
-        if (t[0] === 'review') return [t[0], t[1], pendingReviewCount()];
-        if (t[0] === 'refund') return [t[0], t[1], openReturnsCount()];
-        if (t[0] === 'pay' || t[0] === 'ship' || t[0] === 'receive') {
-          return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
-        }
-        return t;
-      }), state.orderFilter, 'data-order-tab', 'orders-head-tabs');
-    // 20261231orderssticky1: 状態タブ行は頭部カードの外に出し、
-    // 画面上部（大ナビ+お知らせバー+モバイルナビの下）に吸着固定する。
-    // カード内だとカードの高さ分しか追従できず、注文一覧を下まで
-    // スクロールすると見えなくなるため。
     var ordersHead =
       '<div class="orders-head-card">' +
         '<div class="acct-head-row orders-head-row"><span class="acct-head-title">注文履歴</span>' +
@@ -4066,7 +4065,7 @@
           '<div><span>要対応</span><strong>' + todoCount + '件</strong></div></div>' +
       toolbar + '</div>';
     document.getElementById('view-orders').innerHTML =
-      orderTabsHtml + ordersHead + notice +
+      ordersHead + notice +
       (state.orderFilter === 'refund' ? returnsListHtml() : '') +
       '<div class="order-list">' + (list.length ? listHtml :
         (state.ordersLoading ? '' : (state.orderFilter === 'refund' && state.returns.length ? '' : empty(all.length === 0
@@ -4074,24 +4073,8 @@
           : state.orderFilter === 'review'
             ? 'レビュー待ちの商品はありません。受け取り確認が完了した商品がこちらに表示されます。'
             : '条件に該当するご注文はありません。期間・検索条件をご確認ください。')))) + '</div>';
-    document.querySelectorAll('[data-order-tab]').forEach(function (b) { b.addEventListener('click', function () { state.orderFilter = b.dataset.orderTab; renderOrders(); }); });
-    var tabsStrip = document.querySelector('#view-orders .orders-head-tabs');
-    var activeTab = tabsStrip ? tabsStrip.querySelector('.tab-btn.active') : null;
-    if (tabsStrip && activeTab) {
-      tabsStrip.scrollLeft = Math.max(0, activeTab.offsetLeft - (tabsStrip.clientWidth - activeTab.offsetWidth) / 2);
-    }
-    // 吸着位置の実測: モバイルナビの高さ分だけタブ行を下げる
-    // （デスクトップはモバイルナビ非表示で0）。リサイズでも追従。
-    var syncOrdersStickyOffset = function () {
-      var mn = document.getElementById('mobileNav');
-      var h = (mn && window.getComputedStyle(mn).display !== 'none') ? mn.offsetHeight : 0;
-      document.documentElement.style.setProperty('--acct-mobile-nav-h', h + 'px');
-    };
-    syncOrdersStickyOffset();
-    if (!window.__ordersStickyResize) {
-      window.__ordersStickyResize = true;
-      window.addEventListener('resize', syncOrdersStickyOffset);
-    }
+    var statusSel = document.getElementById('orderStatusSel');
+    if (statusSel) statusSel.addEventListener('change', function () { state.orderFilter = statusSel.value; renderOrders(); });
     var periodSel = document.getElementById('orderPeriodSel');
     if (periodSel) periodSel.addEventListener('change', function () { state.orderPeriod = periodSel.value; renderOrders(); });
     var sortSel = document.getElementById('orderSortSel');
@@ -5839,10 +5822,6 @@
 
   function renderCurrentView() {
     applyRankTheme();
-    // 20261231acctheadall1: 吸着タブ行（注文）の位置をモバイルナビ実測高さに合わせる。
-    var _mn = document.getElementById('mobileNav');
-    var _mnh = (_mn && window.getComputedStyle(_mn).display !== 'none') ? _mn.offsetHeight : 0;
-    document.documentElement.style.setProperty('--acct-mobile-nav-h', _mnh + 'px');
     if      (state.activeView === 'overview')  renderOverview();
     else if (state.activeView === 'orders')    renderOrders();
     else if (state.activeView === 'assets')    renderAssets();
