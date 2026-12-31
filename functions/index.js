@@ -5955,16 +5955,16 @@ function paymentKind(paymentMethod) {
 
 function orderItemsTable(order) {
   const head = '<tr>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;">商品名</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">単価</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">数量</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">小計</th></tr>';
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;white-space:nowrap;">商品名</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">単価</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">数量</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">小計</th></tr>';
   const rows = order.items.length
     ? order.items.map((it) =>
         '<tr><td style="padding:8px;border-bottom:1px solid #eee;">' + escHtml(it.name) + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + yen(it.price) + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + it.qty + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + yen(it.amount) + '</td></tr>'
+        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + yen(it.price) + '</td>' +
+        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + it.qty + '</td>' +
+        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + yen(it.amount) + '</td></tr>'
       ).join('')
     : '<tr><td colspan="4" style="padding:8px;border-bottom:1px solid #eee;">（明細は注文番号にてお問い合わせください）</td></tr>';
   const sumRow = (label, value, bold) =>
@@ -6976,7 +6976,7 @@ label + '</td><td style="padding:7px 0;text-align:right;' +
 const tableHead = (cells) =>
 '<tr>' + cells.map((c) =>
 '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:' +
-(c.right? 'right': 'left') + ';font-weight:600;">' + c.label + '</th>'
+(c.right? 'right': 'left') + ';font-weight:600;white-space:nowrap;">' + c.label + '</th>'
 ).join('') + '</tr>';
 const tableCell = (value, right) =>
 '<td style="padding:8px;border-bottom:1px solid #eee;' +
@@ -7189,16 +7189,16 @@ function normalizeDocumentItems(items) {
 
 function documentItemsTable(items, amounts, totalLabel) {
   const head = '<tr>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;">品名</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">単価（税込）</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">数量</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;">金額（税込）</th></tr>';
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;white-space:nowrap;">品名</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">単価（税込）</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">数量</th>' +
+    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">金額（税込）</th></tr>';
   const rows = items.map((it) =>
     '<tr><td style="padding:8px;border-bottom:1px solid #eee;">' + escHtml(it.name) + '</td>' +
-    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' + yen(it.price) + '</td>' +
-    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' +
+    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + yen(it.price) + '</td>' +
+    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' +
       it.qty.toLocaleString('ja-JP') + '</td>' +
-    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">' +
+    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' +
       yen(it.amount) + '</td></tr>'
   ).join('');
   const sumRow = (label, value, bold) =>
