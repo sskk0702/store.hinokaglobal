@@ -3333,8 +3333,8 @@
         if (el.dataset.assetFilter) state.assetFilter = el.dataset.assetFilter;
         switchView(el.dataset.heroGo);
         if (el.dataset.assetFilter) {
-          var _ac = document.querySelector('[data-sum-open="assets-' + el.dataset.assetFilter + '"]');
-          if (_ac) _ac.click();
+          var _ac = document.querySelector('[data-sum-open="assets"]');
+          if (_ac) { if (el.dataset.assetFilter === 'coupons') _ac.dataset.sumAnchor = 'sumCouponsSec'; _ac.click(); }
         }
       });
     });
@@ -3346,8 +3346,8 @@
         if (b.dataset.assetFilter) state.assetFilter = b.dataset.assetFilter;
         switchView(b.dataset.go);
         if (b.dataset.assetFilter) {
-          var _ac2 = document.querySelector('[data-sum-open="assets-' + b.dataset.assetFilter + '"]');
-          if (_ac2) _ac2.click();
+          var _ac2 = document.querySelector('[data-sum-open="assets"]');
+          if (_ac2) { if (b.dataset.assetFilter === 'coupons') _ac2.dataset.sumAnchor = 'sumCouponsSec'; _ac2.click(); }
         }
       });
     });
@@ -4301,24 +4301,27 @@
     var rank = getMemberRank(calcTotalSpend());
     var nearest = (heldCouponsCache && heldCouponsCache.length)
       ? heldCouponsCache[0] : null;
+    /*20261231acctunify1 外側も統合成1枚の概要カード（ポイントと
+      クーポンを混ぜて2枚にしない）。タップで統一1ページのシート。*/
     document.getElementById('view-assets').innerHTML =
       '<div class="st-summary-list">' +
-      sumCard('assets-points', ICONS.coin, 'ポイント',
-        '¥' + pts.available.toLocaleString('ja-JP') + '分 ・ 付与率 ' + rank.pointRate +
-          (pts.expiry ? ' ・ 有効期限 ' + formatDateJa(pts.expiry) + 'まで' : ''),
-        pts.available.toLocaleString('ja-JP') + 'pt') +
-      sumCard('assets-coupons', ICONS.ticket, 'クーポン',
-        heldCouponsCache === null ? '保有クーポンを読み込んでおります…'
-          : heldCouponsCache.length
-            ? '保有 ' + heldCouponsCache.length + '枚' +
-              (nearest && nearest.expiresMs ? ' ・ 最も近い期限 ' + formatDateJa(new Date(nearest.expiresMs)) + 'まで' : '')
-            : '現在、保有クーポンはございません。',
-        heldCouponsCache ? heldCouponsCache.length + '枚' : '—') +
+      sumCard('assets', ICONS.ticket, 'クーポン・ポイント',
+        'ポイント ' + pts.available.toLocaleString('ja-JP') + 'pt（¥' +
+          pts.available.toLocaleString('ja-JP') + '分 ・ 付与率 ' + rank.pointRate +
+          (pts.expiry ? ' ・ 有効期限 ' + formatDateJa(pts.expiry) + 'まで' : '') + '）' +
+          '<br>' + (heldCouponsCache === null ? '保有クーポンを読み込んでおります…'
+            : heldCouponsCache.length
+              ? 'クーポン 保有 ' + heldCouponsCache.length + '枚' +
+                (nearest && nearest.expiresMs ? ' ・ 最も近い期限 ' + formatDateJa(new Date(nearest.expiresMs)) + 'まで' : '')
+              : 'クーポン 現在、保有クーポンはございません。'),
+        pts.available.toLocaleString('ja-JP') + 'pt ／ ' +
+          (heldCouponsCache ? heldCouponsCache.length + '枚' : '—')) +
       '</div>';
-    document.querySelectorAll('[data-sum-open^="assets-"]').forEach(function (b) {
+    document.querySelectorAll('[data-sum-open="assets"]').forEach(function (b) {
       b.addEventListener('click', function () {
-        openSummarySheet('assets', assetsSheetMeta, null,
-          b.dataset.sumOpen === 'assets-coupons' ? 'sumCouponsSec' : null);
+        var anchor = b.dataset.sumAnchor || null;
+        delete b.dataset.sumAnchor;
+        openSummarySheet('assets', assetsSheetMeta, null, anchor);
       });
     });
     refreshSummarySheet('assets');
@@ -4822,16 +4825,18 @@
         ? 'レビュー待ちの商品はありません。<br>受け取り確認が完了したご購入商品がこちらに表示されます。'
         : 'レビューはありません。')) + '</div>';
     }
-    function reviewSheetMeta(filter, label) {
-      return function () {
-        var c = reviewCounts();
-        var cnt = filter === 'pending' ? c.pending : filter === 'photo' ? c.photo : c.done;
-        return {
-          title: 'レビュー', capsule: label + ' ' + cnt + '件',
-          bigLabel: label, bigValue: cnt + '件',
-          cells: [['レビュー待ち', c.pending + '件'], ['投稿済み', c.done + '件'], ['写真付き', c.photo + '件']],
-          body: reviewListHtml(filter)
-        };
+    function reviewSheetMeta() {
+      var c = reviewCounts();
+      function sec(filter, label, cnt) {
+        return '<h3 class="sum-sheet-sec">' + label + '（' + cnt + '件）</h3>' + reviewListHtml(filter);
+      }
+      return {
+        title: 'レビュー', capsule: 'レビュー待ち ' + c.pending + '件',
+        bigLabel: 'レビュー待ち', bigValue: c.pending + '件',
+        cells: [['レビュー待ち', c.pending + '件'], ['投稿済み', c.done + '件'], ['写真付き', c.photo + '件']],
+        body: sec('pending', 'レビュー待ち', c.pending) +
+              sec('done', '投稿済み', c.done) +
+              sec('photo', '写真付き', c.photo)
       };
     }
     function bindReviewSheet(root) {
@@ -4839,28 +4844,23 @@
         b.addEventListener('click', function () { openReviewModal(b.dataset.reviewId); });
       });
     }
+    /*20261231acctunify1 外側は統合した1枚の概要カードだけ。
+      タップでレビュー待ち/投稿済み/写真付きを1ページに統合した
+      頭部線シートを開く。*/
     var c = reviewCounts();
     document.getElementById('view-reviews').innerHTML =
       '<div class="st-summary-list">' +
-      sumCard('reviews-pending', ICONS.star, 'レビュー待ち',
-        c.pending ? '受け取り確認が完了したご購入商品のレビューを投稿できます。' : 'レビュー待ちの商品はありません。',
-        c.pending + '件') +
-      sumCard('reviews-done', ICONS.check, '投稿済み',
-        c.done ? '投稿したレビューと審査状況を確認できます。' : '投稿済みのレビューはありません。',
-        c.done + '件') +
-      sumCard('reviews-photo', ICONS.star, '写真付き',
-        c.photo ? '写真付きレビューを確認できます。' : '写真付きレビューはありません。',
-        c.photo + '件') +
+      sumCard('reviews', ICONS.star, 'レビュー',
+        'レビュー待ち ' + c.pending + '件 ・ 投稿済み ' + c.done + '件 ・ 写真付き ' + c.photo + '件' +
+          (c.pending ? '<br>受け取り確認が完了したご購入商品のレビューを投稿できます。' : ''),
+        'レビュー待ち ' + c.pending + '件') +
       '</div>';
-    [['pending', 'レビュー待ち'], ['done', '投稿済み'], ['photo', '写真付き']].forEach(function (pair) {
-      document.querySelectorAll('[data-sum-open="reviews-' + pair[0] + '"]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          state.reviewFilter = pair[0];
-          openSummarySheet('reviews-' + pair[0], reviewSheetMeta(pair[0], pair[1]), bindReviewSheet);
-        });
+    document.querySelectorAll('[data-sum-open="reviews"]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        openSummarySheet('reviews', reviewSheetMeta, bindReviewSheet);
       });
     });
-    refreshSummarySheet('reviews-');
+    refreshSummarySheet('reviews');
   }
 
   function openReviewModal(reviewId) {
@@ -5071,18 +5071,18 @@
     /*20261231acctsummaryall1 頭部カードとタブを撤去。外側は種類ごとの
       概要カード（未読数付き）、タップで頭部線シートに一覧・既読・削除。*/
     autoGenerateMessages();
-    function msgSheetMeta(filter, label) {
-      return function () {
-        var all = getMessages();
-        var list = all.filter(function (m) { return filter === 'all' || m.type === filter; });
-        var unread = all.filter(function (m) { return m.unread; }).length;
-        return {
-          title: 'メッセージ', capsule: label + ' ' + list.length + '件',
-          bigLabel: label, bigValue: list.length + '件',
-          cells: [['全メッセージ', all.length + '件'], ['未読', unread + '件'], ['表示中', list.length + '件']],
-          body: '<div class="sum-sheet-action"><button class="view-action-btn" type="button" data-msg-mark-read>すべて既読</button></div>' +
-            (list.length ? '<div class="message-list">' + list.map(messageCard).join('') + '</div>' : empty('メッセージはありません。'))
-        };
+    function msgSheetMeta() {
+      var all = getMessages();
+      var unread = all.filter(function (m) { return m.unread; }).length;
+      var byType = messageTabs.slice(1).map(function (t) {
+        return [t[1], all.filter(function (m) { return m.type === t[0]; }).length + '件'];
+      });
+      return {
+        title: 'メッセージ', capsule: unread ? '未読 ' + unread + '件' : '全' + all.length + '件',
+        bigLabel: '未読', bigValue: unread + '件',
+        cells: [['全メッセージ', all.length + '件'], ['未読', unread + '件']].concat(byType.slice(0, 1)),
+        body: '<div class="sum-sheet-action"><button class="view-action-btn" type="button" data-msg-mark-read>すべて既読</button></div>' +
+          (all.length ? '<div class="message-list">' + all.map(messageCard).join('') + '</div>' : empty('メッセージはありません。'))
       };
     }
     function bindMsgSheet(root) {
@@ -5099,27 +5099,28 @@
         card.addEventListener('click', function (e) { if (!e.target.dataset.msgDel) showMessageDetail(card.dataset.msgId); });
       });
     }
+    /*20261231acctunify1 外側は統合した1枚の概要カードだけ。
+      種類ごとの件数は概要文にまとめ、タップで全メッセージを
+      1ページに統合した頭部線シートを開く。*/
     var allMsgs = getMessages();
-    var typeIcons = { all: ICONS.mail, order: ICONS.bag, logistics: ICONS.truck, promo: ICONS.gift, system: ICONS.bell };
+    var unreadAll = allMsgs.filter(function (m) { return m.unread; }).length;
+    var typeLine = messageTabs.slice(1).map(function (t) {
+      return t[1] + ' ' + allMsgs.filter(function (m) { return m.type === t[0]; }).length + '件';
+    }).join(' ・ ');
+    var latestMsg = allMsgs[0];
     document.getElementById('view-messages').innerHTML =
-      '<div class="st-summary-list">' + messageTabs.map(function (t) {
-        var list = allMsgs.filter(function (m) { return t[0] === 'all' || m.type === t[0]; });
-        var unread = list.filter(function (m) { return m.unread; }).length;
-        var latest = list[0];
-        return sumCard('messages-' + t[0], typeIcons[t[0]] || ICONS.mail, t[1],
-          list.length ? esc(cleanTitle(latest.title)) + (latest.time ? ' ・ ' + esc(latest.time) : '')
-                      : 'メッセージはありません。',
-          unread ? '未読 ' + unread + '件' : list.length + '件');
-      }).join('') + '</div>';
-    messageTabs.forEach(function (t) {
-      document.querySelectorAll('[data-sum-open="messages-' + t[0] + '"]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          state.messageFilter = t[0];
-          openSummarySheet('messages-' + t[0], msgSheetMeta(t[0], t[1]), bindMsgSheet);
-        });
+      '<div class="st-summary-list">' +
+      sumCard('messages', ICONS.mail, 'メッセージ',
+        '全' + allMsgs.length + '件 ・ ' + typeLine +
+          (latestMsg ? '<br>' + esc(cleanTitle(latestMsg.title)) + (latestMsg.time ? ' ・ ' + esc(latestMsg.time) : '') : '<br>メッセージはありません。'),
+        unreadAll ? '未読 ' + unreadAll + '件' : '全' + allMsgs.length + '件') +
+      '</div>';
+    document.querySelectorAll('[data-sum-open="messages"]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        openSummarySheet('messages', msgSheetMeta, bindMsgSheet);
       });
     });
-    refreshSummarySheet('messages-');
+    refreshSummarySheet('messages');
   }
 
   // ══════════════════════════════════
@@ -6232,8 +6233,10 @@
     checkRankUpgradeCoupon();
     buildNavigation();
     renderUser(user);
-    var validViews = navItems.map(function (n) { return n.id; });
-    switchView(validViews.indexOf(state.activeView) !== -1 ? state.activeView : 'overview');
+    /*20261231acctunify1 ログインして個人ページに入ったら、常に
+      ホーム（overview）から開始する。前回開いていた画面の
+      ハッシュ（#assets等）が残っていても引き継がない。*/
+    switchView('overview');
 
     // Re-render 2s after login to catch Firestore sync data arriving late
     setTimeout(function () { if (state.user) { buildNavigation(); renderCurrentView(); } }, 2000);
