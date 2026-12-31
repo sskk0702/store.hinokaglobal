@@ -991,7 +991,12 @@
   }
   // 認証まわりの警告はページ内ボックスではなく、登録済み警告と同じ
   // 粉色ガラス弹窗で表示する（警告の底色は保持）。
-  function showWarnGlass(title, text, showReset) {
+  // 20261231verifyresend1: opts.onResend がある場合は弹窗内に
+  // 「確認メールを再送信する」を主ボタンとして出す（未確認で
+  // ログインできない客人が、閉じてパネルを探さなくてもその場で
+  // 再送できるように）。opts.onClose は閉じた後の後処理。
+  function showWarnGlass(title, text, showReset, opts) {
+    opts = opts || {};
     var old = document.getElementById('warnGlassMask');
     if (old) old.remove();
     var mask = document.createElement('div');
@@ -1000,8 +1005,10 @@
     mask.innerHTML =
       '<div class="dup-guide-modal" role="alertdialog" aria-modal="true" aria-label="' + esc(title) + '">' +
       '<p class="dup-guide-title">' + esc(title) + '</p>' +
-      '<p class="dup-guide-body">' + esc(text) + '</p>' +
-      '<button type="button" id="warnGlassOk" class="dup-guide-login">閉じる</button>' +
+      '<p class="dup-guide-body" id="warnGlassBody">' + esc(text) + '</p>' +
+      (opts.onResend ? '<button type="button" id="warnGlassResend" class="dup-guide-login">確認メールを再送信する</button>' : '') +
+      '<button type="button" id="warnGlassOk" class="dup-guide-login"' +
+      (opts.onResend ? ' style="margin-top:10px;opacity:.85;"' : '') + '>閉じる</button>' +
       (showReset ? '<button type="button" id="warnGlassReset" class="dup-guide-reset">パスワードをお忘れの方はこちら</button>' : '') +
       '</div>';
     document.body.appendChild(mask);
@@ -1010,7 +1017,36 @@
       mask.classList.remove('show');
       document.removeEventListener('keydown', onKey);
       setTimeout(function () { mask.remove(); }, 220);
+      if (opts.onClose) opts.onClose();
     }
+    var resendBtn = document.getElementById('warnGlassResend');
+    if (resendBtn && opts.onResend) resendBtn.addEventListener('click', function () {
+      if (resendBtn.disabled) return;
+      resendBtn.disabled = true;
+      resendBtn.textContent = '送信中…';
+      opts.onResend().then(function () {
+        var body = document.getElementById('warnGlassBody');
+        if (body) body.textContent = '確認メールを再送信いたしました。メール内のリンクをクリックして確認を完了してから、再度ログインしてください。届かない場合は、迷惑メールフォルダもご確認ください。';
+        var sec = 60;
+        resendBtn.textContent = '再送信まで ' + sec + '秒';
+        var timer = setInterval(function () {
+          sec--;
+          if (!document.body.contains(resendBtn)) { clearInterval(timer); return; }
+          if (sec <= 0) {
+            clearInterval(timer);
+            resendBtn.disabled = false;
+            resendBtn.textContent = '確認メールを再送信する';
+          } else {
+            resendBtn.textContent = '再送信まで ' + sec + '秒';
+          }
+        }, 1000);
+      }).catch(function (err) {
+        var body = document.getElementById('warnGlassBody');
+        if (body) body.textContent = authError(err && err.code);
+        resendBtn.disabled = false;
+        resendBtn.textContent = '確認メールを再送信する';
+      });
+    });
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
     mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
@@ -1026,7 +1062,7 @@
       if (panel) panel.style.display = 'block';
       if (resetEmail && emailEl) { resetEmail.value = emailEl.value; resetEmail.focus(); }
     });
-    document.getElementById('warnGlassOk').focus();
+    (resendBtn || document.getElementById('warnGlassOk')).focus();
   }
   function showError(id, text) {
     // 20261231formred2: 入力不足/形式エラーは該当欄の直下に赤字表示
@@ -4603,7 +4639,24 @@
     var emailEl = document.getElementById('verifyEmail');
     if (emailEl) emailEl.textContent = user.email || '';
     if (notice) notice.style.display = 'block';
-    showError('login-error', 'メールアドレスの確認が完了していません。確認メール内のリンクをクリックしてからログインしてください。');
+    // 20261231verifyresend1: 弹窗内からそのまま再送できるようにし、
+    // 閉じた後は再送信パネルが見える位置までスクロールする。
+    // （従来は弹窗に「閉じる」しかなく、再送信ボタンが弹窗の
+    //   後ろのパネルに隠れていて気づけない状態だった）
+    showWarnGlass('ログインできません',
+      'メールアドレスの確認が完了していません。確認メール内のリンクをクリックしてからログインしてください。確認メールが届いていない場合は、下のボタンから再送信できます。',
+      false, {
+        onResend: function () {
+          var u = auth.currentUser || user;
+          if (!u || !u.sendEmailVerification) {
+            return Promise.reject({ code: 'auth/user-not-found' });
+          }
+          return u.sendEmailVerification();
+        },
+        onClose: function () {
+          if (notice) notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
   }
 
   function showAccount(user) {
@@ -4811,7 +4864,15 @@
           hideMsg('login-error');
           showAccount(auth.currentUser);
         } else {
-          showError('login-error', 'メールアドレスの確認がまだ完了しておりません。確認メール内のリンクをクリックしてから、再度お試しください。');
+          showWarnGlass('ログインできません',
+            'メールアドレスの確認がまだ完了しておりません。確認メール内のリンクをクリックしてから、再度お試しください。確認メールが届いていない場合は、下のボタンから再送信できます。',
+            false, {
+              onResend: function () {
+                var cu = auth.currentUser || u;
+                if (!cu || !cu.sendEmailVerification) return Promise.reject({ code: 'auth/user-not-found' });
+                return cu.sendEmailVerification();
+              }
+            });
         }
       }).catch(function () { showError('login-error', '確認状態を取得できませんでした。通信環境をご確認のうえ、再度お試しください。'); });
     });
