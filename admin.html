@@ -616,6 +616,16 @@
     .adm-modal-wrap:not(.open) .adm-modal{transform:scale(.95);opacity:0;transition:transform .18s cubic-bezier(.5,0,.8,.4),opacity .16s ease}
     .adm-modal-msg{font-size:14px;font-weight:500;line-height:1.55;color:#2c3852;white-space:pre-line;word-break:break-word;margin:0;padding:0 18px 16px}
     .adm-modal-input{width:calc(100% - 32px);box-sizing:border-box;height:40px;border-radius:12px;border:1px solid rgba(201,169,110,.45);background:rgba(255,255,255,.78);padding:0 12px;font-size:16px;font-family:inherit;color:#2c3852;outline:none;margin:0 16px 16px;text-align:center}
+    .adm-modal.adm-templates{width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 40px);display:flex;flex-direction:column}
+    .adm-modal.adm-templates .adm-modal-msg{padding-bottom:8px}
+    .adm-tpl-list{overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 16px 12px;padding:2px;text-align:left;min-height:0}
+    .adm-tpl-group{font-size:11px;font-weight:700;letter-spacing:.08em;color:#8a6420;margin:10px 2px 6px}
+    .adm-tpl-group:first-child{margin-top:0}
+    .adm-tpl-chips{display:flex;flex-wrap:wrap;gap:6px}
+    .adm-tpl-chip{font-family:inherit;font-size:12.5px;line-height:1.35;color:#2c3852;background:rgba(255,255,255,.55);border:1px solid rgba(201,169,110,.5);border-radius:999px;padding:7px 11px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s}
+    .adm-tpl-chip:active{background:rgba(201,169,110,.25)}
+    .adm-tpl-chip.selected{background:linear-gradient(140deg,rgba(243,231,205,.95),rgba(232,213,174,.8));border-color:#b98a2e;font-weight:700;color:#5c430f}
+    textarea.adm-modal-input{height:auto;min-height:64px;padding:10px 12px;text-align:left;resize:vertical;line-height:1.5;flex:none}
     .adm-modal-btns{display:flex;border-top:1px solid rgba(13,21,38,.12)}
     .adm-modal-btns button{flex:1;min-height:44px;padding:10px 8px;border:none;background:transparent;font-family:inherit;font-size:15px;line-height:1.25;color:#0d1526;cursor:pointer;white-space:nowrap;transition:background .15s;-webkit-tap-highlight-color:transparent}
     .adm-modal-btns button+button{border-left:1px solid rgba(13,21,38,.12)}
@@ -1356,8 +1366,15 @@ function formatDialogMessage(msg) {
           var danger=opts.danger||DANGER.test(String(msg||''));
           var kvHtml=opts.prompt?null:formatDialogMessage(msg);
           var isWarn=danger||(opts.single&&/できません|失敗|ご入力ください|ご選択ください|正しくありません|不足|エラー|警告|未入力|対象の注文がありません|取得できません/.test(String(msg||'')));
-          wrap.innerHTML='<div class="adm-modal'+(kvHtml?' adm-wide':'')+(isWarn?' adm-warn':'')+'" role="alertdialog" aria-modal="true"><div class="adm-modal-msg"></div>'+
-            (opts.prompt?'<input class="adm-modal-input" type="text">':'')+
+          var tplHtml='';
+          if(opts.templates&&opts.templates.length){
+            tplHtml='<div class="adm-tpl-list">'+opts.templates.map(function(g){
+              return '<div class="adm-tpl-group">'+escAdm(g.group)+'</div><div class="adm-tpl-chips">'+
+                g.items.map(function(it){return '<button type="button" class="adm-tpl-chip" data-text="'+escAdm(it.text)+'">'+escAdm(it.label)+'</button>';}).join('')+'</div>';
+            }).join('')+'</div>';
+          }
+          wrap.innerHTML='<div class="adm-modal'+(kvHtml?' adm-wide':'')+(isWarn?' adm-warn':'')+(tplHtml?' adm-templates':'')+'" role="alertdialog" aria-modal="true"><div class="adm-modal-msg"></div>'+tplHtml+
+            (opts.prompt?(tplHtml?'<textarea class="adm-modal-input" rows="3" placeholder="テンプレートを選ぶか、自由にご入力ください"></textarea>':'<input class="adm-modal-input" type="text">'):'')+
             '<div class="adm-modal-btns">'+
             (opts.single?'':'<button type="button" class="adm-cancel">キャンセル</button>')+
             '<button type="button" class="'+(danger&&!opts.single?'adm-danger':'adm-ok')+'">OK</button></div></div>';
@@ -1373,12 +1390,27 @@ function formatDialogMessage(msg) {
           var cancel=wrap.querySelector('.adm-cancel');
           if(cancel)cancel.addEventListener('click',function(){close(opts.prompt?null:false);});
           wrap.addEventListener('click',function(e){if(e.target===wrap)close(opts.prompt?null:(opts.single?true:false));});
-          if(input){input.addEventListener('keydown',function(e){if(e.key==='Enter')close(input.value);});setTimeout(function(){input.focus();input.select();},80);}
+          if(input){
+            wrap.querySelectorAll('.adm-tpl-chip').forEach(function(chip){
+              chip.addEventListener('click',function(){
+                wrap.querySelectorAll('.adm-tpl-chip.selected').forEach(function(c){c.classList.remove('selected');});
+                chip.classList.add('selected');
+                input.value=chip.getAttribute('data-text')||'';
+              });
+            });
+            input.addEventListener('input',function(){
+              wrap.querySelectorAll('.adm-tpl-chip.selected').forEach(function(c){
+                if(c.getAttribute('data-text')!==input.value)c.classList.remove('selected');
+              });
+            });
+            input.addEventListener('keydown',function(e){if(e.key==='Enter'&&!opts.templates)close(input.value);});
+            if(!opts.templates)setTimeout(function(){input.focus();input.select();},80);
+          }
         });
       }
       window.adminConfirm=function(msg){return show(msg,{});};
       window.adminAlert=function(msg){return show(msg,{single:true});};
-      window.adminPrompt=function(msg,def){return show(msg,{prompt:true,defaultValue:def||''});};
+      window.adminPrompt=function(msg,def,templates){return show(msg,{prompt:true,defaultValue:def||'',templates:templates||null});};
       var toastEl=null,toastTimer=null;
       window.adminToast=function(msg,type){
         if(!toastEl){toastEl=document.createElement('div');toastEl.className='adm-toast';toastEl.setAttribute('role','status');document.body.appendChild(toastEl);}
@@ -2972,12 +3004,70 @@ function formatDialogMessage(msg) {
       }
       // キャンセル理由は必須（20261231cancelreason1）。入力内容は
       // そのままお客様へのキャンセル通知メールに記載される。
+      // テンプレート（20261231canceltemplates1）：タップで入力欄へ入り、
+      // そのまま使っても、自由に書き換えてもよい。
+      var CANCEL_REASON_TEMPLATES = [
+        { group: 'お客様からのご依頼', items: [
+          { label: 'メールで依頼', text: 'お客様よりメールにてキャンセルのご依頼を受けたため' },
+          { label: 'お電話で依頼', text: 'お客様よりお電話にてキャンセルのご依頼を受けたため' },
+          { label: '数量を変更したい', text: 'お客様より数量変更のご希望があり、改めてご注文いただくため' },
+          { label: '商品を変更したい', text: 'お客様より商品変更のご希望があり、改めてご注文いただくため' },
+          { label: 'サイズ・色を変更したい', text: 'お客様よりサイズ・色の変更のご希望があり、改めてご注文いただくため' },
+          { label: 'お届け先を変更したい', text: 'お客様よりお届け先変更のご希望があり、改めてご注文いただくため' },
+          { label: '支払方法を変更したい', text: 'お客様よりお支払い方法変更のご希望があり、改めてご注文いただくため' },
+          { label: '重複注文', text: 'お客様の重複注文のため' },
+          { label: '誤って注文', text: 'お客様が誤ってご注文されたため' },
+          { label: '不要になった', text: 'お客様より不要となったためキャンセルのご依頼を受けたため' },
+          { label: '納期が合わない', text: 'お客様のご希望納期に間に合わないため' },
+          { label: '予算の都合', text: 'お客様のご予算の都合によりキャンセルのご依頼を受けたため' }
+        ]},
+        { group: '在庫・商品の都合', items: [
+          { label: '在庫不足', text: '在庫不足のため、ご注文数量をご用意できませんでした' },
+          { label: '欠品・入荷未定', text: '欠品しており、次回入荷時期が未定のため発送できません' },
+          { label: '入荷遅延', text: '入荷が大幅に遅れており、発送の目処が立たないため' },
+          { label: '廃番・販売終了', text: 'メーカー廃番・販売終了のためご用意できません' },
+          { label: '検品で不良', text: '出荷前検品で不良が見つかり、良品をご用意できませんでした' },
+          { label: '破損・汚損', text: '保管中に商品の破損・汚損が見つかり、良品をご用意できませんでした' },
+          { label: '仕様変更', text: 'メーカー仕様変更により、ご注文内容の商品をご用意できません' },
+          { label: '価格の誤表示', text: '価格表示に誤りがあったため、誠に申し訳ございませんがキャンセルさせていただきます' },
+          { label: '商品情報の誤り', text: '商品情報の記載に誤りがあったため、誠に申し訳ございませんがキャンセルさせていただきます' },
+          { label: '在庫数の誤り', text: '在庫数の表示に誤りがあり、実際は在庫がございませんでした' }
+        ]},
+        { group: '配送の都合', items: [
+          { label: '配送不可地域', text: 'お届け先が配送不可地域のため発送できません' },
+          { label: '住所不備・不明', text: 'お届け先住所に不備があり、確認が取れなかったため' },
+          { label: '長期不在・受取不可', text: '長期不在等により商品をお受け取りいただけなかったため' },
+          { label: '運送会社が引受不可', text: 'サイズ・重量等の理由で運送会社にお引き受けいただけなかったため' },
+          { label: '天候・災害の影響', text: '天候・災害の影響により配送の目処が立たないため' },
+          { label: '追加送料のご了承なし', text: '追加送料についてご了承いただけなかったため' },
+          { label: '配送遅延が長期化', text: '配送遅延が長期化し、お届けの目処が立たないため' }
+        ]},
+        { group: '入金・決済の都合', items: [
+          { label: '期限内に未入金', text: 'お支払い期限内にご入金の確認ができなかったため' },
+          { label: '入金確認できず', text: 'ご入金の確認ができなかったため' },
+          { label: '決済エラー', text: '決済処理でエラーが発生し、ご注文を確定できませんでした' },
+          { label: '二重決済', text: '二重決済となっていたため、重複分をキャンセルいたします' },
+          { label: '請求書払いの審査不可', text: '請求書払いのご利用審査の結果、今回はお受けできませんでした' },
+          { label: '与信限度額超過', text: '与信限度額を超えているため、今回はお受けできませんでした' },
+          { label: '本人確認できず', text: 'ご注文内容の本人確認が取れなかったため' }
+        ]},
+        { group: '返品・その他', items: [
+          { label: '返品受付による返金', text: '返品商品の受領を確認したため、返金処理を行います' },
+          { label: '初期不良による返品', text: '初期不良のため返品をお受けし、返金処理を行います' },
+          { label: '破損品の返品', text: '配送中の破損のため返品をお受けし、返金処理を行います' },
+          { label: 'システムエラー', text: 'システムエラーによりご注文が重複・誤って登録されたため' },
+          { label: '法人審査未承認', text: '法人会員審査が完了していないため、法人価格でのご注文をお受けできませんでした' },
+          { label: '連絡が取れない', text: '長期間ご連絡が取れず、ご注文内容の確認ができなかったため' },
+          { label: '店舗都合', text: '店舗都合により、誠に申し訳ございませんがキャンセルさせていただきます' }
+        ]}
+      ];
       var cancelReason = '';
       while (true) {
         var reasonInput = await adminPrompt(
-          'キャンセル理由をご入力ください（必須）\n' +
-          '入力内容はそのままお客様へのキャンセル通知メールに記載されます。\n' +
-          '例：在庫不足のため発送できません／お客様よりメールでキャンセル依頼を受けたため');
+          'キャンセル理由をお選びください（必須）\n' +
+          'テンプレートをタップするか、自由にご入力ください。\n' +
+          '入力内容はそのままお客様へのキャンセル通知メールに記載されます。',
+          cancelReason, CANCEL_REASON_TEMPLATES);
         if (reasonInput === null) return;
         cancelReason = String(reasonInput).trim();
         if (cancelReason) break;
