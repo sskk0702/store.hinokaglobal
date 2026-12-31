@@ -1,3 +1,4 @@
+/* 20261231unverifiedmenu1: メール未確認ユーザーはログイン済み扱いにしない（ログアウトを出さない） */
 /* 20261231formred2: 框内标红（淡红底+占位字变红）、不写提示文、一次性全标 */
 (function(){
   function clearOne(el){
@@ -337,8 +338,21 @@
       if (!window.HinokaUI || !window.HinokaUI.sheet) return;
       e.preventDefault();
       closeAll(); closeSearch();
-      var loggedIn = !!(navAuthReady && navAuthUser) ||
-        !!(window.firebase && firebase.auth && firebase.auth().currentUser);
+      // メール未確認のまま認証セッションだけ残っている場合は
+      // ログイン済み扱いにしない（アカウント画面にも入れないため、
+      // メニューに「ログアウト」を出すと混乱する）。Google／LINE は
+      // 外部で確認済みとして扱う（account-dashboard.js と同じ判定）。
+      function isVerifiedNavUser(u) {
+        if (!u) return false;
+        if (u.emailVerified) return true;
+        if (typeof u.uid === 'string' && u.uid.indexOf('line:') === 0) return true;
+        return !!(u.providerData && u.providerData.some(function (p) {
+          return p && p.providerId === 'google.com';
+        }));
+      }
+      var currentNavUser = (navAuthReady && navAuthUser) ||
+        (window.firebase && firebase.auth && firebase.auth().currentUser) || null;
+      var loggedIn = isVerifiedNavUser(currentNavUser);
       var last = loggedIn
         ? { value: '__logout__', label: 'ログアウト', danger: true, icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>' }
         : { value: 'account.html#login', label: 'ログイン・新規登録', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>' };
