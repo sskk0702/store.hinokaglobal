@@ -2086,3 +2086,21 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .st-sheet-body .login-timeline{margin:0}
 #accountShell .st-sheet-big{overflow-wrap:anywhere}
 @media(max-width:640px){#accountShell .st-summary-card{padding:13px 14px;border-radius:16px}#accountShell .st-sheet-body .st-group{margin:0 14px 4px}}
+
+/*20261231acctsheethead1 詳細シート（注文/返品/アカウント設定の各機能）の
+  ヘッダーを管理画面の注文詳細モーダルと同方式で固定する。
+  管理画面は「ダイアログ=flex column、ヘッダー=flex:none（グラバーは
+  ヘッダー内に絶対配置）、本文だけが overflow-y:auto」。
+  客人端も同じ構造に揃える: グラバーをヘッダーの中に入れた見た目にし
+  （絶対配置でヘッダー地色の上に乗せる）、ヘッダーは flex:0 0 auto で
+  絶対に縮まず・スクロールせず、スクロールするのは本文だけ。
+  本文には overscroll-behavior:contain を付け、端までスクロールしても
+  後ろのページへスクロールが伝わらない（iPhoneでヘッダーが動いて
+  見える原因を断つ）。ヘッダー下端にはhairline+柔らかい影を付け、
+  本文がその下を滑るのが分かるようにする。*/
+#accountShell .acct-sheet-mask{overscroll-behavior:contain}
+#accountShell .acct-sheet{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#accountShell .acct-sheet-grabber{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;margin:0;pointer-events:none}
+#accountShell .acct-sheet-head{position:relative;z-index:2;flex:0 0 auto;padding-top:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 12px 24px rgba(138,109,47,.14)}
+#accountShell .acct-sheet-close{top:20px;z-index:3}
+#accountShell .acct-sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
