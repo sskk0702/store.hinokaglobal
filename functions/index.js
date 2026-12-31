@@ -3696,6 +3696,9 @@ exports.ensureOwnCustomerCode = onCall(
     if (action === 'admin-return-check-refund') {
       return adminCheckReturnRefundHandler(request);
     }
+    if (action === 'admin-return-stripe-refund') {
+      return adminExecuteReturnStripeRefundHandler(request);
+    }
     if (action === 'admin-dedupe') {
       await requireAdminRole(request, ['admin']);
       const snap = await db.collection('users').limit(1000).get();
@@ -6544,6 +6547,206 @@ exports.adminClaimReturnRefund = onCall(
   { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   adminClaimReturnRefundHandler
 );
+
+// 20261231partialrefund1: 返品のStripe原路返金は返金予定額ちょうどだけを
+// 返金する（一部返品でも注文全額を返さない）。金額はクライアント指定を
+// 受け付けず返品受付の refundAmount をサーバーで確定し、注文合計・
+// 同一注文の返金済み累計・Stripe側の返金可能残額をすべて超えないことを
+// 検証してから実行する。注文はキャンセルにせず（残りの商品は購入確定の
+// まま）、在庫も自動回補しない（破損品等を売場へ戻さないため、検品結果に
+// 応じて管理者が在庫管理で判断する）。
+async function adminExecuteReturnStripeRefundHandler(request) {
+    await requireAdminRole(request, ['admin']);
+    const returnId = String((request.data || {}).returnId || '');
+    if (!returnId || returnId.includes('/')) {
+      throw new HttpsError('invalid-argument', '申請が指定されていません。');
+    }
+    const actor = (request.auth.token && request.auth.token.email) || request.auth.uid;
+    const ref = db.collection('returns').doc(returnId);
+    const snap = await ref.get();
+    if (!snap.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
+    const r = snap.data() || {};
+    if (r.status !== '返金手続き中') {
+      throw new HttpsError('failed-precondition',
+        '現在の状態「' + (r.status || '不明') + '」では返金処理を行えません。');
+    }
+    if (r.refundMethod !== '原路返金') {
+      throw new HttpsError('failed-precondition',
+        'この返品受付は原路返金ではありません。証跡登録で記録してください。');
+    }
+    if (r.refundId || r.manualRefund) {
+      throw new HttpsError('failed-precondition',
+        'すでに返金済みとして記録されています。二重返金を防ぐため再実行できません。');
+    }
+    const claimMs = tsMs(r.refundClaimAt);
+    if (!claimMs || Date.now() - claimMs > 15 * 60 * 1000 ||
+        r.refundClaimBy !== actor) {
+      throw new HttpsError('failed-precondition',
+        '返金処理の排他確認が切れています。画面を再読み込みして「返金処理」からやり直してください。');
+    }
+    const amount = Math.floor(Number(r.refundAmount) || 0);
+    if (!(amount > 0)) {
+      throw new HttpsError('invalid-argument',
+        '返金予定額が未設定です。金額をご確認ください。');
+    }
+    if (!r.orderId) {
+      throw new HttpsError('failed-precondition', '対象注文が記録されていません。');
+    }
+    const orderRef = db.collection('orders').doc(r.orderId);
+    const orderSnap = await orderRef.get();
+    if (!orderSnap.exists) {
+      throw new HttpsError('not-found', '対象注文が見つかりませんでした。');
+    }
+    const order = orderSnap.data() || {};
+    const orderTotal = Math.floor(Number(order.total) || 0);
+    if (!(orderTotal > 0) || amount > orderTotal) {
+      throw new HttpsError('invalid-argument',
+        '返金額（' + amount.toLocaleString('ja-JP') + '円）が注文合計（' +
+        orderTotal.toLocaleString('ja-JP') + '円）を超えています。実行を停止しました。');
+    }
+    if (order.refundId) {
+      throw new HttpsError('failed-precondition',
+        'この注文はすでに全額返金済みです（返金ID：' + order.refundId + '）。二重返金を防ぐため実行できません。');
+    }
+    const kind = paymentKind(order.paymentMethod || '');
+    if (kind !== 'stripe' && !order.stripePaymentIntent && !order.stripeSessionId) {
+      throw new HttpsError('failed-precondition',
+        'Stripe注文ではないため自動返金できません。手動返金の証跡を登録してください。');
+    }
+    // 同一注文の返金済み累計＋今回が注文合計を超えないこと
+    const siblings = await db.collection('returns')
+      .where('orderId', '==', r.orderId).limit(100).get();
+    let refundedSoFar = 0;
+    siblings.docs.forEach((doc) => {
+      if (doc.id === returnId) return;
+      const o = doc.data() || {};
+      if (['返金済', '完了'].indexOf(o.status) !== -1) {
+        refundedSoFar += Math.floor(Number(o.actualRefundAmount) || 0);
+      }
+    });
+    if (refundedSoFar + amount > orderTotal) {
+      throw new HttpsError('failed-precondition',
+        '同一注文の返金済み累計（' + refundedSoFar.toLocaleString('ja-JP') +
+        '円）＋今回の返金額（' + amount.toLocaleString('ja-JP') +
+        '円）が注文合計（' + orderTotal.toLocaleString('ja-JP') +
+        '円）を超えます。実行を停止しました。');
+    }
+    const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+    // 確認待ちの返金がある場合は新規作成せず、その状態を返す
+    // （failed/canceled の場合のみ、冪等キーを変えて再実行を許可）。
+    let retrySuffix = '';
+    if (r.refundPendingId) {
+      const pending = await stripe.refunds.retrieve(r.refundPendingId)
+        .catch(() => null);
+      if (pending && Number(pending.amount) === amount) {
+        if (pending.status === 'succeeded' || pending.status === 'pending' ||
+            pending.status === 'requires_action') {
+          return {
+            ok: true, manual: false, refundId: pending.id,
+            refundAmount: amount, refundStatus: pending.status,
+            partial: amount < orderTotal, orderTotal,
+            message: '既存のStripe返金（' + pending.id + '／' +
+              amount.toLocaleString('ja-JP') + '円／' + pending.status +
+              '）を確認しました。新規の返金は作成しておりません。',
+          };
+        }
+        retrySuffix = '-retry-' + pending.id;
+      }
+    }
+    let paymentIntent = order.stripePaymentIntent || '';
+    if (!paymentIntent && order.stripeSessionId) {
+      const session = await stripe.checkout.sessions
+        .retrieve(order.stripeSessionId).catch(() => null);
+      paymentIntent = String((session && session.payment_intent) || '');
+    }
+    if (!paymentIntent) {
+      throw new HttpsError('failed-precondition',
+        'Stripeの決済IDが注文に記録されていないため自動返金できません。手動返金の証跡を登録してください。');
+    }
+    // Stripe側の返金可能残額（請求額－返金済み額）を超えないこと
+    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
+      expand: ['latest_charge'],
+    }).catch((err) => {
+      throw new HttpsError('failed-precondition',
+        'Stripeの決済情報を取得できませんでした。（' + err.message + '）');
+    });
+    const charge = pi && pi.latest_charge && typeof pi.latest_charge === 'object'
+      ? pi.latest_charge : null;
+    if (charge) {
+      const refundable = (Number(charge.amount) || 0) -
+        (Number(charge.amount_refunded) || 0);
+      if (String(charge.currency || '').toLowerCase() !== 'jpy' ||
+          amount > refundable) {
+        throw new HttpsError('failed-precondition',
+          'Stripe側の返金可能残額（' + refundable.toLocaleString('ja-JP') +
+          '円）を超えるため実行できません。金額をご確認ください。');
+      }
+    }
+    let refund;
+    try {
+      refund = await stripe.refunds.create(
+        {
+          payment_intent: paymentIntent,
+          amount,
+          reason: 'requested_by_customer',
+          metadata: {
+            returnId, returnNumber: String(r.returnNumber || ''),
+            orderId: r.orderId,
+          },
+        },
+        { idempotencyKey: 'return-refund-' + returnId + retrySuffix }
+      );
+    } catch (err) {
+      throw new HttpsError('failed-precondition',
+        'Stripe返金に失敗しました。決済から180日を超えている場合は自動返金できません。銀行振込等で手動返金してください。（' +
+        err.message + '）');
+    }
+    if (Number(refund.amount) !== amount ||
+        String(refund.currency || '').toLowerCase() !== 'jpy') {
+      throw new HttpsError('failed-precondition',
+        'Stripe返金の金額・通貨が返金予定額と一致しません（返金ID：' + refund.id +
+        '）。記録を停止しました。Stripeダッシュボードでご確認ください。');
+    }
+    // 注文へ返金累計を記録する（キャンセルにはしない）。
+    // order.refundId は全額キャンセル返金専用の印のため、ここでは使わない。
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(orderRef);
+      if (!fresh.exists) return;
+      const d = fresh.data() || {};
+      const ids = Array.isArray(d.returnRefundIds) ? d.returnRefundIds : [];
+      const already = ids.indexOf(refund.id) !== -1;
+      const patch = {
+        lastReturnRefundId: refund.id,
+        lastReturnRefundAmount: amount,
+        lastReturnRefundStatus: String(refund.status || ''),
+        returnRefundIds: admin.firestore.FieldValue.arrayUnion(refund.id),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      };
+      if (!already && refund.status === 'succeeded') {
+        patch.returnRefundTotal =
+          (Math.floor(Number(d.returnRefundTotal) || 0) || refundedSoFar) + amount;
+      }
+      tx.update(orderRef, patch);
+    }).catch((err) => console.error('order return refund total', err && err.message));
+    const partial = amount < orderTotal;
+    return {
+      ok: true, manual: false, refundId: refund.id, refundAmount: amount,
+      refundStatus: String(refund.status || ''), partial, orderTotal,
+      message: refund.status === 'succeeded'
+        ? 'Stripe' + (partial ? '一部' : '') + '返金手続きが完了しました（返金額：' +
+          amount.toLocaleString('ja-JP') + '円／注文合計：' +
+          orderTotal.toLocaleString('ja-JP') + '円／返金ID：' + refund.id +
+          '）。注文はキャンセルになっておりません。お客様明細への反映は通常5〜10営業日程度で、' +
+          'この時点では着金・反映完了とは限りません。お客様へのメールは「完了」時に送信されます。'
+        : 'Stripe返金はまだ「' + (refund.status || '不明') + '」です（返金額：' +
+          amount.toLocaleString('ja-JP') + '円）。返金完了とは記録せず、' +
+          '「返金状況を確認する」で確定状態を確認してください。',
+    };
+}
+exports.adminExecuteReturnStripeRefund = onCall(
+  { secrets: [STRIPE_SECRET_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  adminExecuteReturnStripeRefundHandler
+);
 // 20261231refundconfirm1: 返金は「証跡がそろった時だけ」返金済にする。
 // StripeはサーバーがStripeへ照会して succeeded・金額・通貨・決済IDを検証し、
 // pending/requires_action は返金済にせず確認待ちとして残す。銀行振込等の
@@ -6632,8 +6835,8 @@ async function adminRecordReturnRefundHandler(request) {
     const amount = Math.floor(Number(d.amount) || 0);
     const expected = Math.floor(Number(before.refundAmount) || 0);
     const orderTotal = Math.floor(Number(before.orderTotal) || 0);
-    if (!(amount > 0) || (orderTotal > 0 && amount > orderTotal) ||
-        (d.manual && expected > 0 && amount !== expected)) {
+    if (!(amount > 0) || !(expected > 0) || amount !== expected ||
+        (orderTotal > 0 && amount > orderTotal)) {
       throw new HttpsError('invalid-argument',
         '返金額が返金予定額・注文合計と一致しません。金額をご確認ください。');
     }

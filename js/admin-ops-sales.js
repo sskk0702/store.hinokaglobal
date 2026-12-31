@@ -1048,8 +1048,9 @@
   // ══════════════════════════════════════════════════════════
   // 8. 返品受付管理
   // 状態：受付 → 返送待ち → 検品中 → 返金済（→完了）／却下
-  // Stripe注文の原路返金は既存 callable refundOrder（全額返金・
-  // 注文キャンセル・在庫回補）を呼ぶ。非Stripeは手動返金の記録のみ。
+  // Stripe注文の原路返金は返品専用処理で返金予定額ちょうどだけを返金する
+  // （一部返品でも全額返さない・注文はキャンセルにしない、20261231partialrefund1）。
+  // 非Stripeは手動返金の記録のみ。注文キャンセルの全額返金とは別経路。
   // ══════════════════════════════════════════════════════════
   var returnsList = [];
   var returnsLoaded = false;
@@ -1372,7 +1373,7 @@
           } else {
             actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
               esc(r._id) + '"' + btnPrimaryStyle() + '>' +
-              (stripeAuto ? '返金処理（Stripe全額返金）' : '返金処理（証跡登録）') + '</button>';
+              (stripeAuto ? '返金処理（Stripe原路返金）' : '返金処理（証跡登録）') + '</button>';
           }
         }
         if (r.status === '返金済' && retRefundNotifyDone(r)) {
@@ -1616,7 +1617,8 @@
       adminUpdateReturnStatus: 'admin-return-status',
       adminClaimReturnRefund: 'admin-return-claim-refund',
       adminRecordReturnRefund: 'admin-return-record-refund',
-      adminCheckReturnRefund: 'admin-return-check-refund'
+      adminCheckReturnRefund: 'admin-return-check-refund',
+      adminExecuteReturnStripeRefund: 'admin-return-stripe-refund'
     }[name];
     var call = routed
       ? retCallable('ensureOwnCustomerCode')(Object.assign({}, data, {
@@ -2067,28 +2069,31 @@
           return null;
         }
         var total = Number(order.total) || 0;
-        var diffWarn = (Number(r.refundAmount) || 0) !== total
-          ? '\n※返金予定額（' + yen(r.refundAmount) + '）と注文合計（' + yen(total) +
-            '）が異なります。refundOrder は部分返金に対応しておらず、常に注文全額が返金されます。' +
-            '一部返品の場合は実行せず、Stripeダッシュボードでの部分返金をご検討ください。'
-          : '';
+        var amount = Math.floor(Number(r.refundAmount) || 0);
+        if (!(amount > 0) || !(total > 0) || amount > total) {
+          adminAlert('返金予定額（' + yen(amount) + '）が注文合計（' + yen(total) +
+            '）と整合しません。金額をご確認ください。返金は実行しておりません。');
+          return null;
+        }
+        var partial = amount < total;
         if (!await adminConfirm('Stripe決済へ原路返金を実行いたします。\n受付番号：' + (r.returnNumber || '') +
-          '\n注文：' + (order.orderNumber || r.orderId) + '\n返金額：注文全額 ' + yen(total) +
-          diffWarn +
-          '\n実行すると注文は「キャンセル」となり、在庫が回補されます。Stripeで返金が succeeded になった場合のみ返品受付を「返金済」にし、返金済として記録します（お客様メールは「完了」時に明細反映目安5〜10営業日を含めて送信）。処理中（pending等）の場合は「返金手続き中」のまま確認待ちとなります。' +
+          '\n注文：' + (order.orderNumber || r.orderId) +
+          '\n注文合計：' + yen(total) +
+          '\n返金額：' + yen(amount) + (partial ? '（一部返金）' : '（全額返金）') +
+          (partial ? '\n※注文合計ではなく、上記の返金額だけが返金されます。' : '') +
+          '\n注文は「キャンセル」になりません。在庫は自動回補されません（検品結果に応じて在庫管理でご判断ください）。Stripeで返金が succeeded になった場合のみ返品受付を「返金済」に記録します（お客様メールは「完了」時に明細反映目安5〜10営業日を含めて送信）。処理中（pending等）の場合は「返金手続き中」のまま確認待ちとなります。' +
           '検品が完了し、返品条件を満たしていることをご確認ください。よろしいですか。')) return null;
-        if (!await adminConfirm('最終確認です。全額返金を実行してよろしいですか。この操作は取り消せません。')) return null;
+        if (!await adminConfirm('最終確認です。' + yen(amount) + 'の返金を実行してよろしいですか。この操作は取り消せません。')) return null;
         var stopStripe = retLoadingToast('処理中…返金処理を実行しています');
         return retCall('adminClaimReturnRefund', { returnId: r._id })
           .then(function () {
-            return retCall('refundOrder', { orderId: r.orderId, force: true,
-            cancelReason: '返品受付による返金' + (r.reason ? '（' + r.reason + '）' : '') });
+            return retCall('adminExecuteReturnStripeRefund', { returnId: r._id });
           }).then(function (res) {
           var d = (res && res.data) || {};
           if (d.manual || !d.refundId) {
             stopStripe();
             return collectManualRefundEvidence(
-              r, Number(d.refundAmount) || total).then(function (ev2) {
+              r, Number(d.refundAmount) || amount).then(function (ev2) {
               if (!ev2) {
                 return adminAlert('手動返金の証跡が未登録のため、返品受付は「返金手続き中」のままです。' +
                   '実際の返金が終わってから、もう一度「返金処理」で証跡を登録してください。')
@@ -2096,7 +2101,7 @@
               }
               var stopManual2 = retLoadingToast('処理中…返金証跡を記録しています');
               return retCall('adminRecordReturnRefund', {
-                returnId: r._id, amount: Number(d.refundAmount) || total,
+                returnId: r._id, amount: Number(d.refundAmount) || amount,
                 manual: true, evidence: ev2
               }).then(function () {
                 stopManual2();
@@ -2117,13 +2122,13 @@
             });
           }
           return retCall('adminRecordReturnRefund', {
-            returnId: r._id, amount: Number(d.refundAmount) || total,
+            returnId: r._id, amount: Number(d.refundAmount) || amount,
             refundId: d.refundId || '', manual: false
           }).then(function (recordRes) {
             stopStripe();
             var rd = (recordRes && recordRes.data) || {};
             OPS.log('返品の返金処理を実行', r.returnNumber || r._id,
-              yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—') +
+              yen(d.refundAmount || amount) + '／返金ID：' + (d.refundId || '—') +
               '／' + (rd.refundStatus || d.refundStatus || ''));
             var syncedStripe = syncReturnLocal(r, rd.status || '返金手続き中');
             if (rd.refundPending) {
@@ -2145,7 +2150,7 @@
                 '\n現在の状態：「返金手続き中」\n次：時間をおいて金色の「返金状況を確認する」を押してください。'
               : (d.message || 'Stripe返金手続きが完了いたしました。') +
                 '\n現在の状態：「返金済」\nお客様へのメールは「完了」時に返金案内を含めて自動送信されます。' +
-                '\n次：メール送信済みを確認してから金色の「完了にする」を押してください。')
+                '\n次：金色の「完了にする」を押してください。完了メールに返金案内が記載され自動送信されます。')
               .then(function () { focusReturnRow(r._id); return loadReturns(); });
           }).catch(function (e) {
             stopStripe();
