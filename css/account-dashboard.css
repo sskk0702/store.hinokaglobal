@@ -2185,3 +2185,10 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   #accountShell .acct-summary-item{padding:13px 15px 6px}
   #accountShell .acct-summary-hint{padding:2px 15px 11px}
 }
+
+/*20261231acctheadcolor1 レビュー待ちのヘッダー地色が欠けていたため補完。
+  概要カードは白に落ち、詳細シートはシャンパン地で色が食い違っていた。
+  詳細シート既定のシャンパン（246,234,211→235,216,186）と同値にし、
+  概要と詳細で同色にする。他ステータスは既存の is-head-* が両方共通。*/
+#accountShell .acct-head.is-head-review{background:linear-gradient(160deg,rgba(246,234,211,.97),rgba(235,216,186,.90))!important;border-bottom:.5px solid rgba(138,109,47,.30)}
+#accountShell .acct-head.is-head-review .acct-head-grid{border-color:rgba(138,109,47,.18)}
