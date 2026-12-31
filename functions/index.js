@@ -6709,8 +6709,16 @@ exports.refundOrder = onCall(
     await requireAdminRole(request, ['admin']);
     const orderId = String((request.data && request.data.orderId) || '').trim();
     const force = !!(request.data && request.data.force);
+    // 管理画面からのキャンセルは理由必須（20261231cancelreason1）。
+    // 理由は注文に記録され、キャンセル通知メールでお客様へ送られる。
+    const cancelReason = String(
+      (request.data && request.data.cancelReason) || '').trim().slice(0, 500);
     if (!orderId) {
       throw new HttpsError('invalid-argument', '注文IDが指定されていません。');
+    }
+    if (!cancelReason) {
+      throw new HttpsError('invalid-argument',
+        'キャンセル理由をご入力ください（お客様への通知メールに記載されます）。');
     }
 
     const orderRef = db.collection('orders').doc(orderId);
@@ -6753,6 +6761,10 @@ exports.refundOrder = onCall(
       const refundAmount = paidLikely ? (Number(order.total) || 0) : 0;
       await orderRef.update({
         status: 'キャンセル',
+        cancelledReason: 'admin_cancel',
+        cancelReason,
+        cancelReasonDetail: '',
+        cancelledBy: 'admin',
         cancelledAt: now,
         statusUpdatedAt: now,
         refundStatus: paidLikely ? 'manual-required' : 'not-required',
@@ -6893,6 +6905,10 @@ exports.refundOrder = onCall(
       }
       tx.update(orderRef, {
         status: 'キャンセル',
+        cancelledReason: 'admin_cancel',
+        cancelReason,
+        cancelReasonDetail: '',
+        cancelledBy: 'admin',
         cancelledAt: now,
         statusUpdatedAt: now,
         refundId: refund.id,

@@ -2645,7 +2645,7 @@ function formatDialogMessage(msg) {
           (o.cancelReason
             ? '<div style="font-size:11.5px;color:#b3261e;background:#fdecea;border:1px solid #f0b8b3;border-radius:8px;padding:8px 12px;margin-top:6px;line-height:1.8;"><strong>キャンセル理由：' + esc(o.cancelReason) + '</strong>' +
               (o.cancelReasonDetail ? '<br>詳細：' + esc(o.cancelReasonDetail) : '') +
-              (o.cancelledBy === 'customer' ? '<br>お客様がマイページからキャンセルしました。' : '') + '</div>'
+              (o.cancelledBy === 'customer' ? '<br>お客様がマイページからキャンセルしました。' : o.cancelledBy === 'admin' ? '<br>店舗（管理画面）からキャンセルしました。' : '') + '</div>'
             : '');
       }
       return '<div class="flow-steps">' + labels.map(function(label, i) {
@@ -2970,14 +2970,32 @@ function formatDialogMessage(msg) {
           'PayPal・銀行振込・請求書払いの返金は自動処理できないため、入金済みの場合は手動で返金してください。\n' +
           'お客様へキャンセル通知メールが自動送信されます。よろしいですか？';
       }
+      // キャンセル理由は必須（20261231cancelreason1）。入力内容は
+      // そのままお客様へのキャンセル通知メールに記載される。
+      var cancelReason = '';
+      while (true) {
+        var reasonInput = await adminPrompt(
+          'キャンセル理由をご入力ください（必須）\n' +
+          '入力内容はそのままお客様へのキャンセル通知メールに記載されます。\n' +
+          '例：在庫不足のため発送できません／お客様よりメールでキャンセル依頼を受けたため');
+        if (reasonInput === null) return;
+        cancelReason = String(reasonInput).trim();
+        if (cancelReason) break;
+        await adminAlert('キャンセル理由は必須です。理由をご入力ください。');
+      }
+      msg = msg.replace('よろしいですか？', '') +
+        '\nキャンセル理由：' + cancelReason +
+        '\nこの理由をお客様へメールで通知します。よろしいですか？';
       if (!await adminConfirm(msg)) return;
       setOrderButtonsDisabled(tbody, docId, true);
       try {
         var callable = firebase.app().functions('asia-northeast1').httpsCallable('refundOrder');
-        var result = await callable({ orderId: docId, force: !!shipped });
+        var result = await callable({ orderId: docId, force: !!shipped, cancelReason: cancelReason });
         var data = (result && result.data) || {};
         if (order) {
           order.status = 'キャンセル';
+          order.cancelReason = cancelReason;
+          order.cancelledBy = 'admin';
           if (data.refundId) order.refundId = data.refundId;
           if (data.refundAmount) order.refundAmount = data.refundAmount;
           if (data.refundStatus) order.refundStatus = data.refundStatus;
@@ -2986,7 +3004,8 @@ function formatDialogMessage(msg) {
         updateStats();
         writeAdminLog('注文キャンセル・返金',
           (order && order.orderNumber) || docId,
-          data.manual ? '手動返金が必要' : '自動返金 ' + (data.refundId || ''));
+          (data.manual ? '手動返金が必要' : '自動返金 ' + (data.refundId || '')) +
+          '／理由：' + cancelReason);
         adminAlert(data.message || 'キャンセルが完了しました。');
       } catch(e) {
         var detail = (e && e.message) ? e.message : '';
@@ -4453,7 +4472,7 @@ function formatDialogMessage(msg) {
   </script>
   <script src="js/admin-extras.js?v=20261229zh2ja1"></script>
   <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
-  <script src="js/admin-ops-sales.js?v=20261229rtall1"></script>
+  <script src="js/admin-ops-sales.js?v=20261231cancelreason1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-security.js?v=20261229rtall1"></script>
   <script src="js/admin-growth.js?v=20261229zh2ja1"></script>

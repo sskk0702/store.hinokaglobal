@@ -1394,7 +1394,8 @@
           '検品が完了し、返品条件を満たしていることをご確認ください。よろしいですか。')) return null;
         if (!await adminConfirm('最終確認です。全額返金を実行してよろしいですか。この操作は取り消せません。')) return null;
         var callable = firebase.functions().region('asia-northeast1').httpsCallable('refundOrder');
-        return callable({ orderId: r.orderId, force: true }).then(function (res) {
+        return callable({ orderId: r.orderId, force: true,
+          cancelReason: '返品受付による返金' + (r.reason ? '（' + r.reason + '）' : '') }).then(function (res) {
           var d = (res && res.data) || {};
           return db.collection('returns').doc(r._id).update({
             status: '返金済', statusChangedAt: OPS.serverTs(),
