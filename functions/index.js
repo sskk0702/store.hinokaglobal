@@ -6321,19 +6321,124 @@ exports.cancelReturnRequest = onCall(
     return { status: info.status, cancelRequestPending: true, returnNumber: no };
   }
 );
+
+/* 20261231trackingcheck1 追跡番号チェック: 配送会社ごとの形式+検査数字で打ち間違いを止める。
+   ヤマト12桁/佐川12桁は末尾が先頭11桁を7で割った余り(モジュラス7)。
+   佐川10桁・西濃10桁・日本郵便11/12桁・EMS等13文字(S10検査数字)。
+   桁不足/超過・他社形式・検査数字不一致をその場で明示する。 */
+var TRACKING_CARRIERS = {
+  yamato: { label: 'ヤマト運輸', desc: '12桁の数字' },
+  sagawa: { label: '佐川急便', desc: '10桁または12桁の数字' },
+  japanpost: { label: '日本郵便', desc: '11桁・12桁の数字、または英字2文字＋数字9桁＋英字2文字' },
+  seino: { label: '西濃運輸', desc: '10桁の数字' },
+  other: { label: 'その他', desc: '配送会社により形式が異なります' }
+};
+function normalizeTrackingNumber(v) {
+  return String(v == null ? '' : v)
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/g, function (c) {
+      return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+    })
+    .replace(/[\s\-ー－−]/g, '').toUpperCase();
+}
+function trackingMod7Ok(d) {
+  return /^\d{12}$/.test(d) &&
+    (parseInt(d.slice(0, 11), 10) % 7) === parseInt(d.charAt(11), 10);
+}
+function trackingS10Ok(s) {
+  if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(s)) return false;
+  var w = [8, 6, 4, 2, 3, 5, 9, 7], sum = 0, i;
+  for (i = 0; i < 8; i++) sum += parseInt(s.charAt(2 + i), 10) * w[i];
+  var c = 11 - (sum % 11);
+  if (c === 10) c = 0;
+  if (c === 11) c = 5;
+  return c === parseInt(s.charAt(10), 10);
+}
+function formatTrackingNumber(carrier, n) {
+  if (/^\d{12}$/.test(n)) return n.replace(/(\d{4})(\d{4})(\d{4})/, '$1-$2-$3');
+  if (carrier === 'seino' && /^\d{10}$/.test(n)) {
+    return n.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+  }
+  return n;
+}
+function trackingCandidates(n) {
+  var out = [];
+  if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) out.push('japanpost');
+  else if (/^\d{10}$/.test(n)) out.push('sagawa', 'seino');
+  else if (/^\d{11}$/.test(n)) out.push('japanpost');
+  else if (/^\d{12}$/.test(n)) {
+    if (trackingMod7Ok(n)) out.push('yamato', 'sagawa');
+    out.push('japanpost');
+  }
+  return out;
+}
+function validateTrackingNumber(carrier, raw) {
+  var spec = TRACKING_CARRIERS[carrier] || TRACKING_CARRIERS.other;
+  var n = normalizeTrackingNumber(raw);
+  function ng(message) {
+    var cand = trackingCandidates(n).filter(function (c) { return c !== carrier; })
+      .map(function (c) { return TRACKING_CARRIERS[c].label; });
+    return { ok: false, normalized: n, formatted: formatTrackingNumber(carrier, n),
+      message: message + (cand.length
+        ? 'この形式は' + cand.join('／') + 'の番号の可能性があります。配送会社の選択もご確認ください。'
+        : '') };
+  }
+  if (!n) return { ok: false, empty: true, normalized: '', formatted: '',
+    message: '追跡番号をご入力ください（' + spec.label + '：' + spec.desc + '）。' };
+  if (carrier === 'other') {
+    if (!/^[A-Z0-9]{6,30}$/.test(n)) {
+      return ng('追跡番号は英数字6〜30文字でご入力ください。');
+    }
+    return { ok: true, normalized: n, formatted: n,
+      message: 'その他の配送会社のため、形式の自動確認はできません。伝票の番号と見比べてください。' };
+  }
+  if (carrier === 'japanpost' && /^[A-Z]/.test(n)) {
+    if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) {
+      return ng('日本郵便の英字入り番号は「英字2文字＋数字9桁＋英字2文字」（例：EJ123456789JP）です。現在' + n.length + '文字です。');
+    }
+    if (!trackingS10Ok(n)) {
+      return ng('日本郵便の番号形式と合いません（検査数字が一致しません）。打ち間違いの可能性があります。伝票の番号と見比べてください。');
+    }
+    return { ok: true, normalized: n, formatted: n,
+      message: '✓ 日本郵便の形式に合っています。' };
+  }
+  if (!/^\d+$/.test(n)) {
+    return ng(spec.label + 'の追跡番号は数字のみです。英字などが含まれています。');
+  }
+  var lens = { yamato: [12], sagawa: [10, 12], japanpost: [11, 12], seino: [10] }[carrier];
+  if (lens.indexOf(n.length) === -1) {
+    var near = lens.reduce(function (a, b) {
+      return Math.abs(b - n.length) < Math.abs(a - n.length) ? b : a;
+    });
+    return ng(spec.label + 'の追跡番号は' + spec.desc + 'です。現在' + n.length + '桁です。' +
+      (n.length < Math.min.apply(null, lens)
+        ? 'あと' + (Math.min.apply(null, lens) - n.length) + '桁足りません。入力漏れがないかご確認ください。'
+        : n.length > Math.max.apply(null, lens)
+          ? (n.length - Math.max.apply(null, lens)) + '桁多いです。余分な数字が入っていないかご確認ください。'
+          : '桁数が合いません。入力漏れ・余分な数字がないかご確認ください。'));
+  }
+  if ((carrier === 'yamato' || (carrier === 'sagawa' && n.length === 12)) &&
+      !trackingMod7Ok(n)) {
+    return ng(spec.label + 'の番号形式と合いません（末尾の検査数字が一致しません）。' +
+      '1桁の打ち間違いの可能性があります（1と7、0と6など）。伝票の番号と見比べてください。');
+  }
+  return { ok: true, normalized: n, formatted: formatTrackingNumber(carrier, n),
+    message: '✓ ' + spec.label + 'の形式に合っています（' + n.length + '桁）。' };
+}
+
 exports.registerReturnShipment = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'ログインが必要です。');
     const d = request.data || {};
     const carrier = String(d.carrier || '');
-    const tracking = String(d.trackingNumber || '').replace(/[\s-]/g, '');
-    // 追跡番号は任意。未入力でも「発送済み」として受け付ける。
-    // 入力された場合のみ形式を検証する。
-    if (tracking && (!RETURN_CARRIERS[carrier] ||
-        !/^[A-Za-z0-9]{6,30}$/.test(tracking))) {
+    // 20261231trackingcheck1: 追跡番号は任意。未入力でも「発送済み」として受け付ける。
+    // 入力された場合は配送会社ごとの形式+検査数字をサーバーでも検証し、
+    // フロントを迂回した誤番号・他社番号の登録を止める。
+    const _tv = validateTrackingNumber(carrier, d.trackingNumber || '');
+    const tracking = _tv.normalized;
+    if (tracking && (!RETURN_CARRIERS[carrier] || !_tv.ok)) {
       throw new HttpsError('invalid-argument',
-        '配送会社と追跡番号（6〜30桁）をご確認ください。');
+        _tv.message || '配送会社と追跡番号をご確認ください。');
     }
     const returnId = String(d.returnId || '');
     if (!returnId || returnId.includes('/')) {
