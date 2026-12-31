@@ -3213,31 +3213,15 @@
     var name    = state.user.displayName || 'HINOKA MEMBER';
     var unread  = msgs.filter(function (m) { return m.unread; }).length;
 
-    // ── 挨拶＋会員種別バッジ（登録定型・控えめ表示） ──
+    // 20261231accthome1 ホームの挨拶頭部カードは撤去（会員カードと重複）。
+    // 会員種別（法人会員 STANDARD 3%OFF 等）は会員カード右上、ランク名の
+    // 正下に集約する。ランク名は上段にあるためチップでは繰り返さない。
     var bizTier = getB2BTier(spend);
     var modeChip = '<span class="mode-chip mode-chip-single' + (state.b2bEligible ? ' mode-chip-b2b' : '') + '">' +
       (state.b2bEligible
-        ? '法人会員&nbsp;&nbsp;<span class="rank-shimmer">' + esc(bizTier.name) + '</span>&nbsp;&nbsp;' + bizTier.discount + '%OFF'
-        : '個人会員&nbsp;&nbsp;<span class="rank-shimmer">' + esc(rank.name) + '</span>（' + esc(rank.label) + '）&nbsp;&nbsp;付与率 ' + esc(rank.pointRate)) + '</span>';
-    var tierChip = '';
-    var modeControl = state.b2bEligible ? ''
-      : '<button type="button" class="biz-link-btn" data-go="business">' +
-        (state.b2bPending ? '法人会員：審査中' : '法人会員について') +
-        '<span aria-hidden="true">›</span></button>';
-    var todoOrders = orders.filter(function (o) {
-      return o.status === 'pay' || o.status === 'ship' || o.status === 'receive';
-    }).length + pendingReviewCount();
+        ? '法人会員&nbsp;&nbsp;' + bizTier.discount + '%OFF'
+        : '個人会員&nbsp;&nbsp;付与率 ' + esc(rank.pointRate)) + '</span>';
     var greeting =
-      '<div class="orders-head-card page-head-card overview-head-card">' +
-        '<div class="acct-head-row orders-head-row"><span class="acct-head-title overview-head-title">ようこそ、' + esc(name) + ' 様</span>' +
-        (modeControl ? '<span class="page-head-action">' + modeControl + '</span>'
-                     : '<span class="orders-head-en">MY ACCOUNT</span>') + '</div>' +
-        '<div class="overview-head-sub">' + modeChip + tierChip + '</div>' +
-        '<div class="acct-head-grid orders-head-grid page-head-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
-          '<div><span>要対応のご注文</span><strong>' + todoOrders + '件</strong></div>' +
-          '<div><span>返品・返金</span><strong>' + openReturnsCount() + '件</strong></div>' +
-          '<div><span>未読メッセージ</span><strong>' + unread + '件</strong></div></div>' +
-      '</div>' +
       (state.b2bPending
         ? '<button type="button" class="notice-bar" data-go="business">' +
           '<span class="notice-bar-icon">' + svgIcon(ICONS.clock, 18) + '</span>' +
@@ -3257,7 +3241,7 @@
       '<section class="member-card member-card-' + (state.b2bEligible ? bizTier.name : rank.name).toLowerCase() + '">' +
         '<div class="member-card-top">' +
           '<div class="member-card-brand">HINOKA<span>MEMBERSHIP</span></div>' +
-          '<div class="member-card-rank"><span class="rank-shimmer">' + esc(state.b2bEligible ? bizTier.name : rank.name) + '</span></div>' +
+          '<div class="member-card-rank"><span class="rank-shimmer">' + esc(state.b2bEligible ? bizTier.name : rank.name) + '</span>' + modeChip + '</div>' +
         '</div>' +
         '<div class="member-card-person">' +
           '<div class="member-card-avatar">' + esc(initial) + '</div>' +
