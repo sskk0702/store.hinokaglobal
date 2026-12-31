@@ -2273,6 +2273,13 @@ exports.createCheckoutSession = onCall(
   async (request) => {
     const ctx = { stage: 'validate', secretMode: null };
     try {
+      // 20261231guestmail1: 銀行振込／請求書払いは同じ入口で注文作成。
+      // 新規関数は workflow 追加が要るため、デプロイ済み入口に相乗りし
+      // フロントと同時に確実に反映させる。
+      const pm = String((request.data && request.data.paymentMethod) || '');
+      if (pm === 'bank' || pm === 'invoice') {
+        return await createBankTransferOrderHandler(request);
+      }
       return await createCheckoutSessionHandler(request, ctx);
     } catch (err) {
       if (err instanceof HttpsError) throw err;
@@ -2281,6 +2288,130 @@ exports.createCheckoutSession = onCall(
       throw checkoutStageError(ctx.stage || 'unknown', err, ctx.secretMode);
     }
   }
+);
+
+// ════════════════════════════════════════════════════════════
+// 銀行振込／請求書払い注文のサーバー作成（20261231guestmail1）
+// ゲスト注文は Firestore ルールで orders 作成が拒否されるため、
+// フロント直接書き込みでは注文が残らず、確認メール・入金期限
+// リマインド・自動キャンセル・入金確認／発送メールが一切届か
+// なかった。Admin SDK でここに注文を作成し、onOrderCreated の
+// 確認メール（振込先・期限・明細・注文確認書PDF）から
+// dailyBankTransferDeadlines / onOrderStatusChange まで、
+// 会員・ゲスト共通でメール通知が届くようにする。
+// 金額は computeCheckoutAmounts でサーバー確定（フロント金額不採用）。
+// clientRequestId をドキュメントIDにし、二重送信でも注文・
+// メールは1件だけになる（冪等）。
+// ※ workflow の FUNCTIONS リストへ functions:createBankTransferOrder
+//   の追加が必要。
+// ════════════════════════════════════════════════════════════
+async function createBankTransferOrderHandler(request) {
+    const ctx = { stage: 'bank-order' };
+    const method = String(
+      (request.data && request.data.paymentMethod) || 'bank');
+    if (method !== 'bank' && method !== 'invoice') {
+      throw new HttpsError('invalid-argument',
+        'お支払い方法の指定が正しくありません。');
+    }
+    const formEmail = String(
+      (request.data && request.data.customerEmail) || '').trim().slice(0, 200);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formEmail)) {
+      throw new HttpsError('invalid-argument',
+        'メールアドレスをご入力ください。ご注文確認・お振込み期限・' +
+        'ご入金確認・発送のお知らせをメールでお送りいたします。');
+    }
+    const c = await computeCheckoutAmounts(request, ctx);
+    if (method === 'invoice' && c.effectiveMode !== 'b2b') {
+      throw new HttpsError('failed-precondition',
+        '請求書払いは法人会員のみご利用いただけます。');
+    }
+    const rawReqId = String(
+      (request.data && request.data.clientRequestId) || '').trim();
+    const reqId = /^[A-Za-z0-9_-]{8,64}$/.test(rawReqId)
+      ? rawReqId : db.collection('orders').doc().id;
+    const orderRef = db.collection('orders').doc(reqId);
+    const addr = c.shippingAddress;
+    const addrText = [
+      addr.companyName, addr.departmentName,
+      addr.contactName ? addr.contactName + ' 様' : '',
+      '〒' + addr.postalCode, addr.prefecture, addr.city,
+      addr.line1, addr.line2,
+    ].filter(Boolean).join(' ');
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    let result = null;
+    await db.runTransaction(async (tx) => {
+      const existing = await tx.get(orderRef);
+      if (existing.exists) {
+        const d = existing.data() || {};
+        result = {
+          orderId: reqId, orderNumber: d.orderNumber || '',
+          total: Number(d.total) || 0, email: d.email || formEmail,
+          alreadyCreated: true,
+        };
+        return;
+      }
+      const orderNumber = 'HNK-' + reqId.replace(/[^A-Za-z0-9]/g, '')
+        .slice(-8).toUpperCase().padStart(8, '0');
+      const items = c.cartSummary.map((it) => ({
+        id: it.id, name: it.name, size: it.size || null,
+        qty: it.qty, price: it.price, amount: it.price * it.qty,
+      }));
+      tx.set(orderRef, {
+        uid: c.uid || null,
+        userId: c.uid || null,
+        guest: !c.uid,
+        orderNumber,
+        date: now,
+        createdAt: now,
+        name: addr.name || '',
+        companyName: addr.companyName || '',
+        departmentName: addr.departmentName || '',
+        contactName: addr.contactName || '',
+        email: formEmail,
+        phone: addr.phone || '',
+        addr: addrText,
+        prefecture: addr.prefecture || '',
+        subtotal: c.subtotal,
+        shipping: c.shipping,
+        shippingLabel: c.shipping === 0
+          ? '送料無料（商品小計5,000円以上）'
+          : c.shipping >= SHIPPING_REMOTE
+            ? '北海道・沖縄・離島' : '通常配送',
+        total: c.total,
+        discount: c.totalDiscount,
+        b2bDiscount: c.discountAmount,
+        couponCode: c.couponCode || null,
+        userCouponId: c.userCouponId || null,
+        couponDiscount: c.couponDiscount,
+        pointsUsed: c.pointsUsed,
+        appliedCoupon: c.couponCode || null,
+        appliedPoints: c.pointsUsed,
+        mode: c.effectiveMode,
+        tier: c.tier ? c.tier.name : null,
+        receiptName: c.receiptName || '',
+        paymentMethod: method === 'bank' ? '銀行振込' : '請求書払い',
+        paymentMethodType: method,
+        items,
+        status: method === 'bank' ? 'お支払い待ち' : '請求書払い',
+        source: c.uid ? 'bank-transfer' : 'guest-bank-transfer',
+      });
+      result = {
+        orderId: reqId, orderNumber, total: c.total,
+        subtotal: c.subtotal, shipping: c.shipping,
+        discount: c.totalDiscount, email: formEmail,
+        alreadyCreated: false,
+      };
+    });
+    console.info('bank transfer order created', {
+      guest: !c.uid, method, total: result.total,
+      alreadyCreated: result.alreadyCreated,
+    });
+    return result;
+}
+
+exports.createBankTransferOrder = onCall(
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => createBankTransferOrderHandler(request)
 );
 
 
@@ -2861,10 +2992,10 @@ async function claimCouponForUser(uid, rawCode) {
 exports.claimCoupon = onCall(
   { cors: [SITE] },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'ログインが必要です。');
-    }
-    const uid = request.auth.uid;
+    // 20261231guestmail1: ゲストは注文番号＋注文時メールで本人照合。
+    const uid = request.auth ? request.auth.uid : null;
+    const guestEmail = String(
+      (request.data && request.data.email) || '').trim().toLowerCase();
     const claim = await claimCouponForUser(
       uid, request.data && request.data.code);
     const heldSnap = await db.collection('users').doc(uid)
@@ -3426,7 +3557,9 @@ async function fulfillOrder(stripe, session) {
       companyName: shipCompany,
       departmentName: shipDepartment,
       contactName: shipContact,
-      email: (session.customer_details && session.customer_details.email) || '',
+      email: (session.customer_details && session.customer_details.email) ||
+        String(meta.customerEmail || '').trim() || '',
+      guest: !uid,
       phone: shippingDetails.phone ||
         (session.customer_details && session.customer_details.phone) || '',
       addr: addrText,
@@ -3650,7 +3783,9 @@ exports.notifyBankTransfer = onCall(
         .where('orderNumber', '==', orderNumber).limit(5).get();
       for (const doc of q.docs) {
         const d = doc.data() || {};
-        if (d.uid === uid || d.userId === uid) {
+        if ((uid && (d.uid === uid || d.userId === uid)) ||
+            (!uid && guestEmail &&
+             String(d.email || '').trim().toLowerCase() === guestEmail)) {
           orderRef = doc.ref; order = d; break;
         }
       }
@@ -3659,7 +3794,11 @@ exports.notifyBankTransfer = onCall(
       throw new HttpsError('not-found',
         'ご注文が見つかりませんでした。注文履歴を再読み込みしてお試しください。');
     }
-    if (order.uid !== uid && order.userId !== uid) {
+    const isOwner = uid
+      ? (order.uid === uid || order.userId === uid)
+      : (!!guestEmail &&
+         String(order.email || '').trim().toLowerCase() === guestEmail);
+    if (!isOwner) {
       throw new HttpsError('permission-denied',
         'この注文を操作する権限がありません。');
     }
@@ -3738,6 +3877,23 @@ exports.notifyBankTransfer = onCall(
           '<p>管理画面：<a href="' + SITE + '/admin.html" ' +
           'style="color:#101623;">' + SITE + '/admin.html</a></p>',
           { autoNotice: false }));
+      if (order.email && String(order.email).includes('@')) {
+        await sendBrevoMail(
+          order.email, order.name || order.email,
+          '【HINOKA】お振込み完了のご連絡を受け付けました（注文番号：' +
+            (order.orderNumber || orderNumber) + '）',
+          mailLayout(
+            '<p>お振込み完了のご連絡を受け付けました。ありがとうございます。</p>' +
+            '<p>会社口座で金額と振込依頼人名を照合し、ご入金を確認次第、' +
+            'ご入金確認メールをお送りして発送手続きを開始いたします。' +
+            '照合には1〜2営業日かかる場合がございます。</p>' +
+            '<p>注文番号：<strong>' +
+            escHtml(order.orderNumber || orderNumber) + '</strong><br>' +
+            'お振込金額：<strong>' + escHtml(totalText) + '</strong></p>' +
+            '<p>ご不明な点がございましたら、info@hinokaglobal.com ' +
+            'までお問い合わせください。</p>')).catch((e) =>
+            console.warn('transfer ack mail failed:', e && e.message));
+      }
       await orderRef.update({
         transferNotifiedAt: admin.firestore.FieldValue.serverTimestamp(),
         transferNotifyCount: admin.firestore.FieldValue.increment(1),
@@ -5936,6 +6092,7 @@ function normalizeOrder(orderId, data) {
     cancelReason: String(d.cancelReason || ''),
     cancelReasonDetail: String(d.cancelReasonDetail || ''),
     needsReview: d.needsReview === true,
+    guest: d.guest === true || !(d.uid || d.userId),
     items,
     subtotal,
     shipping,
@@ -5948,7 +6105,9 @@ function paymentKind(paymentMethod) {
   const m = paymentMethod || '';
   if (m.includes('銀行振込')) return 'bank';
   if (m.includes('請求書')) return 'invoice';
-  if (m.includes('Stripe') || m.includes('クレジットカード')) return 'stripe';
+  if (m.includes('Stripe') || m.includes('クレジットカード') ||
+      m.includes('オンライン決済') || m.includes('Alipay') ||
+      m.includes('WeChat') || m.includes('Link')) return 'stripe';
   if (m.includes('PayPal')) return 'paypal';
   return 'other';
 }
@@ -6020,13 +6179,17 @@ function paymentGuidance(order) {
         '・振込手数料はお客様のご負担となります（ご利用の金融機関・振込方法により金額が異なります）。<br>' +
         '・お振込期限はご注文日より3営業日以内です。期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。<br>' +
         '・土曜・日曜・祝日に振込手続きをされた場合、ご入金の確認は翌営業日以降となります。<br>' +
-        '・商品の発送はご入金の確認後に開始いたします。確認が遅れた場合は発送日も順延いたします。</p>';
+        '・商品の発送はご入金の確認後に開始いたします。確認が遅れた場合は発送日も順延いたします。</p>' +
+        '<p>お振込みが完了しましたら、注文番号を添えて ' +
+        'info@hinokaglobal.com までご連絡ください（会員登録は不要です）。' +
+        'ご入金を確認次第、確認メールをお送りし、発送手続きを開始いたします。' +
+        '期限が近づきましたら、リマインドメールもお送りいたします。</p>';
     case 'invoice':
       return '<p>請求書払いでのご注文を承りました。商品は先に発送いたします。<br>' +
         '月末締めの請求書を翌月初にメールにてお送りいたしますので、' +
         '請求書記載の期日までにお支払いください。</p>';
     case 'stripe':
-      return '<p>クレジットカード決済が完了いたしました。' +
+      return '<p>オンライン決済が完了いたしました。' +
         '発送手続きを開始し、発送完了時に改めてご連絡いたします。</p>';
     case 'paypal':
       return '<p>PayPalでのお支払いを受け付けました。' +
@@ -6210,11 +6373,15 @@ function shippingEmail(order, deliveryPdfAttached) {
       '追跡番号が配送業者のシステムに反映されるまで、数時間かかる場合がございます。</p>' +
       (deliveryPdfAttached
         ? '<p>※納品書PDFを添付しております。あわせてご確認ください。</p>' : '') +
-      '<p>商品が届きましたら、マイアカウントの注文履歴から' +
-      '「受け取りを確認」を押してください。発送日から4日以内に' +
-      '確認いただけない場合は、自動で受け取り確認となります。' +
-      '返品申請は、受け取り確認日（自動確認日を含む）から' +
-      '7日以内にお願いいたします。</p>' +
+      (order.guest
+        ? '<p>商品到着後、返品をご希望の場合は、到着後7日以内に' +
+          '注文番号を添えて info@hinokaglobal.com までご連絡ください' +
+          '（会員登録は不要です）。</p>'
+        : '<p>商品が届きましたら、マイアカウントの注文履歴から' +
+          '「受け取りを確認」を押してください。発送日から4日以内に' +
+          '確認いただけない場合は、自動で受け取り確認となります。' +
+          '返品申請は、受け取り確認日（自動確認日を含む）から' +
+          '7日以内にお願いいたします。</p>') +
       '<p>商品到着後、内容に誤りや破損がございましたら、' +
       'お早めに info@hinokaglobal.com までご連絡ください。</p>' +
       '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'

@@ -3923,7 +3923,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       invoice: 'ありがとうございます。請求書払いでのご注文を承りました。<br>商品は先に発送いたします。月末締めの請求書を翌月初にメールでお送りします。'
     };
     const SUCCESS_NOTES = {
-      bank: ['振込依頼人名は注文者名（法人会員は会社名）と一致させ、注文番号をあわせてご入力ください。','お振込金額はご注文合計と正確に一致させてください。振込手数料はお客様のご負担となり、手数料の差し引きはできません。','土曜・日曜・祝日のお振込みは、翌営業日以降の入金確認となります。','期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。','振込先情報は確認メールにも記載しております。'],
+      bank: ['振込依頼人名は注文者名（法人会員は会社名）と一致させ、注文番号をあわせてご入力ください。','お振込金額はご注文合計と正確に一致させてください。振込手数料はお客様のご負担となり、手数料の差し引きはできません。','土曜・日曜・祝日のお振込みは、翌営業日以降の入金確認となります。','期限内にご入金が確認できない場合、ご注文をキャンセルさせていただく場合がございます。','振込先・お支払い期限・ご注文明細は、ご入力のメールアドレスへ確認メールでお送りしております。期限リマインド・ご入金確認・発送のお知らせも同じメールへお送りいたします（会員登録は不要です）。'],
       invoice: ['請求書は月末締めで発行し、翌月初にメールでお送りいたします。','お支払い期限は請求書に記載いたします。']
     };
 
@@ -4005,30 +4005,44 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       };
 
       try {
-        const _orderRef = 'HNK-' + Date.now().toString().slice(-8);
-        // 店舗通知（Formspree）は補助経路。ログイン注文はFirestore保存と
-        // バックエンドの確認メールが正のため、通知失敗で注文を落とさない。
-        // ゲスト注文は通知が唯一の店舗記録になるため失敗時はエラーにする。
-        const notifyOk = await sendFormspree({
-          _subject: `【HINOKA注文】${name}様 ${METHOD_LABELS[currentMethod]}`,
-          ...(currentMethod === 'bank' ? {
-            bank_info: `${CONFIG.bank.name} ${CONFIG.bank.branch} 普通 ${CONFIG.bank.number} ${CONFIG.bank.holder}`
-          } : { payment_note: '請求書払い（月末締め翌月末払い）' }),
-          ...commonData
-        }).catch(() => false);
-        const signedInUser = (window.firebase && firebase.auth)
-          ? firebase.auth().currentUser : null;
-        if (!notifyOk && !signedInUser) throw new Error('送信失敗');
-        if (currentMethod === 'bank') {
-          await window.BREVO_MAIL?.sendBankTransferEmail({
-            email, customerName: name, totalAmount: `¥${total.toLocaleString()}`,
-            bankName: CONFIG.bank.name, bankBranch: CONFIG.bank.branch,
-            bankNumber: CONFIG.bank.number, bankHolder: CONFIG.bank.holder,
-            orderNumber: _orderRef
-          });
+        // 20261231guestmail1: 銀行振込／請求書払い注文はサーバーで作成する。
+        // ゲストは Firestore ルールで orders 直接作成が拒否され、注文が
+        // 残らず確認・期限・入金・発送メールが届かなかったため。
+        // サーバー作成により onOrderCreated の確認メール（振込先・期限・
+        // 明細・PDF）から期限リマインド／自動キャンセル／入金確認／
+        // 発送メールまで、会員・ゲスト共通で入力メールへ届く。
+        if (typeof firebase === 'undefined' || !firebase.functions) {
+          throw new Error('注文システムを読み込めませんでした。ページを再読み込みしてお試しください。');
         }
+        var discountState2 = (typeof window.HINOKA_CHECKOUT_DISCOUNT === 'function')
+          ? window.HINOKA_CHECKOUT_DISCOUNT()
+          : { userCouponId: '', couponCode: '', usePoints: 0 };
+        var createBankTransferOrder = firebase.app()
+          .functions('asia-northeast1')
+          .httpsCallable('createCheckoutSession', { timeout: 60000 });
+        var bankResult = await createBankTransferOrder({
+          paymentMethod: currentMethod,
+          clientRequestId: 'bank-' + Date.now().toString(36) + '-' +
+            Math.random().toString(36).slice(2, 10),
+          cart: cart.map(function (item) {
+            var out = { id: item.id, qty: item.qty };
+            if (item.size) out.size = item.size;
+            return out;
+          }),
+          shippingAddress: shippingAddressState(),
+          customerEmail: email,
+          receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
+          userCouponId: discountState2.userCouponId || '',
+          couponCode: discountState2.couponCode || '',
+          usePoints: discountState2.usePoints || 0,
+          mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal'
+        });
+        var serverOrder = bankResult.data || {};
+        if (!serverOrder.orderNumber) throw new Error('注文番号を取得できませんでした。');
+        const _orderRef = serverOrder.orderNumber;
+        var serverTotal = Number(serverOrder.total) || total;
 
-        // 注文を履歴に保存
+        // 注文を履歴に保存（この端末での表示用。正本はサーバーの orders）
         const bankOrderRef = _orderRef;
         const bankDefaultAddress = {
           id: 'addr-' + Date.now(),
@@ -4045,12 +4059,12 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         };
         const bankOrders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]');
         bankOrders.push({
-          ref: bankOrderRef, id: bankOrderRef, name, email,
+          ref: bankOrderRef, id: serverOrder.orderId || bankOrderRef, name, email,
           phone: document.getElementById('phone').value, addr,
           companyName: shipTo.companyName,
           departmentName: shipTo.departmentName,
           contactName: shipTo.contactName,
-          subtotal, shipping, total, discount,
+          subtotal, shipping, total: serverTotal, discount,
           couponCode: couponCode || '', userCouponId: userCouponId || '', pointsUsed: pointsUsed || 0,
           couponDiscount: couponDiscount || 0, pointsDiscount: pointsDiscount || 0,
           appliedCoupon: appliedCoupon ? appliedCoupon.code : null,
@@ -4065,69 +4079,6 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         window.dispatchEvent(new Event('orderUpdated'));
         if (window.hinokaSyncSave) window.hinokaSyncSave();
 
-        // ── B2B自動記録：法人会員の注文をFirestoreに自動保存 ──
-        try {
-          if (typeof firebase !== 'undefined' && firebase.auth) {
-            var b2bUser = firebase.auth().currentUser;
-            if (b2bUser) {
-              var b2bDoc = await firebase.firestore().collection('users').doc(b2bUser.uid).get();
-              var b2bData = b2bDoc.exists ? b2bDoc.data() : {};
-              if (b2bData.accountType === 'b2b' || b2bData.b2bStatus === 'approved') {
-                await firebase.firestore().collection('users').doc(b2bUser.uid)
-                  .collection('b2b_orders').add({
-                    date: firebase.firestore.FieldValue.serverTimestamp(),
-                    orderNumber: bankOrderRef,
-                    type: 'order',
-                    amount: total,
-                    status: '処理中',
-                    items: cart.map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
-                    couponCode: couponCode || '',
-                    pointsUsed: pointsUsed || 0,
-                    paymentMethod: METHOD_LABELS[currentMethod],
-                    receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
-                    companyName: shipTo.companyName,
-                    departmentName: shipTo.departmentName,
-                    contactName: shipTo.contactName,
-                    addr
-                  });
-                var prevSpent = b2bData.totalSpent || 0;
-                await firebase.firestore().collection('users').doc(b2bUser.uid)
-                  .update({ totalSpent: prevSpent + total });
-              }
-            }
-          }
-        } catch(b2bErr) { console.log('B2B order sync skipped:', b2bErr.message); }
-
-        // ── 全注文をFirestore globalに保存（管理者が確認可能） ──
-        try {
-          if (typeof firebase !== 'undefined' && firebase.firestore) {
-            await firebase.firestore().collection('orders').add({
-              orderNumber: bankOrderRef,
-              date: firebase.firestore.FieldValue.serverTimestamp(),
-              name, email, addr,
-              companyName: shipTo.companyName,
-              departmentName: shipTo.departmentName,
-              contactName: shipTo.contactName,
-              subtotal, shipping, total, discount,
-              mode: (typeof HinokaMode !== 'undefined') ? HinokaMode.get() : 'personal',
-              couponCode: couponCode || '',
-              userCouponId: userCouponId || '',
-              phone: document.getElementById('phone').value,
-              pointsUsed: pointsUsed || 0,
-              couponDiscount: couponDiscount || 0,
-              pointsDiscount: pointsDiscount || 0,
-              appliedCoupon: appliedCoupon ? appliedCoupon.code : null,
-              appliedPoints,
-              paymentMethod: METHOD_LABELS[currentMethod],
-              receiptName: document.getElementById('receipt-name').value.trim().slice(0, 100),
-              items: cart.map(function(c){ return { name: c.name, qty: c.qty, price: c.price }; }),
-              status: currentMethod === 'bank' ? 'お支払い待ち' : currentMethod === 'invoice' ? '請求書払い' : '処理中',
-              userId: (firebase.auth().currentUser || {}).uid || null,
-              uid: (firebase.auth().currentUser || {}).uid || null
-            });
-          }
-        } catch(globalErr) { console.log('Global order save skipped:', globalErr.message); }
-
         if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart();
         else { localStorage.removeItem('hinoka_cart'); window.dispatchEvent(new Event('cartUpdated')); }
         document.getElementById('pay-loading').style.display = 'none';
@@ -4138,9 +4089,9 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           if (bankInfo) bankInfo.style.display = '';
           if (bankNote) bankNote.style.display = 'none';
           // 振込金額・依頼人名（法人は会社名、個人は注文者名）を確定表示＋コピー可能に
-          bankCopyState.amount = String(total);
+          bankCopyState.amount = String(serverTotal);
           bankCopyState.payer = bankOrderRef + ' ' + (shipTo.companyName || name);
-          document.getElementById('bank-amount-display').textContent = '¥' + total.toLocaleString();
+          document.getElementById('bank-amount-display').textContent = '¥' + serverTotal.toLocaleString();
           document.getElementById('bank-payer-display').textContent = bankCopyState.payer;
           document.getElementById('successBankCopy').style.display = '';
         }
@@ -4158,7 +4109,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           document.getElementById('successBankBranch').textContent = CONFIG.bank.branch;
           document.getElementById('successBankNumber').textContent = '普通　' + CONFIG.bank.number;
           document.getElementById('successBankHolder').textContent = CONFIG.bank.holder;
-          document.getElementById('successBankAmount').textContent = '¥' + total.toLocaleString();
+          document.getElementById('successBankAmount').textContent = '¥' + serverTotal.toLocaleString();
           document.getElementById('successBankPayer').textContent = bankCopyState.payer;
         }
         document.getElementById('successNotes').innerHTML = (SUCCESS_NOTES[currentMethod] || []).map(function(n){ var li=document.createElement('li'); li.textContent=n; return li.outerHTML; }).join('');
@@ -4171,7 +4122,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         payBtn.disabled = false;
         payBtn.style.display = '';
         const e = document.getElementById('form-error');
-        e.textContent = '送信エラーが発生いたしました。再度お試しいただくか、メールにてご連絡ください。';
+        e.textContent = (err && err.message && !/^(internal|INTERNAL)$/.test(String(err.message))) ? String(err.message) : '送信エラーが発生いたしました。再度お試しいただくか、メールにてご連絡ください。';
         e.style.display = 'block';
       }
     });
