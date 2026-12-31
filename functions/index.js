@@ -3370,12 +3370,28 @@ async function mergeDeleteDuplicate(primary, dup) {
     if (!exists.exists) await dest.set(doc.data());
     await doc.ref.delete();
   }
-  // LINE連携の付け替え
+  // LINE連携の付け替え（20261231linkone1: 1LINE＝1会員。正本に既に
+  // 別のLINEが連携済みなら付け替えず、重複側の連携だけ解除する）
+  const pSnapPre = await pRef.get();
+  const pDataPre = pSnapPre.exists ? (pSnapPre.data() || {}) : {};
   const links = await db.collection('line_links').where('uid', '==', dup.uid).limit(20).get();
+  let primaryLineSub = String(pDataPre.lineUserId || '');
   for (const doc of links.docs) {
-    await doc.ref.update({ uid: primary.uid });
-    await pRef.set({ lineUserId: doc.id,
-      lineLinkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    if (!primaryLineSub || primaryLineSub === doc.id) {
+      await doc.ref.update({ uid: primary.uid });
+      primaryLineSub = doc.id;
+      await pRef.set({ lineUserId: doc.id,
+        lineLinkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    } else {
+      await doc.ref.delete();
+    }
+  }
+  if (dup.data.lineUserId && (!primaryLineSub ||
+      primaryLineSub === String(dup.data.lineUserId))) {
+    await db.collection('line_links').doc(String(dup.data.lineUserId))
+      .set({ uid: primary.uid,
+        linkedAt: admin.firestore.FieldValue.serverTimestamp() },
+        { merge: true });
   }
   const pSnap = await pRef.get();
   const pData = pSnap.exists ? (pSnap.data() || {}) : {};
@@ -3388,6 +3404,7 @@ async function mergeDeleteDuplicate(primary, dup) {
   };
   if (!pData.customerCode && dup.data.customerCode) patch.customerCode = dup.data.customerCode;
   if (!pData.lineUserId && dup.data.lineUserId) patch.lineUserId = dup.data.lineUserId;
+  if (!pData.googleUserId && dup.data.googleUserId) patch.googleUserId = dup.data.googleUserId; /*20261231linkone1*/
   if (!pData.phone && dup.data.phone) patch.phone = dup.data.phone;
   await pRef.set(patch, { merge: true });
   // 重複側のサブコレクションとドキュメント・Authを削除（無用アカウント清掃）
@@ -3558,6 +3575,15 @@ exports.ensureOwnCustomerCode = onCall(
       return { duplicateDeleted: !!r.callerDeleted,
         cleaned: r.merged.length, skipped: r.skipped.length,
         primaryKind: r.primaryKind || '' };
+    }
+    /*20261231linkone1 Google／LINEは1外部アカウント＝1会員のみ。
+       lineLinkStartはdeploy一覧に無く未反映のため、デプロイ済みの
+       この入口に相乗りしてLINE連携開始を受け付ける。*/
+    if (action === 'line-link-start') {
+      return startLineLinkForUser(request.auth.uid);
+    }
+    if (action === 'record-google-link') {
+      return recordGoogleLink(request.auth.uid);
     }
     const customerCode = await assignCustomerCode(request.auth.uid);
     return { customerCode };
@@ -8636,6 +8662,110 @@ async function linePostForm(url, fields) {
   return json;
 }
 
+/*20261231linkone1 Google／LINE連携は1対1に固定する。
+   - 1つのLINEアカウントは1つの会員アカウントにだけ連携できる
+     （LINEログインで作られた line:{sub} アカウントも連携先として数える。
+     以前は line_links だけ見ていたため、LINEログイン済みのLINEを
+     別メール会員へ重ねて連携できてしまった）。
+   - 1つの会員アカウントに連携できるLINEも1つだけ。
+   - 連携の確定は line_links/{sub} のトランザクションで行い、
+     同時操作でも先勝ち1件だけが成立する。*/
+async function lineOwnerUids(sub) {
+  const owners = new Set();
+  const mapped = await db.collection('line_links').doc(sub).get();
+  if (mapped.exists && mapped.data().uid) owners.add(String(mapped.data().uid));
+  const byField = await db.collection('users')
+    .where('lineUserId', '==', sub).limit(10).get();
+  byField.forEach((doc) => owners.add(doc.id));
+  try {
+    const lineAuth = await admin.auth().getUser('line:' + sub);
+    if (lineAuth) owners.add(lineAuth.uid);
+  } catch (err) {
+    if (err.code !== 'auth/user-not-found') throw err;
+  }
+  return [...owners];
+}
+async function accountLineSubs(uid) {
+  const subs = new Set();
+  const snap = await db.collection('users').doc(uid).get();
+  const data = snap.exists ? (snap.data() || {}) : {};
+  if (data.lineUserId) subs.add(String(data.lineUserId));
+  const links = await db.collection('line_links')
+    .where('uid', '==', uid).limit(10).get();
+  links.forEach((doc) => subs.add(doc.id));
+  return [...subs];
+}
+async function claimLineLink(sub, uid) {
+  const ref = db.collection('line_links').doc(sub);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists && snap.data().uid &&
+        String(snap.data().uid) !== uid) {
+      return { ok: false, ownerUid: String(snap.data().uid) };
+    }
+    tx.set(ref, { uid,
+      linkedAt: admin.firestore.FieldValue.serverTimestamp() },
+      { merge: true });
+    return { ok: true, ownerUid: uid };
+  });
+}
+// ログイン中会員がLINE連携を開始する（連携済みなら開始させない）。
+async function startLineLinkForUser(uid) {
+  if (String(uid).startsWith('line:')) {
+    throw new HttpsError('failed-precondition',
+      'このアカウントはすでにLINE連携済みです。');
+  }
+  const subs = await accountLineSubs(uid);
+  if (subs.length) {
+    throw new HttpsError('failed-precondition',
+      'すでにLINE連携済みです。1つの会員アカウントに連携できるLINEアカウントは1つだけです。');
+  }
+  const state = lineRandomToken();
+  const nonce = lineRandomToken();
+  const now = Date.now();
+  await db.collection('line_auth_states').doc(lineHash(state)).set({
+    nonceHash: lineHash(nonce),
+    linkUid: uid,
+    createdAt: admin.firestore.Timestamp.fromMillis(now),
+    expiresAt: admin.firestore.Timestamp.fromMillis(now + LINE_STATE_TTL_MS),
+  });
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: LINE_CHANNEL_ID,
+    redirect_uri: LINE_REDIRECT_URI,
+    state,
+    scope: 'profile openid',
+    nonce,
+  });
+  return { url: LINE_AUTHORIZE_URL + '?' + params.toString() };
+}
+// Google連携の記録と一意性確認。Firebase Auth自体が同一Google
+// 認証情報の二重連携を auth/credential-already-in-use で止めるが、
+// users側にも googleUserId を記録してadmin表示・重複検出と同期する。
+async function recordGoogleLink(uid) {
+  const authUser = await admin.auth().getUser(uid);
+  const google = (authUser.providerData || [])
+    .find((pr) => pr.providerId === 'google.com');
+  if (!google || !google.uid) {
+    throw new HttpsError('failed-precondition',
+      'Google連携が確認できませんでした。');
+  }
+  const googleUserId = String(google.uid);
+  const others = await db.collection('users')
+    .where('googleUserId', '==', googleUserId).limit(10).get();
+  let conflict = false;
+  others.forEach((doc) => { if (doc.id !== uid) conflict = true; });
+  if (conflict) {
+    throw new HttpsError('already-exists',
+      'このGoogleアカウントは別の会員に連携済みです。1つのGoogleアカウントは1つの会員アカウントにだけ連携できます。');
+  }
+  await db.collection('users').doc(uid).set({
+    googleUserId,
+    googleLinkedAt: admin.firestore.FieldValue.serverTimestamp(),
+  }, { merge: true });
+  return { linked: true };
+}
+
 // Firebase Auth ユーザーと users/{uid} を用意する。
 // 既存の法人区分・累計・ポイント等には一切触れない。
 async function ensureLineUser(sub, claims) {
@@ -8790,13 +8920,24 @@ exports.lineAuthCallback = onRequest(
       }
       const sub = String(claims.sub);
       if (linkUid) {
-        const linkRef = db.collection('line_links').doc(sub);
-        const existing = await linkRef.get();
-        if (existing.exists && existing.data().uid !== linkUid) {
+        // 20261231linkone1: このLINEが既に別会員（LINEログインで作られた
+        // line:{sub} アカウント含む）に付いていたら重ねて連携させない。
+        const owners = await lineOwnerUids(sub);
+        if (owners.some((u) => u !== linkUid)) {
           lineAccountRedirect(res, '?lineError=linked-other');
           return;
         }
-        await linkRef.set({ uid: linkUid, linkedAt: admin.firestore.FieldValue.serverTimestamp() });
+        // この会員に既に別のLINEが付いていたら2つ目を連携させない。
+        const existingSubs = await accountLineSubs(linkUid);
+        if (existingSubs.some((s) => s !== sub)) {
+          lineAccountRedirect(res, '?lineError=linked-already');
+          return;
+        }
+        const claim = await claimLineLink(sub, linkUid);
+        if (!claim.ok) {
+          lineAccountRedirect(res, '?lineError=linked-other');
+          return;
+        }
         await db.collection('users').doc(linkUid).set(
           { lineUserId: sub, lineLinkedAt: admin.firestore.FieldValue.serverTimestamp() },
           { merge: true });
@@ -8811,7 +8952,29 @@ exports.lineAuthCallback = onRequest(
           { lineUserId: sub, lastLoginAt: admin.firestore.FieldValue.serverTimestamp() },
           { merge: true });
       } else {
-        ({ uid, email } = await ensureLineUser(sub, claims));
+        // 20261231linkone1: line_linksが無い旧データでも、users側で
+        // このLINEを持つ会員が1名いればその会員へ入れて連携を確定する。
+        // 複数会員が持っていたら勝手に選ばず止める（新規も作らない）。
+        const owners = await lineOwnerUids(sub);
+        const memberOwners = owners.filter((u) => !u.startsWith('line:'));
+        if (memberOwners.length > 1) {
+          console.error('lineAuthCallback duplicate LINE owners count=' +
+            memberOwners.length);
+          lineAccountRedirect(res, '?lineError=linked-other');
+          return;
+        }
+        if (memberOwners.length === 1) {
+          uid = memberOwners[0]; email = '';
+          const claim = await claimLineLink(sub, uid);
+          if (!claim.ok) uid = claim.ownerUid;
+          await db.collection('users').doc(uid).set(
+            { lineUserId: sub, lastLoginAt: admin.firestore.FieldValue.serverTimestamp() },
+            { merge: true });
+        } else {
+          ({ uid, email } = await ensureLineUser(sub, claims));
+          const claim = await claimLineLink(sub, uid);
+          if (!claim.ok) { uid = claim.ownerUid; email = ''; }
+        }
       }
 
       const oneTimeCode = lineRandomToken();
@@ -8843,24 +9006,9 @@ exports.lineLinkStart = onCall(
     if (!request.auth || !request.auth.uid) {
       throw new HttpsError('unauthenticated', 'ログインが必要です。');
     }
-    const state = lineRandomToken();
-    const nonce = lineRandomToken();
-    const now = Date.now();
-    await db.collection('line_auth_states').doc(lineHash(state)).set({
-      nonceHash: lineHash(nonce),
-      linkUid: request.auth.uid,
-      createdAt: admin.firestore.Timestamp.fromMillis(now),
-      expiresAt: admin.firestore.Timestamp.fromMillis(now + LINE_STATE_TTL_MS),
-    });
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: LINE_CHANNEL_ID,
-      redirect_uri: LINE_REDIRECT_URI,
-      state,
-      scope: 'profile openid',
-      nonce,
-    });
-    return { url: LINE_AUTHORIZE_URL + '?' + params.toString() };
+    // 20261231linkone1: 実働はensureOwnCustomerCode相乗り側。
+    // deploy一覧へ追加された場合も同じ一対一チェックを通す。
+    return startLineLinkForUser(request.auth.uid);
   }
 );
 

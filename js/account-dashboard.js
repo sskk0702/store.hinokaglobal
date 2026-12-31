@@ -4234,6 +4234,7 @@
         row(ICONS.shield, 'ログイン方法', esc(loginMethods.join(' ／ ')), '') +
         row(ICONS.shield, 'Google連携', providers.indexOf('google.com') !== -1 ? '連携済み（Googleでログインできます）' : '未連携', providers.indexOf('google.com') !== -1 ? '' : '<button type="button" class="st-pill" id="linkGoogleBtn">連携する</button>') +
         row(ICONS.shield, 'LINE連携', '<span id="stLineLinkValue">' + (isLineUser(user) ? '連携済み（LINEでログインできます）' : '未連携') + '</span>', isLineUser(user) ? '' : '<button type="button" class="st-pill" id="linkLineBtn">連携する</button>') +
+        row(ICONS.shield, '連携ルール', 'Google／LINEは、各アカウントにつき会員1名のみ連携できます', '') + /*20261231linkone1*/
         row(ICONS.clock, '最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime), '')
       ) +
 
@@ -4379,16 +4380,35 @@
       }).catch(function (err) { btn.disabled = false; showToast(authError(err && err.code)); });
     });
 
-    // ── Google／LINE 連携（法人会員も審査後に連携すれば次回から使える） ──
+    // ── Google／LINE 連携（20261231linkone1: 1外部アカウント＝1会員のみ。
+    // GoogleはFirebaseが同一認証情報の二重連携を止め、LINEはサーバー側で
+    // line_linksトランザクション＋既存連携チェックで止める） ──
+    function recordGoogleLink() {
+      return firebase.app().functions('asia-northeast1')
+        .httpsCallable('ensureOwnCustomerCode')({ action: 'record-google-link' });
+    }
+    // 既にGoogle連携済みの会員もusers.googleUserIdを補完しadminと同期する
+    if (providers.indexOf('google.com') !== -1 &&
+        window.__hinokaGoogleRecordedFor !== user.uid) {
+      window.__hinokaGoogleRecordedFor = user.uid;
+      recordGoogleLink().catch(function () {
+        window.__hinokaGoogleRecordedFor = '';
+      });
+    }
     var linkGoogleBtn = document.getElementById('linkGoogleBtn');
     if (linkGoogleBtn) linkGoogleBtn.addEventListener('click', function () {
       if (!auth.currentUser || linkGoogleBtn.disabled) return;
       linkGoogleBtn.disabled = true;
       auth.currentUser.linkWithPopup(new firebase.auth.GoogleAuthProvider())
+        .then(function () { return recordGoogleLink().catch(function () { return null; }); })
         .then(function () { showToast('Google連携が完了しました。次回からGoogleでログインできます。'); renderSettings(); })
         .catch(function (err) {
           linkGoogleBtn.disabled = false;
-          if (err && err.code === 'auth/credential-already-in-use') showToast('このGoogleアカウントは別の会員に連携済みです。');
+          if (err && (err.code === 'auth/credential-already-in-use' ||
+              err.code === 'auth/account-exists-with-different-credential'))
+            showToast('このGoogleアカウントは別の会員に連携済みです。1つのGoogleアカウントは1つの会員アカウントにだけ連携できます。');
+          else if (err && err.code === 'auth/provider-already-linked')
+            showToast('すでにGoogle連携済みです。');
           else if (err && err.code !== 'auth/popup-closed-by-user') showToast(authError(err && err.code));
         });
     });
@@ -4396,12 +4416,19 @@
     if (linkLineBtn) linkLineBtn.addEventListener('click', function () {
       if (!auth.currentUser || linkLineBtn.disabled) return;
       linkLineBtn.disabled = true;
-      firebase.app().functions('asia-northeast1').httpsCallable('lineLinkStart')({})
+      // lineLinkStartはdeploy一覧に無いためデプロイ済み入口に相乗りする
+      firebase.app().functions('asia-northeast1')
+        .httpsCallable('ensureOwnCustomerCode')({ action: 'line-link-start' })
         .then(function (r) {
           if (r.data && r.data.url) { window.location.href = r.data.url; return; }
           throw new Error('no url');
         })
-        .catch(function () { linkLineBtn.disabled = false; showToast('LINE連携を開始できませんでした。時間をおいて再度お試しください。'); });
+        .catch(function (err) {
+          linkLineBtn.disabled = false;
+          var msg = (err && err.message) || '';
+          showToast(msg.indexOf('連携済み') !== -1 ? msg
+            : 'LINE連携を開始できませんでした。時間をおいて再度お試しください。');
+        });
     });
 
     // ── ユーザードキュメント読込（電話・通知・会員ID） ──
@@ -4598,9 +4625,11 @@
       setTimeout(function(){ showToast('LINE連携が完了しました。次回からLINEでログインできます。'); }, 600);
       return;
     }
-    if (failed === 'linked-other') {
+    if (failed === 'linked-other' || failed === 'linked-already') { /*20261231linkone1*/
       if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-      setTimeout(function(){ showToast('このLINEアカウントは別の会員に連携済みです。'); }, 600);
+      setTimeout(function(){ showToast(failed === 'linked-already'
+        ? 'すでに別のLINEアカウントが連携済みです。1つの会員アカウントに連携できるLINEアカウントは1つだけです。'
+        : 'このLINEアカウントは別の会員に連携済みです。1つのLINEアカウントは1つの会員アカウントにだけ連携できます。'); }, 600);
       return;
     }
     if (!code && !failed) return;
