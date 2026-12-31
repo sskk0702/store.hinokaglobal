@@ -8591,7 +8591,15 @@ function lineHash(value) {
 }
 function lineAccountRedirect(res, query) {
   res.set('Cache-Control', 'no-store');
-  res.redirect(302, SITE + '/account.html' + query);
+  /*20261231linkreturn1 LINEアプリ内ブラウザでコールバックが開くと、
+     外部ブラウザ側のFirebaseログイン状態を持っていないため、
+     「連携済み」案内の直後にログイン画面へ戻ったように見える。
+     LINE公式の openExternalBrowser=1 を付け、LINE内から開かれた
+     場合はログイン状態のある外部ブラウザで開き直させる。
+     外部ブラウザでは無害なクエリで、フロント側で除去される。*/
+  const sep = query && query.includes('?') ? '&' : '?';
+  res.redirect(302, SITE + '/account.html' + query +
+    sep + 'openExternalBrowser=1');
 }
 
 // LINE 認可画面へリダイレクトする入口（account.html のボタン遷移先）。
@@ -8736,6 +8744,14 @@ async function startLineLinkForUser(uid) {
     state,
     scope: 'profile openid',
     nonce,
+    /*20261231linkreturn1 連携は「ログイン中の同じブラウザ」に戻る
+       ことが前提。LINE自動ログインはLINEアプリを起動し、コール
+       バックがLINE内ブラウザで開くことがある。そのブラウザには
+       Firebaseログイン状態が無いため、連携失敗の案内だけ出て
+       ログイン画面へ戻ってしまう。連携時だけ自動ログインを止め、
+       同じ外部ブラウザでSSO／メール／QR認証させる（通常のLINE
+       ログイン入口は従来どおり自動ログイン有効）。*/
+    disable_auto_login: 'true',
   });
   return { url: LINE_AUTHORIZE_URL + '?' + params.toString() };
 }

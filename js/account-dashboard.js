@@ -2,6 +2,39 @@
   var auth = firebase.auth();
   var db = firebase.firestore();
 
+  /*20261231linkreturn1 LINE連携コールバックから戻った事実を、
+     processLineCallback がURLクエリを消す前に捕捉する。従来は
+     連携開始時に残した印だけで判定していたため、印が無い／別タブ・
+     旧キャッシュから開始した場合に、戻り直後の同一メール重複整理
+     （dedupe-check）が現在の会員を重複側として削除・ログアウト
+     させてしまう余地があった。戻りクエリ自体を証拠として残す。*/
+  var _lineLinkReturn = null;
+  try {
+    var _llParams = new URLSearchParams(window.location.search);
+    var _llError = _llParams.get('lineError');
+    if (_llParams.get('lineLinked') === '1' ||
+        _llError === 'linked-other' || _llError === 'linked-already') {
+      _lineLinkReturn = {
+        result: _llParams.get('lineLinked') === '1' ? 'linked' : _llError,
+        ts: Date.now()
+      };
+      localStorage.setItem('hinoka_line_link_returned',
+        JSON.stringify(_lineLinkReturn));
+    } else {
+      var _llStored = JSON.parse(
+        localStorage.getItem('hinoka_line_link_returned') || 'null');
+      if (_llStored && Date.now() - (_llStored.ts || 0) < 30 * 60 * 1000) {
+        _lineLinkReturn = _llStored;
+      } else if (_llStored) {
+        localStorage.removeItem('hinoka_line_link_returned');
+      }
+    }
+  } catch (e) {}
+  function isLineLinkReturn() {
+    return !!(_lineLinkReturn &&
+      Date.now() - (_lineLinkReturn.ts || 0) < 30 * 60 * 1000);
+  }
+
   // ── 確認メール送信（正式版・20261231verifyformal1）──────────────
   // Firebase標準テンプレートではなく、サーバー（Brevo）から
   // 注文メールと共通の正式レイアウトで送信する。サーバー送信に
@@ -4424,12 +4457,14 @@
           uid: auth.currentUser.uid, ts: Date.now()
         }));
       } catch (e) {}
+      /*20261231linkreturn1 setPersistence(LOCAL)で現在のセッションを
+         無理に移さない（「ログイン状態を保持する」未チェック時の
+         SESSION保持を上書きしてしまう）。サーバー側でLINE自動
+         ログインを止め、同じブラウザで認可して戻るため、現在の
+         永続化方式のままログイン状態が保たれる。*/
+      touchActivity();
       // lineLinkStartはdeploy一覧に無いためデプロイ済み入口に相乗りする
-      // 外部認可から戻ってもログイン状態を保つ（連携操作の前提）。
-      auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-        .catch(function () {})
-        .then(function () {
-          return firebase.app().functions('asia-northeast1')
+      firebase.app().functions('asia-northeast1')
         .httpsCallable('ensureOwnCustomerCode')({ action: 'line-link-start' })
         .then(function (r) {
           if (r.data && r.data.url) { window.location.href = r.data.url; return; }
@@ -4441,7 +4476,6 @@
           var msg = (err && err.message) || '';
           showToast(msg.indexOf('連携済み') !== -1 ? msg
             : 'LINE連携を開始できませんでした。時間をおいて再度お試しください。');
-        });
         });
     });
 
@@ -4778,7 +4812,13 @@
   function showAccount(user) {
     if (_registering) return; // 登録処理中は確認メール送信後に signOut される
     _currentUid = user.uid;
-    if (checkExpiry()) return;
+    /*20261231linkreturn1 LINE連携から戻った直後は、連携操作自体が
+       本人の操作なので活動時刻を更新し、期限切れ判定で案内直後に
+       ログアウトさせない。*/
+    if (isLineLinkReturn()) {
+      _lastActivityWrite = 0;
+      touchActivity();
+    } else if (checkExpiry()) return;
     withTimeout(user.reload(), 8000).then(function () {
       var u = auth.currentUser || user;
       // メール未確認ユーザーはブロック（Google ログインは確認済み扱い）
@@ -4827,10 +4867,13 @@
         try {
           var pending = JSON.parse(
             localStorage.getItem('hinoka_line_link_pending') || 'null');
-          /* processLineCallbackがURLのlineErrorを先に消すため、
-             クエリではなく連携開始時に残した印だけで判定する。 */
-          if (pending && pending.uid === user.uid &&
-              Date.now() - (pending.ts || 0) < 30 * 60 * 1000) {
+          /*20261231linkreturn1 連携開始時の印に加え、戻りクエリを
+             捕捉した印（isLineLinkReturn）でも判定する。印が無い
+             開始経路・別タブ・旧キャッシュでも、連携結果の案内と
+             同時に現在の会員を整理・削除しない。*/
+          if (isLineLinkReturn() ||
+              (pending && pending.uid === user.uid &&
+               Date.now() - (pending.ts || 0) < 30 * 60 * 1000)) {
             skipDedupeOnce = true;
           }
           if (pending && Date.now() - (pending.ts || 0) >= 30 * 60 * 1000) {
@@ -4839,6 +4882,8 @@
         } catch (e) {}
         if (skipDedupeOnce) {
           try { localStorage.removeItem('hinoka_line_link_pending'); } catch (e) {}
+          /* 戻り印は30分残す（別タブで開き直しても整理を走らせない）。
+             同一タブ内はsessionStorageの印でも二重に止まる。*/
           sessionStorage.setItem(dedupeKey, '1');
         }
         if (!skipDedupeOnce && !sessionStorage.getItem(dedupeKey)) {
