@@ -35,6 +35,29 @@
       Date.now() - (_lineLinkReturn.ts || 0) < 30 * 60 * 1000);
   }
 
+  /*20261231acctnavtight1 大ナビ（#main-nav）の表示・非表示にアカウントの
+     モバイルナビを連動させる。大ナビが .hidden で上へ隠れたら
+     body に印を付け、CSS側でモバイルナビも同じ動きで一緒に隠す。
+     nav.js の挿入タイミングに依らないよう、無ければ出現を待つ。*/
+  (function syncAcctNavWithMainNav() {
+    function bind(nav) {
+      var apply = function () {
+        document.body.classList.toggle(
+          'acct-mainnav-hidden', nav.classList.contains('hidden'));
+      };
+      apply();
+      new MutationObserver(apply).observe(nav,
+        { attributes: true, attributeFilter: ['class'] });
+    }
+    var nav = document.getElementById('main-nav');
+    if (nav) { bind(nav); return; }
+    var wait = new MutationObserver(function () {
+      var n = document.getElementById('main-nav');
+      if (n) { wait.disconnect(); bind(n); }
+    });
+    wait.observe(document.documentElement, { childList: true, subtree: true });
+  })();
+
   // ── 確認メール送信（正式版・20261231verifyformal1）──────────────
   // Firebase標準テンプレートではなく、サーバー（Brevo）から
   // 注文メールと共通の正式レイアウトで送信する。サーバー送信に
