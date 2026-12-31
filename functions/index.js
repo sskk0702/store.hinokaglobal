@@ -3045,20 +3045,220 @@ async function assignCustomerCode(uid) {
     return customerCode;
   });
 }
-// 登録時（usersドキュメント作成時）に自動発行
+
+// ════════════════════════════════════════════════════════════
+// 1メール1区分（20261231acctkind1）
+// 個人会員・法人会員ともメール登録後にGoogle/LINEを連携でき、
+// 連携後も同じアカウント・同じ区分でログインする。同一メールで
+// 個人と法人の両方のアカウントは作らせない。Google/LINEで別に
+// 作られてしまった重複アカウントは、正本（法人承認済み＞法人審査中
+// ＞古いアカウント）へ注文・ポイント・クーポンを移して削除する。
+// 法人→個人への降格は行わない。個人→法人は既存の審査制申請のみ。
+// ════════════════════════════════════════════════════════════
+function memberKindOf(data) {
+  const d = data || {};
+  if (d.accountType === 'b2b' || d.b2bStatus === 'approved') return 'corporate';
+  if (d.b2bStatus === 'pending') return 'corporate-pending';
+  return 'personal';
+}
+function kindPriority(data) {
+  const k = memberKindOf(data);
+  return k === 'corporate' ? 3 : (k === 'corporate-pending' ? 2 : 1);
+}
+function createdMs(data) {
+  const c = (data || {}).createdAt;
+  if (c && c.toMillis) return c.toMillis();
+  const n = Date.parse(c || '');
+  return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+}
+async function findUsersByEmail(email) {
+  const lower = String(email || '').trim().toLowerCase();
+  if (!lower) return [];
+  const found = new Map();
+  for (const field of ['emailLower', 'email']) {
+    for (const val of [lower, String(email || '').trim()]) {
+      if (!val) continue;
+      const snap = await db.collection('users').where(field, '==', val).limit(20).get();
+      snap.forEach((doc) => found.set(doc.id, { uid: doc.id, data: doc.data() || {} }));
+    }
+  }
+  return [...found.values()];
+}
+function pickPrimaryAccount(group) {
+  return [...group].sort((a, b) =>
+    (kindPriority(b.data) - kindPriority(a.data)) ||
+    ((Number(b.data.totalSpent) || 0) - (Number(a.data.totalSpent) || 0)) ||
+    (createdMs(a.data) - createdMs(b.data)))[0];
+}
+function dedupeConflict(primary, dup) {
+  // 両方とも法人で法人番号が違う場合は自動統合しない（admin確認が必要）
+  const a = String(primary.data.corporateNumber || '');
+  const b = String(dup.data.corporateNumber || '');
+  return kindPriority(primary.data) >= 2 && kindPriority(dup.data) >= 2 &&
+    a && b && a !== b;
+}
+async function mergeDeleteDuplicate(primary, dup) {
+  const pRef = db.collection('users').doc(primary.uid);
+  const dRef = db.collection('users').doc(dup.uid);
+  // 注文の所有者を正本へ付け替え（admin・本人画面とも正本に集約）
+  for (const field of ['uid', 'userId']) {
+    const snap = await db.collection('orders').where(field, '==', dup.uid).limit(500).get();
+    if (!snap.empty) {
+      const batch = db.batch();
+      snap.forEach((doc) => batch.update(doc.ref, { [field]: primary.uid }));
+      await batch.commit();
+    }
+  }
+  // 保有クーポンを正本へ移す（同一IDは正本優先）
+  const coupons = await dRef.collection('coupons').limit(200).get();
+  for (const doc of coupons.docs) {
+    const dest = pRef.collection('coupons').doc(doc.id);
+    const exists = await dest.get();
+    if (!exists.exists) await dest.set(doc.data());
+    await doc.ref.delete();
+  }
+  // LINE連携の付け替え
+  const links = await db.collection('line_links').where('uid', '==', dup.uid).limit(20).get();
+  for (const doc of links.docs) {
+    await doc.ref.update({ uid: primary.uid });
+    await pRef.set({ lineUserId: doc.id,
+      lineLinkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  }
+  const pSnap = await pRef.get();
+  const pData = pSnap.exists ? (pSnap.data() || {}) : {};
+  const patch = {
+    emailLower: String(pData.email || dup.data.email || '').trim().toLowerCase(),
+    memberKind: memberKindOf(pData),
+    points: (Number(pData.points) || 0) + (Number(dup.data.points) || 0),
+    totalSpent: (Number(pData.totalSpent) || 0) + (Number(dup.data.totalSpent) || 0),
+    dedupedAt: admin.firestore.FieldValue.serverTimestamp(),
+  };
+  if (!pData.customerCode && dup.data.customerCode) patch.customerCode = dup.data.customerCode;
+  if (!pData.lineUserId && dup.data.lineUserId) patch.lineUserId = dup.data.lineUserId;
+  if (!pData.phone && dup.data.phone) patch.phone = dup.data.phone;
+  await pRef.set(patch, { merge: true });
+  // 重複側のサブコレクションとドキュメント・Authを削除（無用アカウント清掃）
+  for (const sub of ['coupons', 'sync']) {
+    const s = await dRef.collection(sub).limit(200).get();
+    for (const doc of s.docs) await doc.ref.delete();
+  }
+  await dRef.delete();
+  try { await admin.auth().deleteUser(dup.uid); } catch (e) {
+    if (e.code !== 'auth/user-not-found') console.error('dedupe deleteUser', dup.uid, e.message);
+  }
+  return { mergedUid: dup.uid, intoUid: primary.uid,
+    kind: memberKindOf(dup.data), primaryKind: memberKindOf(primary.data) };
+}
+async function dedupeEmailGroup(group, keepUid) {
+  const report = { merged: [], skipped: [] };
+  if (group.length < 2) return report;
+  const primary = pickPrimaryAccount(group);
+  for (const dup of group) {
+    if (dup.uid === primary.uid) continue;
+    if (dedupeConflict(primary, dup)) {
+      report.skipped.push({ uid: dup.uid, reason: 'corporate-number-conflict' });
+      continue;
+    }
+    report.merged.push(await mergeDeleteDuplicate(primary, dup));
+  }
+  report.primaryUid = primary.uid;
+  report.primaryKind = memberKindOf(primary.data);
+  report.callerDeleted = !!(keepUid && keepUid !== primary.uid &&
+    report.merged.some((m) => m.mergedUid === keepUid));
+  return report;
+}
+
+// 登録時（usersドキュメント作成時）に自動発行＋1メール1区分の整理
 exports.onUserDocCreated = onDocumentCreated(
   'users/{uid}',
   async (event) => {
-    try { await assignCustomerCode(event.params.uid); }
-    catch (err) { console.error('assignCustomerCode failed', err); }
+    const uid = event.params.uid;
+    try {
+      const snap = await db.collection('users').doc(uid).get();
+      const data = snap.exists ? (snap.data() || {}) : {};
+      const emailLower = String(data.email || '').trim().toLowerCase();
+      await db.collection('users').doc(uid).set(
+        { emailLower, memberKind: memberKindOf(data) }, { merge: true });
+      if (emailLower) {
+        const group = await findUsersByEmail(emailLower);
+        if (group.length > 1) {
+          const primary = pickPrimaryAccount(group);
+          // 新しく作られた重複（Google/LINEの別個人アカウント等）は
+          // 会員IDを発行せず正本へ統合して削除する。新規が法人申請で
+          // 正本になる場合は既存側をadmin整理対象として印を付ける。
+          if (primary.uid !== uid && kindPriority(data) < 2) {
+            await mergeDeleteDuplicate(primary, { uid, data });
+            return;
+          }
+          for (const other of group) {
+            if (other.uid !== primary.uid) {
+              await db.collection('users').doc(other.uid).set(
+                { duplicateOf: primary.uid }, { merge: true });
+            }
+          }
+        }
+      }
+      await assignCustomerCode(uid);
+    } catch (err) { console.error('onUserDocCreated failed', err); }
   }
 );
-// 存量补齐：ログイン済み本人が自分の会員IDを取得（無ければ発行）
+// 存量补齐：ログイン済み本人が自分の会員IDを取得（無ければ発行）。
+// action='dedupe-check': 本人の同一メール重複を整理（本人が重複側なら
+// 正本へ統合して本アカウントを削除し duplicateDeleted を返す）。
+// action='admin-dedupe': admin専用、全会員の同一メール重複を一括整理し
+// admin顧客一覧（usersリアルタイム購読）へ即時反映する。
 exports.ensureOwnCustomerCode = onCall(
-  { cors: [SITE] },
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 120 },
   async (request) => {
     if (!request.auth || !request.auth.uid) {
       throw new HttpsError('unauthenticated', 'ログインが必要です。');
+    }
+    const action = String((request.data && request.data.action) || '');
+    if (action === 'admin-dedupe') {
+      await requireAdminRole(request, ['admin']);
+      const snap = await db.collection('users').limit(1000).get();
+      const groups = new Map();
+      snap.forEach((doc) => {
+        const d = doc.data() || {};
+        const key = String(d.emailLower || d.email || '').trim().toLowerCase();
+        if (!key) return;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ uid: doc.id, data: d });
+      });
+      const report = { groups: 0, merged: [], skipped: [] };
+      for (const [email, group] of groups) {
+        // emailLower/memberKindを全員分そろえてadmin表示を同期する
+        for (const u of group) {
+          await db.collection('users').doc(u.uid).set(
+            { emailLower: email, memberKind: memberKindOf(u.data) }, { merge: true });
+        }
+        if (group.length < 2) continue;
+        report.groups += 1;
+        const r = await dedupeEmailGroup(group, '');
+        report.merged.push(...r.merged.map((m) => ({ email, ...m })));
+        report.skipped.push(...r.skipped.map((s) => ({ email, ...s })));
+      }
+      return report;
+    }
+    if (action === 'dedupe-check') {
+      const uid = request.auth.uid;
+      const snap = await db.collection('users').doc(uid).get();
+      const data = snap.exists ? (snap.data() || {}) : {};
+      const email = String((request.auth.token && request.auth.token.email) ||
+        data.email || '').trim().toLowerCase();
+      const verified = (request.auth.token && request.auth.token.email_verified === true) ||
+        uid.startsWith('line:') || data.provider === 'line';
+      if (!email || !verified) return { duplicateDeleted: false, cleaned: 0 };
+      const group = await findUsersByEmail(email);
+      if (group.length < 2) {
+        await db.collection('users').doc(uid).set(
+          { emailLower: email, memberKind: memberKindOf(data) }, { merge: true });
+        return { duplicateDeleted: false, cleaned: 0, kind: memberKindOf(data) };
+      }
+      const r = await dedupeEmailGroup(group, uid);
+      return { duplicateDeleted: !!r.callerDeleted,
+        cleaned: r.merged.length, skipped: r.skipped.length,
+        primaryKind: r.primaryKind || '' };
     }
     const customerCode = await assignCustomerCode(request.auth.uid);
     return { customerCode };
@@ -8155,18 +8355,28 @@ async function ensureLineUser(sub, claims) {
   if (!authUser) {
     const create = { uid, displayName: displayName || undefined,
       photoURL: photoURL || undefined };
-    // 同じメールで既に別アカウントがある場合は統合せず、メールなしで作る
-    // （勝手なアカウント統合は乗っ取り経路になるため）。
-    let emailTaken = false;
+    // 1メール1区分（20261231acctkind1）: 同じメールで既に別アカウント
+    // （個人・法人とも）がある場合は、別途個人アカウントを作らない。
+    // メールでログイン後にアカウント設定からLINE連携してもらう。
     if (email) {
+      let taken = false;
       try {
         const byEmail = await admin.auth().getUserByEmail(email);
-        emailTaken = byEmail.uid !== uid;
+        taken = byEmail.uid !== uid;
       } catch (err) {
         if (err.code !== 'auth/user-not-found') throw err;
       }
+      if (!taken) {
+        const same = await findUsersByEmail(email);
+        taken = same.some((u) => u.uid !== uid);
+      }
+      if (taken) {
+        const e = new Error('email already registered');
+        e.code = 'hinoka/email-registered';
+        throw e;
+      }
     }
-    if (email && !emailTaken) {
+    if (email) {
       create.email = email;
       create.emailVerified = true; // LINE 側で確認済みのアドレス
     }
@@ -8196,6 +8406,8 @@ async function ensureLineUser(sub, claims) {
       lastName: '',
       firstName: '',
       accountType: 'personal',
+      emailLower: email.trim().toLowerCase(),
+      memberKind: 'personal',
       createdAt: now,
       emailVerified: !!email,
       marketingConsent: false,
@@ -8212,7 +8424,13 @@ async function ensureLineUser(sub, claims) {
     const update = { provider: 'line', lineUserId: sub, lastLoginAt: now };
     if (displayName) update.displayName = displayName;
     if (photoURL) update.photoURL = photoURL;
-    if (email) { update.email = email; update.emailVerified = true; }
+    if (email) {
+      const same = await findUsersByEmail(email);
+      if (!same.some((u) => u.uid !== uid)) {
+        update.email = email; update.emailVerified = true;
+        update.emailLower = email.trim().toLowerCase();
+      }
+    }
     await ref.update(update);
   }
   return { uid, email };
@@ -8307,6 +8525,10 @@ exports.lineAuthCallback = onRequest(
       });
       lineAccountRedirect(res, '?lineCode=' + encodeURIComponent(oneTimeCode));
     } catch (err) {
+      if (err && err.code === 'hinoka/email-registered') {
+        lineAccountRedirect(res, '?lineError=email-registered');
+        return;
+      }
       console.error('lineAuthCallback stage=token_or_verify_or_user failed:', err.message);
       lineAccountRedirect(res, '?lineError=callback');
     }

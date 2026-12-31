@@ -2691,7 +2691,7 @@
           b2bDocumentUploadedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
         var batch = db.batch();
-        batch.update(ref, Object.assign({ b2bStatus: 'pending' }, fields));
+        batch.update(ref, Object.assign({ b2bStatus: 'pending', memberKind: 'corporate-pending' }, fields)); /*20261231acctkind1*/
         addB2BDocumentVersion(batch, state.user.uid, doc,
           isReapply ? 'reapplication' : 'application', applicationRound);
         return batch.commit();
@@ -4113,6 +4113,7 @@
       ) +
 
       group('会員情報',
+        row(ICONS.award, '会員区分', state.b2bEligible ? '法人会員（審査承認済み）' : (state.b2bPending ? '法人会員（審査中）' : '個人会員') + (state.b2bEligible || state.b2bPending ? '' : '（法人会員への移行は審査制でお申し込みいただけます）'), '') + /*20261231acctkind1*/
         row(ICONS.award, '会員ID', '<span class="st-code" id="memberCodeValue">発行中…</span>', '<button type="button" class="st-pill" id="stCopyCode">コピー</button>') +
         navRow(ICONS.award, '会員ランク', esc(rankName) + ' ・ ' + esc(rankLabel), 'member') +
         navRow(ICONS.ticket, 'クーポン・ポイント', '保有クーポン ' + (heldCouponsCache ? heldCouponsCache.length : '—') + '枚', 'assets') +
@@ -4376,6 +4377,8 @@
         lastName:         extra.lastName  || '',
         firstName:        extra.firstName || '',
         accountType:      'personal',
+        emailLower:       (user.email || '').trim().toLowerCase(),
+        memberKind:       extra.b2bStatus === 'pending' ? 'corporate-pending' : 'personal', /*20261231acctkind1*/
         createdAt:        firebase.firestore.FieldValue.serverTimestamp(),
         emailVerified:    user.emailVerified,
         marketingConsent: !!extra.marketingConsent,
@@ -4495,6 +4498,10 @@
     if (window.history && window.history.replaceState) {
       var keepRd = params.get('redirect');
       window.history.replaceState(null, '', window.location.pathname + (keepRd ? '?redirect=' + encodeURIComponent(keepRd) : '') + window.location.hash);
+    }
+    if (failed === 'email-registered') { /*20261231acctkind1 同一メール既存会員あり: 新規個人アカウントを作らない */
+      showDuplicateAccountGuide('', true);
+      return;
     }
     if (failed || !code) {
       // 診断用: 失敗段階（authorize/state/callback）を文末に表示する
@@ -4639,6 +4646,23 @@
         state.b2bPending = !state.b2bEligible && data.b2bStatus === 'pending';
         if (typeof HinokaMode !== 'undefined') {
           HinokaMode.setB2BEligible(state.b2bEligible);
+        }
+        /*20261231acctkind1 1メール1区分: 同一メールの重複アカウント（Google/LINEで
+           別に作られた個人アカウント等）をサーバーで統合・削除し、無用な
+           アカウントではログインできないようにする。本人が正本なら他方を整理。 */
+        var dedupeKey = 'hinoka_dedupe_checked_' + user.uid;
+        if (!sessionStorage.getItem(dedupeKey)) {
+          sessionStorage.setItem(dedupeKey, '1');
+          firebase.app().functions('asia-northeast1')
+            .httpsCallable('ensureOwnCustomerCode')({ action: 'dedupe-check' })
+            .then(function (r) {
+              if (r.data && r.data.duplicateDeleted) {
+                sessionStorage.removeItem(dedupeKey);
+                return auth.signOut().then(function () {
+                  showDuplicateAccountGuide(user.email || '', true);
+                });
+              }
+            }).catch(function () {});
         }
         done();
       }).catch(done);

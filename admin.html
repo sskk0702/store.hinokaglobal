@@ -3664,7 +3664,7 @@ function formatDialogMessage(msg) {
           : '—';
         var name = c.companyName || c.company || c.displayName ||
           (((c.lastName || '') + ' ' + (c.firstName || '')).trim()) || '—';
-        var type = (c.accountType === 'b2b' || c.b2bStatus === 'approved') ? '法人会員' : '個人会員';
+        var type = (c.accountType === 'b2b' || c.b2bStatus === 'approved') ? '法人会員' : (c.b2bStatus === 'pending' ? '法人会員（審査中）' : '個人会員'); /*20261231acctkind1*/
         var b2b = b2bLabels[c.b2bStatus] || '—';
         var spent = Number(c.totalSpent) || 0;
         var tier = (c.accountType !== 'b2b' && c.b2bStatus !== 'approved') ? '—'
@@ -3683,16 +3683,53 @@ function formatDialogMessage(msg) {
             return '<span class="count-badge" style="margin:1px;">' + esc(t) + '</span>';
           }).join('') : '—') + '</td></tr>';
       }).join('');
-      area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+      /*20261231acctkind1 1メール1区分: 同一メールの重複アカウント検出と一括整理。
+         正本（法人承認済み＞法人審査中＞古い方）へ注文・ポイント・クーポンを
+         移し、無用な重複アカウントを削除する。削除はusersリアルタイム購読で
+         この一覧へ即時反映される。*/
+      var dupMap = {};
+      allCustomers.forEach(function(c) {
+        var k = String(c.emailLower || c.email || '').trim().toLowerCase();
+        if (k) dupMap[k] = (dupMap[k] || 0) + 1;
+      });
+      var dupEmails = Object.keys(dupMap).filter(function(k) { return dupMap[k] > 1; });
+      var dupBanner = dupEmails.length
+        ? '<div class="note-text" style="margin:0 0 10px;padding:12px 14px;border:1px solid rgba(217,45,32,.35);border-radius:14px;">' +
+          '同一メールアドレスの重複アカウントが ' + dupEmails.length + ' 件あります（' +
+          esc(dupEmails.join('、')) + '）。1メール1区分に整理できます。' +
+          '法人会員を正本として注文・ポイント・クーポンを移し、無用な重複アカウントを削除します。' +
+          '<div style="margin-top:8px;"><button type="button" class="toolbar-btn" onclick="window.__dedupeAccountsAdmin(this)">重複アカウントを整理する</button></div></div>'
+        : '';
+      area.innerHTML = dupBanner + '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
         '<th>会員ID</th><th>登録日</th><th>氏名・会社名</th><th>ご担当者</th><th>メールアドレス</th><th>電話番号</th><th>区分</th><th>法人申請</th><th>法人ランク</th><th>ポイント残高</th><th>累計購入額</th><th>タグ</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-        '<p class="note-text" style="margin-top:8px;">最大200名まで表示します。</p>';
+        '<p class="note-text" style="margin-top:8px;">最大200名まで表示します。区分は1メール1区分（個人→法人は審査制、法人→個人への変更は不可）。</p>';
     }
     document.getElementById('customerSearch').addEventListener('input', renderCustomers);
     document.getElementById('customerTagFilter').addEventListener('change', renderCustomers);
     document.getElementById('customerRefreshBtn').addEventListener('click', function() {
       if (!this.disabled) loadCustomers();
     });
+    window.__dedupeAccountsAdmin = async function(btn) { /*20261231acctkind1*/
+      if (btn.disabled) return;
+      if (!await adminConfirm('同一メールアドレスの重複アカウントを整理しますか？\n法人会員（承認済み＞審査中）を正本として注文・ポイント・クーポンを移し、無用な重複アカウント（個人・法人とも）を削除します。法人番号が異なる法人同士は自動統合せず残します。')) return;
+      btn.disabled = true;
+      try {
+        var r = await firebase.app().functions('asia-northeast1')
+          .httpsCallable('ensureOwnCustomerCode')({ action: 'admin-dedupe' });
+        var d = r.data || {};
+        writeAdminLog('重複アカウント整理', '', 'groups=' + (d.groups || 0) +
+          ' merged=' + ((d.merged || []).length) + ' skipped=' + ((d.skipped || []).length));
+        adminAlert('整理が完了しました。重複 ' + (d.groups || 0) + ' 件中 ' +
+          ((d.merged || []).length) + ' アカウントを統合・削除しました' +
+          ((d.skipped || []).length ? '（法人番号が異なるため ' + d.skipped.length + ' 件は残しています）' : '') +
+          '。顧客一覧へ自動反映されます。');
+        loadCustomers();
+      } catch(e) {
+        btn.disabled = false;
+        adminAlert('整理できませんでした。時間をおいて再度お試しください。');
+      }
+    };
 
 
     // ── 操作ログ ────────────────────────────────────────────
@@ -4517,10 +4554,10 @@ function formatDialogMessage(msg) {
       btns.forEach(function(b) { b.disabled = true; });
       try {
         var update = approve
-          ? { accountType: 'b2b', b2bStatus: 'approved',
+          ? { accountType: 'b2b', b2bStatus: 'approved', memberKind: 'corporate',
               b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() }
-          : { b2bStatus: 'rejected',
-              b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() };
+          : { b2bStatus: 'rejected', memberKind: 'personal',
+              b2bReviewedAt: firebase.firestore.FieldValue.serverTimestamp() }; /*20261231acctkind1*/
         await db.collection('users').doc(uid).update(update);
         writeAdminLog(approve ? '法人申請を承認' : '法人申請を却下', uid, '');
         adminAlert(approve
