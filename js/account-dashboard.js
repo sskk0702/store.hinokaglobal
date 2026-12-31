@@ -292,7 +292,36 @@
   var PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3C/svg%3E';
   window.__hinokaPlaceholder = PLACEHOLDER_IMG;
   function isPlaceholderImg(v) {
-    return !v || String(v).indexOf('placeholder.jpg') !== -1;
+    // 20261231syncfix1: data URI占位図・soldout図も占位として扱い、
+    // 商品目録（Firestore同期済み）の実画像を優先表示する。
+    if (!v) return true;
+    var t = String(v);
+    return t.indexOf('placeholder') !== -1 ||
+      t.indexOf('soldout.jpg') !== -1 ||
+      t.indexOf('data:image/svg') === 0;
+  }
+  var HEX_COLOR_NAMES = {
+    '#ffffff': 'ホワイト', '#fff': 'ホワイト', '#000000': 'ブラック',
+    '#2c2c2c': 'ブラック', '#1a3a6b': 'ネイビー', '#8b0000': 'ワインレッド',
+    '#2c5f2e': 'グリーン', '#c0c0c0': 'シルバー', '#808080': 'グレー',
+    '#f5f5dc': 'ベージュ', '#8b4513': 'ブラウン', '#ffc0cb': 'ピンク',
+    '#ff0000': 'レッド', '#0000ff': 'ブルー', '#008000': 'グリーン',
+    '#ffff00': 'イエロー', '#ffa500': 'オレンジ', '#800080': 'パープル'
+  };
+  // 规格表示：カラー名（色コードは出さない）／サイズ。
+  // 保存済みcolorName→商品目録のカラー名→代表色名の順で解決する。
+  function variantLabelFor(item) {
+    if (!item) return '';
+    var name = '';
+    if (item.colorName && !/^#/.test(String(item.colorName))) name = item.colorName;
+    if (!name && item.color) {
+      var master = catalogProduct(item.id || item.productId || item.sku, item.name);
+      var co = master && (master.colorOptions || []).find(function (c) {
+        return c.hex === item.color;
+      });
+      name = (co && co.name) || HEX_COLOR_NAMES[String(item.color).toLowerCase()] || '';
+    }
+    return [name, item.size].filter(Boolean).join(' / ');
   }
   function catalogProduct(id, name) {
     var products = window.HINOKA_PRODUCTS || [];
@@ -307,7 +336,8 @@
   // （カラー対応図優先）→ 占位図、の順で必ず表示できる画像を返す。
   function productImageFor(item) {
     if (!item) return PLACEHOLDER_IMG;
-    if (!isPlaceholderImg(item.img || item.image)) return item.img || item.image;
+    // 20261231syncfix1: 管理画面で差し替えた商品画像がカート・注文・
+    // レビューにも反映されるよう、商品目録の画像を保存画像より優先する。
     var master = catalogProduct(item.id || item.productId || item.sku, item.name);
     if (master) {
       var co = (master.colorOptions || []).find(function (c) {
@@ -322,6 +352,7 @@
       }
       if (master.mainImg && !isPlaceholderImg(master.mainImg)) return master.mainImg;
     }
+    if (!isPlaceholderImg(item.img || item.image)) return item.img || item.image;
     return PLACEHOLDER_IMG;
   }
   function productDetailId(item) {
@@ -596,7 +627,7 @@
         return {
           id: item.id || item.productId || item.sku || '',
           name: item.name || '商品',
-          spec: item.spec || [item.colorName || item.color, item.size].filter(Boolean).join(' / '),
+          spec: (item.spec && item.spec.indexOf('#') === -1) ? item.spec : variantLabelFor(item), /*20261231syncfix1*/
           size: item.size || '',
           color: item.color || '',
           colorName: item.colorName || '',
@@ -616,6 +647,10 @@
     var out = [];
     var seen = {};
     (state.remoteReviews || []).forEach(function (r) {
+      // 20261231syncfix1: 注文番号の無い旧投稿（購入確認が取れない
+      // 猴年马月のテスト投稿等）は無効として表示しない。実注文に
+      // 紐づく投稿だけが有効。DB側はadminの旧レビュー整理で削除する。
+      if (!r.orderId) return;
       var key = (r.orderId || '') + '|' + (r.productId || '');
       if (seen[key]) return;
       seen[key] = true;
@@ -627,7 +662,16 @@
         time: r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : (r.time || '')
       });
     });
-    getLS('hinoka_reviews', []).forEach(function (r) {
+    var localReviews = getLS('hinoka_reviews', []);
+    var validLocal = localReviews.filter(function (r) {
+      return r.status !== 'done' || !!r.orderId;
+    });
+    if (validLocal.length !== localReviews.length) {
+      // 注文番号の無い端末記録は同期で復活しないよう削除する
+      setLS('hinoka_reviews', validLocal);
+      window.dispatchEvent(new Event('reviewUpdated'));
+    }
+    validLocal.forEach(function (r) {
       if (r.status !== 'done') return;
       var pid = r.productId || productDetailId({ name: r.product });
       var key = (r.orderId || '') + '|' + pid;
@@ -943,7 +987,7 @@
         id: p.id, name: p.name, price: price, oldPrice: p.oldPrice || null,
         img: (!isPlaceholderImg(e.img) && e.img) || mapped || (p.images && p.images[0]) || p.mainImg || PLACEHOLDER_IMG,
         stock: '在庫あり', entry: e,
-        spec: window.HinokaUI ? HinokaUI.wishlist.variantLabel(e) : ''
+        spec: variantLabelFor({ id: p.id, name: p.name, color: e.color, colorName: e.colorName, size: e.size }) /*20261231syncfix1*/
       };
     }).filter(Boolean);
   }
@@ -3532,7 +3576,7 @@
         '<div style="display:flex;flex-direction:column;justify-content:space-between;">' +
           '<div>' +
             '<a href="' + detailUrl + '" style="text-decoration:none;"><div style="font-size:13px;color:#3d2c1e;letter-spacing:.04em;margin-bottom:4px;line-height:1.5;">' + esc(item.name) + '</div></a>' +
-            '<div style="font-size:11px;color:#a08060;margin-bottom:10px;">' + esc([item.color, item.size].filter(Boolean).join(' / ')) + '</div>' +
+            '<div style="font-size:11px;color:#a08060;margin-bottom:10px;">' + esc(variantLabelFor(item)) /*20261231syncfix1*/ + '</div>' +
           '</div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;">' +
             '<div class="qty-control">' +
@@ -4402,7 +4446,10 @@
   }
 
   window.addEventListener('hinokaProductsUpdated', function () {
-    if (state.activeView === 'history' || state.activeView === 'wishlist') renderCurrentView();
+    // 20261231syncfix1: Firestore商品同期後はカート・レビュー・注文等も
+    // 再描画し、商品名・画像・规格を最新にそろえる。
+    if (['history', 'wishlist', 'cart', 'reviews', 'orders', 'overview']
+        .indexOf(state.activeView) !== -1) renderCurrentView();
   });
 
   function renderCurrentView() {

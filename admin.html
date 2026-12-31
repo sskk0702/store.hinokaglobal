@@ -2403,6 +2403,7 @@ function formatDialogMessage(msg) {
       (function waitReady() {
         var ready = badgeCount('navReturnsBadge') != null &&
           badgeCount('navPaymentsBadge') != null &&
+          badgeCount('navReviewsBadge') != null && /*20261231syncfix1 レビュー承認待ちも待つ*/
           kpiState.b2bPending != null && kpiState.lowStock != null;
         if (!ready && Date.now() - started < 6000) { setTimeout(waitReady, 600); return; }
         showAttentionPopup();
@@ -4721,7 +4722,7 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261231anmoderate1"></script>
+  <script src="js/admin-extras.js?v=20261231syncfix1"></script>
   <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
   <script src="js/admin-ops-sales.js?v=20261231cancelreason1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>

@@ -1766,7 +1766,7 @@
         '<td>' + esc(statusLabels[p.status] || p.status || '—') + '</td>' +
         '<td>' + fmtDate(created) + '</td></tr>';
     }).join('');
-    area.innerHTML = '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
+    area.innerHTML = legacyBanner + '<div class="table-wrap"><table class="orders-table"><thead><tr>' +
       '<th>入金日（到着予定日）</th><th>payout ID</th><th>入金額</th><th>状態</th><th>作成日</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
@@ -1960,7 +1960,10 @@
     var area = $('reviewsAdminArea');
     if (area && !reviewsLoaded) area.innerHTML = '<div class="loading">読み込み中...</div>';
     A.watch('reviews', function () {
-      return db.collection('reviews').orderBy('createdAt', 'desc').limit(500);
+      // 20261231syncfix1: orderBy('createdAt')はcreatedAtの無い旧投稿を
+      // 除外してしまい、客側に見えるのにadminに出ない不整合になる。
+      // 全件取得してクライアント側で並べ替える。
+      return db.collection('reviews').limit(500);
     }, function (snap) {
       adminReviews = [];
       snap.forEach(function (doc) {
@@ -1968,6 +1971,10 @@
         d._id = doc.id;
         d._dateObj = toDate(d.createdAt);
         adminReviews.push(d);
+      });
+      adminReviews.sort(function (a, b) {
+        return (b._dateObj ? b._dateObj.getTime() : 0) -
+               (a._dateObj ? a._dateObj.getTime() : 0);
       });
       reviewsLoaded = true;
       renderAdminReviews();
@@ -2005,10 +2012,19 @@
         .join(' ').toLowerCase().replace(/[\s\-ー]/g, '');
       return haystack.indexOf(q) !== -1;
     });
+    var invalidLegacy = adminReviews.filter(function (r) { return !r.orderId; });
+    var legacyBanner = invalidLegacy.length
+      ? '<div class="error-box" style="margin-bottom:12px;"><strong>注文番号のない旧レビューが' +
+        invalidLegacy.length + '件あります。</strong><br>購入・受け取り確認が取れない旧投稿のため無効です。' +
+        'お客様側には表示されません。' +
+        (isAdmin() ? ' <button type="button" class="stock-save" id="reviewLegacyCleanupBtn">旧レビューをすべて削除</button>' : '') +
+        '</div>'
+      : '';
     if (!list.length) {
-      area.innerHTML = '<div class="empty" style="padding:36px;">' +
+      area.innerHTML = legacyBanner + '<div class="empty" style="padding:36px;">' +
         (adminReviews.length ? '条件に該当するレビューはありません。'
           : 'レビューはまだ投稿されておりません。') + '</div>';
+      bindReviewLegacyCleanup();
       return;
     }
     var canModerate = !isAccountant();
@@ -2035,7 +2051,8 @@
         '<td style="min-width:220px;overflow-wrap:anywhere;line-height:1.8;">' +
           esc(r.text || r.body || '（コメントなし）') + '</td>' +
         '<td>' + esc(r.displayName || 'お客様') +
-          (r.orderId ? '<br><span class="seed-label">注文：' + esc(r.orderId) + '</span>' : '') + '</td>' +
+          (r.orderId ? '<br><span class="seed-label">注文：' + esc(r.orderId) + '</span>'
+                     : '<br><span class="seed-label" style="color:#b05a4a;">注文番号なし（旧投稿・無効）</span>') + '</td>' +
         '<td><span class="status-badge ' + badgeCls + '">' + esc(reviewStatusLabel(status)) + '</span></td>' +
         '<td style="white-space:nowrap;">' + actions + '</td></tr>';
     }).join('');
@@ -2043,6 +2060,7 @@
       '<th>投稿日</th><th>商品</th><th>評価</th><th>レビュー本文</th><th>投稿者</th><th>状態</th><th>操作</th>' +
       '</tr></thead><tbody id="reviewsAdminTbody">' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">直近500件を表示しています。公開中のレビューのみ商品詳細ページに表示されます。</p>';
+    bindReviewLegacyCleanup();
     $('reviewsAdminTbody').addEventListener('click', function (e) {
       var pub = e.target.closest('button[data-review-publish]');
       if (pub) { moderateReview(pub.dataset.reviewPublish, 'published', pub); return; }
@@ -2087,6 +2105,30 @@
       btn.disabled = false;
       adminAlert('レビューを削除できませんでした。' + permissionHint(e));
     }
+  }
+
+  function bindReviewLegacyCleanup() {
+    var btn = $('reviewLegacyCleanupBtn');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', async function () {
+      if (!isAdmin()) { adminAlert('旧レビューの削除は管理者のみ可能です。'); return; }
+      var targets = adminReviews.filter(function (r) { return !r.orderId; });
+      if (!targets.length) return;
+      if (!await adminConfirm('注文番号のない旧レビュー' + targets.length +
+        '件をすべて削除しますか？この操作は取り消せません。')) return;
+      btn.disabled = true;
+      try {
+        for (var i = 0; i < targets.length; i++) {
+          await db.collection('reviews').doc(targets[i]._id).delete();
+        }
+        A.writeAdminLog('注文番号のない旧レビューを削除', targets.length + '件', '');
+        await loadAdminReviews();
+      } catch (e) {
+        btn.disabled = false;
+        adminAlert('旧レビューを削除できませんでした。' + permissionHint(e));
+      }
+    });
   }
 
   // ── お知らせ管理 ────────────────────────────────────────
