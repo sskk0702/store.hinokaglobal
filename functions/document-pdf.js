@@ -6,7 +6,11 @@
  * 版式方針（大手企業の正式帳票に準拠）:
  * - A4 / 余白 52pt、宛名（左）と発行情報（右）は独立カラムで重ならない
  * - 挨拶文はヘッダーブロックの下に全幅で配置し、必ず折り返す
- * - 社印は発行者ブロック内に専用スペースを確保して配置（文字に重ねない）
+ * - 社印は防伪仕様（20261231sealwm1）: 発行者名・住所に圧字で重ね、
+ *   半透明＋外周に帳票番号・発行日の微字リング＋帳票ごとに異なる傾き。
+ *   切り抜き転用を難しくし、流出元帳票を追跡できるようにする。
+ * - 全ページにほぼ見えない透明水印（会社名・帳票番号・発行日の斜め反復
+ *   ＋中央 HINOKA）。通常閲覧では気づかない濃さ（opacity 約0.03）。
  * - 明細表は No. 列付き、ページ跨ぎ時は表頭を繰り返す
  * - 全ページにフッター（会社名・帳票番号・ページ番号）
  * フォント: assets/ipaexg.ttf（無ければ assets/font/*.b64.partNN から復元）
@@ -14,7 +18,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { PDFDocument, rgb } = require('pdf-lib');
+const { PDFDocument, rgb, degrees } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 
 // 全站配色と統一: 深墨藏藍 / 香槟金 / 生成り
@@ -93,9 +97,43 @@ async function generateDocumentPdf(d) {
   const M = 52;                // 余白
   const CW = W - M * 2;        // 本文幅 491.28
   const BOTTOM = M + 26;       // フッター確保
-  // 防伪边饰: 极细双线边框 + 四角菱形(中央水印已按用户要求去掉)。
-  // 边框在余白内侧(28/32pt), 不压内容。
+  // 発行日（JST）と帳票番号から決まる防伪要素（微字・傾き・水印で共用）
+  const issueDate = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date()).replace(/\//g, '/');
+  const docNumber = String(d.number || '');
+  // 帳票番号のハッシュ → 社印の傾き（-8〜+8度、ほぼ水平は避ける）。
+  // 同じ帳票では常に同じ角度、帳票ごとに異なる。
+  let hash = 0;
+  for (const ch of (docNumber + issueDate)) {
+    hash = ((hash << 5) - hash + ch.codePointAt(0)) | 0;
+  }
+  const sealAngle = ((Math.abs(hash) % 13) - 6) + (hash >= 0 ? 2 : -2);
+
+  // 防伪边饰: 极细双线边框 + 四角菱形 + 几乎看不出的透明水印
+  // (20261231sealwm1: 斜纹重复会社名+帳票番号+発行日、中央HINOKA、
+  //  opacity約0.03で通常閲覧ではほぼ気づかない)。
+  // 边框在余白内侧(28/32pt), 不压内容。水印は内容の下に敷く。
   const decorate = (p) => {
+    const wmText = '株式会社HINOKA' +
+      (docNumber ? '　' + docNumber : '') + '　' + issueDate;
+    const wmColor = rgb(0.45, 0.36, 0.22);
+    for (let row = 0; row < 7; row++) {
+      for (let col = 0; col < 3; col++) {
+        p.drawText(wmText, {
+          x: -40 + col * 265 + (row % 2) * 90, y: 60 + row * 128,
+          size: 10.5, font, color: wmColor, opacity: 0.035,
+          rotate: degrees(30),
+        });
+      }
+    }
+    const center = 'HINOKA';
+    const centerSize = 76;
+    p.drawText(center, {
+      x: W / 2 - font.widthOfTextAtSize(center, centerSize) / 2 + 52,
+      y: H / 2 - 78, size: centerSize, font, color: wmColor,
+      opacity: 0.03, rotate: degrees(30),
+    });
     p.drawRectangle({ x: 28, y: 28, width: W - 56, height: H - 56,
       borderColor: NAVY, borderWidth: 0.7 });
     p.drawRectangle({ x: 32, y: 32, width: W - 64, height: H - 64,
@@ -209,17 +247,16 @@ async function generateDocumentPdf(d) {
     ry -= Math.max(15, valLines.length * 13 + 2);
   });
 
-  // 右: 発行者ブロック（社印用に右端 56pt を確保し、文字はその左に収める）
+  // 右: 発行者ブロック。社印は防伪仕様（20261231sealwm1）で
+  // 会社名・住所の文字の上に圧字で重ねる（専用スペースは確保しない）。
   ry -= 10;
   const issuerTop = ry;
-  const sealSize = 52;
-  const issuerTextW = rightW - sealSize - 8;
   let iy = issuerTop;
   text('株式会社HINOKA', rightX, iy - 12, 12, NAVY);
   iy -= 27;
   ['〒556-0014', '大阪市浪速区大国2丁目12番3号',
     'TEL：06-7166-9902', 'メール：info@hinokaglobal.com'].forEach((s) => {
-    wrap(s, issuerTextW, 8.8).forEach((ln) => {
+    wrap(s, rightW, 8.8).forEach((ln) => {
       text(ln, rightX, iy - 8.8, 8.8, GRAY); iy -= 12.5;
     });
   });
@@ -227,13 +264,39 @@ async function generateDocumentPdf(d) {
   if (sealBytes) {
     try {
       const seal = await doc.embedPng(sealBytes);
+      // 縮小した原印章を会社名・住所に圧字、約50%の淡さで文字は読める。
+      // 中心は発行者ブロック中央やや右、帳票ごとに傾きが変わる。
+      const sealSize = 46;
+      const cx = rightX + rightW * 0.44;
+      const cy = issuerTop - 27;
+      const rad = sealAngle * Math.PI / 180;
+      // drawImage の回転は左下原点中心のため、中心が (cx, cy) に来るよう補正
+      const ox = -sealSize / 2;
+      const oy = -sealSize / 2;
       page.drawImage(seal, {
-        x: M + CW - sealSize, y: issuerTop - sealSize - 4,
-        width: sealSize, height: sealSize, opacity: 0.92,
+        x: cx + ox * Math.cos(rad) - oy * Math.sin(rad),
+        y: cy + ox * Math.sin(rad) + oy * Math.cos(rad),
+        width: sealSize, height: sealSize, opacity: 0.5,
+        rotate: degrees(sealAngle),
+      });
+      // 外周微字リング: 帳票番号・発行日を一巡（帳票ごとに異なる）。
+      // 転用先の帳票番号と一致しないため流出元を追跡できる。
+      const micro = (docNumber ? docNumber + '・' : '') + issueDate + '・';
+      const ringR = sealSize / 2 + 4.5;
+      const microSize = 3.4;
+      const chars = [...micro];
+      chars.forEach((ch, i) => {
+        const a = (i / chars.length) * Math.PI * 2 + rad + Math.PI / 2;
+        page.drawText(ch, {
+          x: cx + ringR * Math.cos(a) - microSize / 2,
+          y: cy + ringR * Math.sin(a) - microSize / 2,
+          size: microSize, font, color: rgb(0.72, 0.25, 0.22),
+          opacity: 0.55, rotate: degrees(a * 180 / Math.PI - 90),
+        });
       });
     } catch (e) { /* 社印失敗は帳票生成を止めない */ }
   }
-  ry = Math.min(iy, issuerTop - sealSize - 4);
+  ry = iy;
 
   y = Math.min(ly, ry) - 16;
 
