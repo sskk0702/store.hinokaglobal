@@ -246,6 +246,20 @@
     .flow-step.done { background:#d4edda; color:#155724; }
     .flow-step.current { background:#1a1a1a; color:#c9a96e; font-weight:700; }
     .flow-step.cancelled { background:#f8d7da; color:#721c24; font-weight:700; clip-path:none; border-radius:999px; padding:5px 14px; } /*20261231sixfix1*/
+    /*20261231orderflow1line1 注文の流れは返品タイムラインと同じ点と線で一行に*/
+    .order-timeline { display:flex; flex-wrap:nowrap; list-style:none; margin:14px 2px 10px; padding:0; }
+    .order-timeline li { flex:1 1 0; min-width:0; text-align:center; font-size:10.5px; color:#b3a893; position:relative; padding-top:19px; line-height:1.35; }
+    .order-timeline li::before { content:""; position:absolute; top:5px; left:0; right:0; height:2px; border-radius:999px; background:#e7ddcb; }
+    .order-timeline li:first-child::before { left:50%; }
+    .order-timeline li:last-child::before { right:50%; }
+    .order-timeline li.done::before { background:#c9a96e; }
+    .order-timeline li.current::before { background:linear-gradient(90deg,#c9a96e 50%,#e7ddcb 50%); }
+    .order-timeline .order-dot { position:absolute; top:1px; left:50%; transform:translateX(-50%); width:10px; height:10px; box-sizing:border-box; border-radius:50%; background:#fff; border:1.5px solid #d8cbb2; z-index:1; }
+    .order-timeline li.done { color:#8a6420; }
+    .order-timeline li.done .order-dot { background:#c9a96e; border-color:#c9a96e; }
+    .order-timeline li.current { color:#2c3852; font-weight:700; }
+    .order-timeline li.current .order-dot { top:0; width:12px; height:12px; background:#2c3852; border-color:#2c3852; box-shadow:0 0 0 5px rgba(201,169,110,.22); }
+    .order-timeline .order-step-label { display:block; padding:0 2px; }
     .bar-chart { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:18px; margin-bottom:16px; overflow-x:auto; }
     .bar-row { display:grid; grid-template-columns:86px minmax(120px,1fr) 110px; gap:12px; align-items:center; font-size:11px; padding:4px 0; min-width:420px; }
     .bar-track { background:#f0ead9; height:16px; position:relative; }
@@ -2828,10 +2842,12 @@ function formatDialogMessage(msg) {
               (o.cancelledBy === 'customer' ? '<br>お客様がマイページからキャンセルしました。' : o.cancelledBy === 'admin' ? '<br>店舗（管理画面）からキャンセルしました。' : '') + '</div>'
             : '');
       }
-      return '<div class="flow-steps">' + labels.map(function(label, i) {
+      /*20261231orderflow1line1 返品と同じ点と線のタイムラインで一行表示（折り返さない）*/
+      var displayLabels = ['受付', '入金確認・<br>発送準備', '発送済み', '完了'];
+      return '<ol class="order-timeline" aria-label="注文の流れ：' + labels.join('、') + '。現在は' + labels[step] + 'です">' + displayLabels.map(function(label, i) {
         var cls = i < step ? 'done' : (i === step ? 'current' : '');
-        return '<span class="flow-step ' + cls + '">' + label + '</span>';
-      }).join('') + '</div>' +
+        return '<li class="' + cls + '"' + (i === step ? ' aria-current="step"' : '') + '><span class="order-dot"></span><span class="order-step-label">' + label + '</span></li>';
+      }).join('') + '</ol>' +
       (o.status === '注文完了' && !o.trackingNumber
         ? '<div style="font-size:11px;color:#856404;">※決済完了済み・未発送の注文です。発送手続きをお願いいたします。</div>'
         : '') +
