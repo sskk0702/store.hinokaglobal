@@ -1801,18 +1801,71 @@
     if (!guardWrite()) return Promise.resolve();
     var stopLoading = retLoadingToast('処理中…返品状態を更新しています');
     return busy(btn, function () {
-      var callPromise = retCall('adminUpdateReturnStatus', {
-        returnId: r._id, action: action, reason: reason || ''
-      });
-      var raced = Promise.race([callPromise, new Promise(function (resolve, reject) {
-        setTimeout(function () {
-          retDirectFallback(r, action, reason || '').then(resolve, reject);
-        }, 6000);
-      })]).catch(function (e) {
-        // 直接遷移が失敗した場合は云函数の応答（最大45秒）を待つ。
-        if (e && e.directFailed) return callPromise;
-        throw e;
-      });
+      // 20261231returndirect1: 返金・完了・誤操作訂正・取消申請却下以外は
+      // 云函数を待たず、Firestoreトランザクションで即時に遷移する。
+      // 通知（承認メール含む）は onReturnStatusChange トリガーが状態変更を
+      // 検知して送るため、直接遷移でも通知は欠けない。云函数デプロイ切替や
+      // コールドスタートで30秒回り続ける事故を根本から断つ。
+      // 直接遷移が権限・通信で失敗した場合のみ云函数へ切り替え、
+      // それも20秒で打ち切って必ず結果をダイアログで知らせる。
+      var directActions = ['approve', 'received', 'reopen-auto',
+        'refund-processing', 'reject', 'cancel-admin',
+        'approve-cancel-request'];
+      var callServer = function () {
+        return Promise.race([
+          retCall('adminUpdateReturnStatus', {
+            returnId: r._id, action: action, reason: reason || ''
+          }),
+          new Promise(function (_, reject) {
+            setTimeout(function () {
+              reject(new Error('サーバーからの応答が20秒以内にありませんでした。' +
+                '画面を再読み込みして現在の状態を確認してから、' +
+                '必要な場合のみもう一度お試しください。'));
+            }, 20000);
+          })
+        ]);
+      };
+      var raced;
+      if (directActions.indexOf(action) !== -1) {
+        raced = Promise.race([
+          Promise.resolve().then(function () {
+            return retDirectFallback(r, action, reason || '');
+          }),
+          new Promise(function (_, reject) {
+            setTimeout(function () {
+              var err = new Error('direct-timeout');
+              err.directFailed = true;
+              reject(err);
+            }, 8000);
+          })
+        ]).catch(function (e) {
+          if (e && e.directFailed &&
+              (e.message === 'direct-timeout' ||
+               e.code === 'permission-denied' ||
+               e.code === 'unavailable' ||
+               e.code === 'deadline-exceeded')) {
+            // 直接遷移が実は成功していて応答だけ遅れた場合は、
+            // 最新状態を読み直して成功として扱う（二重操作・誤エラー防止）。
+            var want = {
+              approve: '承認', received: '検品中', 'reopen-auto': '検品中',
+              'refund-processing': '返金手続き中', reject: '却下',
+              'cancel-admin': '取消', 'approve-cancel-request': '取消'
+            }[action];
+            return db.collection('returns').doc(r._id).get()
+              .then(function (snap) {
+                var cur = snap.exists ? (snap.data() || {}) : {};
+                if (want && cur.status === want) {
+                  return { data: { status: want, from: r.status, direct: true } };
+                }
+                return callServer();
+              })
+              .catch(function () { return callServer(); });
+          }
+          throw e;
+        });
+      } else {
+        raced = callServer();
+      }
       return raced.then(async function (res) {
         stopLoading();
         var d = (res && res.data) || {};
