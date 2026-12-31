@@ -146,16 +146,14 @@
 
   // ── 印刷（請求書等と同系統の正式様式クラスを利用）────────
   function printHtml(html) {
+    // 20261231sixfix1: iPhone Safariはクリックの手勢から外れた
+    // 非同期window.print()を無反応で捨てるため、社印画像の読込を
+    // 待たず同期で印刷画面を開く（社印はプレビュー表示済みで
+    // キャッシュされている）。
     var area = $('printArea');
     if (!area) return;
     area.innerHTML = html;
-    var img = area.querySelector('img.company-seal');
-    if (!img || img.complete) { window.print(); return; }
-    var done = false;
-    var go = function () { if (!done) { done = true; window.print(); } };
-    img.addEventListener('load', go);
-    img.addEventListener('error', go);
-    setTimeout(go, 1500);
+    window.print();
   }
   function sealImg() {
     return '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') +
@@ -323,7 +321,7 @@
               '<p class="doc-preview-mail-status" role="status" aria-live="polite"></p>' +
             '</div>'
           : '') +
-        '<div class="doc-preview-guide">PDFとして保存する場合は、印刷画面で送信先（プリンター）に『PDFに保存』を選択してください</div>' +
+        '<div class="doc-preview-guide">PDFとして保存する場合は、印刷画面で『PDFに保存』を選択してください（iPhoneは印刷プレビューをピンチアウト→共有ボタンからファイルに保存できます）</div>' +
         '<div class="doc-preview-scroll"><div class="doc-preview-sheet"></div></div>' +
       '</div>';
     // 書類HTMLは文字列結合ではなくシートへ直接入れる（タイトル等の
@@ -335,7 +333,17 @@
       if (!btn) return;
       var act = btn.getAttribute('data-doc-preview');
       if (act === 'close') closePreview();
-      else if (act === 'pdf' || act === 'print') printHtml(html);
+      else if (act === 'pdf' || act === 'print') {
+        // 押した反応を必ず見せる（20261231sixfix1）
+        var origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '印刷画面を開いています…';
+        printHtml(html);
+        setTimeout(function () {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }, 1500);
+      }
       else if (act === 'mail' && mail) {
         var panel = overlay.querySelector('.doc-preview-mail');
         if (panel) {

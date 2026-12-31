@@ -245,7 +245,7 @@
     .flow-step:first-child { clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%); padding-left:10px; }
     .flow-step.done { background:#d4edda; color:#155724; }
     .flow-step.current { background:#1a1a1a; color:#c9a96e; font-weight:700; }
-    .flow-step.cancelled { background:#f8d7da; color:#721c24; font-weight:700; }
+    .flow-step.cancelled { background:#f8d7da; color:#721c24; font-weight:700; clip-path:none; border-radius:999px; padding:5px 14px; } /*20261231sixfix1*/
     .bar-chart { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:18px; margin-bottom:16px; overflow-x:auto; }
     .bar-row { display:grid; grid-template-columns:86px minmax(120px,1fr) 110px; gap:12px; align-items:center; font-size:11px; padding:4px 0; min-width:420px; }
     .bar-track { background:#f0ead9; height:16px; position:relative; }
@@ -306,6 +306,7 @@
     @media(max-width:600px) { .form-grid { grid-template-columns:minmax(0,1fr); } .form-grid .wide { grid-column:span 1; } }
     #printArea { display:none; }
     @media print {
+      html,body{overflow:visible!important;height:auto!important} /*20261231sixfix1*/
       body > *:not(#printArea) { display:none !important; }
       #printArea { display:block !important; font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN',sans-serif; color:#111; padding:8mm 4mm; font-size:12px; }
       #printArea h1 { font-size:26px; letter-spacing:.45em; text-indent:.45em; text-align:center; margin:0 0 8px; font-weight:600; }
@@ -1281,7 +1282,7 @@
     #adminBody .ap-combo.ap-compact .ap-input{height:40px;min-height:40px;padding-right:36px}
     #adminBody .ap-combo .ap-input:disabled{opacity:.55}
     #adminBody .ap-combo .ap-btn:disabled{opacity:.4;cursor:default}
-    .ap-list{position:fixed;z-index:1500;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    .ap-list{position:fixed;z-index:10060; /*20261231sixfix1 注文詳細弹窗(9990)より上*/overflow-y:auto;-webkit-overflow-scrolling:touch;
       border-radius:17px;padding:6px;background:rgba(250,246,238,.9);
       backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);
       border:1px solid rgba(255,255,255,.65);
@@ -1653,7 +1654,7 @@ function formatDialogMessage(msg) {
         <!-- 注文管理 -->
         <section class="admin-view" id="view-orders">
           <h2 class="view-heading">注文管理<span class="count-badge" id="shipPendingCount" style="display:none;background:#b3261e;"></span></h2>
-          <p class="note-text">注文の流れ：受付（お支払い待ち／請求書払い）→ 入金確認・発送準備（処理中）→ 発送済み → 注文完了。入金確認・発送・キャンセルの際は、お客様へ通知メールが自動送信されます。</p>
+          <p class="note-text">注文の流れ：受付（お支払い待ち／請求書払い）→ 入金確認・発送準備（処理中）→ 発送済み → 完了。入金確認・発送・キャンセルの際は、お客様へ通知メールが自動送信されます。</p>
           <div style="background:#fff8e6;border:1px solid #e5cf9d;border-radius:12px;padding:14px 18px;margin:0 0 16px;font-size:12.5px;line-height:1.9;color:#5c4a12;">
             <strong>銀行振込（未入金・入金待ち）の確認手順</strong><br>
             <span class="bank-steps"><span><b>①</b>GMOあおぞらネット銀行の会社口座で入金を確認</span><span><b>②</b>金額・振込依頼人名（注文番号＋注文者名／会社名）を注文と照合</span><span><b>③</b>一致したら注文詳細の「入金を確認する」を押す（入金確認メール自動送信→発送待ちへ移動）</span></span>
@@ -1668,7 +1669,7 @@ function formatDialogMessage(msg) {
               <option value="処理中">処理中</option>
               <option value="発送済み">発送済み</option>
               <option value="請求書払い">請求書払い</option>
-              <option value="注文完了">注文完了</option>
+              <option value="注文完了">完了</option>
               <option value="キャンセル">キャンセル</option>
             </select>
             <input type="text" id="filterSearch" placeholder="注文番号・顧客名・メールアドレスで検索">
@@ -2696,6 +2697,7 @@ function formatDialogMessage(msg) {
       var filterSearch = normalizeSearch(document.getElementById('filterSearch').value);
       var list = allOrders.filter(function(o) {
         if (filterStatus === '__ship_pending__') { if (!isShipPending(o)) return false; }
+        else if (filterStatus === '注文完了') { if (o.status !== '注文完了' && o.status !== '完了') return false; } /*20261231sixfix1 完了統一*/
         else if (filterStatus && o.status !== filterStatus) return false;
         if (filterSearch) {
           var haystack = normalizeSearch(
@@ -2762,11 +2764,13 @@ function formatDialogMessage(msg) {
         reminded: !!o.paymentReminderSentAt
       };
     }
+    function orderStatusLabel(st) { return (st === '注文完了' || st === '完了') ? '完了' : (st || '処理中'); } /*20261231sixfix1*/
     function orderFlowStep(o) {
       if (o.status === 'キャンセル') return -1;
       if (o.status === 'お支払い待ち' || o.status === '請求書払い') return 0;
       if (o.status === '処理中') return 1;
       if (o.status === '発送済み') return 2;
+      if (o.status === '完了') return 3;
       if (o.status === '注文完了') return o.trackingNumber ? 3 : 1;
       return 1;
     }
@@ -3006,11 +3010,11 @@ function formatDialogMessage(msg) {
       overlay.querySelector('.order-detail-customer').textContent =
         [order.name || '', order.email || ''].filter(Boolean).join('／');
       var oldForm = body.querySelector('.ship-form');
-      var shipOpen = !!(oldForm && oldForm.style.display !== 'none');
+      var shipOpen = !!(!resetScroll && oldForm && oldForm.style.display !== 'none'); /*20261231sixfix1*/
       var oldInput = oldForm ? oldForm.querySelector('.tracking-input') : null;
       var oldSelect = oldForm ? oldForm.querySelector('.carrier-select') : null;
-      var trackingVal = oldInput ? oldInput.value : null;
-      var carrierVal = oldSelect ? oldSelect.value : null;
+      var trackingVal = (!resetScroll && oldInput) ? oldInput.value : null;
+      var carrierVal = (!resetScroll && oldSelect) ? oldSelect.value : null;
       var hadFocus = !!(oldInput && document.activeElement === oldInput);
       var selStart = hadFocus ? oldInput.selectionStart : null;
       var scrollTop = body.scrollTop;
@@ -3097,7 +3101,7 @@ function formatDialogMessage(msg) {
           var confirmMsg = {
             confirm: '会社口座への入金を確認済みですか？\n\n注文番号：' + (ord.orderNumber || id) + '\n金額：¥' + (Number(ord.total) || 0).toLocaleString('ja-JP') + '\n照合：金額・振込依頼人名（注文番号＋注文者名／会社名）\n\n「OK」を押すと入金確認済み（処理中・発送準備）となり、お客様へ入金確認メールが自動送信されます。未入金・金額不一致の場合はキャンセルしてください。',
             prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
-            complete: 'この注文を「注文完了」に更新しますか？'
+            complete: 'この注文を「完了」に更新しますか？'
           }[action];
           if (!await adminConfirm(confirmMsg)) return;
           setOrderButtonsDisabled(container, id, true);
@@ -3139,12 +3143,18 @@ function formatDialogMessage(msg) {
           return esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) +
             '　¥' + (((Number(it.price) || 0) * (Number(it.qty) || 1)).toLocaleString('ja-JP'));
         }).join('<br>');
-        return '<div class="detail-section"><h4>お支払い・金額</h4><div style="font-size:12px;line-height:2;">' +
-          '支払方法：' + esc(o.paymentMethod || '—') + '　支払い状況：<strong>' + pay.label + '</strong><br>' +
-          '商品小計 ¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP') +
-          (o.discount ? '　割引 −¥' + (Number(o.discount) || 0).toLocaleString('ja-JP') : '') +
-          '　送料 ¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') +
-          '　<strong>合計（税込） ¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</strong>' +
+        var _row = function(label, val, strong) {
+          return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:5px 0;border-bottom:1px solid rgba(201,169,110,.18);">' +
+            '<span style="color:#8a8175;flex:none;">' + label + '</span>' +
+            '<span style="text-align:right;font-variant-numeric:tabular-nums;' + (strong ? 'font-weight:700;font-size:14px;color:#1d2a44;' : '') + '">' + val + '</span></div>';
+        }; /*20261231sixfix1 金額排版*/
+        return '<div class="detail-section"><h4>お支払い・金額</h4><div style="font-size:12.5px;line-height:1.6;">' +
+          _row('支払方法', esc(o.paymentMethod || '—')) +
+          _row('支払い状況', '<strong>' + pay.label + '</strong>') +
+          _row('商品小計', '¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP')) +
+          (o.discount ? _row('割引', '−¥' + (Number(o.discount) || 0).toLocaleString('ja-JP')) : '') +
+          _row('送料', '¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP')) +
+          _row('合計（税込）', '¥' + (Number(o.total) || 0).toLocaleString('ja-JP'), true) +
           (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
           (o.refundId ? '<br><span style="color:#2e7d32;font-weight:700;">返金済み：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '（返金ID：' + esc(o.refundId) + '）</span>' : '') +
           (o.refundStatus === 'manual-required' ? '<br><span style="color:#c00;font-weight:700;">⚠ 手動返金が必要です（返金予定額：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '）。返金完了後はStripe／PayPal／銀行の記録をご確認ください。</span>' : '') +
@@ -3157,16 +3167,17 @@ function formatDialogMessage(msg) {
           '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
           (o.trackingNumber
             ? '<div class="detail-section"><h4>配送情報</h4><div style="font-size:12px;">' +
-              esc({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸' }[o.carrier] || o.carrier || '') +
+              esc({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸', other:'その他' }[o.carrier] || o.carrier || '') +
               '　追跡番号：' + esc(o.trackingNumber) + '</div></div>'
             : '') +
           '<div class="detail-section"><h4>商品明細</h4><div class="detail-items">' + (items || '明細なし') + '</div></div>' +
           '<div class="detail-section"><h4>注文の流れ・次の操作</h4>' +
           orderFlowHtml(o) +
           '<div class="action-btns">' + orderActionButtonsHtml(o) + '</div>' +
+          ((o.status === '処理中' || (o.status === '注文完了' && !o.trackingNumber)) ? /*20261231sixfix1 完了/キャンセル/発送済みは発送フォームなし*/
           '<div class="ship-form" data-id="' + esc(o._id) + '" style="display:' + (_shipOpen[o._id] ? 'grid' : 'none') + ';">' + /*20261231shipform1*/
           '<select class="carrier-select">' +
-          ['sagawa|佐川急便', 'yamato|ヤマト運輸', 'japanpost|日本郵便', 'seino|西濃運輸'].map(function(c) {
+          ['yamato|ヤマト運輸', 'sagawa|佐川急便', 'japanpost|日本郵便', 'seino|西濃運輸', 'other|その他'].map(function(c) {
             var p = c.split('|');
             return '<option value="' + p[0] + '"' + ((_carrierVals[o._id] || o.carrier) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
           }).join('') +
@@ -3174,7 +3185,7 @@ function formatDialogMessage(msg) {
           '<input type="text" class="tracking-input" autocomplete="off" inputmode="text" maxlength="20" aria-label="追跡番号" placeholder="追跡番号を入力" value="' + esc(_trackingVals[o._id] || o.trackingNumber || '') + '">' +
           '<div class="tracking-hint" role="status"></div>' +
           '<button class="ship-send">発送済みに更新</button>' +
-          '</div>' +
+          '</div>' : '') +
           '</div>' +
           '';
       }
@@ -3248,7 +3259,7 @@ function formatDialogMessage(msg) {
           '<td>¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</td>' +
           '<td style="font-size:11px;">' + esc(o.paymentMethod || '—') + '</td>' +
           '<td><span class="status-badge ' + pay.cls + '">' + pay.label + '</span></td>' +
-          '<td><span class="status-badge ' + statusClass + '">' + esc(o.status || '処理中') + '</span>' +
+          '<td><span class="status-badge ' + statusClass + '">' + esc(orderStatusLabel(o.status)) + '</span>' +
           (overdueRow ? '<span class="overdue-badge">24時間超・未発送</span>'
             : (shipPendingRow ? '<span class="ship-pending-badge">未発送</span>' : '')) +
           (o.status === 'お支払い待ち' && o.transferNotifiedAt
@@ -3536,7 +3547,7 @@ function formatDialogMessage(msg) {
                    o.addr || '', items, Number(o.subtotal) || 0, Number(o.discount) || 0,
                    Number(o.shipping) || 0, Number(o.total) || 0, o.paymentMethod || '',
                    paymentStatus(o).label, o.status || '',
-                   ({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸' })[o.carrier] || o.carrier || '',
+                   ({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸', other:'その他' })[o.carrier] || o.carrier || '',
                    o.trackingNumber || '']);
       });
       if (rows.length === 1) { adminAlert('出力対象の注文がありません。検索条件をご確認ください。'); return; }
@@ -5091,7 +5102,7 @@ function formatDialogMessage(msg) {
   })();
   </script>
   <script src="js/admin-extras.js?v=20261231coupondedupe1"></script>
-  <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
+  <script src="js/admin-ops-common.js?v=20261231sixfix1"></script>
   <script src="js/admin-ops-sales.js?v=20261231refundauto1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-security.js?v=20261229rtall1"></script>
