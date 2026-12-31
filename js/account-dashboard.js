@@ -4234,7 +4234,6 @@
         row(ICONS.shield, 'ログイン方法', esc(loginMethods.join(' ／ ')), '') +
         row(ICONS.shield, 'Google連携', providers.indexOf('google.com') !== -1 ? '連携済み（Googleでログインできます）' : '未連携', providers.indexOf('google.com') !== -1 ? '' : '<button type="button" class="st-pill" id="linkGoogleBtn">連携する</button>') +
         row(ICONS.shield, 'LINE連携', '<span id="stLineLinkValue">' + (isLineUser(user) ? '連携済み（LINEでログインできます）' : '未連携') + '</span>', isLineUser(user) ? '' : '<button type="button" class="st-pill" id="linkLineBtn">連携する</button>') +
-        row(ICONS.shield, '連携ルール', 'Google／LINEは、各アカウントにつき会員1名のみ連携できます', '') + /*20261231linkone1*/
         row(ICONS.clock, '最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime), '')
       ) +
 
@@ -4416,8 +4415,21 @@
     if (linkLineBtn) linkLineBtn.addEventListener('click', function () {
       if (!auth.currentUser || linkLineBtn.disabled) return;
       linkLineBtn.disabled = true;
+      /*20261231linkfix1 LINE認可画面から戻った直後に、同一メール
+         重複整理（dedupe-check）が走って連携失敗の案内と同時に
+         自動ログアウトしないよう、連携中であることを端末に残す。
+         LINEアプリ経由で別タブに戻る場合もあるためlocalStorage。*/
+      try {
+        localStorage.setItem('hinoka_line_link_pending', JSON.stringify({
+          uid: auth.currentUser.uid, ts: Date.now()
+        }));
+      } catch (e) {}
       // lineLinkStartはdeploy一覧に無いためデプロイ済み入口に相乗りする
-      firebase.app().functions('asia-northeast1')
+      // 外部認可から戻ってもログイン状態を保つ（連携操作の前提）。
+      auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+        .catch(function () {})
+        .then(function () {
+          return firebase.app().functions('asia-northeast1')
         .httpsCallable('ensureOwnCustomerCode')({ action: 'line-link-start' })
         .then(function (r) {
           if (r.data && r.data.url) { window.location.href = r.data.url; return; }
@@ -4425,9 +4437,11 @@
         })
         .catch(function (err) {
           linkLineBtn.disabled = false;
+          try { localStorage.removeItem('hinoka_line_link_pending'); } catch (e) {}
           var msg = (err && err.message) || '';
           showToast(msg.indexOf('連携済み') !== -1 ? msg
             : 'LINE連携を開始できませんでした。時間をおいて再度お試しください。');
+        });
         });
     });
 
@@ -4806,7 +4820,28 @@
            別に作られた個人アカウント等）をサーバーで統合・削除し、無用な
            アカウントではログインできないようにする。本人が正本なら他方を整理。 */
         var dedupeKey = 'hinoka_dedupe_checked_' + user.uid;
-        if (!sessionStorage.getItem(dedupeKey)) {
+        /*20261231linkfix1 LINE連携から戻った直後は重複整理を走らせない。
+           連携済み等の案内だけ出して現在のログインを維持する。
+           整理自体は次回の通常ログイン時に行われる。*/
+        var skipDedupeOnce = false;
+        try {
+          var pending = JSON.parse(
+            localStorage.getItem('hinoka_line_link_pending') || 'null');
+          /* processLineCallbackがURLのlineErrorを先に消すため、
+             クエリではなく連携開始時に残した印だけで判定する。 */
+          if (pending && pending.uid === user.uid &&
+              Date.now() - (pending.ts || 0) < 30 * 60 * 1000) {
+            skipDedupeOnce = true;
+          }
+          if (pending && Date.now() - (pending.ts || 0) >= 30 * 60 * 1000) {
+            localStorage.removeItem('hinoka_line_link_pending');
+          }
+        } catch (e) {}
+        if (skipDedupeOnce) {
+          try { localStorage.removeItem('hinoka_line_link_pending'); } catch (e) {}
+          sessionStorage.setItem(dedupeKey, '1');
+        }
+        if (!skipDedupeOnce && !sessionStorage.getItem(dedupeKey)) {
           sessionStorage.setItem(dedupeKey, '1');
           firebase.app().functions('asia-northeast1')
             .httpsCallable('ensureOwnCustomerCode')({ action: 'dedupe-check' })
