@@ -4289,14 +4289,17 @@
     document.getElementById('view-assets').innerHTML =
       '<div class="st-summary-list">' +
       sumCard('assets', ICONS.ticket, 'クーポン・ポイント',
+        /*20261231acctsummarybeauty1 概要文はラベル付きの2行に整える*/
+        '<span class="st-summary-line"><b>クーポン</b> ' +
         (heldCouponsCache === null ? '保有クーポンを読み込んでおります…'
           : heldCouponsCache.length
-            ? 'クーポン 保有 ' + heldCouponsCache.length + '枚' +
+            ? '保有 <strong>' + heldCouponsCache.length + '枚</strong>' +
               (nearest && nearest.expiresMs ? ' ・ 最も近い期限 ' + formatDateJa(new Date(nearest.expiresMs)) + 'まで' : '')
-            : 'クーポン 現在、保有クーポンはございません。') +
-          '<br>ポイント ' + pts.available.toLocaleString('ja-JP') + 'pt（¥' +
-          pts.available.toLocaleString('ja-JP') + '分 ・ 付与率 ' + rank.pointRate +
-          (pts.expiry ? ' ・ 有効期限 ' + formatDateJa(pts.expiry) + 'まで' : '') + '）',
+            : '現在、保有クーポンはございません。') +
+        '</span><span class="st-summary-line"><b>ポイント</b> <strong>' +
+        pts.available.toLocaleString('ja-JP') + 'pt</strong>（¥' +
+        pts.available.toLocaleString('ja-JP') + '分 ・ 付与率 ' + rank.pointRate +
+        (pts.expiry ? ' ・ 有効期限 ' + formatDateJa(pts.expiry) + 'まで' : '') + '）</span>',
         (heldCouponsCache ? heldCouponsCache.length + '枚' : '—') + ' ／ ' +
           pts.available.toLocaleString('ja-JP') + 'pt') +
       '</div>';

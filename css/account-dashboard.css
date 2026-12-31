@@ -2192,3 +2192,35 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   概要と詳細で同色にする。他ステータスは既存の is-head-* が両方共通。*/
 #accountShell .acct-head.is-head-review{background:linear-gradient(160deg,rgba(246,234,211,.97),rgba(235,216,186,.90))!important;border-bottom:.5px solid rgba(138,109,47,.30)}
 #accountShell .acct-head.is-head-review .acct-head-grid{border-color:rgba(138,109,47,.18)}
+
+/*20261231acctsummarybeauty1 概要カードの美化。白い平坦なカードに
+  グレーの説明文が並ぶだけだったため、詳細シートの頭部線と同じ
+  シャンパン地+白い情報面の構成に揃える: カード全体は淡い
+  シャンパンのグラデーション+右上の柔らかい光、アイコンは白い
+  ガラスの角丸タイル、概要文は白い半透明の角丸パネルに入れて
+  読みやすくする。クーポン・ポイント/レビュー/メッセージ/
+  バッグ/お気に入り/閲覧履歴/アカウント設定の概要カード共通。
+  灰色丸矢印は付けない（タップで詳細は自明）。*/
+#accountShell .st-summary-list{gap:12px}
+#accountShell .st-summary-card{position:relative;overflow:hidden;align-items:flex-start;gap:14px;padding:16px;border-radius:22px;border:1px solid rgba(201,169,110,.38);background:linear-gradient(155deg,rgba(250,242,225,.98),rgba(243,230,205,.92) 58%,rgba(238,222,190,.90));box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px rgba(138,100,32,.12);transition:transform .15s ease,box-shadow .18s ease}
+#accountShell .st-summary-card::before{content:"";position:absolute;top:-72px;right:-52px;width:168px;height:168px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.75),rgba(255,255,255,0) 68%);pointer-events:none}
+#accountShell .st-summary-card::after{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);pointer-events:none}
+#accountShell .st-summary-card:active{transform:scale(.99);background:linear-gradient(155deg,rgba(248,238,217,.98),rgba(239,224,193,.94));box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 5px 16px rgba(138,100,32,.12)}
+#accountShell .st-summary-card .st-ico{position:relative;z-index:1;width:44px;height:44px;border-radius:14px;color:#8a6420;background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(255,251,240,.78));border:1px solid rgba(201,169,110,.35);box-shadow:inset 0 1px 0 #fff,0 5px 14px rgba(138,100,32,.12)}
+#accountShell .st-summary-card .st-ico svg{width:20px;height:20px}
+#accountShell .st-summary-card .sum-thumb{position:relative;z-index:1;width:56px;height:56px;border-radius:16px;border:1px solid rgba(201,169,110,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 5px 14px rgba(138,100,32,.12)}
+#accountShell .st-summary-main{position:relative;z-index:1;gap:8px}
+#accountShell .st-summary-title{font-size:15.5px;font-weight:800;letter-spacing:.015em}
+#accountShell .st-summary-capsule{height:23px;padding:0 10px;background:rgba(255,255,255,.82);border-color:rgba(138,109,47,.28);box-shadow:inset 0 1px 0 #fff;font-size:11px}
+#accountShell .st-summary-text{display:block;padding:9px 11px;border-radius:14px;background:rgba(255,255,255,.60);border:1px solid rgba(255,255,255,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.9);font-size:12px;line-height:1.65;color:rgba(45,52,68,.78)}
+#accountShell .st-summary-line{display:block}
+#accountShell .st-summary-line+.st-summary-line{margin-top:3px;padding-top:6px;border-top:.5px solid rgba(138,109,47,.16)}
+#accountShell .st-summary-line b{color:#8a6420;font-weight:800;letter-spacing:.02em}
+#accountShell .st-summary-line strong{color:#1d2a44;font-weight:800;font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+  #accountShell .st-summary-card{gap:12px;padding:14px;border-radius:20px}
+  #accountShell .st-summary-card .st-ico{width:40px;height:40px;border-radius:13px}
+  #accountShell .st-summary-card .st-ico svg{width:18px;height:18px}
+  #accountShell .st-summary-title{font-size:15px}
+  #accountShell .st-summary-text{padding:8px 10px}
+}
