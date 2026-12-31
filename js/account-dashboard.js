@@ -3868,7 +3868,6 @@
           }).join('') + '</select></label>' +
         '<label class="order-tool order-tool-search"><span>検索</span>' +
           '<input id="orderQueryInput" type="search" placeholder="注文番号・商品名" value="' + esc(state.orderQuery) + '"></label>' +
-        '<div class="order-count">' + list.length + '件 ／ 全' + all.length + '件</div>' +
       '</div>';
     // 日付順のときは年月で区切る（大手ECの注文履歴形式）。
     // 種類順で「すべて」表示のときは状態（種類）ごとに見出しで区切る。
@@ -3907,8 +3906,22 @@
       notice = '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">ご注文履歴を読み込めませんでした。通信環境をご確認のうえ、再度お試しください。<br>' +
         '<button class="mini-btn primary" type="button" id="ordersRetryBtn" style="margin-top:12px;">再読み込みする</button></div>';
     }
-    document.getElementById('view-orders').innerHTML =
-      head(biHead('ORDERS', '注文履歴'), 'ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。') +
+    // 20261231ordershead1: 注文履歴の頭部も詳細シートと同じApple頭部線
+    // スタイルに統一（シャンパン地で本文と分け、タイトル+件数カプセル、
+    // 白い情報格、状態タブ、期間/並び替え/検索を一つの頭部カードに収める）。
+    var todoCount = all.filter(function (o) {
+      return o.status === 'pay' || o.status === 'ship' || o.status === 'receive';
+    }).length + pendingReviewCount() + openReturnsCount();
+    var ordersHead =
+      '<div class="orders-head-card">' +
+        '<div class="acct-head-row orders-head-row"><span class="acct-head-title">注文履歴</span>' +
+          '<span class="orders-head-count">全' + all.length + '件</span>' +
+          '<span class="orders-head-en">ORDERS</span></div>' +
+        '<p class="orders-head-desc">ご注文状況の確認、配送確認、レビュー、返品・返金申請ができます。</p>' +
+        '<div class="acct-head-grid orders-head-grid">' +
+          '<div><span>全注文</span><strong>' + all.length + '件</strong></div>' +
+          '<div><span>表示中</span><strong>' + list.length + '件</strong></div>' +
+          '<div><span>要対応</span><strong>' + todoCount + '件</strong></div></div>' +
       // 20261231orderbadge1: 進行中の状態（お支払い待ち／発送待ち／
       // 発送済み／レビュー待ち／返品・返金）はタブに件数バッジを出す。
       // ホームの「ご注文状況」と同じ数え方（期間・検索で絞らない全件）。
@@ -3920,7 +3933,9 @@
           return [t[0], t[1], all.filter(function (o) { return o.status === t[0]; }).length];
         }
         return t;
-      }), state.orderFilter, 'data-order-tab') + toolbar + notice +
+      }), state.orderFilter, 'data-order-tab') + toolbar + '</div>';
+    document.getElementById('view-orders').innerHTML =
+      ordersHead + notice +
       (state.orderFilter === 'refund' ? returnsListHtml() : '') +
       '<div class="order-list">' + (list.length ? listHtml :
         (state.ordersLoading ? '' : (state.orderFilter === 'refund' && state.returns.length ? '' : empty(all.length === 0

@@ -1998,3 +1998,25 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .acct-detail-foot{margin:0 16px;border:1px solid rgba(231,221,203,.9);border-radius:18px;background:rgba(255,255,255,.72)}
 #accountShell .acct-sheet .bank-pay-panel{margin:0 16px 12px}
 #accountShell .acct-sheet.is-return-done .acct-sheet-body{position:relative}
+
+/*20261231ordershead1 注文履歴の頭部をApple頭部線スタイルに統一
+  （詳細シートのヘッダーと同基準: シャンパン地で本文と分け、タイトル+
+  件数カプセル、白い情報格、状態タブ、絞り込みを一つの頭部カードに）*/
+#accountShell .orders-head-card{margin:2px 0 14px;padding:16px 16px 14px;border-radius:24px;background:linear-gradient(160deg,rgba(246,234,211,.97),rgba(235,216,186,.90));border:1px solid rgba(201,169,110,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 10px 28px rgba(138,109,47,.12);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6)}
+#accountShell .orders-head-row{gap:9px}
+#accountShell .orders-head-row .acct-head-title{font-size:17px}
+#accountShell .orders-head-count{display:inline-flex;align-items:center;height:24px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.78);border:1px solid rgba(138,109,47,.22);font-size:11.5px;font-weight:700;color:#8a6d2f;font-variant-numeric:tabular-nums;white-space:nowrap}
+#accountShell .orders-head-en{margin-left:auto;font-size:10px;letter-spacing:.26em;color:rgba(138,109,47,.72);white-space:nowrap}
+#accountShell .orders-head-desc{margin:7px 0 0;font-size:11.5px;line-height:1.65;color:rgba(60,60,67,.62)}
+#accountShell .orders-head-grid{grid-template-columns:1fr 1fr 1fr;background:rgba(255,255,255,.80);border-color:rgba(138,109,47,.18)}
+#accountShell .orders-head-card .tabs{margin:13px 0 0;padding:2px 1px}
+#accountShell .orders-head-card .tab-btn{background:rgba(255,255,255,.62)!important;border-color:rgba(138,109,47,.20)!important}
+#accountShell .orders-head-card .tab-btn.active{background:rgba(255,255,255,.96)!important;border-color:rgba(138,109,47,.45)!important;color:#1d2a44!important;box-shadow:0 4px 14px rgba(138,109,47,.18)}
+#accountShell .orders-head-card .order-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:12px 0 0;padding:12px 14px;background:rgba(255,255,255,.80);border:1px solid rgba(138,109,47,.18);border-radius:16px}
+#accountShell .orders-head-card .order-tool{min-width:0}
+#accountShell .orders-head-card .order-tool>span{font-size:11px;letter-spacing:.05em;color:rgba(60,60,67,.62)}
+#accountShell .orders-head-card .order-tool select,#accountShell .orders-head-card .order-tool input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid transparent;border-radius:12px;background:rgba(120,120,128,.12);font-size:13.5px;color:#1d2a44;white-space:nowrap}
+#accountShell .orders-head-card .order-tool input::placeholder{color:rgba(60,60,67,.45)}
+#accountShell .orders-head-card .order-tool select:focus,#accountShell .orders-head-card .order-tool input:focus{border-color:rgba(201,169,110,.65);background:rgba(255,255,255,.92);box-shadow:0 0 0 3px rgba(201,169,110,.18)}
+#accountShell .orders-head-card .order-tool-search{grid-column:1/-1;min-width:0}
+@media(max-width:640px){#accountShell .orders-head-card{padding:15px 14px 13px;border-radius:22px}#accountShell .orders-head-en{display:none}}
