@@ -5728,7 +5728,7 @@ exports.submitReturnRequest = onCall(
           '【返品・返金申請を受け付けました】受付番号：' + returnNumber,
           mailLayout(
             mailGreetingHtml(docData) +
-            '<p>返品・返金申請を受け付けました。当店で内容を確認し、承認・却下の結果をメールでご案内いたします。承認のご案内があるまで商品は返送しないでください。</p>' +
+            '<p>返品・返金申請を受け付けました。当店で内容を確認し、承認した場合はメールで返送方法をご案内いたします。却下・取消等の結果はマイアカウントのメッセージと申請状況でご確認いただけます。承認のご案内があるまで商品は返送しないでください。</p>' +
             summaryHtml +
             '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
             '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
@@ -5801,7 +5801,7 @@ exports.onReturnCreated = onDocumentCreated(
           '【返品・返金申請を受け付けました】受付番号：' + (r.returnNumber || ''),
           mailLayout(
             mailGreetingHtml(r) +
-            '<p>返品・返金申請を受け付けました。当店で内容を確認し、承認・却下の結果をメールでご案内いたします。承認のご案内があるまで商品は返送しないでください。</p>' +
+            '<p>返品・返金申請を受け付けました。当店で内容を確認し、承認した場合はメールで返送方法をご案内いたします。却下・取消等の結果はマイアカウントのメッセージと申請状況でご確認いただけます。承認のご案内があるまで商品は返送しないでください。</p>' +
             summary +
             '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>'));
       } catch (err) {
@@ -5888,6 +5888,12 @@ function refundArrivalText(r) {
     '反映時期は決済事業者・金融機関により異なりますので、返金先の明細でご確認ください。' +
     '10営業日を過ぎても反映が確認できない場合は、受付番号と返金取引番号を添えて info@hinokaglobal.com へご連絡ください。';
 }
+// 20261231returnmail3stage1: お客様へのメールは「申請受付」「承認」「完了」
+// の3段階のみ。その他の段階（返送待ち／返送済み／検品中／返金手続き中／
+// 返金済／却下／取消／期限リマインド／取消申請の判定）はメールを送らず、
+// マイアカウントのメッセージとリアルタイム表示で知らせる。返金の実施日・
+// 返金先・反映目安は「完了」メールにまとめて記載する。
+const RETURN_CUSTOMER_MAIL_STATUSES = ['承認', '完了'];
 function returnNotifyText(status, r) {
   const no = r.returnNumber || '';
   const approvedMs = tsMs(r.shipDeadlineBaseAt) || tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
@@ -5920,16 +5926,18 @@ function returnNotifyText(status, r) {
       '検品が完了し、返金手続きを進めております。返金予定額：¥' +
       (Number(r.actualRefundAmount || r.refundAmount) || 0).toLocaleString('ja-JP') +
       '。この時点ではまだ返金の実行・お客様口座への反映は完了しておりません。' +
-      '返金手続きが完了しましたら、実施日・返金先・反映目安を記載したメールを改めてお送りいたします。' +
+      '返金手続きが完了し、当店の手続きがすべて終了した時点で、実施日・返金先・反映目安を記載した完了メールをお送りいたします。' +
       'お客様の追加のお手続きは不要です。状態はマイアカウントへリアルタイム反映されます。'],
     '返金済': ['【返金手続き完了のお知らせ】受付番号：' + no,
       '返金手続きが完了いたしました。\n' +
       refundEvidenceLines(r).join('\n') + '\n\n' + refundArrivalText(r)],
     '完了': ['【返品・返金手続きが完了しました】受付番号：' + no,
       '返品・返金に関する当店の手続きはすべて完了いたしました。' +
-      '返金の明細・口座への反映時期は、先にお送りした「返金手続き完了のお知らせ」に記載の目安をご確認ください。' +
-      '目安を過ぎても反映が確認できない場合は、受付番号を添えて info@hinokaglobal.com へご連絡ください。' +
-      'ご利用ありがとうございました。'],
+      ((r.refundId || r.manualRefund || Number(r.actualRefundAmount) > 0)
+        ? '\n\n【返金手続き完了のご案内】\n' +
+          refundEvidenceLines(r).join('\n') + '\n\n' + refundArrivalText(r)
+        : '') +
+      '\nご利用ありがとうございました。'],
     '却下': ['【返品申請について】受付番号：' + no,
       '恐れ入りますが、今回の申請は返品条件を満たさないため承れませんでした。' +
       (r.rejectReason ? '\n理由：' + r.rejectReason : '') +
@@ -5994,8 +6002,10 @@ exports.onReturnStatusChange = onDocumentWritten(
     // 記録する。従来は送信前にnotifyLogへ記録し、Brevo失敗を握りつぶして
     // いたため、返金完了メールが永久に届かない事故が起こり得た。
     let customerMessageId = '';
-    let customerNotifyStatus = 'no-email';
-    if (r.email) {
+    const customerMailStage =
+      RETURN_CUSTOMER_MAIL_STATUSES.indexOf(r.status) !== -1;
+    let customerNotifyStatus = customerMailStage ? 'no-email' : 'skipped-stage';
+    if (customerMailStage && r.email) {
       try {
         customerMessageId = await sendBrevoMail(
           r.email, r.customerName || r.email, subject,
@@ -6013,7 +6023,7 @@ exports.onReturnStatusChange = onDocumentWritten(
           notifyError: errText,
           notifyErrorAt: admin.firestore.FieldValue.serverTimestamp(),
           notifyErrorStatus: r.status,
-          ...(r.status === '返金済' ? {
+          ...(r.status === '完了' ? {
             refundNotifyStatus: 'error',
             refundNotifyError: errText,
             refundNotifyErrorAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -6030,14 +6040,31 @@ exports.onReturnStatusChange = onDocumentWritten(
       notifyError: admin.firestore.FieldValue.delete(),
       notifyErrorAt: admin.firestore.FieldValue.delete(),
       notifyErrorStatus: admin.firestore.FieldValue.delete(),
+      // 返金済の段階ではメールを送らない。返金案内は完了メールに含めるため、
+      // 完了メールの送信結果を返金通知の記録としても残す。
       ...(r.status === '返金済' ? {
-        refundNotifyStatus: customerNotifyStatus,
-        refundNotifySentAt: customerNotifyStatus === 'sent'
-          ? admin.firestore.FieldValue.serverTimestamp()
-          : admin.firestore.FieldValue.delete(),
-        refundNotifyMessageId: customerMessageId || '',
+        refundNotifyStatus: 'deferred-to-complete',
+        refundNotifySentAt: admin.firestore.FieldValue.delete(),
+        refundNotifyMessageId: '',
         refundNotifyError: admin.firestore.FieldValue.delete(),
         refundNotifyErrorAt: admin.firestore.FieldValue.delete(),
+      } : {}),
+      ...(r.status === '完了' ? {
+        completeNotifyStatus: customerNotifyStatus,
+        completeNotifySentAt: customerNotifyStatus === 'sent'
+          ? admin.firestore.FieldValue.serverTimestamp()
+          : admin.firestore.FieldValue.delete(),
+        completeNotifyMessageId: customerMessageId || '',
+        ...((r.refundId || r.manualRefund ||
+            Number(r.actualRefundAmount) > 0) ? {
+          refundNotifyStatus: customerNotifyStatus,
+          refundNotifySentAt: customerNotifyStatus === 'sent'
+            ? admin.firestore.FieldValue.serverTimestamp()
+            : admin.firestore.FieldValue.delete(),
+          refundNotifyMessageId: customerMessageId || '',
+          refundNotifyError: admin.firestore.FieldValue.delete(),
+          refundNotifyErrorAt: admin.firestore.FieldValue.delete(),
+        } : {}),
       } : {}),
     });
     if (['取消', '返送済み', '返金済', '完了', '却下'].indexOf(r.status) !== -1) {
@@ -6049,6 +6076,8 @@ exports.onReturnStatusChange = onDocumentWritten(
           (customerNotifyStatus === 'sent'
             ? '送信済み' + (customerMessageId ? '（Brevo messageId：' +
               escHtml(customerMessageId) + '）' : '')
+            : customerNotifyStatus === 'skipped-stage'
+            ? 'この段階ではお客様メールは送信しません（申請受付・承認・完了のみ送信。マイアカウントのメッセージで通知済み）'
             : 'メールアドレス未登録のため未送信（マイアカウントのメッセージのみ）') +
           '</p>' +
           (r.returnTrackingNumber
@@ -6218,7 +6247,7 @@ exports.cancelReturnRequest = onCall(
     const no = info.returnNumber || '';
     const customerBody =
       '返品申請の取消申請を受け付けました。\n' +
-      '取消はまだ確定しておりません。当店で内容を確認し、承認・却下の結果をメールとマイアカウントのメッセージでご案内いたします。\n' +
+      '取消はまだ確定しておりません。当店で内容を確認し、承認・却下の結果をマイアカウントのメッセージと申請状況でご案内いたします（この段階ではメールはお送りいたしません）。\n' +
       '結果のご案内があるまで、商品は返送しないでください。すでにご発送済みの場合は、受付番号を添えて info@hinokaglobal.com へご連絡ください。';
     const summary = '<p>受付番号：' + escHtml(no) +
       '<br>注文番号：' + escHtml(info.orderNumber || '') +
@@ -6233,17 +6262,7 @@ exports.cancelReturnRequest = onCall(
         '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
         SITE + '/admin.html</a></p>', { autoNotice: false }))
       .catch((e) => console.error('cancel request admin mail', e && e.message));
-    if (info.email) {
-      await sendBrevoMail(info.email, info.customerName || info.email,
-        '【返品申請の取消申請を受け付けました】受付番号：' + no,
-        mailLayout(mailGreetingHtml(info) +
-          '<p style="white-space:pre-line;">' + escHtml(customerBody) + '</p>' +
-          summary +
-          '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
-          '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
-          SITE + '/account.html#orders</a></p>'))
-        .catch((e) => console.error('cancel request customer mail', e && e.message));
-    }
+    // 20261231returnmail3stage1: 取消申請の受付はメール対象外（メッセージのみ）。
     await appendReturnMessage(info, 'cancel-request',
       '【返品申請の取消申請を受け付けました】受付番号：' + no, customerBody,
       String(Date.now()))
@@ -6451,15 +6470,10 @@ async function adminUpdateReturnStatusHandler(request) {
           throw new HttpsError('failed-precondition',
             '交換以外の申請は返金完了後に完了にしてください。');
         }
-        if (action === 'complete') {
-          const notified = ['sent', 'no-email'].indexOf(r.refundNotifyStatus) !== -1 ||
-            (r.notifyLog || []).some((k) => String(k).indexOf('返金済:') === 0);
-          if (!notified) {
-            throw new HttpsError('failed-precondition',
-              '返金手続き完了メールのお客様への送信がまだ確認できていないため、「完了」にはできません。' +
-              '通知状態が「送信済み」になってから再度お試しください。送信エラーの場合は自動再試行されます。');
-          }
-        }
+        // 20261231returnmail3stage1: お客様メールは申請受付・承認・完了の
+        // 3段階のみ。返金済の段階では送らず、返金の実施日・返金先・反映目安は
+        // 完了メールに含める。完了メールの送信失敗は onReturnStatusChange が
+        // 自動再試行し、送信成功まで通知済みに記録しない。
         update.completedAt = admin.firestore.FieldValue.serverTimestamp();
       }
       tx.update(ref, update);
@@ -6476,19 +6490,7 @@ async function adminUpdateReturnStatusHandler(request) {
       const body = '恐れ入りますが、返品申請の取消申請は承れませんでした。\n理由：' +
         reason + '\n' + nextStep +
         '\nご不明な点は info@hinokaglobal.com へ受付番号を添えてご連絡ください。';
-      if (r.email) {
-        await sendBrevoMail(r.email, r.customerName || r.email,
-          '【返品申請の取消申請について】受付番号：' + no,
-          mailLayout(mailGreetingHtml(r) +
-            '<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
-            '<p>受付番号：' + escHtml(no) + '<br>注文番号：' +
-            escHtml(r.orderNumber || '') + '<br>返品商品：' +
-            escHtml(r.targetItems || '') + '<br>現在の状態：' +
-            escHtml(r.status || '') + '</p>' +
-            '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
-            SITE + '/account.html#orders</a></p>'))
-          .catch((e) => console.error('cancel reject customer mail', e && e.message));
-      }
+      // 20261231returnmail3stage1: 取消申請の却下はメール対象外（メッセージのみ）。
       await appendReturnMessage(r, 'cancel-request-rejected',
         '【返品申請の取消申請について】受付番号：' + no, body,
         String(Date.now()))
@@ -6866,7 +6868,7 @@ async function adminCheckReturnRefundHandler(request) {
     return {
       status: '返金済', refundStatus: 'succeeded', refundId: refund.id,
       message: 'Stripeで返金が succeeded であることを確認し、「返金済」に記録しました。' +
-        'お客様へ返金手続き完了メール（反映目安5〜10営業日）が自動送信されます。',
+        'お客様へのメールは「完了」時に、返金の実施日・返金先・反映目安（5〜10営業日）を含めて自動送信されます。次に「完了にする」を押してください。',
     };
 }
 exports.adminRecordReturnRefund = onCall(
@@ -6973,17 +6975,8 @@ async function runReturnShipReminders(via) {
           ? '【返送期限のご案内】受付番号：'
           : '【返送状況のご確認】受付番号：') + no;
         try {
-          if (r.email) {
-            await sendBrevoMail(r.email, r.customerName || r.email, subject,
-              mailLayout(mailGreetingHtml(r) +
-                '<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
-                '<p>受付番号：' + escHtml(no) + '<br>注文番号：' +
-                escHtml(r.orderNumber || '') + '<br>返品商品：' +
-                escHtml(r.targetItems || '') + '</p>' +
-                '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
-                '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
-                SITE + '/account.html#orders</a></p>'));
-          }
+          // 20261231returnmail3stage1: 返送期限リマインドはお客様メール対象外。
+          // マイアカウントのメッセージのみで知らせる。
           await appendReturnMessage(r, 'reminder', subject, body,
             'stage' + stage).catch((e) =>
             console.error('return reminder message', e && e.message));
@@ -6991,7 +6984,7 @@ async function runReturnShipReminders(via) {
             await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
               '【返品・返送期限超過】受付番号：' + no,
               mailLayout('<p>返送期限（' + escHtml(deadlineText) +
-                '）を過ぎても発送・到着が未確認の返品があります。お客様へリマインドを送信済みです。' +
+                '）を過ぎても発送・到着が未確認の返品があります。お客様のマイアカウントへリマインドを表示済みです（メールは送信しません）。' +
                 '商品が届いたら管理画面「返品受付」の「商品到着・検品へ」でそのまま進めてください。</p>' +
                 '<p>受付番号：' + escHtml(no) + '<br>注文番号：' +
                 escHtml(r.orderNumber || '') + '<br>お客様：' +
