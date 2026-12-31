@@ -1920,11 +1920,11 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .acct-head-numrow{display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap}
 #accountShell .acct-head-label{font-size:12px;color:rgba(60,60,67,.62);letter-spacing:.06em}
 #accountShell .acct-head-number{font-size:21px;font-weight:800;letter-spacing:.02em;color:#101623;font-variant-numeric:tabular-nums;word-break:break-all}
-/*20261231threefig1 情報格は内容に合わせて列幅を自動適応（注文日の日時が折り返さない）し、文字・数字は各列中央揃え*/
-#accountShell .acct-head-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(0,.75fr);gap:10px;margin-top:12px;padding:12px 14px;background:rgba(255,255,255,.66);border:1px solid rgba(231,221,203,.9);border-radius:16px;text-align:center}
-#accountShell .acct-head-grid-return{grid-template-columns:minmax(0,1.35fr) minmax(0,.75fr) minmax(0,1.2fr)}
+/*20261231acctdate1 情報格は内容に合わせて列幅を自動適応（注文日の日時が折り返さない）し、文字・数字は各列中央揃え*/
+#accountShell .acct-head-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,.95fr) minmax(0,.65fr);gap:10px;margin-top:12px;padding:12px 14px;background:rgba(255,255,255,.66);border:1px solid rgba(231,221,203,.9);border-radius:16px;text-align:center}
+#accountShell .acct-head-grid-return{grid-template-columns:minmax(0,1.6fr) minmax(0,.7fr) minmax(0,1.25fr)}
 #accountShell .acct-head-grid span{display:block;font-size:11px;color:rgba(60,60,67,.62);letter-spacing:.05em}
-#accountShell .acct-head-grid strong{display:block;margin-top:3px;font-size:clamp(11.5px,3.4vw,14px);font-weight:700;color:#1d2a44;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em;text-align:center}
+#accountShell .acct-head-grid strong{display:block;margin-top:3px;font-size:clamp(11px,3.15vw,13.5px);font-weight:700;color:#1d2a44;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em;text-align:center}
 @media(max-width:640px){#accountShell .acct-head-number{font-size:19px}#accountShell .acct-head-grid{padding:11px 10px;gap:8px}}
 
 
