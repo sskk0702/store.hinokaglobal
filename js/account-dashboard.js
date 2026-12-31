@@ -3131,7 +3131,7 @@
         (url ? '　<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">配送状況を確認する →</a>' : '') +
         '</div>';
     }
-    // 20261231returngrey1: 完了後は明細を折りたたみ、矢印で開く。未完了は折りたたまない。
+    // 20261231returngreyapple1: 完了後は明細を折りたたみ、矢印で開く。未完了は折りたたまない。
     if (r.status === '完了') {
       html += '<details class="return-done-details"><summary>' +
         '<span>返金手続き完了の明細</span>' +

@@ -1882,23 +1882,20 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 .msg-detail-actions{gap:10px;flex-wrap:wrap}
 .msg-detail-btn-close{cursor:pointer;font:inherit;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.38))!important;border:1px solid rgba(221,210,189,.95)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.95)!important}
 
-/* 20261231returngrey1: 返品・返金が完了したカードは全体をグレーにし、明細は折りたたむ */
-#accountShell .return-card.is-return-done{background:linear-gradient(165deg,rgba(244,244,244,.94),rgba(233,233,233,.88))!important;border-color:rgba(192,192,192,.75)!important;box-shadow:none!important;color:#767676}
-#accountShell .return-card.is-return-done .order-id{color:#666!important}
-#accountShell .return-card.is-return-done .order-time,#accountShell .return-card.is-return-done .item-spec{color:#9a9a9a!important}
-#accountShell .return-card.is-return-done .item-name,#accountShell .return-card.is-return-done .item-price{color:#666!important}
-#accountShell .return-card.is-return-done .status{background:#e2e2e2!important;border-color:#d2d2d2!important;color:#777!important}
-#accountShell .return-card.is-return-done img{filter:grayscale(1);opacity:.6}
-#accountShell .return-card.is-return-done .return-current{background:linear-gradient(135deg,rgba(238,238,238,.95),rgba(248,248,248,.8))!important;border-color:#d6d6d6!important}
-#accountShell .return-card.is-return-done .return-current div{color:#7a7a7a!important}
-#accountShell .return-card.is-return-done .return-timeline li,#accountShell .return-card.is-return-done .return-timeline li.done,#accountShell .return-card.is-return-done .return-timeline li.current{color:#9a9a9a}
-#accountShell .return-card.is-return-done .return-timeline li::before{background:#dcdcdc}
-#accountShell .return-card.is-return-done .return-dot,#accountShell .return-card.is-return-done .return-timeline li.done .return-dot,#accountShell .return-card.is-return-done .return-timeline li.current .return-dot{background:#bdbdbd;border-color:#bdbdbd;box-shadow:none}
+/* 20261231returngreyapple1: 完了カードは元のデザインのまま、上にApple風の半透明グレーの
+   フロスト層を1枚重ねるだけ。文字・金額・画像・金色は元のまま透けて見え、
+   「終わった」ことだけが伝わる。明細の折りたたみは維持（未完了は折りたたまない）。
+   層は pointer-events:none なので矢印タップはそのまま通る。 */
+#accountShell .return-card.is-return-done{position:relative;isolation:isolate}
+#accountShell .return-card.is-return-done::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(165deg,rgba(242,242,247,.42),rgba(229,229,234,.34) 55%,rgba(209,209,214,.30));
+  -webkit-backdrop-filter:saturate(.68) contrast(.97) brightness(1.015);backdrop-filter:saturate(.68) contrast(.97) brightness(1.015);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(142,142,147,.22)}
 #accountShell .return-done-details{margin:0 16px 14px}
-#accountShell .return-done-details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:rgba(255,255,255,.45);border:1px solid #d8d8d8;border-radius:14px;font-size:12.5px;font-weight:700;color:#6f6f6f;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+#accountShell .return-done-details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,255,255,.38));border:1px solid rgba(221,210,189,.95);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.95);font-size:12.5px;font-weight:700;color:#6f675c;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
 #accountShell .return-done-details>summary::-webkit-details-marker{display:none}
-#accountShell .return-done-chevron{flex:none;width:8px;height:8px;border-right:1.5px solid #999;border-bottom:1.5px solid #999;transform:rotate(45deg);transition:transform .2s ease}
+#accountShell .return-done-chevron{flex:none;width:8px;height:8px;border-right:1.5px solid #8a8175;border-bottom:1.5px solid #8a8175;transform:rotate(45deg);transition:transform .2s ease}
 #accountShell .return-done-details[open]>summary .return-done-chevron{transform:rotate(-135deg)}
-#accountShell .return-done-details .return-guide{margin:10px 0 0;background:#f1f1f1;border-color:#dddddd;color:#767676}
-#accountShell .return-done-details .return-card-note{padding:10px 2px 0;color:#9a9a9a}
+#accountShell .return-done-details .return-guide{margin:10px 0 0}
+#accountShell .return-done-details .return-card-note{padding:10px 2px 0}
 @media(prefers-reduced-motion:reduce){#accountShell .return-done-chevron{transition:none}}
