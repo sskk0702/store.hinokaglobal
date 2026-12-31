@@ -211,7 +211,8 @@
     returns: [],          // Firestore returns（uid 一致・本人の返品申請）
     returnsLoadedUid: null,
     returnsUnsub: null,
-    expandedBankOrderId: '' // お支払い待ち（銀行振込）の手続きパネルを開いている注文
+    expandedBankOrderId: '', // お支払い待ち（銀行振込）の手続きパネルを開いている注文
+    detailSheet: '' // 20261231acctdetail1 開いている詳細シート 'order:<id>' | 'return:<docId>'
   };
 
   // 線画SVGアイコン（24x24, stroke=currentColor）。絵文字は使わない。
@@ -1654,7 +1655,86 @@
     return '<a class="soft-note soft-note-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + label + '　追跡番号：' + esc(order.trackingNumber) + '　配送状況を確認する →</a>';
   }
 
+  // 20261231acctdetail1: 外側は概要カードだけ。タップでApple風シート
+  // （注文詳細ヘッダー＋段階トラッキング＋明細＋操作）を開く。
+  function orderQty(order) {
+    return (order.items || []).reduce(function (sum, it) {
+      return sum + Number(it.qty || 1);
+    }, 0);
+  }
+  function orderHeadHtml(order) {
+    return '<div class="acct-head-row"><span class="acct-head-title">注文詳細</span>' +
+      '<span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div>' +
+      '<div class="acct-head-numrow"><span class="acct-head-label">注文番号</span>' +
+      '<span class="acct-head-number">' + esc(order.id) + '</span></div>' +
+      '<div class="acct-head-grid">' +
+      '<div><span>注文日</span><strong>' + esc(order.date || '—') + '</strong></div>' +
+      '<div><span>合計（税込）</span><strong>' + yen(order.total) + '</strong></div>' +
+      '<div><span>商品点数</span><strong>' + orderQty(order) + '点</strong></div></div>';
+  }
   function orderCard(order) {
+    var first = (order.items || [])[0] || null;
+    var rest = (order.items || []).length - 1;
+    var summary = first
+      ? '<div class="acct-summary-item">' + productImgTag(first, 'thumb') +
+        '<div class="acct-summary-main"><div class="item-name">' + esc(first.name) +
+        (rest > 0 ? '　ほか' + rest + '点' : '') + '</div>' +
+        (first.spec ? '<div class="item-spec">' + esc(first.spec) + '</div>' : '') +
+        '</div><span class="acct-summary-chev" aria-hidden="true">›</span></div>'
+      : '<div class="acct-summary-item"><div class="acct-summary-main">' +
+        '<div class="item-spec">商品明細は詳細でご確認ください。</div></div>' +
+        '<span class="acct-summary-chev" aria-hidden="true">›</span></div>';
+    return '<article class="order-card acct-summary-card" data-order-detail="' +
+      esc(order.id) + '" role="button" tabindex="0" aria-label="注文 ' +
+      esc(order.id) + ' の詳細を開く"><div class="order-head acct-head">' +
+      orderHeadHtml(order) + '</div>' + summary +
+      '<div class="acct-summary-hint">詳細・配送状況・お手続きはこちら</div></article>';
+  }
+
+  // 注文の段階トラッキング（管理画面と同じ点と線・一行）。
+  // 受付 → 入金確認・発送準備 → 発送済み → 完了
+  function orderFlowHtml(order) {
+    if (order.status === 'cancel') {
+      return '<div class="acct-flow-end"><span class="status cancel">キャンセル済み</span>' +
+        (order.cancelReason
+          ? '<span class="acct-flow-end-note">理由：' + esc(order.cancelReason) +
+            (order.cancelReasonDetail ? '（' + esc(order.cancelReasonDetail) + '）' : '') + '</span>'
+          : '') + '</div>';
+    }
+    var cur = ({ pay: 0, ship: 1, receive: 2, refund: 2, review: 3, done: 3 })[order.status];
+    if (cur === undefined) cur = 0;
+    var steps = ['受付', '入金確認・<br>発送準備', '発送済み', '完了'];
+    return '<ol class="return-timeline acct-order-flow">' + steps.map(function (label, i) {
+      var cls = (order.status === 'review' || order.status === 'done')
+        ? (i < 3 ? 'done' : 'current')
+        : (i < cur ? 'done' : i === cur ? 'current' : '');
+      return '<li class="' + cls + '"><span class="return-dot"></span><span>' +
+        label + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  function orderCurrentHtml(order) {
+    var guide = ({
+      pay: isBankAwaiting(order)
+        ? ['お振込をお待ちしております', '下記「お振込先・お支払い手続き」から振込先と期限をご確認ください。ご入金の確認後、発送手続きを開始いたします。']
+        : ['お支払いをお待ちしております', 'お支払いが完了しましたら、発送準備へ進みます。'],
+      ship: ['当店で発送準備中', '通常1〜2営業日以内に発送いたします。発送後は追跡番号をメールとこちらでお知らせいたします。'],
+      receive: ['発送済み・到着待ち', '配送状況は下記の追跡番号からご確認いただけます。商品が届きましたら「受け取りを確認」を押してください。'],
+      review: ['受け取り確認済み', 'ご注文は完了しております。よろしければ匿名でレビューをお願いいたします（表示名は「購入者」）。'],
+      done: ['ご注文完了', 'ご利用ありがとうございました。返品・返金は到着後7日以内に申請いただけます。'],
+      cancel: ['キャンセル済み', 'このご注文は終了しております。'],
+      refund: ['返品・返金手続き中', '申請状況は返品・返金の詳細でご確認いただけます。']
+    })[order.status] || ['当店で確認中', '状況が変わりましたらメールとこちらでお知らせいたします。'];
+    var updatedMs = order.statusUpdatedAt || order.receivedAt ||
+      order.shippedAt || order.timestamp;
+    return '<div class="return-current acct-order-current">' +
+      '<div class="acct-current-eyebrow">現在の状態（リアルタイム自動更新）</div>' +
+      '<div class="acct-current-title">' + esc(order.statusText) + '</div>' +
+      '<div class="acct-current-body"><strong>' + esc(guide[0]) + '</strong><br>' +
+      esc(guide[1]) + '</div>' +
+      (updatedMs ? '<div class="acct-current-updated">最終更新：' +
+        esc(orderDateText(null, updatedMs)) + '</div>' : '') + '</div>';
+  }
+  function orderDetailBodyHtml(order) {
     var items = (order.items || []).map(function (item) {
       var imgHtml = productLinkWrap(item, productImgTag(item, 'thumb'));
       var nameHtml = productLinkWrap(item,
@@ -1662,20 +1742,13 @@
         '<div class="item-spec">' + esc(item.spec || '') + '</div>');
       return '<div class="order-item">' + imgHtml + '<div>' + nameHtml + '</div><div class="item-price">' + yen(item.price) + ' <span class="item-qty">×' + Number(item.qty || 1) + '</span></div></div>';
     }).join('');
-    if (!items) items = '<div style="padding:4px 0;font-size:12px;color:var(--muted);">商品明細は確認中です。ご不明な点はカスタマーサービスまでお問い合わせください。</div>';
-    var extra = '';
-    if (order.paymentMethod || order.addr) {
-      extra += '<div style="font-size:11px;color:var(--muted);line-height:1.9;overflow-wrap:anywhere;">' +
-        (order.paymentMethod ? 'お支払い方法：' + esc(order.paymentMethod) : '') +
-        (order.addr ? '<br>お届け先：' + esc(order.addr) : '') + '</div>';
-    }
-    if (order.trackingNumber) extra += trackingLink(order);
+    if (!items) items = '<div class="acct-detail-note">商品明細は確認中です。ご不明な点はカスタマーサービスまでお問い合わせください。</div>';
+    var notes = '';
     if (order.remote && order.status === 'ship') {
       var waitedH = order.timestamp ? (Date.now() - order.timestamp) / 36e5 : 0;
       var expedited = order.expediteRequestedAt &&
         (Date.now() - order.expediteRequestedAt) < 12 * 36e5;
-      extra += '<div style="margin-top:8px;padding:8px 12px;background:#f8f8f6;border:1px solid #e5e0d5;font-size:11px;line-height:1.9;color:var(--muted);">' +
-        '<strong style="color:#101623;">発送準備中です。</strong>' +
+      notes += '<div class="soft-note"><strong>発送準備中です。</strong>' +
         (waitedH >= 24
           ? 'ご注文から24時間以上経過しております。発送が完了しましたら追跡番号をメールとこちらでお知らせいたします。'
           : '通常1〜2営業日以内に発送いたします。発送後は追跡番号をこちらに表示いたします。') +
@@ -1686,38 +1759,52 @@
       (order.status === 'pay' || order.status === 'ship' ||
        (order.remote && order.rawStatus === '注文完了'));
     if (preShipment) {
-      extra += '<div style="margin-top:8px;padding:8px 12px;background:#f8f8f6;border:1px solid #e5e0d5;font-size:11px;line-height:1.9;color:var(--muted);">' +
-        '未発送のため、下の「注文をキャンセル」からキャンセルいただけます。' +
-        '返品・返金の条件は<a href="help.html#cancel-return" style="color:#8b6f47;">こちら</a>をご確認ください。</div>';
+      notes += '<div class="soft-note">未発送のため、下の「注文をキャンセル」からキャンセルいただけます。' +
+        '返品・返金の条件は<a href="help.html#cancel-return">こちら</a>をご確認ください。</div>';
     }
     if (order.status === 'receive') {
-      extra += '<div class="soft-note">発送済みのためキャンセルできません。到着後、受け取り確認のうえ返品申請をお願いいたします。<br>商品が届いていたら「受け取りを確認」を押してください。</div>';
+      notes += '<div class="soft-note">発送済みのためキャンセルできません。到着後、受け取り確認のうえ返品申請をお願いいたします。<br>商品が届いていたら「受け取りを確認」を押してください。</div>';
     }
-    if (order.status === 'cancel' && order.cancelReason) {
-      extra += '<div class="soft-note">キャンセル理由：' + esc(order.cancelReason) +
-        (order.cancelReasonDetail ? '（' + esc(order.cancelReasonDetail) + '）' : '') + '</div>';
+    notes += returnDeadlineNoteHtml(order);
+    var payRows = '';
+    if (order.paymentMethod) {
+      payRows += '<div class="acct-kv"><span>お支払い方法</span><strong>' +
+        esc(order.paymentMethod) + '</strong></div>';
     }
-    extra += returnDeadlineNoteHtml(order);
-    if (order.status === 'review') {
-      extra += '<div class="soft-note">受け取り確認済みです。よろしければ匿名でレビューをお願いいたします（表示名は「購入者」）。</div>';
+    if (order.subtotal) {
+      payRows += '<div class="acct-kv"><span>商品小計</span><strong>' +
+        yen(order.subtotal) + '</strong></div>';
     }
-    if (extra) extra = '<div style="padding:0 16px 12px;">' + extra + '</div>';
-    extra += pendingReviewSectionHtml(order);
-    extra += returnStatusNoteHtml(order);
-    extra += bankPanelHtml(order);
-    var _qty = (order.items || []).reduce(function (s, it) { return s + Number(it.qty || 1); }, 0);
-    return '<article class="order-card"><div class="order-head acct-head">' +
-      '<div class="acct-head-row"><span class="acct-head-title">注文詳細</span>' +
-      '<span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div>' +
-      '<div class="acct-head-numrow"><span class="acct-head-label">注文番号</span>' +
-      '<span class="acct-head-number">' + esc(order.id) + '</span></div>' +
-      '<div class="acct-head-grid">' +
-      '<div><span>注文日</span><strong>' + esc(order.date || '—') + '</strong></div>' +
-      '<div><span>合計（税込）</span><strong>' + yen(order.total) + '</strong></div>' +
-      '<div><span>商品点数</span><strong>' + _qty + '点</strong></div></div></div>' +
-      '<div class="order-body">' + items + '</div>' + extra +
-      '<div class="order-foot"><div class="order-total">合計 <strong>' + yen(order.total) + '</strong></div>' +
-      '<div class="action-row">' + orderActions(order) + '</div></div></article>'; /*20261231accthead1*/
+    if (order.discount) {
+      payRows += '<div class="acct-kv"><span>割引</span><strong>−' +
+        yen(order.discount) + '</strong></div>';
+    }
+    if (order.subtotal || order.shipping) {
+      payRows += '<div class="acct-kv"><span>送料</span><strong>' +
+        yen(order.shipping) + '</strong></div>';
+    }
+    payRows += '<div class="acct-kv acct-kv-total"><span>合計（税込）</span><strong>' +
+      yen(order.total) + '</strong></div>';
+    var delivery = order.addr
+      ? '<div class="acct-detail-note">' + esc(order.addr) + '</div>' : '';
+    if (order.trackingNumber) delivery += trackingLink(order);
+    else if (order.status !== 'cancel') {
+      delivery += '<div class="acct-detail-note">追跡番号は発送後にメールとこちらでお知らせいたします。</div>';
+    }
+    return '<section class="acct-detail-section"><h4>注文の流れ・現在の状態</h4>' +
+        orderFlowHtml(order) + orderCurrentHtml(order) + '</section>' +
+      '<section class="acct-detail-section"><h4>商品明細</h4>' +
+        '<div class="order-body acct-detail-items">' + items + '</div></section>' +
+      '<section class="acct-detail-section"><h4>お支払い・金額</h4>' + payRows + '</section>' +
+      (delivery
+        ? '<section class="acct-detail-section"><h4>お届け先・配送情報</h4>' +
+          delivery + '</section>' : '') +
+      (notes ? '<div class="acct-detail-notes">' + notes + '</div>' : '') +
+      pendingReviewSectionHtml(order) + returnStatusNoteHtml(order) +
+      bankPanelHtml(order) +
+      '<div class="order-foot acct-detail-foot"><div class="order-total">合計 <strong>' +
+      yen(order.total) + '</strong></div><div class="action-row">' +
+      orderActions(order) + '</div></div>';
   }
 
   // レビュー待ち商品を注文カード内に1件ずつ列挙する
@@ -2258,7 +2345,7 @@
     var rw = e.target.closest && e.target.closest('[data-review-write]');
     if (rw) { openReviewModal(rw.dataset.reviewWrite); return; }
     var rg = e.target.closest && e.target.closest('[data-return-status-go]');
-    if (rg) { state.orderFilter = 'refund'; switchView('orders'); }
+    if (rg) { closeDetailSheet(); state.orderFilter = 'refund'; switchView('orders'); }
   });
 
 
@@ -3074,11 +3161,8 @@
         switchView(b.dataset.go);
       });
     });
-    document.querySelectorAll('[data-order-action]').forEach(function (b) {
-      b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b); });
-    });
-    bindBankPanelActions();
-    bindReturnCardActions();
+    bindSummaryCards(document.getElementById('view-overview'));
+    renderDetailSheet(false);
   }
 
   function dataBlock(label, value, goView, assetTab) {
@@ -3421,31 +3505,27 @@
       (updatedMs ? '<div style="font-size:11px;color:#8a8f98;margin-top:5px;">最終更新：' +
         esc(orderDateText(null, updatedMs)) + '</div>' : '') + '</div>';
   }
-  function returnsListHtml() {
-    if (!state.returns.length) {
-      return '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">' +
-        '返品・返金申請はまだございません。完了したご注文（到着後7日以内）の' +
-        '「返品・返金申請」ボタンからお手続きいただけます。</div>';
-    }
-    return '<div class="return-list">' + state.returns.map(function (r) {
-      var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
-      var imgHtml = firstItem
-        ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb')) : '';
-      return '<article class="order-card return-card' +
-        (r.status === '完了' ? ' is-return-done' : '') +
-        '"><div class="order-head acct-head">' +
-        '<div class="acct-head-row"><span class="acct-head-title">返品詳細</span>' +
-        '<span class="status refund">' + esc(r.status || '申請受付') +
-          (r.cancelRequestPending ? '・取消申請確認中' : '') + '</span></div>' +
-        '<div class="acct-head-numrow"><span class="acct-head-label">受付番号</span>' +
-        '<span class="acct-head-number">' + esc(r.returnNumber || '—') + '</span></div>' +
-        '<div class="acct-head-grid">' +
-        '<div><span>申請日</span><strong>' +
-          esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '—') + '</strong></div>' +
-        '<div><span>返金額</span><strong>' +
-          ((r.actualRefundAmount || r.refundAmount) ? yen(r.actualRefundAmount || r.refundAmount) : '—') + '</strong></div>' +
-        '<div><span>注文番号</span><strong>' + esc(r.orderNumber || '—') + '</strong></div></div></div>' + /*20261231accthead1*/
-        '<div class="order-body"><div class="order-item">' + imgHtml +
+  function returnHeadHtml(r) {
+    return '<div class="acct-head-row"><span class="acct-head-title">返品詳細</span>' +
+      '<span class="status refund">' + esc(r.status || '申請受付') +
+        (r.cancelRequestPending ? '・取消申請確認中' : '') + '</span></div>' +
+      '<div class="acct-head-numrow"><span class="acct-head-label">受付番号</span>' +
+      '<span class="acct-head-number">' + esc(r.returnNumber || '—') + '</span></div>' +
+      '<div class="acct-head-grid">' +
+      '<div><span>申請日</span><strong>' +
+        esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '—') + '</strong></div>' +
+      '<div><span>返金額</span><strong>' +
+        ((r.actualRefundAmount || r.refundAmount) ? yen(r.actualRefundAmount || r.refundAmount) : '—') + '</strong></div>' +
+      '<div><span>注文番号</span><strong>' + esc(r.orderNumber || '—') + '</strong></div></div>';
+  }
+  function returnDetailBodyHtml(r) {
+    var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
+    var imgHtml = firstItem
+      ? productLinkWrap(firstItem, productImgTag(firstItem, 'thumb')) : '';
+    return '<section class="acct-detail-section"><h4>返品の流れ・現在の状態</h4>' +
+        returnCurrentHtml(r) + returnTimelineHtml(r) + '</section>' +
+      '<section class="acct-detail-section"><h4>返品商品</h4>' +
+        '<div class="order-body acct-detail-items"><div class="order-item">' + imgHtml +
         '<div><div class="item-name">' + esc(returnItemsText(r)) + '</div>' +
         '<div class="item-spec">注文番号：' + esc(r.orderNumber || '—') +
           '／理由：' + esc(r.reason || '—') + '</div>' +
@@ -3454,9 +3534,31 @@
           (r.shippingPayer ? '／返送料：' + esc(r.shippingPayer) : '') + '</div>' +
         '</div><div class="item-price">' +
           ((r.actualRefundAmount || r.refundAmount)
-            ? yen(r.actualRefundAmount || r.refundAmount) : '') + '</div></div></div>' +
-        returnCurrentHtml(r) + returnTimelineHtml(r) + returnGuideHtml(r) +
-        '</article>';
+            ? yen(r.actualRefundAmount || r.refundAmount) : '') +
+        '</div></div></div></section>' +
+      '<div class="acct-detail-guide">' + returnGuideHtml(r) + '</div>';
+  }
+  function returnsListHtml() {
+    if (!state.returns.length) {
+      return '<div class="empty" style="padding:24px 20px;margin-bottom:16px;">' +
+        '返品・返金申請はまだございません。完了したご注文（到着後7日以内）の' +
+        '「返品・返金申請」ボタンからお手続きいただけます。</div>';
+    }
+    return '<div class="return-list">' + state.returns.map(function (r) {
+      var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
+      var imgHtml = firstItem ? productImgTag(firstItem, 'thumb') : '';
+      return '<article class="order-card return-card acct-summary-card' +
+        (r.status === '完了' ? ' is-return-done' : '') +
+        '" data-return-detail="' + esc(r._docId || r._id || '') +
+        '" role="button" tabindex="0" aria-label="返品 ' +
+        esc(r.returnNumber || '') + ' の詳細を開く">' +
+        '<div class="order-head acct-head">' + returnHeadHtml(r) + '</div>' +
+        '<div class="acct-summary-item">' + imgHtml +
+        '<div class="acct-summary-main"><div class="item-name">' +
+        esc(returnItemsText(r)) + '</div>' +
+        '<div class="item-spec">理由：' + esc(r.reason || '—') + '</div></div>' +
+        '<span class="acct-summary-chev" aria-hidden="true">›</span></div>' +
+        '<div class="acct-summary-hint">詳細・進捗・お手続きはこちら</div></article>';
     }).join('') + '</div>';
   }
   function returnStatusGuide(status) {
@@ -3473,8 +3575,8 @@
       '完了': '返金手続きが完了し、返品受付も完了いたしました。返金の実施日・返金先・反映時期は完了メールと上記の明細をご確認ください。'
     })[status] || '申請状況はメールでもご案内いたします。';
   }
-  function bindReturnCardActions() {
-    document.querySelectorAll('[data-return-cancel]').forEach(function (btn) {
+  function bindReturnCardActions(root) {
+    (root || document).querySelectorAll('[data-return-cancel]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var ok = await uiConfirm('返品申請の取消を申請します。取消はこの操作だけでは確定せず、当店が確認して承認した場合に確定いたします。却下された場合は返品手続きがそのまま継続します。\n結果のご案内があるまで商品は返送しないでください。すでにご発送済みの場合は申請せず、info@hinokaglobal.com へご連絡ください。よろしいですか。',
           { title: '取消を申請する', okText: '取消を申請する', danger: true });
@@ -3491,11 +3593,11 @@
         }
       });
     });
-    document.querySelectorAll('[data-return-ship]').forEach(function (wrap) {
+    (root || document).querySelectorAll('[data-return-ship]').forEach(function (wrap) {
       wrap.addEventListener('input', function () { updateReturnTrackingHint(wrap); });
       wrap.addEventListener('change', function () { updateReturnTrackingHint(wrap); });
     });
-    document.querySelectorAll('[data-return-ship-btn]').forEach(function (btn) {
+    (root || document).querySelectorAll('[data-return-ship-btn]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var wrap = btn.closest('[data-return-ship]');
         var carrier = wrap.querySelector('.return-carrier-sel').value;
@@ -3527,6 +3629,127 @@
       });
     });
   }
+
+
+  // ══════════════════════════════════
+  //  詳細シート（20261231acctdetail1）
+  //  外側は概要カード、タップでApple風シートを開き、段階トラッキング・
+  //  明細・操作をすべてシート内で完結させる。リアルタイム更新時は
+  //  開いたまま中身だけ最新化する（入力中・スクロール位置は保持）。
+  // ══════════════════════════════════
+  function openDetailSheet(kind, id) {
+    state.detailSheet = kind + ':' + id;
+    renderDetailSheet(true);
+  }
+  function closeDetailSheet() {
+    state.detailSheet = '';
+    var el = document.getElementById('acctDetailSheet');
+    if (el) el.remove();
+    document.body.style.overflow = '';
+  }
+  function bindSummaryCards(root) {
+    (root || document).querySelectorAll('[data-order-detail]').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('a,button')) return;
+        openDetailSheet('order', card.dataset.orderDetail);
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openDetailSheet('order', card.dataset.orderDetail);
+        }
+      });
+    });
+    (root || document).querySelectorAll('[data-return-detail]').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('a,button')) return;
+        openDetailSheet('return', card.dataset.returnDetail);
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openDetailSheet('return', card.dataset.returnDetail);
+        }
+      });
+    });
+  }
+  function renderDetailSheet(fresh) {
+    if (!state.detailSheet) return;
+    var sep = state.detailSheet.indexOf(':');
+    var kind = state.detailSheet.slice(0, sep);
+    var id = state.detailSheet.slice(sep + 1);
+    var existing = document.getElementById('acctDetailSheet');
+    if (existing && !fresh) {
+      var active = document.activeElement;
+      if (active && existing.contains(active) &&
+          /INPUT|SELECT|TEXTAREA/.test(active.tagName)) return; // 入力中は上書きしない
+    }
+    var headHtml = '', bodyHtml = '', label = '', doneCls = '';
+    if (kind === 'order') {
+      var order = getOrders().find(function (o) { return String(o.id) === id; });
+      if (!order) { closeDetailSheet(); return; }
+      headHtml = orderHeadHtml(order);
+      bodyHtml = orderDetailBodyHtml(order);
+      label = '注文 ' + order.id + ' の詳細';
+    } else {
+      var r = (state.returns || []).find(function (x) {
+        return String(x._docId || x._id || '') === id;
+      });
+      if (!r) { closeDetailSheet(); return; }
+      headHtml = returnHeadHtml(r);
+      bodyHtml = returnDetailBodyHtml(r);
+      label = '返品 ' + (r.returnNumber || '') + ' の詳細';
+      if (r.status === '完了') doneCls = ' is-return-done';
+    }
+    var scrollTop = 0, detailsOpen = false;
+    if (existing && !fresh) {
+      var oldBody = existing.querySelector('.acct-sheet-body');
+      if (oldBody) scrollTop = oldBody.scrollTop;
+      var oldDetails = existing.querySelector('.return-done-details');
+      if (oldDetails && oldDetails.open) detailsOpen = true;
+    }
+    var html = '<section class="acct-sheet' + doneCls + '" role="dialog" ' +
+      'aria-modal="true" aria-label="' + esc(label) + '">' +
+      '<div class="acct-sheet-grabber" aria-hidden="true"></div>' +
+      '<div class="order-head acct-head acct-sheet-head">' + headHtml +
+      '<button class="acct-sheet-close" type="button" data-sheet-close ' +
+      'aria-label="閉じる">×</button></div>' +
+      '<div class="acct-sheet-body">' + bodyHtml + '</div></section>';
+    var mask = existing;
+    if (!mask) {
+      mask = document.createElement('div');
+      mask.id = 'acctDetailSheet';
+      mask.className = 'acct-sheet-mask';
+      (document.getElementById('accountShell') || document.body).appendChild(mask);
+      mask.addEventListener('click', function (e) {
+        if (e.target === mask) closeDetailSheet();
+      });
+      mask.addEventListener('focusout', function () {
+        setTimeout(function () { renderDetailSheet(false); }, 60);
+      });
+    }
+    mask.innerHTML = html;
+    document.body.style.overflow = 'hidden';
+    var body = mask.querySelector('.acct-sheet-body');
+    if (body && scrollTop) body.scrollTop = scrollTop;
+    if (detailsOpen) {
+      var det = mask.querySelector('.return-done-details');
+      if (det) det.open = true;
+    }
+    mask.querySelector('[data-sheet-close]').addEventListener('click', closeDetailSheet);
+    mask.querySelectorAll('[data-order-action]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b);
+      });
+    });
+    bindBankPanelActions(mask);
+    bindReturnCardActions(mask);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !state.detailSheet) return;
+    if (document.querySelector('.modal-mask.show')) return; // 上の弹窗を優先
+    closeDetailSheet();
+  });
 
   function renderOrders() {
     if (state.user) {
@@ -3627,11 +3850,8 @@
         }, 350);
       });
     }
-    document.querySelectorAll('[data-order-action]').forEach(function (b) {
-      b.addEventListener('click', function () { handleOrderAction(b.dataset.orderAction, b.dataset.orderId, b); });
-    });
-    bindBankPanelActions();
-    bindReturnCardActions();
+    bindSummaryCards(document.getElementById('view-orders'));
+    renderDetailSheet(false);
     var retry = document.getElementById('ordersRetryBtn');
     if (retry) retry.addEventListener('click', function () {
       retry.disabled = true;

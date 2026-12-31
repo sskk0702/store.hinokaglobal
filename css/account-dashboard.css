@@ -1924,3 +1924,47 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .acct-head-grid span{display:block;font-size:11px;color:rgba(60,60,67,.62);letter-spacing:.05em}
 #accountShell .acct-head-grid strong{display:block;margin-top:3px;font-size:14px;font-weight:700;color:#1d2a44;font-variant-numeric:tabular-nums;word-break:break-all}
 @media(max-width:640px){#accountShell .acct-head-number{font-size:19px}#accountShell .acct-head-grid{grid-template-columns:1.15fr 1fr .8fr;padding:11px 12px}}
+
+
+/*20261231acctdetail1 概要カード→Apple風詳細シート（注文/返品）*/
+#accountShell .acct-summary-card{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s ease}
+#accountShell .acct-summary-card:active{transform:scale(.995)}
+#accountShell .acct-summary-card:focus-visible{outline:2px solid rgba(201,169,110,.7);outline-offset:2px}
+#accountShell .acct-summary-item{display:flex;align-items:center;gap:14px;padding:14px 18px 6px}
+#accountShell .acct-summary-item .thumb{width:56px;height:56px;flex:none}
+#accountShell .acct-summary-main{flex:1;min-width:0}
+#accountShell .acct-summary-chev{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:18px;line-height:1;color:rgba(60,60,67,.55);background:rgba(120,120,128,.12)}
+#accountShell .acct-summary-hint{padding:2px 18px 14px;font-size:11px;color:rgba(60,60,67,.55);letter-spacing:.04em}
+#accountShell .acct-sheet-mask{position:fixed;inset:0;z-index:9990;display:flex;align-items:flex-end;justify-content:center;background:rgba(7,13,24,.28);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25)}
+#accountShell .acct-sheet{position:relative;display:flex;flex-direction:column;width:min(640px,100%);max-height:92dvh;overflow:hidden;border-radius:28px 28px 0 0;background:linear-gradient(165deg,rgba(255,253,249,.97),rgba(250,246,238,.94));border:1px solid rgba(255,255,255,.9);box-shadow:0 -18px 60px rgba(7,13,24,.28),inset 0 1px 0 rgba(255,255,255,1);animation:acctSheetIn .34s cubic-bezier(.3,1.1,.36,1)}
+@keyframes acctSheetIn{from{transform:translateY(36px);opacity:.4}to{transform:translateY(0);opacity:1}}
+@media(min-width:641px){#accountShell .acct-sheet-mask{align-items:center;padding:24px}#accountShell .acct-sheet{border-radius:28px;max-height:calc(100dvh - 48px)}}
+@media(prefers-reduced-motion:reduce){#accountShell .acct-sheet{animation:none}}
+#accountShell .acct-sheet-grabber{flex:none;width:38px;height:5px;border-radius:999px;background:rgba(60,60,67,.28);margin:9px auto 2px}
+#accountShell .acct-sheet-head{position:relative;flex:none;padding-right:56px}
+#accountShell .acct-sheet-close{position:absolute;top:14px;right:16px;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;font-size:16px;line-height:1;color:rgba(60,60,67,.75);background:rgba(120,120,128,.16);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#accountShell .acct-sheet-close:active{transform:scale(.92)}
+#accountShell .acct-sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 0 22px}
+#accountShell .acct-detail-section{margin:0 16px 12px;padding:14px 16px;background:rgba(255,255,255,.72);border:1px solid rgba(231,221,203,.9);border-radius:18px}
+#accountShell .acct-detail-section>h4{margin:0 0 12px;font-size:13px;font-weight:700;letter-spacing:.05em;color:#1d2a44}
+#accountShell .acct-detail-section .return-timeline{margin:2px 0 12px}
+#accountShell .acct-detail-section .return-current{margin:0!important}
+#accountShell .acct-detail-items{padding:0!important}
+#accountShell .acct-detail-note{font-size:12px;line-height:1.85;color:#6f675c;overflow-wrap:anywhere}
+#accountShell .acct-detail-notes{margin:0 16px 12px}
+#accountShell .acct-detail-guide .return-guide,#accountShell .acct-detail-guide .return-ship-form,#accountShell .acct-detail-guide .return-card-actions,#accountShell .acct-detail-guide .return-done-details{margin-left:16px;margin-right:16px}
+#accountShell .acct-kv{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:8px 0;border-top:.5px solid rgba(60,60,67,.12);font-size:12.5px}
+#accountShell .acct-kv:first-of-type{border-top:0;padding-top:0}
+#accountShell .acct-kv span{color:rgba(60,60,67,.62)}
+#accountShell .acct-kv strong{font-weight:600;color:#1d2a44;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#accountShell .acct-kv-total strong{font-size:17px;font-weight:800;color:#101623}
+#accountShell .acct-current-eyebrow{font-size:11px;letter-spacing:.08em;color:#8a6d2f;font-weight:800}
+#accountShell .acct-current-title{font-size:19px;font-weight:800;color:#16233c}
+#accountShell .acct-current-body{font-size:13px;line-height:1.75;color:#2c3852}
+#accountShell .acct-current-updated{font-size:11px;color:#8a8f98;margin-top:5px}
+#accountShell .acct-order-current{background:linear-gradient(135deg,rgba(244,233,210,.92),rgba(255,255,255,.72));border:1px solid rgba(176,141,62,.38);border-radius:16px;padding:13px 15px}
+#accountShell .acct-flow-end{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#accountShell .acct-flow-end-note{font-size:12px;color:#6f675c}
+#accountShell .acct-detail-foot{margin:0 16px;border:1px solid rgba(231,221,203,.9);border-radius:18px;background:rgba(255,255,255,.72)}
+#accountShell .acct-sheet .bank-pay-panel{margin:0 16px 12px}
+#accountShell .acct-sheet.is-return-done .acct-sheet-body{position:relative}
