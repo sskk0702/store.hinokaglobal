@@ -2109,36 +2109,38 @@
   // そのためテンプレートは「短いタイトル＋一言本文」にし、詳しい内容は
   // リンク先ページで見せる。詳細ページがあるものだけリンクを自動設定し、
   // 無いもの（メンテナンス）はリンク無しにする (20261231antemplates1)。
+  // 各テンプレートに対応するアイコン（絵文字）を付け、タイトル先頭に
+  // 入れて公告バーでも一目で分かるようにする。不要なら消せる (20261231anicons1)。
   var AN_TEMPLATES = [
-    { name: '年末年始休業', when: '12月中旬〜休業明けまで', priority: 5, days: 21,
+    { name: '年末年始休業', icon: '🎍', when: '12月中旬〜休業明けまで', priority: 5, days: 21,
       title: '年末年始休業',
       body: '【12/31〜1/4】発送・対応休止',
       linkUrl: 'help.html', linkText: '詳しく見る' },
-    { name: '連休・夏季休業', when: '連休の1〜2週間前〜明けまで', priority: 5, days: 14,
+    { name: '連休・夏季休業', icon: '🌻', when: '連休の1〜2週間前〜明けまで', priority: 5, days: 14,
       title: '休業のお知らせ',
       body: '【○/○〜○/○】発送・対応休止',
       linkUrl: 'help.html', linkText: '詳しく見る' },
-    { name: '配送遅延', when: '台風・大雪・繁忙期、遅れが見込まれたらすぐ', priority: 4, days: 7,
+    { name: '配送遅延', icon: '🚚', when: '台風・大雪・繁忙期、遅れが見込まれたらすぐ', priority: 4, days: 7,
       title: '配送遅延',
       body: 'お届けに【○日】ほど遅れ',
       linkUrl: 'legal.html#shipping', linkText: '詳しく見る' },
-    { name: 'メンテナンス', when: '実施の1週間前〜当日まで', priority: 4, days: 7,
+    { name: 'メンテナンス', icon: '🔧', when: '実施の1週間前〜当日まで', priority: 4, days: 7,
       title: 'メンテナンス',
       body: '【○/○ ○時〜○時】ご注文不可',
       linkUrl: '', linkText: '' },
-    { name: 'クーポン配布', when: '配布開始〜有効期限の前日まで', priority: 3, days: 14,
+    { name: 'クーポン配布', icon: '🎟️', when: '配布開始〜有効期限の前日まで', priority: 3, days: 14,
       title: 'クーポン配布中',
       body: '【○％OFF】コード【○○○】',
       linkUrl: 'store.html', linkText: 'お買い物する' },
-    { name: '新商品', when: '発売日〜2週間ほど', priority: 3, days: 14,
+    { name: '新商品', icon: '✨', when: '発売日〜2週間ほど', priority: 3, days: 14,
       title: '新商品',
       body: '【商品名】販売開始',
       linkUrl: 'product-list.html', linkText: '商品を見る' },
-    { name: '送料無料キャンペーン', when: 'キャンペーン開始〜終了前日まで', priority: 3, days: 14,
+    { name: '送料無料キャンペーン', icon: '📦', when: 'キャンペーン開始〜終了前日まで', priority: 3, days: 14,
       title: '送料無料',
       body: '【○円以上】で送料無料',
       linkUrl: 'legal.html#shipping', linkText: '詳しく見る' },
-    { name: '再入荷・在庫僅少', when: '再入荷した日〜1週間ほど', priority: 2, days: 7,
+    { name: '再入荷・在庫僅少', icon: '🔔', when: '再入荷した日〜1週間ほど', priority: 2, days: 7,
       title: '再入荷',
       body: '【商品名】再入荷しました',
       linkUrl: 'product-list.html', linkText: '商品を見る' }
@@ -2149,7 +2151,7 @@
     host.dataset.done = '1';
     host.innerHTML = AN_TEMPLATES.map(function (t, i) {
       return '<button type="button" class="an-tpl" data-an-template="' + i + '">' +
-        '<b>' + esc(t.name) + '</b><span>出す時期：' + esc(t.when) +
+        '<b>' + esc((t.icon ? t.icon + ' ' : '') + t.name) + '</b><span>出す時期：' + esc(t.when) +
         '<br>優先度 ' + esc(anPriorityLabel(t.priority)) + '</span></button>';
     }).join('');
     host.addEventListener('click', function (e) {
@@ -2168,7 +2170,7 @@
     resetAnnouncementForm();
     var today = new Date();
     var end = new Date(today.getTime() + t.days * 86400000);
-    $('anTitle').value = t.title;
+    $('anTitle').value = (t.icon ? t.icon + ' ' : '') + t.title;
     $('anBody').value = t.body;
     $('anLinkUrl').value = t.linkUrl || '';
     $('anLinkText').value = t.linkText || '';
@@ -2183,6 +2185,7 @@
         '。表示期間は本日から' + t.days + '日間に設定済みです。' +
         '【　】内を実際の日付・金額・商品名に書き換えてから「公開する」にチェックして保存してください。' +
         '公告バーは1行表示のため、タイトル＋本文は短く（合計32文字目安）してください。' +
+        'タイトル先頭のアイコンは公告バーでも表示されます（不要な場合は消してください）。' +
         (t.linkUrl ? '「' + t.linkText + '」のリンク先（' + t.linkUrl + '）は自動設定済みです。'
                    : 'このお知らせは詳細ページが無いため、リンクは付けていません。');
     }
