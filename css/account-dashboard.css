@@ -2067,3 +2067,22 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .page-head-tabs .tab-btn{background:rgba(255,255,255,.62)!important;border-color:rgba(138,109,47,.20)!important}
 #accountShell .page-head-tabs .tab-btn.active{background:rgba(255,255,255,.96)!important;border-color:rgba(138,109,47,.45)!important;color:#1d2a44!important;box-shadow:0 4px 14px rgba(138,109,47,.18)}
 @media(max-width:640px){#accountShell .overview-head-title{font-size:15.5px}}
+
+/*20261231acctsettings2 アカウント設定は頭部カードを付けず、外側は
+  概要（ヒーロー+各機能の概要カード）だけ。タップで注文詳細と同じ
+  Apple頭部線シート（grabber+シャンパン地ヘッダー+白い情報格+
+  小さい丸×）を開き、操作はすべてシート内で完結する。*/
+#accountShell .st-summary-list{display:grid;gap:10px;margin-bottom:18px}
+#accountShell .st-summary-card{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 16px;border:1px solid rgba(236,227,210,.95);border-radius:18px;background:linear-gradient(165deg,rgba(255,255,255,.92),rgba(253,250,243,.82));box-shadow:0 4px 18px rgba(13,21,38,.05);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);font:inherit;text-align:left;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,background .18s}
+#accountShell .st-summary-card:active{transform:scale(.99);background:rgba(247,238,219,.65)}
+#accountShell .st-summary-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#accountShell .st-summary-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14.5px;font-weight:700;color:#1d2a44;letter-spacing:.02em}
+#accountShell .st-summary-capsule{height:21px;padding:0 9px;font-size:10.5px}
+#accountShell .st-summary-text{font-size:12px;line-height:1.6;color:rgba(60,60,67,.62);overflow-wrap:anywhere}
+#accountShell .st-summary-chev{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1;color:rgba(60,60,67,.65);background:rgba(120,120,128,.12)}
+#accountShell .st-section[hidden]{display:none}
+#accountShell .st-sheet-body .st-group{margin:0 16px 4px}
+#accountShell .st-sheet-body .st-group-title{display:none}
+#accountShell .st-sheet-body .login-timeline{margin:0}
+#accountShell .st-sheet-big{overflow-wrap:anywhere}
+@media(max-width:640px){#accountShell .st-summary-card{padding:13px 14px;border-radius:16px}#accountShell .st-sheet-body .st-group{margin:0 14px 4px}}

@@ -4096,7 +4096,14 @@
         if (state.activeView === 'assets' && state.assetFilter === 'coupons') {
           renderAssets();
         } else if (state.activeView === 'settings') {
-          renderSettings();
+          /*20261231acctsettings2 設定シートを開いている間は再描画で
+            閉じない。クーポン枚数の表示だけその場で更新する。*/
+          if (document.getElementById('acctSettingsSheet')) {
+            var _cc = document.getElementById('stCouponCountValue');
+            if (_cc) _cc.textContent = '保有クーポン ' + heldCouponsCache.length + '枚';
+            var _sc = document.getElementById('stSumCoupon');
+            if (_sc) _sc.textContent = heldCouponsCache.length + '枚';
+          } else renderSettings();
         } else if (state.activeView === 'overview') {
           renderOverview();
           buildNavigation();
@@ -4968,6 +4975,12 @@
   //  アカウント設定（プレミアムUI）
   // ══════════════════════════════════
   function renderSettings() {
+    /*20261231acctsettings2 アカウント設定は頭部カードを付けない。
+      外側は概要（ヒーロー+各機能の概要カード）だけにし、タップで
+      Apple頭部線シートを開いてその中で操作する。再描画時は
+      開いていたシートを片付けてから描く。*/
+    var _staleSheet = document.getElementById('acctSettingsSheet');
+    if (_staleSheet) { _staleSheet.remove(); document.body.style.overflow = ''; }
     var user = state.user;
     var logs = getLS('hinoka_login_log', []);
     var profile = getLS('hinoka_profile', {});
@@ -5018,9 +5031,21 @@
         (value ? '<span class="st-value">' + value + '</span>' : '') + '</span>' +
         '<span class="st-chev">›</span></button>';
     }
-    function group(title, inner) {
-      return '<div class="st-group"><div class="st-group-title">' + title + '</div>' +
+    function group(title, inner, sectionId) {
+      var innerHtml = '<div class="st-group"><div class="st-group-title">' + title + '</div>' +
         '<div class="st-card">' + inner + '</div></div>';
+      return sectionId
+        ? '<div class="st-section" data-st-section="' + sectionId + '" hidden>' + innerHtml + '</div>'
+        : innerHtml;
+    }
+    var verified = !!(user.emailVerified || isExternallyVerifiedUser(user));
+    function summaryCard(id, icon, title, summaryHtml, capsule) {
+      return '<button type="button" class="st-summary-card" data-st-open="' + id + '">' +
+        '<span class="st-ico">' + svgIcon(icon, 17) + '</span>' +
+        '<span class="st-summary-main"><span class="st-summary-title">' + title +
+        (capsule ? '<span class="orders-head-count st-summary-capsule">' + capsule + '</span>' : '') +
+        '</span><span class="st-summary-text">' + summaryHtml + '</span></span>' +
+        '<span class="st-summary-chev" aria-hidden="true">›</span></button>';
     }
     var editBtn = function (id) { return '<button type="button" class="st-pill" id="' + id + '">変更</button>'; };
 
@@ -5035,9 +5060,6 @@
       : empty('ログイン記録はありません。');
 
     document.getElementById('view-settings').innerHTML =
-      pageHead('SETTINGS', 'アカウント設定', 'プロフィール、安全設定、通知を管理します。',
-        (user.emailVerified || isExternallyVerifiedUser(user)) ? 'メール確認済み' : 'メール未確認') +
-
       '<div class="st-hero">' +
         '<div class="st-avatar">' + (user.photoURL ? '<img src="' + esc(user.photoURL) + '" alt="">' : esc(initial)) + '</div>' +
         '<div class="st-hero-main">' +
@@ -5049,22 +5071,47 @@
         '<div class="st-seal" aria-hidden="true"><span>H</span><small>' + esc(rankName) + '</small></div>' +
       '</div>' +
 
+      /*20261231acctsettings2 外側は概要だけ。各カードをタップすると
+        頭部線シートが開き、操作はすべてその中で完結する。*/
+      '<div class="st-summary-list">' +
+      summaryCard('profile', ICONS.star, 'プロフィール',
+        '<span id="stSumNick">' + esc(user.displayName || '未設定') + '</span> ・ 電話 <span id="stSumPhone">読み込み中…</span>',
+        verified ? 'メール確認済み' : 'メール未確認') +
+      summaryCard('member', ICONS.award, '会員情報',
+        esc(rankName) + ' ・ ' + esc(rankLabel) + ' ・ ID <span id="stSumCode">発行中…</span> ・ クーポン <span id="stSumCoupon">' + (heldCouponsCache ? heldCouponsCache.length + '枚' : '—') + '</span>',
+        state.b2bEligible ? '法人会員' : (state.b2bPending ? '法人審査中' : '個人会員')) +
+      summaryCard('security', ICONS.shield, 'セキュリティ',
+        esc(user.email || '') + ' ・ ' + esc(loginMethods.join(' ／ ')),
+        verified ? '確認済み' : '未確認') +
+      summaryCard('notify', ICONS.bell, '通知',
+        'メールマガジン <span id="stSumMailing">受信しない</span> ・ ' + (c.messages ? '未読 ' + c.messages + '件' : '未読なし'),
+        c.messages ? '未読 ' + c.messages + '件' : '') +
+      summaryCard('delivery', ICONS.pin, 'お届け先・お支払い',
+        (addrCount ? '住所 ' + addrCount + '件登録済み' : '住所は未登録') + ' ・ お支払いは注文時に選択',
+        addrCount ? addrCount + '件' : '') +
+      summaryCard('support', ICONS.help, 'サポート・規約',
+        'お問い合わせ ・ 利用規約 ・ 個人情報の控え', '') +
+      summaryCard('history', ICONS.clock, 'ログイン履歴',
+        logs.length ? '直近 ' + esc(logs[0].time) + '（' + esc(parseDevice(logs[0].ua)) + '）' : 'ログイン記録はありません',
+        logs.length ? logs.length + '件' : '') +
+      '</div><div class="st-sections" id="stSections">' +
+
       group('プロフィール',
         row(ICONS.star, 'ニックネーム', '<span id="stNickValue">' + esc(user.displayName || '未設定') + '</span>', editBtn('stEditNick')) +
         '<div class="st-editor" id="stNickEditor" hidden><input id="stNickInput" type="text" maxlength="50" value="' + esc(user.displayName || '') + '" placeholder="ニックネーム"><button type="button" class="st-pill st-pill-gold" id="stNickSave">保存</button></div>' +
         row(ICONS.cake, '生年月日', '<span id="stBirthValue">' + (profile.birthday ? esc(String(profile.birthday).replace(/-/g, '/')) : '未設定（誕生日クーポンの対象）') + '</span>', editBtn('stEditBirth')) +
         '<div class="st-editor" id="stBirthEditor" hidden><input id="stBirthInput" type="date" value="' + esc(profile.birthday || '') + '"><button type="button" class="st-pill st-pill-gold" id="stBirthSave">保存</button></div>' +
         row(ICONS.phone, '電話番号', '<span id="stPhoneValue">読み込み中…</span>', editBtn('stEditPhone')) +
-        '<div class="st-editor" id="stPhoneEditor" hidden><input id="stPhoneInput" type="tel" inputmode="tel" placeholder="090-0000-0000"><button type="button" class="st-pill st-pill-gold" id="stPhoneSave">保存</button></div>'
-      ) +
+        '<div class="st-editor" id="stPhoneEditor" hidden><input id="stPhoneInput" type="tel" inputmode="tel" placeholder="090-0000-0000"><button type="button" class="st-pill st-pill-gold" id="stPhoneSave">保存</button></div>',
+        'profile') +
 
       group('会員情報',
         row(ICONS.award, '会員区分', state.b2bEligible ? '法人会員（審査承認済み）' : (state.b2bPending ? '法人会員（審査中）' : '個人会員') + (state.b2bEligible || state.b2bPending ? '' : '（法人会員への移行は審査制でお申し込みいただけます）'), '') + /*20261231acctkind1*/
         row(ICONS.award, '会員ID', '<span class="st-code" id="memberCodeValue">発行中…</span>', '<button type="button" class="st-pill" id="stCopyCode">コピー</button>') +
         navRow(ICONS.award, '会員ランク', esc(rankName) + ' ・ ' + esc(rankLabel), 'member') +
-        navRow(ICONS.ticket, 'クーポン・ポイント', '保有クーポン ' + (heldCouponsCache ? heldCouponsCache.length : '—') + '枚', 'assets') +
-        row(ICONS.calendar, 'ご登録日', fmtDate(user.metadata && user.metadata.creationTime), '')
-      ) +
+        navRow(ICONS.ticket, 'クーポン・ポイント', '<span id="stCouponCountValue">保有クーポン ' + (heldCouponsCache ? heldCouponsCache.length : '—') + '枚</span>', 'assets') +
+        row(ICONS.calendar, 'ご登録日', fmtDate(user.metadata && user.metadata.creationTime), ''),
+        'member') +
 
       group('セキュリティ',
         row(ICONS.mail, 'メールアドレス', esc(user.email || ''), '') +
@@ -5074,29 +5121,29 @@
         row(ICONS.shield, 'ログイン方法', esc(loginMethods.join(' ／ ')), '') +
         row(ICONS.shield, 'Google連携', providers.indexOf('google.com') !== -1 ? '連携済み（Googleでログインできます）' : '未連携', providers.indexOf('google.com') !== -1 ? '' : '<button type="button" class="st-pill" id="linkGoogleBtn">連携する</button>') +
         row(ICONS.shield, 'LINE連携', '<span id="stLineLinkValue">' + (isLineUser(user) ? '連携済み（LINEでログインできます）' : '未連携') + '</span>', isLineUser(user) ? '' : '<button type="button" class="st-pill" id="linkLineBtn">連携する</button>') +
-        row(ICONS.clock, '最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime), '')
-      ) +
+        row(ICONS.clock, '最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime), ''),
+        'security') +
 
       group('通知',
         '<div class="st-row"><span class="st-ico">' + svgIcon(ICONS.mail, 17) + '</span>' +
           '<span class="st-main"><span class="st-label">メールマガジン</span><span class="st-value" id="marketingLabel">受信しない</span></span>' +
           '<label class="st-switch"><input id="marketingToggle" type="checkbox"><span></span></label></div>' +
-        navRow(ICONS.bell, 'メッセージ', c.messages ? '未読 ' + c.messages + '件' : '未読はありません', 'messages')
-      ) +
+        navRow(ICONS.bell, 'メッセージ', c.messages ? '未読 ' + c.messages + '件' : '未読はありません', 'messages'),
+        'notify') +
 
       group('お届け先・お支払い',
         navRow(ICONS.pin, 'お届け先住所', addrCount ? addrCount + '件登録済み' : '未登録', 'addresses') +
-        row(ICONS.card, 'お支払い方法', 'ご注文手続き画面でお選びいただけます', '')
-      ) +
+        row(ICONS.card, 'お支払い方法', 'ご注文手続き画面でお選びいただけます', ''),
+        'delivery') +
 
       group('サポート・規約',
         navRow(ICONS.help, 'カスタマーサポート', 'お問い合わせ・ヘルプ', 'service') +
         '<a class="st-row st-nav" href="legal.html"><span class="st-ico">' + svgIcon(ICONS.book, 17) + '</span>' +
           '<span class="st-main"><span class="st-label">利用規約・プライバシー</span><span class="st-value">特定商取引法に基づく表記を含む</span></span><span class="st-chev">›</span></a>' +
-        row(ICONS.doc, '個人情報のダウンロード', 'プロフィール・注文等の控え（読みやすいHTML）' /*20261231mydataread1*/, '<button type="button" class="st-pill" id="stDownload">取得</button>')
-      ) +
+        row(ICONS.doc, '個人情報のダウンロード', 'プロフィール・注文等の控え（読みやすいHTML）' /*20261231mydataread1*/, '<button type="button" class="st-pill" id="stDownload">取得</button>'),
+        'support') +
 
-      '<div class="st-group"><div class="st-group-title">ログイン履歴</div>' + loginTimelineHtml + '</div>' +
+      '<div class="st-section" data-st-section="history" hidden><div class="st-group"><div class="st-group-title">ログイン履歴</div>' + loginTimelineHtml + '</div></div></div>' +
 
       '<div class="st-card st-danger-card">' +
         '<button type="button" class="st-row st-nav" id="settingsLogoutBtn"><span class="st-main"><span class="st-label st-red">ログアウト</span></span><span class="st-chev">›</span></button>' +
@@ -5105,7 +5152,108 @@
 
     // ── ナビゲーション ──
     document.querySelectorAll('[data-st-go]').forEach(function (b) {
-      b.addEventListener('click', function () { switchView(b.dataset.stGo); });
+      b.addEventListener('click', function () { closeSettingsSheet(); switchView(b.dataset.stGo); });
+    });
+
+    /*20261231acctsettings2 概要カード→頭部線シート。各機能の本体は
+      非表示コンテナに置き、開くときにシートへ移し、閉じるときに
+      戻すので、編集・連携・トグルの状態とバインドはそのまま保たれる。
+      ヘッダーは注文詳細シートと同じApple頭部線（grabber+シャンパン地
+      +タイトル/状態カプセル+大字+白い情報格・中央揃え+小さい丸×）。*/
+    function stText(id, fallback) {
+      var el = document.getElementById(id);
+      var v = el ? el.textContent.trim() : '';
+      return v || fallback || '—';
+    }
+    function settingsSectionMeta(id) {
+      var kind = state.b2bEligible ? '法人会員（審査承認済み）'
+        : (state.b2bPending ? '法人会員（審査中）' : '個人会員');
+      var meta = {
+        profile: { title: 'プロフィール', capsule: verified ? 'メール確認済み' : 'メール未確認',
+          bigLabel: 'ニックネーム', bigValue: stText('stNickValue', name),
+          cells: [['生年月日', stText('stBirthValue')], ['電話番号', stText('stPhoneValue')],
+                  ['メール確認', verified ? '確認済み' : '未確認']] },
+        member: { title: '会員情報', capsule: esc(rankName),
+          bigLabel: '会員ID', bigValue: stText('memberCodeValue'),
+          cells: [['会員区分', kind], ['会員ランク', rankName + ' ・ ' + rankLabel],
+                  ['ご登録日', fmtDate(user.metadata && user.metadata.creationTime)]] },
+        security: { title: 'セキュリティ', capsule: verified ? '確認済み' : '未確認',
+          bigLabel: 'メールアドレス', bigValue: user.email || '—',
+          cells: [['メール確認', verified ? '確認済み' : '未確認'],
+                  ['ログイン方法', loginMethods.join(' ／ ')],
+                  ['最終ログイン', fmtDate(user.metadata && user.metadata.lastSignInTime)]] },
+        notify: { title: '通知', capsule: c.messages ? '未読 ' + c.messages + '件' : '未読なし',
+          bigLabel: 'メールマガジン', bigValue: stText('marketingLabel', '受信しない'),
+          cells: [['メールマガジン', stText('marketingLabel', '受信しない')],
+                  ['メッセージ未読', c.messages ? c.messages + '件' : 'なし'],
+                  ['お知らせ', 'メール・メッセージ']] },
+        delivery: { title: 'お届け先・お支払い', capsule: addrCount ? addrCount + '件登録' : '未登録',
+          bigLabel: 'お届け先住所', bigValue: addrCount ? addrCount + '件登録済み' : '未登録',
+          cells: [['登録住所', addrCount + '件'], ['お支払い方法', '注文時に選択'],
+                  ['会員区分', kind]] },
+        support: { title: 'サポート・規約', capsule: '受付中',
+          bigLabel: 'カスタマーサポート', bigValue: 'お問い合わせ・ヘルプ',
+          cells: [['サポート', 'お問い合わせ'], ['利用規約', 'プライバシー含む'],
+                  ['個人情報', '控えを取得']] },
+        history: { title: 'ログイン履歴', capsule: logs.length ? logs.length + '件' : '記録なし',
+          bigLabel: '最終ログイン', bigValue: fmtDate(user.metadata && user.metadata.lastSignInTime),
+          cells: [['ログイン記録', logs.length + '件'],
+                  ['直近の端末', logs.length ? parseDevice(logs[0].ua) : '—'],
+                  ['ご登録日', fmtDate(user.metadata && user.metadata.creationTime)]] }
+      };
+      return meta[id];
+    }
+    var settingsSheetEsc = null;
+    function closeSettingsSheet() {
+      var mask = document.getElementById('acctSettingsSheet');
+      if (!mask) return;
+      var section = mask.querySelector('.st-section');
+      var holder = document.getElementById('stSections');
+      if (section && holder) { section.hidden = true; holder.appendChild(section); }
+      mask.remove();
+      if (settingsSheetEsc) {
+        document.removeEventListener('keydown', settingsSheetEsc);
+        settingsSheetEsc = null;
+      }
+      if (!document.getElementById('acctDetailSheet')) document.body.style.overflow = '';
+    }
+    function openSettingsSheet(id) {
+      var section = document.querySelector('[data-st-section="' + id + '"]');
+      var meta = settingsSectionMeta(id);
+      if (!section || !meta) return;
+      closeSettingsSheet();
+      var headHtml = '<div class="acct-head-row"><span class="acct-head-title">' + esc(meta.title) + '</span>' +
+        '<span class="orders-head-count">' + esc(meta.capsule) + '</span></div>' +
+        '<div class="acct-head-numrow"><span class="acct-head-label">' + esc(meta.bigLabel) + '</span>' +
+        '<span class="acct-head-number st-sheet-big">' + esc(meta.bigValue) + '</span></div>' +
+        '<div class="acct-head-grid orders-head-grid">' + meta.cells.map(function (cell) {
+          return '<div><span>' + esc(cell[0]) + '</span><strong>' + esc(cell[1]) + '</strong></div>';
+        }).join('') + '</div>';
+      var mask = document.createElement('div');
+      mask.id = 'acctSettingsSheet';
+      mask.className = 'acct-sheet-mask';
+      mask.innerHTML = '<section class="acct-sheet" role="dialog" aria-modal="true" aria-label="' + esc(meta.title) + '">' +
+        '<div class="acct-sheet-grabber" aria-hidden="true"></div>' +
+        '<div class="order-head acct-head acct-sheet-head">' + headHtml +
+        '<button class="acct-sheet-close" type="button" data-st-sheet-close aria-label="閉じる">×</button></div>' +
+        '<div class="acct-sheet-body st-sheet-body"></div></section>';
+      (document.getElementById('accountShell') || document.body).appendChild(mask);
+      section.hidden = false;
+      mask.querySelector('.st-sheet-body').appendChild(section);
+      document.body.style.overflow = 'hidden';
+      mask.addEventListener('click', function (e) {
+        if (e.target === mask) closeSettingsSheet();
+      });
+      mask.querySelector('[data-st-sheet-close]').addEventListener('click', closeSettingsSheet);
+      settingsSheetEsc = function (e) {
+        if (e.key !== 'Escape') return;
+        if (document.querySelector('.modal-mask.show')) return;
+        closeSettingsSheet();
+      };
+      document.addEventListener('keydown', settingsSheetEsc);
+    }
+    document.querySelectorAll('[data-st-open]').forEach(function (b) {
+      b.addEventListener('click', function () { openSettingsSheet(b.dataset.stOpen); });
     });
     document.getElementById('settingsLogoutBtn').addEventListener('click', async function () {
       if (await uiConfirm('', { title: 'ログアウトしますか？', okText: 'ログアウト', danger: true })) logout();
@@ -5134,6 +5282,7 @@
         .then(function () { return db.collection('users').doc(user.uid).update({ displayName: v }).catch(function () {}); })
         .then(function () {
           document.getElementById('stNickValue').textContent = v;
+          var _sn = document.getElementById('stSumNick'); if (_sn) _sn.textContent = v;
           document.getElementById('stHeroName').textContent = v;
           document.getElementById('stNickEditor').hidden = true;
           renderUser(auth.currentUser);
@@ -5157,6 +5306,7 @@
       db.collection('users').doc(user.uid).update({ phone: raw })
         .then(function () {
           document.getElementById('stPhoneValue').textContent = raw;
+          var _sp = document.getElementById('stSumPhone'); if (_sp) _sp.textContent = raw;
           document.getElementById('stPhoneEditor').hidden = true;
           showToast('電話番号を保存しました。');
         })
@@ -5329,7 +5479,8 @@
       linkGoogleBtn.disabled = true;
       auth.currentUser.linkWithPopup(new firebase.auth.GoogleAuthProvider())
         .then(function () { return recordGoogleLink().catch(function () { return null; }); })
-        .then(function () { showToast('Google連携が完了しました。次回からGoogleでログインできます。'); renderSettings(); })
+        .then(function () { showToast('Google連携が完了しました。次回からGoogleでログインできます。'); renderSettings();
+        var _sec = document.querySelector('[data-st-open="security"]'); if (_sec) _sec.click(); })
         .catch(function (err) {
           linkGoogleBtn.disabled = false;
           if (err && (err.code === 'auth/credential-already-in-use' ||
@@ -5380,18 +5531,25 @@
     var mktLabel  = document.getElementById('marketingLabel');
     db.collection('users').doc(user.uid).get().then(function (snap) {
       var d = snap.exists ? snap.data() : {};
-      if (d.marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する'; }
+      if (d.marketingConsent) { mktToggle.checked = true; mktLabel.textContent = '受信する';
+        var _sm = document.getElementById('stSumMailing'); if (_sm) _sm.textContent = '受信する'; }
       if (d.lineUserId) { var ll=document.getElementById('stLineLinkValue'); if (ll) ll.textContent='連携済み（LINEでログインできます）'; var lb=document.getElementById('linkLineBtn'); if (lb) lb.remove(); }
       var phoneEl = document.getElementById('stPhoneValue');
       var phone = d.phone || d.phoneNumber || '';
       if (phoneEl) phoneEl.textContent = phone || '未設定';
+      var sumPhone = document.getElementById('stSumPhone');
+      if (sumPhone) sumPhone.textContent = phone || '未設定';
       var phoneInput = document.getElementById('stPhoneInput');
       if (phoneInput && phone) phoneInput.value = phone;
       var codeEl = document.getElementById('memberCodeValue');
-      if (d.customerCode) { if (codeEl) codeEl.textContent = d.customerCode; return; }
+      if (d.customerCode) { if (codeEl) codeEl.textContent = d.customerCode;
+        var _sc2 = document.getElementById('stSumCode'); if (_sc2) _sc2.textContent = d.customerCode; return; }
       try {
         firebase.app().functions('asia-northeast1').httpsCallable('ensureOwnCustomerCode')({})
-          .then(function (r) { if (codeEl && r.data && r.data.customerCode) codeEl.textContent = r.data.customerCode; })
+          .then(function (r) { if (r.data && r.data.customerCode) {
+            if (codeEl) codeEl.textContent = r.data.customerCode;
+            var _sc3 = document.getElementById('stSumCode'); if (_sc3) _sc3.textContent = r.data.customerCode;
+          } })
           .catch(function () { if (codeEl) codeEl.textContent = '—'; });
       } catch (e) { if (codeEl) codeEl.textContent = '—'; }
     }).catch(function () {
@@ -5402,6 +5560,8 @@
       var checked = this.checked;
       mktToggle.disabled = true;
       mktLabel.textContent = checked ? '受信する' : '受信しない';
+      var sumMailing = document.getElementById('stSumMailing');
+      if (sumMailing) sumMailing.textContent = mktLabel.textContent;
       db.collection('users').doc(user.uid).update({ marketingConsent: checked })
         .then(function () { showToast('設定を保存しました'); })
         .catch(function () {
@@ -5410,6 +5570,8 @@
             .catch(function () {
               mktToggle.checked = !checked;
               mktLabel.textContent = !checked ? '受信する' : '受信しない';
+              var _sm2 = document.getElementById('stSumMailing');
+              if (_sm2) _sm2.textContent = mktLabel.textContent;
               showToast('設定を保存できませんでした。恐れ入りますが、再度お試しください。');
             });
         })
