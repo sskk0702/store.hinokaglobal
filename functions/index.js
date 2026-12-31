@@ -5442,23 +5442,27 @@ function returnNotifyText(status, r) {
   const no = r.returnNumber || '';
   const approvedMs = tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
   const shipDeadline = approvedMs
-    ? formatJst(new Date(approvedMs + 7 * 864e5)) : '';
+    ? formatJstDate(approvedMs + 7 * 864e5) : '';
   const map = {
     '承認': ['【返品申請を承認しました】受付番号：' + no,
       '返品申請を承認いたしました。承認日から7日以内' +
-      (shipDeadline ? '（' + shipDeadline + 'まで）' : '') +
+      (shipDeadline ? '（' + shipDeadline + '中）' : '') +
       'に商品をご発送ください。\n返送先：' + RETURN_ADDRESS +
       '\n同梱物：受付番号 ' + no + ' を記載したメモ（必須）' +
       '\n返送料：' + (r.shippingPayer || '—') +
-      '\n発送後はマイアカウントの返品カードから配送会社と追跡番号をご登録ください。'],
+      '\n追跡番号の登録は任意です。発送後はマイアカウントの返品カードから「発送済みにする」を押していただくとスムーズですが、登録がなくても商品が当店に到着すればそのまま検品へ進みます。'],
     '返送待ち': ['【返品商品の返送をお願いいたします】受付番号：' + no,
-      '商品の返送をお待ちしております。7日以内にご発送ください。\n返送先：' +
+      '商品の返送をお待ちしております。' +
+      (shipDeadline ? shipDeadline + '中' : '期限内') +
+      'にご発送ください。\n返送先：' +
       RETURN_ADDRESS + '\n同梱物：受付番号 ' + no + ' を記載したメモ（必須）' +
-      '\n発送後はマイアカウントから配送会社と追跡番号をご登録ください。'],
+      '\n追跡番号の登録は任意です。登録がなくても商品が到着すれば検品へ進みます。'],
     '返送済み': ['【返送のご登録ありがとうございます】受付番号：' + no,
-      '返送のご登録を受け付けました。\n配送会社：' +
-      (RETURN_CARRIERS[r.returnCarrier] || r.returnCarrier || '—') +
-      '\n追跡番号：' + (r.returnTrackingNumber || '—') +
+      '返送のご登録を受け付けました。' +
+      (r.returnTrackingNumber
+        ? '\n配送会社：' + (RETURN_CARRIERS[r.returnCarrier] || r.returnCarrier || '—') +
+          '\n追跡番号：' + r.returnTrackingNumber
+        : '\n追跡番号の登録はありませんが、そのままで大丈夫です。') +
       '\n商品到着後、検品を行い結果をご案内いたします。'],
     '検品中': ['【返品商品を検品中です】受付番号：' + no,
       '返送商品が到着し、検品を行っております。検品完了後に返金手続きへ進みます。'],
@@ -5477,15 +5481,18 @@ function returnNotifyText(status, r) {
       (r.rejectReason ? '\n理由：' + r.rejectReason : '') +
       '\nご不明な点は info@hinokaglobal.com へご連絡ください。'],
     '取消': ['【返品申請を取り消しました】受付番号：' + no,
-      '返品申請を取り消しました。商品の返送は不要です。'],
+      r.autoCancelledAt
+        ? '返送期限を過ぎても発送・到着が確認できなかったため、返品申請を取り消しました。すでに発送済みの場合は、商品到着後に当店で確認して手続きを再開いたしますので、info@hinokaglobal.com へ受付番号を添えてご連絡ください。'
+        : '返品申請を取り消しました。商品の返送は不要です。'],
   };
   return map[status] || null;
 }
-async function appendReturnMessage(r, status, title, body) {
+async function appendReturnMessage(r, status, title, body, idSuffix) {
   if (!r.uid) return;
   const ref = db.collection('users').doc(r.uid)
     .collection('sync').doc('messages');
-  const id = 'return-' + (r.returnNumber || '') + '-' + status;
+  const id = 'return-' + (r.returnNumber || '') + '-' + status +
+    (idSuffix ? '-' + idSuffix : '');
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const items = snap.exists && Array.isArray(snap.data().items)
@@ -5642,13 +5649,23 @@ async function authorizeCronCall(request) {
 exports.processAutoConfirmReceipts = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE],
     memory: '512MiB', timeoutSeconds: 300 },
-  async (request) => runAutoConfirmReceipts(await authorizeCronCall(request))
+  async (request) => {
+    const via = await authorizeCronCall(request);
+    const receipts = await runAutoConfirmReceipts(via);
+    const returns = await runReturnShipReminders(via)
+      .catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+    return { receipts, returns };
+  }
 );
 exports.dailyAutoConfirmReceipts = onSchedule(
   { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
     region: 'asia-northeast1', secrets: [BREVO_API_KEY],
     memory: '512MiB', timeoutSeconds: 300 },
-  async () => { await runAutoConfirmReceipts('schedule'); }
+  async () => {
+    await runAutoConfirmReceipts('schedule');
+    await runReturnShipReminders('schedule')
+      .catch((e) => console.error('runReturnShipReminders', e && e.message));
+  }
 );
 exports.cancelReturnRequest = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
@@ -5676,7 +5693,10 @@ exports.registerReturnShipment = onCall(
     const d = request.data || {};
     const carrier = String(d.carrier || '');
     const tracking = String(d.trackingNumber || '').replace(/[\s-]/g, '');
-    if (!RETURN_CARRIERS[carrier] || !/^[A-Za-z0-9]{6,30}$/.test(tracking)) {
+    // 追跡番号は任意。未入力でも「発送済み」として受け付ける。
+    // 入力された場合のみ形式を検証する。
+    if (tracking && (!RETURN_CARRIERS[carrier] ||
+        !/^[A-Za-z0-9]{6,30}$/.test(tracking))) {
       throw new HttpsError('invalid-argument',
         '配送会社と追跡番号（6〜30桁）をご確認ください。');
     }
@@ -5687,8 +5707,9 @@ exports.registerReturnShipment = onCall(
     }
     await ref.update({
       status: '返送済み',
-      returnCarrier: carrier,
+      returnCarrier: tracking ? carrier : '',
       returnTrackingNumber: tracking,
+      returnTrackingRegistered: !!tracking,
       returnShippedAt: admin.firestore.FieldValue.serverTimestamp(),
       statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -5696,6 +5717,153 @@ exports.registerReturnShipment = onCall(
     return { status: '返送済み', returnNumber: data.returnNumber || '' };
   }
 );
+
+
+// ════════════════════════════════════════════════════════════
+// 返送期限のリマインド＋猶予対応（毎日9:00、既存スケジューラに相乗り）
+// ・期限は承認日の7日後の日付いっぱい（時刻では切らない）
+// ・期限3日前／前日／当日／3日超過／7日超過に自動リマインド
+// ・追跡番号未登録でも、到着すれば管理画面から検品へ進めるため
+//   「未登録＝未発送」とは扱わない
+// ・期限14日超過まで発送・到着・連絡が確認できない場合のみ自動取消。
+//   取消後に商品が届いた場合は管理画面「商品到着・検品へ」で再開できる。
+// ════════════════════════════════════════════════════════════
+async function runReturnShipReminders(via) {
+  const summary = { ok: true, via, scanned: 0, reminded: 0,
+    autoCancelled: 0, skipped: 0, errors: 0 };
+  const stages = [3, 1, 0, -3, -7];
+  for (const status of ['承認', '返送待ち']) {
+    const snap = await db.collection('returns')
+      .where('status', '==', status).limit(500).get();
+    for (const doc of snap.docs) {
+      const r = doc.data() || {};
+      const approvedMs = tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
+      if (!approvedMs) { summary.skipped++; continue; }
+      const deadlineDay = jstCalendarDayMs(approvedMs + 7 * 864e5);
+      const today = jstCalendarDayMs(Date.now());
+      const daysLeft = Math.round((deadlineDay - today) / 864e5);
+      const deadlineText = formatJstDate(approvedMs + 7 * 864e5);
+      summary.scanned++;
+      try {
+        if (daysLeft <= -14) {
+          let done = false;
+          await db.runTransaction(async (tx) => {
+            const fresh = await tx.get(doc.ref);
+            const d = fresh.data() || {};
+            if (['承認', '返送待ち'].indexOf(d.status) === -1) return;
+            tx.update(doc.ref, {
+              status: '取消',
+              cancelReason: '返送期限超過（発送・到着未確認）',
+              autoCancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+              statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+            done = true;
+          });
+          if (done) summary.autoCancelled++;
+          continue;
+        }
+        const sent = Array.isArray(r.returnReminderStagesSent)
+          ? r.returnReminderStagesSent.map(Number) : [];
+        // 当日該当、または過ぎてしまった直近の段階を1回だけ送る
+        const due = stages.filter((s) => daysLeft <= s && sent.indexOf(s) === -1)
+          .sort((a, b) => a - b)
+          .filter((s) => s === daysLeft || s > daysLeft)
+          .sort((a, b) => Math.abs(a - daysLeft) - Math.abs(b - daysLeft))[0];
+        // 上の候補のうち、未来の段階（daysLeftより大きい最小のもの）だけが
+        // 「直近の過ぎた段階」。未来段階の先行送信はしない。
+        const stage = (due !== undefined && due >= daysLeft &&
+          (daysLeft === due || stages.every((s) => s >= due || daysLeft > s)))
+          ? due : undefined;
+        if (stage === undefined) { summary.skipped++; continue; }
+        let claimed = false;
+        await db.runTransaction(async (tx) => {
+          const fresh = await tx.get(doc.ref);
+          const d = fresh.data() || {};
+          if (['承認', '返送待ち'].indexOf(d.status) === -1) return;
+          const sentNow = Array.isArray(d.returnReminderStagesSent)
+            ? d.returnReminderStagesSent.map(Number) : [];
+          if (sentNow.indexOf(stage) !== -1) return;
+          const claimMs = tsMs(d.returnReminderClaimAt);
+          if (claimMs && Date.now() - claimMs < 10 * 60 * 1000) return;
+          tx.update(doc.ref, {
+            returnReminderClaimAt: admin.firestore.FieldValue.serverTimestamp(),
+            returnReminderClaimStage: stage,
+          });
+          claimed = true;
+        });
+        if (!claimed) { summary.skipped++; continue; }
+        const no = r.returnNumber || '';
+        const head = stage > 0
+          ? '返送期限（' + deadlineText + '中）まであと' + stage + '日です。'
+          : stage === 0
+            ? '本日（' + deadlineText + '）が返送期限です。本日中にご発送ください。'
+            : '返送期限（' + deadlineText + '）を過ぎていますが、まだ発送・到着が確認できていないため受付を継続しています。';
+        const body = head +
+          '\nすでに発送済みの場合は、そのままで大丈夫です。追跡番号の登録は任意で、登録がなくても商品が当店に到着すればそのまま検品へ進みます。' +
+          '\n未発送の場合は、受付番号 ' + no + ' を記載したメモを同梱のうえ、下記へご発送ください。' +
+          '\n返送先：' + RETURN_ADDRESS +
+          '\n返送料：' + (r.shippingPayer || '—') +
+          (stage <= -7
+            ? '\n期限から14日を過ぎても発送・到着・ご連絡が確認できない場合は、申請を取り消させていただく場合がございます。発送が遅れる事情がある場合は info@hinokaglobal.com へご連絡ください。'
+            : '\n発送が遅れる事情がある場合は info@hinokaglobal.com へご連絡ください。');
+        const subject = (stage >= 0
+          ? '【返送期限のご案内】受付番号：'
+          : '【返送状況のご確認】受付番号：') + no;
+        try {
+          if (r.email) {
+            await sendBrevoMail(r.email, r.customerName || r.email, subject,
+              mailLayout(mailGreetingHtml(r) +
+                '<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
+                '<p>受付番号：' + escHtml(no) + '<br>注文番号：' +
+                escHtml(r.orderNumber || '') + '<br>返品商品：' +
+                escHtml(r.targetItems || '') + '</p>' +
+                '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
+                '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
+                SITE + '/account.html#orders</a></p>'));
+          }
+          await appendReturnMessage(r, 'reminder', subject, body,
+            'stage' + stage).catch((e) =>
+            console.error('return reminder message', e && e.message));
+          if (stage < 0) {
+            await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+              '【返品・返送期限超過】受付番号：' + no,
+              mailLayout('<p>返送期限（' + escHtml(deadlineText) +
+                '）を過ぎても発送・到着が未確認の返品があります。お客様へリマインドを送信済みです。' +
+                '商品が届いたら管理画面「返品受付」の「商品到着・検品へ」でそのまま進めてください。</p>' +
+                '<p>受付番号：' + escHtml(no) + '<br>注文番号：' +
+                escHtml(r.orderNumber || '') + '<br>お客様：' +
+                escHtml(r.customerName || '—') + '／' + escHtml(r.email || '—') +
+                '<br>返品商品：' + escHtml(r.targetItems || '') + '</p>' +
+                '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
+                SITE + '/admin.html</a></p>', { autoNotice: false }))
+              .catch((e) => console.error('return reminder admin mail',
+                e && e.message));
+          }
+          await doc.ref.update({
+            returnReminderStagesSent:
+              admin.firestore.FieldValue.arrayUnion(stage),
+            returnReminderSentAt: admin.firestore.FieldValue.serverTimestamp(),
+            returnReminderClaimAt: admin.firestore.FieldValue.delete(),
+            returnReminderClaimStage: admin.firestore.FieldValue.delete(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          summary.reminded++;
+        } catch (e) {
+          await doc.ref.update({
+            returnReminderClaimAt: admin.firestore.FieldValue.delete(),
+            returnReminderClaimStage: admin.firestore.FieldValue.delete(),
+          }).catch(() => {});
+          throw e;
+        }
+      } catch (e) {
+        summary.errors++;
+        console.error('runReturnShipReminders', doc.id, e && e.message);
+      }
+    }
+  }
+  return summary;
+}
 
 // ════════════════════════════════════════════════════════════
 function orderCreatedMs(order) {

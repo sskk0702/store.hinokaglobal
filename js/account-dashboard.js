@@ -3076,14 +3076,26 @@
   function returnGuideHtml(r) {
     var addr = '〒556-0014 大阪府大阪市浪速区大国2-12-3-201 株式会社HINOKA 返品受付係';
     var approvedMs = orderTimestampRaw(r.approvedAt) || orderTimestampRaw(r.statusChangedAt);
-    var deadline = approvedMs ? orderDateText(null, approvedMs + 7 * 864e5) : '';
+    // 期限は「承認日の7日後の日付いっぱい（日本時間23:59）」。
+    // 承認時刻ちょうどで切らない。期限を過ぎても即取消にはせず、
+    // リマインド＋猶予のうえで対応する（サーバー側スケジューラ）。
+    var deadlineDate = approvedMs ? new Date(approvedMs + 7 * 864e5) : null;
+    var deadline = deadlineDate
+      ? deadlineDate.getFullYear() + '年' + (deadlineDate.getMonth() + 1) + '月' +
+        deadlineDate.getDate() + '日' : '';
+    var overdue = deadlineDate &&
+      Date.now() > new Date(deadlineDate.getFullYear(), deadlineDate.getMonth(),
+        deadlineDate.getDate(), 23, 59, 59).getTime();
     var html = '';
     if (r.status === '承認' || r.status === '返送待ち') {
       html += '<div class="return-guide"><strong>返送のご案内</strong><br>' +
-        '承認日から7日以内' + (deadline ? '（' + esc(deadline) + 'まで）' : '') +
-        'にご発送ください。<br>返送先：' + esc(addr) +
+        '承認日から7日以内' + (deadline ? '（' + esc(deadline) + '中）' : '') +
+        'にご発送ください。' +
+        (overdue ? '<br><strong>期限を過ぎていますが、まだ発送・到着が確認できていないため受付を継続しています。発送済みの場合はそのままで大丈夫です（追跡番号の登録は任意です）。未発送の場合はお早めにご発送ください。事情がある場合は info@hinokaglobal.com へご連絡ください。</strong>' : '') +
+        '<br>返送先：' + esc(addr) +
         '<br>受付番号 ' + esc(r.returnNumber || '') + ' を記載したメモを同梱してください。' +
-        '<br>返送料：' + esc(r.shippingPayer || '—') + '</div>' +
+        '<br>返送料：' + esc(r.shippingPayer || '—') +
+        '<br>追跡番号の登録は任意です。登録がなくても、商品が当店に到着すればそのまま検品へ進みます。</div>' +
         '<div class="return-ship-form" data-return-ship="' + esc(r._docId || r._id || '') + '">' +
         '<select class="return-carrier-sel" aria-label="配送会社">' +
         [['yamato','ヤマト運輸'],['sagawa','佐川急便'],['japanpost','日本郵便'],
@@ -3091,9 +3103,13 @@
           return '<option value="' + c[0] + '">' + c[1] + '</option>';
         }).join('') + '</select>' +
         '<input class="return-tracking-input" type="text" inputmode="numeric" ' +
-        'placeholder="追跡番号" maxlength="30">' +
+        'placeholder="追跡番号（任意）" maxlength="30">' +
         '<button class="mini-btn primary" type="button" data-return-ship-btn="' +
-        esc(r._docId || r._id || '') + '">発送を登録する</button></div>';
+        esc(r._docId || r._id || '') + '">発送済みにする</button></div>';
+    }
+    if (r.status === '返送済み' && !r.returnTrackingNumber) {
+      html += '<div class="return-guide">返送：発送済み（追跡番号の登録なし）' +
+        '<br>商品が当店に到着しましたら、そのまま検品へ進みます。</div>';
     }
     if (r.returnTrackingNumber) {
       var labels = { yamato: 'ヤマト運輸', sagawa: '佐川急便',
@@ -3146,8 +3162,8 @@
     return ({
       '申請受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。',
       '受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。',
-      '承認': '申請を承認いたしました。上記の返送先へ期限内にご発送ください。',
-      '返送待ち': '商品の返送をお待ちしております。上記の返送先へ期限内にご発送ください。',
+      '承認': '申請を承認いたしました。上記の返送先へ期限日中にご発送ください。追跡番号の登録は任意です。',
+      '返送待ち': '商品の返送をお待ちしております。上記の返送先へ期限日中にご発送ください。追跡番号の登録は任意です。',
       '返送済み': '返送のご登録ありがとうございます。商品到着後に検品を行います。',
       '検品中': '返送商品を確認しております。検品完了後に返金手続きへ進みます。',
       '返金手続き中': '検品が完了し、返金手続きを進めております。反映時期はお支払い方法により異なります。',
@@ -3180,18 +3196,18 @@
         var wrap = btn.closest('[data-return-ship]');
         var carrier = wrap.querySelector('.return-carrier-sel').value;
         var tracking = wrap.querySelector('.return-tracking-input').value.trim();
-        if (!tracking) { showToast('追跡番号をご入力ください。'); return; }
         btn.disabled = true;
         try {
           await firebase.app().functions('asia-northeast1')
             .httpsCallable('registerReturnShipment')({
               returnId: btn.dataset.returnShipBtn, carrier: carrier,
               trackingNumber: tracking });
-          showToast('発送を登録しました。商品到着後に検品いたします。');
+          showToast(tracking ? '発送を登録しました。商品到着後に検品いたします。'
+            : '発送済みにしました。商品到着後に検品いたします。');
           renderOrders();
         } catch (e) {
           btn.disabled = false;
-          showToast((e && e.message) || '登録できませんでした。追跡番号をご確認ください。');
+          showToast((e && e.message) || '登録できませんでした。時間をおいて再度お試しください。');
         }
       });
     });

@@ -1125,6 +1125,19 @@
       '返金済': 'paid', '却下': 'cancel', '完了': 'done' }[s] || 'pay';
     return badge(cls, s || '受付');
   }
+  function retTs(v) {
+    if (!v) return 0;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (typeof v.seconds === 'number') return v.seconds * 1000;
+    var t = Date.parse(v); return Number.isFinite(t) ? t : 0;
+  }
+  function retShipDeadline(r) {
+    var ms = retTs(r.approvedAt) || retTs(r.statusChangedAt);
+    if (!ms) return null;
+    var d = new Date(ms + 7 * 864e5);
+    return { date: d, endMs: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59).getTime(),
+      text: d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) };
+  }
   function returnById(id) {
     for (var i = 0; i < returnsList.length; i++) if (returnsList[i]._id === id) return returnsList[i];
     return null;
@@ -1162,6 +1175,10 @@
         if (r.status === '申請受付' || r.status === '受付') {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="approve" data-id="' +
             esc(r._id) + '"' + btnStyle() + '>承認する</button>';
+        }
+        if (['承認', '返送待ち', '返送済み', '取消'].indexOf(r.status) !== -1) {
+          actions += '<button type="button" class="toolbar-btn" data-ret-act="received" data-id="' +
+            esc(r._id) + '"' + btnStyle() + '>商品到着・検品へ</button>';
         }
         if (RET_NEXT[r.status]) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="advance" data-id="' +
@@ -1212,7 +1229,14 @@
           '返金方法：' + esc(r.refundMethodLabel || r.refundMethod || '—') +
             '／返送料：' + esc(r.shippingPayer || '—') +
             '／返金予定額：' + yen(r.refundAmount) +
-          (r.returnTrackingNumber ? '<br>返送：' + esc(r.returnCarrier || '') + '／追跡番号 ' + esc(r.returnTrackingNumber) : '') +
+          (function () { var dl = retShipDeadline(r); return dl &&
+            ['承認', '返送待ち'].indexOf(r.status) !== -1
+            ? '<br>返送期限：' + dl.text + '中' +
+              (Date.now() > dl.endMs ? '（<strong style="color:#b3261e;">期限超過・未到着</strong>。自動リマインド送信中。商品が届いたら「商品到着・検品へ」でそのまま進められます）' : '')
+            : ''; })() +
+          (r.returnTrackingNumber ? '<br>返送：' + esc(r.returnCarrier || '') + '／追跡番号 ' + esc(r.returnTrackingNumber)
+            : (r.status === '返送済み' ? '<br>返送：発送済み（追跡番号の登録なし）' : '')) +
+          (r.returnReceivedAt ? '<br>商品到着：' + esc(OPS.fmtDate(r.returnReceivedAt)) : '') +
           (photoLinks ? '<br>写真：' + photoLinks : '') +
           (r.note ? '<br>備考：' + esc(r.note) : '') +
           '</td></tr>';
@@ -1230,14 +1254,21 @@
         '<td>' + esc(r.refundMethod || '—') + '<br>' + yen(r.refundAmount) +
           (r.refundId ? '<br><span class="seed-label">返金ID：' + esc(r.refundId) + '</span>' : '') +
           (r.manualRefund ? '<br><span class="seed-label">手動返金</span>' : '') + '</td>' +
-        '<td>' + retStatusBadge(r.status) + '</td>' +
+        '<td>' + retStatusBadge(r.status) +
+          (function () { var dl = retShipDeadline(r);
+            if (!dl || ['承認', '返送待ち'].indexOf(r.status) === -1) return '';
+            return '<br><span class="seed-label' +
+              (Date.now() > dl.endMs ? '" style="color:#b3261e;font-weight:700;' : '') +
+              '">返送期限 ' + dl.text + '中' +
+              (Date.now() > dl.endMs ? '（超過）' : '') + '</span>'; })() +
+          '</td>' +
         '<td style="white-space:normal;min-width:210px;"><span data-accountant-hide>' + actions + '</span></td></tr>' + detailRow;
     }).join('');
     area.innerHTML = '<div class="table-wrap"><table class="orders-table" style="min-width:920px;">' +
       '<thead><tr><th>受付番号</th><th>注文／お客様</th><th>理由・対象商品</th><th>返金方法・予定額</th><th>状態</th><th>操作</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">流れ：受付 → 返送待ち → 検品中 → 返金処理（返金済）→ 完了。' +
-      'お客様申請は「申請受付」→「承認」→「返送待ち」の順に進めてください。' +
+      'お客様申請は「申請受付」→「承認」の順に進めてください。返送期限は承認日の7日後の日付いっぱいで、期限前後に自動リマインドが送られます。追跡番号の登録は任意で、未登録のまま商品が届いたら「商品到着・検品へ」を押してください。' +
       '状態変更のたびにお客様へメールとマイアカウントのメッセージで自動通知されます。検品の結果、返品条件を満たさない場合は「却下」にしてください。</p>';
   }
   function renderReturnOrderOptions() {
@@ -1571,8 +1602,18 @@
           retDetailId = retDetailId === r._id ? '' : r._id;
           renderReturns();
         } else if (act === 'approve') {
-          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の返品申請を承認いたします。お客様へ返送方法のご案内をお願いいたします。よろしいですか。')) {
+          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の返品申請を承認いたします。返送期限は承認日の7日後の日付いっぱいとなり、お客様へ返送方法が自動案内されます。よろしいですか。')) {
             updateReturnStatus(r, '承認', t, { approvedAt: OPS.serverTs() });
+          }
+        } else if (act === 'received') {
+          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の返品商品が到着したものとして「検品中」に進めます。' +
+            (r.returnTrackingNumber ? '' : '\n追跡番号の登録がない場合も、この操作でそのまま検品へ進めます。') +
+            '\nよろしいですか。')) {
+            updateReturnStatus(r, '検品中', t, {
+              returnReceivedAt: OPS.serverTs(),
+              returnReceivedWithoutTracking: !r.returnTrackingNumber,
+              autoCancelledAt: null
+            });
           }
         } else if (act === 'advance') {
           var next = RET_NEXT[r.status];
