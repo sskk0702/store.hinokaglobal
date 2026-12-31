@@ -4288,7 +4288,7 @@
         navRow(ICONS.help, 'カスタマーサポート', 'お問い合わせ・ヘルプ', 'service') +
         '<a class="st-row st-nav" href="legal.html"><span class="st-ico">' + svgIcon(ICONS.book, 17) + '</span>' +
           '<span class="st-main"><span class="st-label">利用規約・プライバシー</span><span class="st-value">特定商取引法に基づく表記を含む</span></span><span class="st-chev">›</span></a>' +
-        row(ICONS.doc, '個人情報のダウンロード', 'プロフィール・注文等の控え（JSON）', '<button type="button" class="st-pill" id="stDownload">取得</button>')
+        row(ICONS.doc, '個人情報のダウンロード', 'プロフィール・注文等の控え（読みやすいHTML）' /*20261231mydataread1*/, '<button type="button" class="st-pill" id="stDownload">取得</button>')
       ) +
 
       '<div class="st-group"><div class="st-group-title">ログイン履歴</div>' + loginTimelineHtml + '</div>' +
@@ -4370,19 +4370,108 @@
     });
 
     // ── 個人情報ダウンロード ──
+    /*20261231mydataread1 JSON は客人には読めないため、
+      日本語ラベル付きの読みやすいHTML控えとして出す。
+      空の項目は「登録なし／注文なし」と明示する。*/
     document.getElementById('stDownload').addEventListener('click', function () {
-      var data = {
-        exportedAt: new Date().toISOString(),
-        profile: { name: user.displayName || '', email: user.email || '',
-          memberId: document.getElementById('memberCodeValue').textContent.trim(),
-          rank: rankName, birthday: profile.birthday || '' },
-        addresses: getAddresses(), orders: getOrders(),
-        wishlist: getLS('hinoka_wishlist', []), messages: getMessages()
-      };
-      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var now = new Date();
+      var memberId = document.getElementById('memberCodeValue').textContent.trim();
+      var kind = state.b2bEligible ? '法人会員（審査承認済み）' :
+        (state.b2bPending ? '法人会員（審査中）' : '個人会員');
+      function kv(label, value) {
+        return '<tr><th>' + esc(label) + '</th><td>' + esc(value || '未設定') + '</td></tr>';
+      }
+      function section(title, inner) {
+        return '<section><h2>' + esc(title) + '</h2>' + inner + '</section>';
+      }
+      function none(text) { return '<p class="none">' + esc(text) + '</p>'; }
+
+      var profileHtml = '<table>' +
+        kv('お名前', user.displayName || '') +
+        kv('メールアドレス', user.email || '') +
+        kv('会員ID', memberId) +
+        kv('会員区分', kind) +
+        kv('会員ランク', rankName) +
+        kv('生年月日', profile.birthday ? String(profile.birthday).replace(/-/g, '/') : '') +
+        kv('ご登録日', fmtDate(user.metadata && user.metadata.creationTime)) +
+        kv('ログイン方法', loginMethods.join(' ／ ')) +
+        '</table>';
+
+      var addresses = getAddresses();
+      var addressHtml = addresses.length ? addresses.map(function (a) {
+        var who = [a.companyName, a.departmentName, a.contactName || a.name]
+          .filter(Boolean).join('　');
+        var addr = [a.zip ? '〒' + a.zip : '', a.pref, a.city, a.detail]
+          .filter(Boolean).join(' ');
+        return '<div class="card"><div class="card-title">' + esc(who || a.name || 'お届け先') +
+          (a.isDefault ? ' <span class="badge">既定</span>' : '') + '</div>' +
+          '<p>' + esc(addr) + '</p>' +
+          (a.phone ? '<p>電話番号：' + esc(a.phone) + '</p>' : '') + '</div>';
+      }).join('') : none('お届け先住所の登録はありません。');
+
+      var orders = getOrders();
+      var orderHtml = orders.length ? orders.map(function (o) {
+        var items = (o.items || []).map(function (it) {
+          var spec = [it.spec, it.size].filter(Boolean).join(' ／ ');
+          return '<li>' + esc(it.name) + (spec ? '（' + esc(spec) + '）' : '') +
+            '　× ' + esc(it.qty) + '　' + esc(yen(it.price * it.qty)) + '</li>';
+        }).join('');
+        return '<div class="card"><div class="card-title">注文番号 ' + esc(o.id) +
+          ' <span class="badge">' + esc(o.statusText || '') + '</span></div>' +
+          '<p>ご注文日：' + esc(o.date || '') + '　合計：<strong>' + esc(yen(o.total)) + '</strong></p>' +
+          (items ? '<ul>' + items + '</ul>' : '') +
+          (o.addr ? '<p>お届け先：' + esc(o.addr) + '</p>' : '') +
+          (o.trackingNumber ? '<p>追跡番号：' + esc(o.trackingNumber) + '</p>' : '') +
+          '</div>';
+      }).join('') : none('ご注文はありません。');
+
+      var wish = getWishlistProducts();
+      var wishHtml = wish.length ? '<ul class="plain">' + wish.map(function (w) {
+        return '<li>' + esc(w.name) + (w.spec ? '（' + esc(w.spec) + '）' : '') +
+          '　' + esc(yen(w.price)) + '</li>';
+      }).join('') + '</ul>' : none('お気に入りの登録はありません。');
+
+      var messages = getMessages();
+      var messageHtml = messages.length ? messages.map(function (m) {
+        return '<div class="card"><div class="card-title">' + esc(cleanTitle(m.title || 'お知らせ')) +
+          '</div><p class="time">' + esc(m.time || '') + '</p>' +
+          '<p class="body">' + esc(m.body || '') + '</p></div>';
+      }).join('') : none('メッセージはありません。');
+
+      var html = '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>HINOKA 個人情報の控え</title><style>' +
+        'body{margin:0;padding:24px 16px 48px;background:#faf6ee;color:#2b2118;' +
+        'font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.7}' +
+        'main{max-width:720px;margin:0 auto}header{text-align:center;margin-bottom:24px}' +
+        '.brand{letter-spacing:.35em;font-size:22px;color:#8a6d3b}h1{font-size:20px;margin:8px 0 4px}' +
+        '.meta{color:#8b7d6b;font-size:13px}section{background:#fffdf8;border:1px solid #eadfc8;' +
+        'border-radius:20px;padding:18px 20px;margin-bottom:16px}h2{font-size:16px;margin:0 0 12px;color:#6d5327}' +
+        'table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 4px;' +
+        'border-bottom:1px solid #f0e6d2;font-size:14px;vertical-align:top}' +
+        'th{width:38%;color:#8b7d6b;font-weight:600}.card{border:1px solid #f0e6d2;border-radius:14px;' +
+        'padding:12px 14px;margin-bottom:10px}.card-title{font-weight:700}.badge{display:inline-block;' +
+        'background:#f3e7cf;color:#8a6d3b;border-radius:999px;padding:1px 10px;font-size:12px}' +
+        'p{margin:6px 0;font-size:14px}ul{margin:6px 0;padding-left:20px;font-size:14px}' +
+        '.none{color:#8b7d6b}.time{color:#8b7d6b;font-size:12px}.body{white-space:pre-line}' +
+        'footer{text-align:center;color:#8b7d6b;font-size:12px;margin-top:24px}' +
+        '@media print{body{background:#fff}section{break-inside:avoid}}' +
+        '</style></head><body><main>' +
+        '<header><div class="brand">HINOKA</div><h1>個人情報の控え</h1>' +
+        '<div class="meta">出力日時：' + esc(now.toLocaleString('ja-JP')) +
+        '　※ご本人保管用です。大切に保管してください。</div></header>' +
+        section('プロフィール', profileHtml) +
+        section('お届け先住所（' + addresses.length + '件）', addressHtml) +
+        section('ご注文履歴（' + orders.length + '件）', orderHtml) +
+        section('お気に入り（' + wish.length + '件）', wishHtml) +
+        section('メッセージ（' + messages.length + '件）', messageHtml) +
+        '<footer>株式会社HINOKA カスタマーサービス<br>' +
+        'info@hinokaglobal.com ／ 06-7166-9902<br>https://store.hinokaglobal.com</footer>' +
+        '</main></body></html>';
+      var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'hinoka-mydata.json';
+      a.download = 'hinoka-mydata.html';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
       showToast('個人情報の控えをダウンロードしました。');
