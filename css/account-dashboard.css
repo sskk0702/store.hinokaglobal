@@ -2040,10 +2040,13 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   その間モバイルナビだけ画面上部に浮いて残らないよう、body の
   acct-mainnav-hidden（JSが #main-nav.hidden を監視して付ける）で
   同じ 0.4s の動きで一緒に上へ隠し、戻るときも一緒に下りてくる。
-  注文の状態タブ行も、モバイルナビが隠れた分だけ上へ詰めて隙間を作らない。*/
+  注文の状態タブ行も下の連動ルールで一緒に隠す。*/
 @media(max-width:960px){
   #accountShell .mobile-nav{top:calc(var(--nav-h) + var(--hinoka-announce-h,0px));margin:0 -2px 10px;padding:7px 2px 8px;border-radius:0 0 16px 16px;box-shadow:0 .5px 0 rgba(138,109,47,.28),0 10px 24px rgba(138,109,47,.14);transform:translateY(0);transition:transform .4s cubic-bezier(.4,0,.2,1);will-change:transform}
   body.acct-mainnav-hidden #accountShell .mobile-nav{transform:translateY(calc(-100% - var(--nav-h) - var(--hinoka-announce-h,0px)));pointer-events:none}
-  #accountShell .orders-head-tabs{transition:top .4s cubic-bezier(.4,0,.2,1)}
-  body.acct-mainnav-hidden #accountShell .orders-head-tabs{top:8px}
+  /*20261231orderstabsync1 注文履歴の状態タブ行も、大ナビ+アカウント
+    ナビと一緒に出現・非表示を連動させる。ナビが隠れる間だけ上に残さず、
+    同じ0.4sで画面外へ収め、戻るときも一緒に下りてくる。*/
+  #accountShell .orders-head-tabs{transform:translateY(0);transition:transform .4s cubic-bezier(.4,0,.2,1);will-change:transform}
+  body.acct-mainnav-hidden #accountShell .orders-head-tabs{transform:translateY(calc(-100% - var(--nav-h) - var(--hinoka-announce-h,0px) - var(--acct-mobile-nav-h,0px) - 24px));pointer-events:none}
 }
