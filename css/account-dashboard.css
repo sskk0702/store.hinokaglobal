@@ -1941,7 +1941,11 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 @media(min-width:641px){#accountShell .acct-sheet-mask{align-items:center;padding:24px}#accountShell .acct-sheet{border-radius:28px;max-height:calc(100dvh - 48px)}}
 @media(prefers-reduced-motion:reduce){#accountShell .acct-sheet{animation:none}}
 #accountShell .acct-sheet-grabber{flex:none;width:38px;height:5px;border-radius:999px;background:rgba(60,60,67,.28);margin:9px auto 2px}
-#accountShell .acct-sheet-head{position:relative;flex:none;padding-right:56px}
+/*20261231headbg1line1 詳細シートのヘッダーは本文と色を分ける（管理画面と同基準）*/
+#accountShell .acct-sheet-head{position:relative;flex:none;padding-right:56px;background:linear-gradient(160deg,rgba(246,234,211,.97),rgba(235,216,186,.90))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.85);border-bottom:.5px solid rgba(138,109,47,.30)}
+#accountShell .acct-sheet-head .acct-head-grid{background:rgba(255,255,255,.80);border-color:rgba(138,109,47,.18)}
+#accountShell .acct-sheet-body{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(250,248,244,.38))}
+#accountShell .acct-sheet .mini-btn{white-space:nowrap}
 #accountShell .acct-sheet-close{position:absolute;top:14px;right:16px;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;font-size:16px;line-height:1;color:rgba(60,60,67,.75);background:rgba(120,120,128,.16);cursor:pointer;-webkit-tap-highlight-color:transparent}
 #accountShell .acct-sheet-close:active{transform:scale(.92)}
 #accountShell .acct-sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 0 22px}
