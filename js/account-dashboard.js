@@ -1662,6 +1662,23 @@
       return sum + Number(it.qty || 1);
     }, 0);
   }
+  // 20261231headstatus1: ヘッダー地色はステータスで変える（管理画面と同基準）。
+  // 注文: pay=琥珀 ship=青 receive=緑 review=シャンパン done=灰緑 cancel=淡赤 refund=桃
+  function orderHeadTone(order) {
+    var known = { pay: 1, ship: 1, receive: 1, review: 1, done: 1, cancel: 1, refund: 1 };
+    return 'is-head-' + (known[order.status] ? order.status : 'review');
+  }
+  // 返品: 申請受付=琥珀 承認/返送待ち=青 返送済み=青緑 検品中=藍
+  //       返金手続き中=紫 完了=灰緑 却下/取消=灰赤
+  function returnHeadTone(r) {
+    return 'is-head-' + (({
+      '申請受付': 'applied', '受付': 'applied',
+      '承認': 'approved', '返送待ち': 'approved',
+      '返送済み': 'ret-shipped', '検品中': 'inspecting',
+      '返金手続き中': 'refunding', '完了': 'done',
+      '却下': 'ended', '取消': 'ended'
+    })[r.status] || 'applied');
+  }
   function orderHeadHtml(order) {
     return '<div class="acct-head-row"><span class="acct-head-title">注文詳細</span>' +
       '<span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div>' +
@@ -1686,8 +1703,8 @@
         '<span class="acct-summary-chev" aria-hidden="true">›</span></div>';
     return '<article class="order-card acct-summary-card" data-order-detail="' +
       esc(order.id) + '" role="button" tabindex="0" aria-label="注文 ' +
-      esc(order.id) + ' の詳細を開く"><div class="order-head acct-head">' +
-      orderHeadHtml(order) + '</div>' + summary +
+      esc(order.id) + ' の詳細を開く"><div class="order-head acct-head ' +
+      orderHeadTone(order) + '">' + orderHeadHtml(order) + '</div>' + summary +
       '<div class="acct-summary-hint">詳細・配送状況・お手続きはこちら</div></article>';
   }
 
@@ -3552,7 +3569,8 @@
         '" data-return-detail="' + esc(r._docId || r._id || '') +
         '" role="button" tabindex="0" aria-label="返品 ' +
         esc(r.returnNumber || '') + ' の詳細を開く">' +
-        '<div class="order-head acct-head">' + returnHeadHtml(r) + '</div>' +
+        '<div class="order-head acct-head ' + returnHeadTone(r) + '">' +
+        returnHeadHtml(r) + '</div>' +
         '<div class="acct-summary-item">' + imgHtml +
         '<div class="acct-summary-main"><div class="item-name">' +
         esc(returnItemsText(r)) + '</div>' +
@@ -3684,11 +3702,12 @@
       if (active && existing.contains(active) &&
           /INPUT|SELECT|TEXTAREA/.test(active.tagName)) return; // 入力中は上書きしない
     }
-    var headHtml = '', bodyHtml = '', label = '', doneCls = '';
+    var headHtml = '', bodyHtml = '', label = '', doneCls = '', headTone = '';
     if (kind === 'order') {
       var order = getOrders().find(function (o) { return String(o.id) === id; });
       if (!order) { closeDetailSheet(); return; }
       headHtml = orderHeadHtml(order);
+      headTone = orderHeadTone(order); /*20261231headstatus1*/
       bodyHtml = orderDetailBodyHtml(order);
       label = '注文 ' + order.id + ' の詳細';
     } else {
@@ -3697,6 +3716,7 @@
       });
       if (!r) { closeDetailSheet(); return; }
       headHtml = returnHeadHtml(r);
+      headTone = returnHeadTone(r); /*20261231headstatus1*/
       bodyHtml = returnDetailBodyHtml(r);
       label = '返品 ' + (r.returnNumber || '') + ' の詳細';
       if (r.status === '完了') doneCls = ' is-return-done';
@@ -3711,7 +3731,7 @@
     var html = '<section class="acct-sheet' + doneCls + '" role="dialog" ' +
       'aria-modal="true" aria-label="' + esc(label) + '">' +
       '<div class="acct-sheet-grabber" aria-hidden="true"></div>' +
-      '<div class="order-head acct-head acct-sheet-head">' + headHtml +
+      '<div class="order-head acct-head acct-sheet-head ' + headTone + '">' + headHtml +
       '<button class="acct-sheet-close" type="button" data-sheet-close ' +
       'aria-label="閉じる">×</button></div>' +
       '<div class="acct-sheet-body">' + bodyHtml + '</div></section>';

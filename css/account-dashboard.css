@@ -1944,6 +1944,30 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 /*20261231headbg1line1 詳細シートのヘッダーは本文と色を分ける（管理画面と同基準）*/
 #accountShell .acct-sheet-head{position:relative;flex:none;padding-right:56px;background:linear-gradient(160deg,rgba(246,234,211,.97),rgba(235,216,186,.90))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.85);border-bottom:.5px solid rgba(138,109,47,.30)}
 #accountShell .acct-sheet-head .acct-head-grid{background:rgba(255,255,255,.80);border-color:rgba(138,109,47,.18)}
+/*20261231headstatus1 ヘッダー地色はステータスで変える（管理画面と同基準）。
+  概要カードのヘッダーと詳細シートのヘッダー共通。本文は白のまま。
+  注文 pay=琥珀 ship=青 receive=緑 review=シャンパン done=灰緑 cancel=淡赤 refund=桃
+  返品 applied=琥珀 approved=青 ret-shipped=青緑 inspecting=藍 refunding=紫 done=灰緑 ended=灰赤*/
+#accountShell .acct-head.is-head-pay,#accountShell .acct-head.is-head-applied{background:linear-gradient(160deg,rgba(255,226,188,.97),rgba(255,205,150,.88))!important;border-bottom:.5px solid rgba(180,110,20,.32)}
+#accountShell .acct-head.is-head-ship,#accountShell .acct-head.is-head-approved{background:linear-gradient(160deg,rgba(214,232,255,.97),rgba(185,214,250,.90))!important;border-bottom:.5px solid rgba(0,98,204,.28)}
+#accountShell .acct-head.is-head-receive{background:linear-gradient(160deg,rgba(208,240,218,.97),rgba(178,228,196,.90))!important;border-bottom:.5px solid rgba(30,122,56,.30)}
+#accountShell .acct-head.is-head-ret-shipped{background:linear-gradient(160deg,rgba(204,240,238,.97),rgba(174,228,226,.90))!important;border-bottom:.5px solid rgba(0,128,128,.30)}
+#accountShell .acct-head.is-head-inspecting{background:linear-gradient(160deg,rgba(222,226,252,.97),rgba(198,205,248,.90))!important;border-bottom:.5px solid rgba(70,80,190,.28)}
+#accountShell .acct-head.is-head-refunding{background:linear-gradient(160deg,rgba(238,222,250,.97),rgba(224,198,246,.90))!important;border-bottom:.5px solid rgba(125,47,160,.28)}
+#accountShell .acct-head.is-head-done{background:linear-gradient(160deg,rgba(226,232,228,.97),rgba(205,216,209,.92))!important;border-bottom:.5px solid rgba(90,110,98,.32)}
+#accountShell .acct-head.is-head-cancel{background:linear-gradient(160deg,rgba(255,222,218,.96),rgba(250,203,198,.90))!important;border-bottom:.5px solid rgba(200,30,20,.26)}
+#accountShell .acct-head.is-head-ended{background:linear-gradient(160deg,rgba(240,226,224,.96),rgba(228,208,205,.92))!important;border-bottom:.5px solid rgba(150,90,85,.30)}
+#accountShell .acct-head.is-head-refund{background:linear-gradient(160deg,rgba(255,228,214,.97),rgba(252,205,182,.90))!important;border-bottom:.5px solid rgba(190,95,40,.30)}
+#accountShell .acct-head.is-head-pay .acct-head-grid,#accountShell .acct-head.is-head-applied .acct-head-grid{border-color:rgba(180,110,20,.22)}
+#accountShell .acct-head.is-head-ship .acct-head-grid,#accountShell .acct-head.is-head-approved .acct-head-grid{border-color:rgba(0,98,204,.20)}
+#accountShell .acct-head.is-head-receive .acct-head-grid{border-color:rgba(30,122,56,.22)}
+#accountShell .acct-head.is-head-ret-shipped .acct-head-grid{border-color:rgba(0,128,128,.22)}
+#accountShell .acct-head.is-head-inspecting .acct-head-grid{border-color:rgba(70,80,190,.20)}
+#accountShell .acct-head.is-head-refunding .acct-head-grid{border-color:rgba(125,47,160,.20)}
+#accountShell .acct-head.is-head-done .acct-head-grid{border-color:rgba(90,110,98,.24)}
+#accountShell .acct-head.is-head-cancel .acct-head-grid{border-color:rgba(200,30,20,.18)}
+#accountShell .acct-head.is-head-ended .acct-head-grid{border-color:rgba(150,90,85,.22)}
+#accountShell .acct-head.is-head-refund .acct-head-grid{border-color:rgba(190,95,40,.22)}
 #accountShell .acct-sheet-body{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(250,248,244,.38))}
 #accountShell .acct-sheet .mini-btn{white-space:nowrap}
 #accountShell .acct-sheet-close{position:absolute;top:14px;right:16px;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;font-size:16px;line-height:1;color:rgba(60,60,67,.75);background:rgba(120,120,128,.16);cursor:pointer;-webkit-tap-highlight-color:transparent}
