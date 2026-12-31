@@ -2542,7 +2542,7 @@
             '<div class="return-done-icon">' + svgIcon(ICONS.check, 34) + '</div>' +
             '<p>返品・返金申請を受け付けました。</p>' +
             '<p class="return-done-number">受付番号：<strong>' + esc(data.returnNumber || '—') + '</strong></p>' +
-            '<p class="return-note">確認メールをお送りいたしました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。<br>申請状況は注文履歴の「返品・返金」からご確認いただけます。</p>' +
+            '<p class="return-note">確認メールをお送りいたしました。当店で内容を確認し、承認・却下の結果をメールでご案内いたします。承認のご案内があるまで商品は返送しないでください。<br>申請状況は注文履歴の「返品・返金」からご確認いただけます。</p>' +
             '<button class="auth-btn" type="button" id="returnDoneBtn">申請状況を見る</button>' +
           '</div>');
         document.getElementById('returnDoneBtn').addEventListener('click', function () {
@@ -3024,7 +3024,7 @@
   }
   function returnGuideHtml(r) {
     var addr = '〒556-0014 大阪府大阪市浪速区大国2-12-3-201 株式会社HINOKA 返品受付係';
-    var approvedMs = orderTimestampRaw(r.approvedAt) || orderTimestampRaw(r.statusChangedAt);
+    var approvedMs = orderTimestampRaw(r.shipDeadlineBaseAt) || orderTimestampRaw(r.approvedAt) || orderTimestampRaw(r.statusChangedAt);
     // 期限は「承認日の7日後の日付いっぱい（日本時間23:59）」。
     // 承認時刻ちょうどで切らない。期限を過ぎても即取消にはせず、
     // リマインド＋猶予のうえで対応する（サーバー側スケジューラ）。
@@ -3036,7 +3036,12 @@
       Date.now() > new Date(deadlineDate.getFullYear(), deadlineDate.getMonth(),
         deadlineDate.getDate(), 23, 59, 59).getTime();
     var html = '';
-    if (r.status === '承認' || r.status === '返送待ち') {
+    if (r.cancelRequestPending) {
+      html += '<div class="return-guide"><strong>取消申請を確認中です</strong><br>' +
+        '取消はまだ確定しておりません。当店で内容を確認し、承認・却下の結果をメールとメッセージでご案内いたします。' +
+        '<br>結果のご案内があるまで、商品は返送しないでください。すでにご発送済みの場合は info@hinokaglobal.com へ受付番号を添えてご連絡ください。</div>';
+    }
+    if ((r.status === '承認' || r.status === '返送待ち') && !r.cancelRequestPending) {
       html += '<div class="return-guide"><strong>返送のご案内</strong><br>' +
         '承認日から7日以内' + (deadline ? '（' + esc(deadline) + '中）' : '') +
         'にご発送ください。' +
@@ -3072,10 +3077,11 @@
         '</div>';
     }
     html += '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>';
-    if (r.status === '申請受付' || r.status === '受付') {
+    if (['申請受付', '受付', '承認', '返送待ち'].indexOf(r.status) !== -1 &&
+        !r.cancelRequestPending) {
       html += '<div class="return-card-actions">' +
         '<button class="return-cancel-link" type="button" data-return-cancel="' +
-        esc(r._docId || r._id || '') + '">申請を取り消す</button></div>';
+        esc(r._docId || r._id || '') + '">取消を申請する</button></div>';
     }
     return html;
   }
@@ -3093,7 +3099,8 @@
         '<span class="order-id">受付番号：' + esc(r.returnNumber || '—') + '</span>' +
         '<span class="order-time">' +
           esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '') + '</span>' +
-        '<span class="status refund">' + esc(r.status || '申請受付') + '</span></div>' +
+        '<span class="status refund">' + esc(r.status || '申請受付') +
+          (r.cancelRequestPending ? '・取消申請確認中' : '') + '</span></div>' +
         '<div class="order-body"><div class="order-item">' + imgHtml +
         '<div><div class="item-name">' + esc(returnItemsText(r)) + '</div>' +
         '<div class="item-spec">注文番号：' + esc(r.orderNumber || '—') +
@@ -3109,8 +3116,8 @@
   }
   function returnStatusGuide(status) {
     return ({
-      '申請受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。',
-      '受付': '申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。',
+      '申請受付': '申請を受け付けました。当店で内容を確認し、承認・却下の結果をご案内いたします。承認のご案内があるまで商品は返送しないでください。',
+      '受付': '申請を受け付けました。当店で内容を確認し、承認・却下の結果をご案内いたします。承認のご案内があるまで商品は返送しないでください。',
       '承認': '申請を承認いたしました。上記の返送先へ期限日中にご発送ください。追跡番号の登録は任意です。',
       '返送待ち': '商品の返送をお待ちしております。上記の返送先へ期限日中にご発送ください。追跡番号の登録は任意です。',
       '返送済み': '返送のご登録ありがとうございます。商品到着後に検品を行います。',
@@ -3125,18 +3132,18 @@
   function bindReturnCardActions() {
     document.querySelectorAll('[data-return-cancel]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
-        var ok = await uiConfirm('返品申請を取り消します。商品の返送は不要になります。よろしいですか。',
-          { title: '申請を取り消す', okText: '取り消す', danger: true });
+        var ok = await uiConfirm('返品申請の取消を申請します。取消はこの操作だけでは確定せず、当店が確認して承認した場合に確定いたします。却下された場合は返品手続きがそのまま継続します。\n結果のご案内があるまで商品は返送しないでください。すでにご発送済みの場合は申請せず、info@hinokaglobal.com へご連絡ください。よろしいですか。',
+          { title: '取消を申請する', okText: '取消を申請する', danger: true });
         if (!ok) return;
         btn.disabled = true;
         try {
           await firebase.app().functions('asia-northeast1')
             .httpsCallable('cancelReturnRequest')({ returnId: btn.dataset.returnCancel });
-          showToast('返品申請を取り消しました。確認メールをお送りしました。');
+          showToast('取消申請を受け付けました。当店の確認結果（承認・却下）をご案内いたします。');
           renderOrders();
         } catch (e) {
           btn.disabled = false;
-          showToast((e && e.message) || '取り消せませんでした。時間をおいて再度お試しください。');
+          showToast((e && e.message) || '取消申請を受け付けられませんでした。時間をおいて再度お試しください。');
         }
       });
     });

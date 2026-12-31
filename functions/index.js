@@ -5516,7 +5516,7 @@ exports.submitReturnRequest = onCall(
           '【返品・返金申請を受け付けました】受付番号：' + returnNumber,
           mailLayout(
             mailGreetingHtml(docData) +
-            '<p>返品・返金申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
+            '<p>返品・返金申請を受け付けました。当店で内容を確認し、承認・却下の結果をメールでご案内いたします。承認のご案内があるまで商品は返送しないでください。</p>' +
             summaryHtml +
             '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
             '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
@@ -5589,7 +5589,7 @@ exports.onReturnCreated = onDocumentCreated(
           '【返品・返金申請を受け付けました】受付番号：' + (r.returnNumber || ''),
           mailLayout(
             mailGreetingHtml(r) +
-            '<p>返品・返金申請を受け付けました。内容を確認のうえ、返送方法をメールでご案内いたします。案内があるまで商品は返送しないでください。</p>' +
+            '<p>返品・返金申請を受け付けました。当店で内容を確認し、承認・却下の結果をメールでご案内いたします。承認のご案内があるまで商品は返送しないでください。</p>' +
             summary +
             '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>'));
       } catch (err) {
@@ -5610,7 +5610,7 @@ const RETURN_CARRIERS = {
 };
 function returnNotifyText(status, r) {
   const no = r.returnNumber || '';
-  const approvedMs = tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
+  const approvedMs = tsMs(r.shipDeadlineBaseAt) || tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
   const shipDeadline = approvedMs
     ? formatJstDate(approvedMs + 7 * 864e5) : '';
   const map = {
@@ -5657,6 +5657,8 @@ function returnNotifyText(status, r) {
           '\nご不明な点は info@hinokaglobal.com へ受付番号を添えてご連絡ください。'
         : r.autoCancelledAt
         ? '返送期限を過ぎても発送・到着が確認できなかったため、返品申請を取り消しました。すでに発送済みの場合は、商品到着後に当店で確認して手続きを再開いたしますので、info@hinokaglobal.com へ受付番号を添えてご連絡ください。'
+        : r.cancelKind === 'customer'
+        ? 'お客様の取消申請を当店で確認・承認し、返品申請を取り消しました。商品の返送は不要です。'
         : '返品申請を取り消しました。商品の返送は不要です。' +
           (r.cancelReason && r.cancelKind === 'admin'
             ? '\n理由：' + r.cancelReason : '')],
@@ -5843,6 +5845,9 @@ exports.dailyAutoConfirmReceipts = onSchedule(
       .catch((e) => console.error('runReturnShipReminders', e && e.message));
   }
 );
+// お客様の取消は「取消申請」として受け付けるだけでは確定しない。
+// 管理画面で承認されて初めて「取消」になり、却下された場合は
+// 元の返品手続きがそのまま継続する（誤操作防止・20261231returnadminok1）。
 exports.cancelReturnRequest = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
@@ -5852,33 +5857,73 @@ exports.cancelReturnRequest = onCall(
       throw new HttpsError('invalid-argument', '申請が指定されていません。');
     }
     const ref = db.collection('returns').doc(returnId);
-    let returnNumber = '';
+    let info = null;
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const data = snap.exists ? (snap.data() || {}) : {};
       if (!snap.exists || data.uid !== request.auth.uid) {
         throw new HttpsError('permission-denied', 'この申請を操作する権限がありません。');
       }
-      if (['申請受付', '受付'].indexOf(data.status) === -1) {
-        throw new HttpsError('failed-precondition',
-          '承認後の申請は取り消せません。info@hinokaglobal.com へご連絡ください。');
+      if (data.cancelRequestPending) {
+        throw new HttpsError('already-exists',
+          '取消申請はすでに受け付けております。当店の確認結果（承認・却下）のご案内をお待ちください。');
       }
-      returnNumber = data.returnNumber || '';
+      if (['申請受付', '受付', '承認', '返送待ち'].indexOf(data.status) === -1) {
+        throw new HttpsError('failed-precondition',
+          '現在の状態「' + (data.status || '不明') +
+          '」では取消申請を行えません。すでにご発送済みの場合は info@hinokaglobal.com へ受付番号を添えてご連絡ください。');
+      }
+      info = data;
       tx.update(ref, {
-        status: '取消',
-        cancelKind: 'customer',
-        cancelReason: 'お客様による取消',
-        cancelledBy: request.auth.uid,
-        cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
-        statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+        cancelRequestPending: true,
+        cancelRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
+        cancelRequestedBy: request.auth.uid,
+        cancelRequestFromStatus: data.status,
+        cancelRequestDecidedAt: admin.firestore.FieldValue.delete(),
+        cancelRequestDecidedBy: admin.firestore.FieldValue.delete(),
+        cancelRequestDecisionReason: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         statusHistory: admin.firestore.FieldValue.arrayUnion({
-          from: data.status, to: '取消', actor: 'customer',
-          reason: 'お客様による取消', at: new Date().toISOString(),
+          from: data.status, to: data.status, actor: 'customer',
+          action: 'cancel-request', reason: 'お客様より取消申請（当店確認待ち）',
+          at: new Date().toISOString(),
         }),
       });
     });
-    return { status: '取消', returnNumber };
+    const no = info.returnNumber || '';
+    const customerBody =
+      '返品申請の取消申請を受け付けました。\n' +
+      '取消はまだ確定しておりません。当店で内容を確認し、承認・却下の結果をメールとマイアカウントのメッセージでご案内いたします。\n' +
+      '結果のご案内があるまで、商品は返送しないでください。すでにご発送済みの場合は、受付番号を添えて info@hinokaglobal.com へご連絡ください。';
+    const summary = '<p>受付番号：' + escHtml(no) +
+      '<br>注文番号：' + escHtml(info.orderNumber || '') +
+      '<br>返品商品：' + escHtml(info.targetItems || '') +
+      '<br>現在の状態：' + escHtml(info.status || '') + '</p>';
+    await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
+      '【返品・取消申請】承認・却下の確認をお願いいたします 受付番号：' + no,
+      mailLayout(
+        '<p>お客様より返品申請の取消申請がありました。取消はまだ確定しておりません。管理画面「返品受付」で「取消申請を承認する」または「取消申請を却下する」を押してください。</p>' +
+        '<p>お客様：' + escHtml(info.customerName || '—') +
+        '／メール：' + escHtml(info.email || '—') + '</p>' + summary +
+        '<p>管理画面：<a href="' + SITE + '/admin.html" style="color:#101623;">' +
+        SITE + '/admin.html</a></p>', { autoNotice: false }))
+      .catch((e) => console.error('cancel request admin mail', e && e.message));
+    if (info.email) {
+      await sendBrevoMail(info.email, info.customerName || info.email,
+        '【返品申請の取消申請を受け付けました】受付番号：' + no,
+        mailLayout(mailGreetingHtml(info) +
+          '<p style="white-space:pre-line;">' + escHtml(customerBody) + '</p>' +
+          summary +
+          '<p>申請状況はマイアカウントの注文履歴「返品・返金」からご確認いただけます。</p>' +
+          '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
+          SITE + '/account.html#orders</a></p>'))
+        .catch((e) => console.error('cancel request customer mail', e && e.message));
+    }
+    await appendReturnMessage(info, 'cancel-request',
+      '【返品申請の取消申請を受け付けました】受付番号：' + no, customerBody,
+      String(Date.now()))
+      .catch((e) => console.error('cancel request message', e && e.message));
+    return { status: info.status, cancelRequestPending: true, returnNumber: no };
   }
 );
 exports.registerReturnShipment = onCall(
@@ -5906,6 +5951,10 @@ exports.registerReturnShipment = onCall(
       const data = snap.exists ? (snap.data() || {}) : {};
       if (!snap.exists || data.uid !== request.auth.uid) {
         throw new HttpsError('permission-denied', 'この申請を操作する権限がありません。');
+      }
+      if (data.cancelRequestPending) {
+        throw new HttpsError('failed-precondition',
+          '取消申請を当店で確認中です。承認・却下のご案内があるまで、商品は返送しないでください。');
       }
       if (['承認', '返送待ち'].indexOf(data.status) === -1) {
         throw new HttpsError('failed-precondition',
@@ -5947,6 +5996,10 @@ const RETURN_ADMIN_ACTIONS = {
   'refund-processing': { from: ['検品中'], to: '返金手続き中' },
   reject: { from: ['申請受付', '受付', '承認', '返送待ち', '検品中'], to: '却下', reasonRequired: true },
   'cancel-admin': { from: ['申請受付', '受付', '承認', '返送待ち'], to: '取消', reasonRequired: true },
+  // お客様の取消申請に対する当店の判定。承認でのみ「取消」になり、
+  // 却下では元の状態のまま返品手続きを継続する。
+  'approve-cancel-request': { from: ['申請受付', '受付', '承認', '返送待ち'], to: '取消' },
+  'reject-cancel-request': { from: ['申請受付', '受付', '承認', '返送待ち'], to: null, reasonRequired: true },
   'correct-cancel': { from: ['検品中'], to: '取消', reasonRequired: true, adminOnly: true },
   complete: { from: ['返金済'], to: '完了' },
   'complete-exchange': { from: ['検品中', '返金手続き中'], to: '完了' },
@@ -5980,13 +6033,24 @@ exports.adminUpdateReturnStatus = onCall(
         throw new HttpsError('failed-precondition',
           '現在の状態「' + (r.status || '不明') + '」からはこの操作を行えません。画面を再読み込みして最新の状態をご確認ください。');
       }
+      const isCancelDecision = action === 'approve-cancel-request' ||
+        action === 'reject-cancel-request';
+      if (r.cancelRequestPending && !isCancelDecision) {
+        throw new HttpsError('failed-precondition',
+          'お客様の取消申請を確認中です。先に「取消申請を承認する」または「取消申請を却下する」で判定してください。');
+      }
+      if (isCancelDecision && !r.cancelRequestPending) {
+        throw new HttpsError('failed-precondition',
+          '確認待ちの取消申請がありません。画面を再読み込みして最新の状態をご確認ください。');
+      }
+      const toStatus = spec.to || r.status;
       const update = {
-        status: spec.to,
+        status: toStatus,
         statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedBy: actor,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         statusHistory: admin.firestore.FieldValue.arrayUnion({
-          from: r.status, to: spec.to, actor, action,
+          from: r.status, to: toStatus, actor, action,
           reason: reason || '', at: new Date().toISOString(),
         }),
       };
@@ -5995,6 +6059,7 @@ exports.adminUpdateReturnStatus = onCall(
           throw new HttpsError('failed-precondition', 'すでに承認済みです。');
         }
         update.approvedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.shipDeadlineBaseAt = admin.firestore.FieldValue.serverTimestamp();
       } else if (action === 'received') {
         update.returnReceivedAt = admin.firestore.FieldValue.serverTimestamp();
         update.returnReceivedWithoutTracking = !r.returnTrackingNumber;
@@ -6030,6 +6095,29 @@ exports.adminUpdateReturnStatus = onCall(
         update.cancelReason = reason;
         update.cancelledBy = actor;
         update.cancelledAt = admin.firestore.FieldValue.serverTimestamp();
+      } else if (action === 'approve-cancel-request') {
+        if (r.refundId || r.manualRefund || r.refundClaimAt) {
+          throw new HttpsError('failed-precondition',
+            '返金処理中・返金済みの申請は取消できません。');
+        }
+        update.cancelKind = 'customer';
+        update.cancelReason = 'お客様の取消申請を当店が承認';
+        update.cancelledBy = actor;
+        update.cancelledAt = admin.firestore.FieldValue.serverTimestamp();
+        update.cancelRequestPending = false;
+        update.cancelRequestDecidedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.cancelRequestDecidedBy = actor;
+        update.cancelRequestDecisionReason = '承認';
+      } else if (action === 'reject-cancel-request') {
+        update.cancelRequestPending = false;
+        update.cancelRequestDecidedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.cancelRequestDecidedBy = actor;
+        update.cancelRequestDecisionReason = reason;
+        // 判定待ちの間に返送期限が減らないよう、承認済みの場合は
+        // 判定日から改めて7日間の返送期限とする。
+        if (['承認', '返送待ち'].indexOf(r.status) !== -1) {
+          update.shipDeadlineBaseAt = admin.firestore.FieldValue.serverTimestamp();
+        }
       } else if (action === 'complete' || action === 'complete-exchange') {
         if (action === 'complete-exchange' &&
             r.refundMethod !== '返金なし（交換）') {
@@ -6039,8 +6127,38 @@ exports.adminUpdateReturnStatus = onCall(
         update.completedAt = admin.firestore.FieldValue.serverTimestamp();
       }
       tx.update(ref, update);
-      result = { status: spec.to, returnNumber: r.returnNumber || '', from: r.status };
+      result = { status: toStatus, returnNumber: r.returnNumber || '', from: r.status, data: r };
     });
+    if (action === 'reject-cancel-request' && result && result.data) {
+      const r = result.data;
+      const no = r.returnNumber || '';
+      const nextStep = ['承認', '返送待ち'].indexOf(r.status) !== -1
+        ? '返品手続きを継続いたします。本日（判定日）から7日以内（' +
+          formatJstDate(Date.now() + 7 * 864e5) + '中）に、下記へ商品をご発送ください。\n返送先：' +
+          RETURN_ADDRESS + '\n同梱物：受付番号 ' + no + ' を記載したメモ（必須）'
+        : '返品申請自体は引き続き当店で確認中です。承認・却下のご案内があるまで、商品は返送しないでください。';
+      const body = '恐れ入りますが、返品申請の取消申請は承れませんでした。\n理由：' +
+        reason + '\n' + nextStep +
+        '\nご不明な点は info@hinokaglobal.com へ受付番号を添えてご連絡ください。';
+      if (r.email) {
+        await sendBrevoMail(r.email, r.customerName || r.email,
+          '【返品申請の取消申請について】受付番号：' + no,
+          mailLayout(mailGreetingHtml(r) +
+            '<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
+            '<p>受付番号：' + escHtml(no) + '<br>注文番号：' +
+            escHtml(r.orderNumber || '') + '<br>返品商品：' +
+            escHtml(r.targetItems || '') + '<br>現在の状態：' +
+            escHtml(r.status || '') + '</p>' +
+            '<p><a href="' + SITE + '/account.html#orders" style="color:#101623;">' +
+            SITE + '/account.html#orders</a></p>'))
+          .catch((e) => console.error('cancel reject customer mail', e && e.message));
+      }
+      await appendReturnMessage(r, 'cancel-request-rejected',
+        '【返品申請の取消申請について】受付番号：' + no, body,
+        String(Date.now()))
+        .catch((e) => console.error('cancel reject message', e && e.message));
+    }
+    if (result) delete result.data;
     return result;
   }
 );
@@ -6157,7 +6275,9 @@ async function runReturnShipReminders(via) {
       .where('status', '==', status).limit(500).get();
     for (const doc of snap.docs) {
       const r = doc.data() || {};
-      const approvedMs = tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
+      // 取消申請の判定待ち中はリマインド・自動取消を止める。
+      if (r.cancelRequestPending) { summary.skipped++; continue; }
+      const approvedMs = tsMs(r.shipDeadlineBaseAt) || tsMs(r.approvedAt) || tsMs(r.statusChangedAt);
       if (!approvedMs) { summary.skipped++; continue; }
       const deadlineDay = jstCalendarDayMs(approvedMs + 7 * 864e5);
       const today = jstCalendarDayMs(Date.now());
@@ -6170,7 +6290,7 @@ async function runReturnShipReminders(via) {
           await db.runTransaction(async (tx) => {
             const fresh = await tx.get(doc.ref);
             const d = fresh.data() || {};
-            if (['承認', '返送待ち'].indexOf(d.status) === -1) return;
+            if (['承認', '返送待ち'].indexOf(d.status) === -1 || d.cancelRequestPending) return;
             tx.update(doc.ref, {
               status: '取消',
               cancelKind: 'auto-deadline',

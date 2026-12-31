@@ -886,7 +886,14 @@ service cloud.firestore {
       function returnTransitionOk() {
         let from = resource.data.status;
         let to = request.resource.data.status;
-        return
+        // お客様の取消申請が判定待ちの間は、承認（取消）または
+        // 却下（元の状態のまま）以外の遷移を禁止する。
+        return (('cancelRequestPending' in resource.data
+                  && resource.data.cancelRequestPending == true)
+                ? (to == '取消' || to == from)
+                : true)
+          && ((to == from && 'cancelRequestPending' in resource.data
+                && resource.data.cancelRequestPending == true) ||
           (from == '申請受付' && to in ['承認', '却下', '取消']) ||
           (from == '受付' && to in ['承認', '却下', '取消']) ||
           (from == '承認' && to in ['返送待ち', '返送済み', '検品中', '却下', '取消']) ||
@@ -898,7 +905,7 @@ service cloud.firestore {
           (from == '取消' && to == '検品中'
             && (('cancelKind' in resource.data
                   && resource.data.cancelKind == 'auto-deadline')
-                || 'autoCancelledAt' in resource.data));
+                || 'autoCancelledAt' in resource.data)));
       }
       allow update: if isStaffOrAbove()
                     && returnTransitionOk()

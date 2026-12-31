@@ -1067,6 +1067,7 @@
   // （20261231returntpl1）。検品中はまず「検品完了・返金手続きへ」、
   // その後に「返金処理」という単線フローに統一し、迷子にならない。
   function retNextGuide(r) {
+    if (r.cancelRequestPending) return '次：お客様の取消申請を「承認」または「却下」で判定（判定まで他の操作は停止）';
     if (retIsAutoCancelled(r)) return '次：商品が実際に届いた場合のみ「期限超過取消・商品到着で再開」';
     return {
       '申請受付': '次：「承認する」→ お客様へ返送案内が自動送信',
@@ -1135,6 +1136,15 @@
       { label: '別申請と取り違え', text: '別の返品申請と取り違えて検品へ進めてしまったため、取消に戻しいたします' },
       { label: '商品未到着', text: '商品が実際には到着していない状態で検品へ進めてしまったため、取消に戻しいたします' },
       { label: '重複受付の訂正', text: '同一注文の返品を重複して受け付けていたため、重複分を取り消しいたします' }
+    ]}
+  ];
+
+  var RET_CANCEL_REJECT_TEMPLATES = [
+    { group: '取消申請を却下する理由', items: [
+      { label: 'すでに発送済み', text: '商品のご発送がすでに確認できているため、取消は承れませんでした。商品到着後に検品を行い、結果をご案内いたします' },
+      { label: '商品到着済み', text: '返品商品がすでに当店に到着しているため、取消は承れませんでした。検品を行い、結果をご案内いたします' },
+      { label: '手続き進行中', text: '返品手続きがすでに進行中のため、取消は承れませんでした。現在の手続きを継続し、結果をご案内いたします' },
+      { label: '確認事項あり', text: '取消の前に確認が必要な事項があるため、現時点では承れませんでした。詳細は当店よりご連絡いたします' }
     ]}
   ];
 
@@ -1212,7 +1222,7 @@
     var t = Date.parse(v); return Number.isFinite(t) ? t : 0;
   }
   function retShipDeadline(r) {
-    var ms = retTs(r.approvedAt) || retTs(r.statusChangedAt);
+    var ms = retTs(r.shipDeadlineBaseAt) || retTs(r.approvedAt) || retTs(r.statusChangedAt);
     if (!ms) return null;
     var d = new Date(ms + 7 * 864e5);
     return { date: d, endMs: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59).getTime(),
@@ -1251,7 +1261,12 @@
       actions += '<button type="button" class="toolbar-btn" data-ret-act="detail" data-id="' +
         esc(r._id) + '"' + btnStyle() + '>' +
         (retDetailId === r._id ? '詳細を閉じる' : '詳細') + '</button>';
-      if (OPS.canWrite()) {
+      if (OPS.canWrite() && r.cancelRequestPending) {
+        actions += '<button type="button" class="toolbar-btn" data-ret-act="approve-cancel-request" data-id="' +
+          esc(r._id) + '"' + btnPrimaryStyle() + '>取消申請を承認する</button>';
+        actions += '<button type="button" class="toolbar-btn" data-ret-act="reject-cancel-request" data-id="' +
+          esc(r._id) + '"' + btnStyle().replace(';"', ';color:#c00;border-color:#e5b4b4;"') + '>取消申請を却下する</button>';
+      } else if (OPS.canWrite()) {
         if (r.status === '申請受付' || r.status === '受付') {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="approve" data-id="' +
             esc(r._id) + '"' + btnPrimaryStyle() + '>承認する</button>';
@@ -1344,6 +1359,9 @@
             '（' + esc({ customer: 'お客様取消', admin: '管理者取消',
               correction: '誤操作訂正', 'auto-deadline': '期限超過自動取消' }[r.cancelKind] || r.cancelKind || '取消') + '）' : '') +
           (r.rejectReason ? '<br>却下理由：' + esc(r.rejectReason) : '') +
+          (r.cancelRequestPending ? '<br><strong style="color:#b3261e;">お客様より取消申請（判定待ち）</strong>：承認すると「取消」で終了し、却下すると元の返品手続きを継続します。判定まで他の操作はできません。' : '') +
+          (!r.cancelRequestPending && r.cancelRequestDecisionReason && r.status !== '取消'
+            ? '<br>取消申請の判定：却下（' + esc(r.cancelRequestDecisionReason) + '）' : '') +
           (r.reopenedAt ? '<br>再開：' + esc(OPS.fmtDate(r.reopenedAt)) +
             '（期限超過取消後に商品到着）' : '') +
           (Array.isArray(r.statusHistory) && r.statusHistory.length
@@ -1360,6 +1378,7 @@
           (r.source === 'customer' ? '<br><span class="seed-label" style="color:#b3261e;font-weight:700;">お客様申請</span>' : '') +
           '<br><span class="seed-label">受付 ' + esc(OPS.fmtDate(r.createdAt)) + '</span>' +
           '<br>' + retStatusBadge(r.status) +
+          (r.cancelRequestPending ? '<br><span class="seed-label" style="color:#b3261e;font-weight:700;">お客様より取消申請・判定待ち</span>' : '') +
           (retNextGuide(r) ? '<br><span class="seed-label" style="color:#8a6d2f;font-weight:700;white-space:normal;">' +
             esc(retNextGuide(r)) + '</span>' : '') + '</td>' +
         '<td>' + esc(r.orderNumber || '—') +
@@ -1385,7 +1404,7 @@
       '<thead><tr><th>受付番号</th><th>注文／お客様</th><th>理由・対象商品</th><th>返金方法・予定額</th><th>状態</th><th>操作</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">流れ：申請受付 → 承認 → 商品到着・検品中 → 検品完了・返金手続き中 → 返金処理（返金済）→ 完了。各行の金色ボタンが「次の操作」です。' +
-      'お客様申請は「申請受付」→「承認」の順に進めてください。返送期限は承認日の7日後の日付いっぱいで、期限前後に自動リマインドが送られます。追跡番号の登録は任意で、未登録のまま商品が届いたら「商品到着・検品へ」を押してください。' +
+      'お客様申請は「申請受付」で当店が「承認」または「却下」を判定してから次へ進みます。お客様の取消も取消申請として受け付け、当店が承認した場合のみ「取消」となり、却下した場合は元の手続きを継続します（判定待ちの間は他の操作・返送登録・期限リマインドを停止）。返送期限は承認日の7日後の日付いっぱいで、期限前後に自動リマインドが送られます。追跡番号の登録は任意で、未登録のまま商品が届いたら「商品到着・検品へ」を押してください。' +
       '状態変更のたびにお客様へメールとマイアカウントのメッセージで自動通知されます。検品の結果、返品条件を満たさない場合は理由を入力して「却下」にしてください。' +
       '却下・完了・お客様が取り消した申請は再開できません。取消から再開できるのは、返送期限超過で自動取消となった後に商品が実際に到着した場合のみです。</p>';
   }
@@ -1529,6 +1548,9 @@
         // ローカル状態を即時反映して詳細を開き、行へスクロール＋強調する。
         // （Firestoreのリアルタイム更新でも同じ状態に上書きされる）
         if (d.status) r.status = d.status;
+        if (action === 'approve-cancel-request' || action === 'reject-cancel-request') {
+          r.cancelRequestPending = false;
+        }
         var sf = $('retStatusFilter');
         if (sf && sf.value && sf.value !== r.status) sf.value = '';
         focusReturnRow(r._id);
@@ -1835,6 +1857,29 @@
               await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' を「取消」にいたします。\n取消理由：' +
                 cancelReason + '\nこの理由をお客様へ通知します。取消後は再開できません。よろしいですか。')) {
             updateReturnStatus(r, act, t, cancelReason);
+          }
+        } else if (act === 'approve-cancel-request') {
+          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の取消申請を承認し、返品申請を「取消」にいたします。お客様へ取消確定のご案内が自動送信され、商品の返送は不要となります。取消後は再開できません。よろしいですか。')) {
+            updateReturnStatus(r, 'approve-cancel-request', t);
+          }
+        } else if (act === 'reject-cancel-request') {
+          var cancelRejectReason = '';
+          while (true) {
+            var crr = await adminPrompt(
+              '受付番号 ' + (r.returnNumber || '') + ' の取消申請を却下する理由をお選びください（必須）\n' +
+              'テンプレートをタップするか、自由にご入力ください。\n' +
+              '入力内容はそのままお客様への案内に記載されます。却下後は元の返品手続きを継続します' +
+              (['承認', '返送待ち'].indexOf(r.status) !== -1 ? '（返送期限は判定日から改めて7日間となります）' : '') + '。',
+              cancelRejectReason, RET_CANCEL_REJECT_TEMPLATES);
+            if (crr === null || crr === undefined) { cancelRejectReason = ''; break; }
+            cancelRejectReason = String(crr).trim();
+            if (cancelRejectReason) break;
+            await adminAlert('却下理由は必須です。理由をお選びください。');
+          }
+          if (cancelRejectReason &&
+              await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' の取消申請を却下し、返品手続きを継続いたします。\n却下理由：' +
+                cancelRejectReason + '\nこの理由をお客様へ通知します。よろしいですか。')) {
+            updateReturnStatus(r, 'reject-cancel-request', t, cancelRejectReason);
           }
         } else if (act === 'refund') {
           processReturnRefund(r, t);
