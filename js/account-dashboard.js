@@ -3551,8 +3551,15 @@
         .then(function (data) {
           if (data.results && data.results[0]) {
             var r = data.results[0];
-            document.getElementById('addrPref').value = r.address1 || '';
-            document.getElementById('addrCity').value = (r.address2 || '') + (r.address3 || '');
+            var prefEl = document.getElementById('addrPref');
+            var cityEl2 = document.getElementById('addrCity');
+            prefEl.value = r.address1 || '';
+            cityEl2.value = (r.address2 || '') + (r.address3 || '');
+            [prefEl, cityEl2].forEach(function (el) {
+              if (window.HinokaFieldError) HinokaFieldError.clearOne(el);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            });
             showToast('住所を自動入力しました');
           }
         }).catch(function () {});

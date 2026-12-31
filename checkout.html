@@ -2368,6 +2368,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       var chk = document.getElementById('saveAddressCheck');
       if (chk) chk.checked = false;
       syncSaveAddressChecks();
+      if (window.HinokaFieldError) ['last-name','first-name','phone','postal','prefecture','city','address'].forEach(function(id){var el=document.getElementById(id); if(el&&el.value) HinokaFieldError.clearOne(el);});
       renderAddressBook();
       renderSummary();
     }
@@ -2496,6 +2497,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       companyProfileApplied = {};
       ['company-name','department-name','contact-name','phone','postal','prefecture','city','address']
         .forEach(function (id) { companyProfileApplied[id] = document.getElementById(id).value; });
+      if (window.HinokaFieldError) Object.keys(companyProfileApplied).forEach(function(id){var el=document.getElementById(id); if(el&&el.value) HinokaFieldError.clearOne(el);});
       renderAddressBook(); renderSummary();
     });
     if (window._onB2BInfo) window._onB2BInfo(renderCompanyProfile);
@@ -2745,7 +2747,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         document.getElementById('bpOk').addEventListener('click', function () {
           var v = bpCompose();
           var addrEl = document.getElementById('address');
-          if (v) { addrEl.value = v; addrEl.classList.add('filled'); }
+          if (v) { addrEl.value = v; addrEl.classList.add('filled'); if (window.HinokaFieldError) HinokaFieldError.clearOne(addrEl); addrEl.dispatchEvent(new Event('input',{bubbles:true})); }
           modal.classList.remove('open');
           postalHint.textContent = v
             ? '番地を入力いたしました：' + v + '　建物名・部屋番号があれば続けてご入力ください'
@@ -2761,19 +2763,30 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     if (banchiPickBtn) banchiPickBtn.addEventListener('click', function () { openBanchiPicker(); });
     function applyPostalResult(r, banchiOverride) {
       var prefSelect = document.getElementById('prefecture');
+      // 都道府県を確実に選択状態にする（value代入＋selected両方）。
+      // プログラム代入ではinput/changeが発火せず、空欄提出時のApple警告
+      // （aria-invalid・淡紅底・select灰字）が残って「未入力」に見えるため、
+      // 自動入力した欄は警告を消してchangeも通知する (20261231prefauto1)。
+      prefSelect.value = r.address1;
       for (const opt of prefSelect.options) {
-        if (opt.value === r.address1) { opt.selected = true; break; }
+        opt.selected = (opt.value === r.address1);
       }
       var parts = splitTownBanchi(r.address3);
       var banchi = banchiOverride != null ? banchiOverride : parts.banchi;
-      document.getElementById('city').value = r.address2 + parts.town;
-      document.getElementById('city').classList.add('filled');
+      var cityEl = document.getElementById('city');
+      cityEl.value = r.address2 + parts.town;
+      cityEl.classList.add('filled');
       prefSelect.classList.add('filled');
       var addrEl = document.getElementById('address');
       if (banchi) {
         addrEl.value = banchi;
         addrEl.classList.add('filled');
       }
+      [prefSelect, cityEl].concat(banchi ? [addrEl] : []).forEach(function (el) {
+        if (window.HinokaFieldError) HinokaFieldError.clearOne(el);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
       postalHint.textContent = '住所を入力いたしました：' +
         r.address1 + r.address2 + parts.town +
         (banchi
@@ -3636,6 +3649,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           if (!document.getElementById('prefecture').value && ud.prefecture) document.getElementById('prefecture').value = ud.prefecture;
           if (!document.getElementById('city').value && ud.city) document.getElementById('city').value = ud.city;
           if (!document.getElementById('address').value && ud.address) document.getElementById('address').value = ud.address;
+          if (window.HinokaFieldError) ['contact-name','last-name','first-name','email','phone','postal','prefecture','city','address'].forEach(function(id){var el=document.getElementById(id); if(el&&el.value) HinokaFieldError.clearOne(el);});
         } else {
           // 個人会員：法人会員割引・請求書払いは適用しない（会社名は任意）
           isB2BUser = false;
