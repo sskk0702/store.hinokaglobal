@@ -4092,15 +4092,21 @@ async function handleStripeRefundEvent(refund) {
       if (seenReturns.has(doc.id)) continue;
       seenReturns.add(doc.id);
       const r = doc.data() || {};
-      if (status === 'succeeded' && r.status === '返金手続き中' &&
+      if (status === 'succeeded' &&
+          ['返金手続き中', '返金済'].indexOf(r.status) !== -1 &&
           !r.manualRefund) {
         await db.runTransaction(async (tx) => {
           const fresh = await tx.get(doc.ref);
           if (!fresh.exists) return;
           const cur = fresh.data() || {};
-          if (cur.status !== '返金手続き中' || cur.manualRefund) return;
+          if (['返金手続き中', '返金済'].indexOf(cur.status) === -1 ||
+              cur.manualRefund) return;
+          // 20261231returnmerge1: 「返金済」と「完了」は統合。Stripeで
+          // succeeded を確認した時点でそのまま「完了」とし、返金案内入りの
+          // 完了メールを自動送信する（管理者の追加クリックは不要）。
           tx.update(doc.ref, {
-            status: '返金済',
+            status: '完了',
+            completedAt: admin.firestore.FieldValue.serverTimestamp(),
             statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
             refundId: refund.id,
             manualRefund: false,
@@ -4108,6 +4114,7 @@ async function handleStripeRefundEvent(refund) {
               Number(cur.refundAmount) || 0,
             ...evidence,
             refundNotifyStatus: 'pending',
+            completeNotifyStatus: 'pending',
             refundNotifyRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
             refundPendingId: admin.firestore.FieldValue.delete(),
             refundPendingStatus: admin.firestore.FieldValue.delete(),
@@ -4117,7 +4124,7 @@ async function handleStripeRefundEvent(refund) {
             refundClaimBy: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             statusHistory: admin.firestore.FieldValue.arrayUnion({
-              from: cur.status, to: '返金済', actor: 'stripe-webhook',
+              from: cur.status, to: '完了', actor: 'stripe-webhook',
               action: 'refund-webhook',
               reason: 'Stripe返金succeeded確認（' + refund.id + '）',
               at: new Date().toISOString(),
@@ -5893,9 +5900,10 @@ function refundArrivalText(r) {
 }
 // 20261231returnmail3stage1: お客様へのメールは「申請受付」「承認」「完了」
 // の3段階のみ。その他の段階（返送待ち／返送済み／検品中／返金手続き中／
-// 返金済／却下／取消／期限リマインド／取消申請の判定）はメールを送らず、
-// マイアカウントのメッセージとリアルタイム表示で知らせる。返金の実施日・
-// 返金先・反映目安は「完了」メールにまとめて記載する。
+// 却下／取消／期限リマインド／取消申請の判定）はメールを送らず、
+// マイアカウントのメッセージとリアルタイム表示で知らせる。
+// 20261231returnmerge1: 旧「返金済」は「完了」に統合し、返金確認と同時に
+// 完了メールへ返金の実施日・返金先・反映目安をまとめて記載する。
 const RETURN_CUSTOMER_MAIL_STATUSES = ['承認', '完了'];
 function returnNotifyText(status, r) {
   const no = r.returnNumber || '';
@@ -5931,9 +5939,6 @@ function returnNotifyText(status, r) {
       '。この時点ではまだ返金の実行・お客様口座への反映は完了しておりません。' +
       '返金手続きが完了し、当店の手続きがすべて終了した時点で、実施日・返金先・反映目安を記載した完了メールをお送りいたします。' +
       'お客様の追加のお手続きは不要です。状態はマイアカウントへリアルタイム反映されます。'],
-    '返金済': ['【返金手続き完了のお知らせ】受付番号：' + no,
-      '返金手続きが完了いたしました。\n' +
-      refundEvidenceLines(r).join('\n') + '\n\n' + refundArrivalText(r)],
     '完了': ['【返品・返金手続きが完了しました】受付番号：' + no,
       '返品・返金に関する当店の手続きはすべて完了いたしました。' +
       ((r.refundId || r.manualRefund || Number(r.actualRefundAmount) > 0)
@@ -5990,6 +5995,33 @@ exports.onReturnStatusChange = onDocumentWritten(
     const afterSnap = event.data && event.data.after;
     if (!before || !afterSnap || !afterSnap.exists) return;
     const r = afterSnap.data() || {};
+    // 20261231returnmerge1: 統合前に「返金済」で止まっている旧受付は、
+    // 次の書き込み時に自動で「完了」へ移し、完了メールを送る。
+    if (r.status === '返金済' &&
+        (r.refundId || r.manualRefund || Number(r.actualRefundAmount) > 0) &&
+        r.completeNotifyStatus !== 'sent') {
+      await db.runTransaction(async (tx) => {
+        const fresh = await tx.get(afterSnap.ref);
+        if (!fresh.exists) return;
+        const cur = fresh.data() || {};
+        if (cur.status !== '返金済' || cur.completeNotifyStatus === 'sent') return;
+        tx.update(afterSnap.ref, {
+          status: '完了',
+          completedAt: admin.firestore.FieldValue.serverTimestamp(),
+          statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+          refundNotifyStatus: 'pending',
+          completeNotifyStatus: 'pending',
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          statusHistory: admin.firestore.FieldValue.arrayUnion({
+            from: '返金済', to: '完了', actor: 'system',
+            action: 'merge-refunded-complete',
+            reason: '「返金済」と「完了」の統合に伴う自動完了',
+            at: new Date().toISOString(),
+          }),
+        });
+      });
+      return;
+    }
     if (!r.status || before.status === r.status) return;
     const info = returnNotifyText(r.status, r);
     if (!info) return;
@@ -6043,15 +6075,6 @@ exports.onReturnStatusChange = onDocumentWritten(
       notifyError: admin.firestore.FieldValue.delete(),
       notifyErrorAt: admin.firestore.FieldValue.delete(),
       notifyErrorStatus: admin.firestore.FieldValue.delete(),
-      // 返金済の段階ではメールを送らない。返金案内は完了メールに含めるため、
-      // 完了メールの送信結果を返金通知の記録としても残す。
-      ...(r.status === '返金済' ? {
-        refundNotifyStatus: 'deferred-to-complete',
-        refundNotifySentAt: admin.firestore.FieldValue.delete(),
-        refundNotifyMessageId: '',
-        refundNotifyError: admin.firestore.FieldValue.delete(),
-        refundNotifyErrorAt: admin.firestore.FieldValue.delete(),
-      } : {}),
       ...(r.status === '完了' ? {
         completeNotifyStatus: customerNotifyStatus,
         completeNotifySentAt: customerNotifyStatus === 'sent'
@@ -6070,7 +6093,7 @@ exports.onReturnStatusChange = onDocumentWritten(
         } : {}),
       } : {}),
     });
-    if (['取消', '返送済み', '返金済', '完了', '却下'].indexOf(r.status) !== -1) {
+    if (['取消', '返送済み', '完了', '却下'].indexOf(r.status) !== -1) {
       await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
         '【返品状態更新：' + r.status + '】受付番号：' + (r.returnNumber || ''),
         mailLayout('<p style="white-space:pre-line;">' + escHtml(body) + '</p>' +
@@ -6348,7 +6371,8 @@ const RETURN_ADMIN_ACTIONS = {
   'approve-cancel-request': { from: ['申請受付', '受付', '承認', '返送待ち'], to: '取消' },
   'reject-cancel-request': { from: ['申請受付', '受付', '承認', '返送待ち'], to: null, reasonRequired: true },
   'correct-cancel': { from: ['検品中'], to: '取消', reasonRequired: true, adminOnly: true },
-  complete: { from: ['返金済'], to: '完了' },
+  // 20261231returnmerge1: 返金確認と同時に自動で「完了」になるため、
+  // 管理者が別途押す complete 操作は廃止（交換のみ手動完了）。
   'complete-exchange': { from: ['検品中', '返金手続き中'], to: '完了' },
 };
 async function adminUpdateReturnStatusHandler(request) {
@@ -6467,16 +6491,13 @@ async function adminUpdateReturnStatusHandler(request) {
         if (['承認', '返送待ち'].indexOf(r.status) !== -1) {
           update.shipDeadlineBaseAt = admin.firestore.FieldValue.serverTimestamp();
         }
-      } else if (action === 'complete' || action === 'complete-exchange') {
-        if (action === 'complete-exchange' &&
-            r.refundMethod !== '返金なし（交換）') {
+      } else if (action === 'complete-exchange') {
+        if (r.refundMethod !== '返金なし（交換）') {
           throw new HttpsError('failed-precondition',
-            '交換以外の申請は返金完了後に完了にしてください。');
+            '交換以外の申請は、返金確認と同時に自動で完了となります。');
         }
-        // 20261231returnmail3stage1: お客様メールは申請受付・承認・完了の
-        // 3段階のみ。返金済の段階では送らず、返金の実施日・返金先・反映目安は
-        // 完了メールに含める。完了メールの送信失敗は onReturnStatusChange が
-        // 自動再試行し、送信成功まで通知済みに記録しない。
+        // 20261231returnmerge1: 返金ありの申請は証跡確認と同時に「完了」と
+        // なり、完了メールが自動送信される。ここは交換のみの手動完了。
         update.completedAt = admin.firestore.FieldValue.serverTimestamp();
       }
       tx.update(ref, update);
@@ -6737,7 +6758,7 @@ async function adminExecuteReturnStripeRefundHandler(request) {
           amount.toLocaleString('ja-JP') + '円／注文合計：' +
           orderTotal.toLocaleString('ja-JP') + '円／返金ID：' + refund.id +
           '）。注文はキャンセルになっておりません。お客様明細への反映は通常5〜10営業日程度で、' +
-          'この時点では着金・反映完了とは限りません。お客様へのメールは「完了」時に送信されます。'
+          'この時点では着金・反映完了とは限りません。返金確認と同時に「完了」となり、返金案内入りの完了メールが自動送信されます。'
         : 'Stripe返金はまだ「' + (refund.status || '不明') + '」です（返金額：' +
           amount.toLocaleString('ja-JP') + '円）。返金完了とは記録せず、' +
           '「返金状況を確認する」で確定状態を確認してください。',
@@ -6747,9 +6768,10 @@ exports.adminExecuteReturnStripeRefund = onCall(
   { secrets: [STRIPE_SECRET_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   adminExecuteReturnStripeRefundHandler
 );
-// 20261231refundconfirm1: 返金は「証跡がそろった時だけ」返金済にする。
-// StripeはサーバーがStripeへ照会して succeeded・金額・通貨・決済IDを検証し、
-// pending/requires_action は返金済にせず確認待ちとして残す。銀行振込等の
+// 20261231refundconfirm1: 返金は「証跡がそろった時だけ」完了にする。
+// 20261231returnmerge1: 旧「返金済」は「完了」に統合。Stripeはサーバーが
+// Stripeへ照会して succeeded・金額・通貨・決済IDを検証し、
+// pending/requires_action は完了にせず確認待ちとして残す。銀行振込等の
 // 手動返金は実施日・振込先（末尾のみ保存）・受付番号・金額再入力・実施確認を必須にする。
 function cleanRefundText(v, max) {
   return String(v || '').trim().replace(/\s+/g, ' ').slice(0, max || 120);
@@ -6827,10 +6849,10 @@ async function adminRecordReturnRefundHandler(request) {
     const before = beforeSnap.data() || {};
     if (before.status !== '返金手続き中') {
       throw new HttpsError('failed-precondition',
-        '現在の状態「' + (before.status || '不明') + '」では返金済みにできません。検品完了後に「返金手続き中」へ進めてから実行してください。');
+        '現在の状態「' + (before.status || '不明') + '」では返金完了・完了にできません。検品完了後に「返金手続き中」へ進めてから実行してください。');
     }
     if (before.refundId || before.manualRefund) {
-      throw new HttpsError('failed-precondition', 'すでに返金済みとして記録されています。');
+      throw new HttpsError('failed-precondition', 'すでに返金完了として記録されています。');
     }
     const amount = Math.floor(Number(d.amount) || 0);
     const expected = Math.floor(Number(before.refundAmount) || 0);
@@ -6871,10 +6893,10 @@ async function adminRecordReturnRefundHandler(request) {
           message: stripeRefund.status === 'pending' ||
               stripeRefund.status === 'requires_action'
             ? 'Stripe返金はまだ処理中（' + stripeRefund.status +
-              '）のため、「返金済」にはしておりません。お客様へ完了メールも送信しておりません。' +
+              '）のため、「完了」にはしておりません。お客様へ完了メールも送信しておりません。' +
               '時間をおいて「返金状況を確認する」でStripeの状態を再確認してください。'
             : 'Stripe返金は「' + stripeRefund.status +
-              '」のため完了しておりません。「返金済」にはしておらず、お客様へ完了メールも送信しておりません。' +
+              '」のため完了しておりません。お客様へ完了メールも送信しておりません。' +
               'Stripeダッシュボードで理由を確認し、別の方法で返金する場合は証跡を登録してください。',
         };
       }
@@ -6936,10 +6958,10 @@ async function adminRecordReturnRefundHandler(request) {
       const r = snap.data() || {};
       if (r.status !== '返金手続き中') {
         throw new HttpsError('failed-precondition',
-          '現在の状態「' + (r.status || '不明') + '」では返金済みにできません。画面を再読み込みしてください。');
+          '現在の状態「' + (r.status || '不明') + '」では返金完了・完了にできません。画面を再読み込みしてください。');
       }
       if (r.refundId || r.manualRefund) {
-        throw new HttpsError('failed-precondition', 'すでに返金済みとして記録されています。');
+        throw new HttpsError('failed-precondition', 'すでに返金完了として記録されています。');
       }
       const claimMs = tsMs(r.refundClaimAt);
       if (!claimMs || Date.now() - claimMs > 15 * 60 * 1000 ||
@@ -6949,7 +6971,10 @@ async function adminRecordReturnRefundHandler(request) {
           'すでにStripe・銀行で返金実行済みの場合は、再実行せず同じ証跡で記録してください。');
       }
       tx.update(ref, {
-        status: '返金済',
+        // 20261231returnmerge1: 証跡確認と同時に「完了」。完了メールは
+        // onReturnStatusChange が返金案内入りで自動送信する。
+        status: '完了',
+        completedAt: admin.firestore.FieldValue.serverTimestamp(),
         statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
         refundId: stripeRefund ? stripeRefund.id : '',
         manualRefund: !!d.manual,
@@ -6958,6 +6983,7 @@ async function adminRecordReturnRefundHandler(request) {
         refundAttestedBy: actor,
         refundAttestedAt: admin.firestore.FieldValue.serverTimestamp(),
         refundNotifyStatus: 'pending',
+        completeNotifyStatus: 'pending',
         refundNotifyRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
         refundNotifyError: admin.firestore.FieldValue.delete(),
         refundPendingId: admin.firestore.FieldValue.delete(),
@@ -6970,7 +6996,7 @@ async function adminRecordReturnRefundHandler(request) {
         updatedBy: actor,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         statusHistory: admin.firestore.FieldValue.arrayUnion({
-          from: r.status, to: '返金済', actor, action: 'refund',
+          from: r.status, to: '完了', actor, action: 'refund',
           reason: d.manual
             ? '手動返金証跡確認（' + evidence.refundChannel + '／' +
               evidence.refundReference + '）'
@@ -6979,7 +7005,7 @@ async function adminRecordReturnRefundHandler(request) {
         }),
       });
       result = {
-        status: '返金済', returnNumber: r.returnNumber || '',
+        status: '完了', returnNumber: r.returnNumber || '',
         refundStatus: evidence.refundStatus,
         refundChannel: evidence.refundChannel,
       };
@@ -7002,11 +7028,11 @@ async function adminCheckReturnRefundHandler(request) {
       throw new HttpsError('failed-precondition',
         '確認対象のStripe返金IDが記録されていません。');
     }
-    if (r.status === '返金済' || r.status === '完了') {
+    if (r.status === '完了') {
       return { status: r.status, refundStatus: r.refundStatus || 'succeeded',
         refundId, alreadyRecorded: true };
     }
-    if (r.status !== '返金手続き中') {
+    if (['返金手続き中', '返金済'].indexOf(r.status) === -1) {
       throw new HttpsError('failed-precondition',
         '現在の状態「' + (r.status || '不明') + '」では返金状況を確認できません。');
     }
@@ -7027,20 +7053,23 @@ async function adminCheckReturnRefundHandler(request) {
         status: '返金手続き中', refundPending: true,
         refundStatus: String(refund.status || ''), refundId: refund.id,
         message: 'Stripe返金はまだ「' + refund.status +
-          '」です。「返金済」にはしておらず、お客様へ完了メールも送信しておりません。',
+          '」です。「完了」にはしておらず、お客様へ完了メールも送信しておりません。',
       };
     }
     await db.runTransaction(async (tx) => {
       const fresh = await tx.get(ref);
       if (!fresh.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
       const cur = fresh.data() || {};
-      if (cur.status === '返金済' || cur.status === '完了') return;
-      if (cur.status !== '返金手続き中' || cur.refundId || cur.manualRefund) {
+      if (cur.status === '完了') return;
+      if (['返金手続き中', '返金済'].indexOf(cur.status) === -1 ||
+          cur.manualRefund ||
+          (cur.status === '返金手続き中' && cur.refundId)) {
         throw new HttpsError('failed-precondition',
           '状態が変わっています。画面を再読み込みしてください。');
       }
       tx.update(ref, {
-        status: '返金済',
+        status: '完了',
+        completedAt: admin.firestore.FieldValue.serverTimestamp(),
         statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
         refundId: refund.id,
         manualRefund: false,
@@ -7049,6 +7078,7 @@ async function adminCheckReturnRefundHandler(request) {
         refundAttestedBy: actor,
         refundAttestedAt: admin.firestore.FieldValue.serverTimestamp(),
         refundNotifyStatus: 'pending',
+        completeNotifyStatus: 'pending',
         refundNotifyRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
         refundPendingId: admin.firestore.FieldValue.delete(),
         refundPendingStatus: admin.firestore.FieldValue.delete(),
@@ -7062,16 +7092,16 @@ async function adminCheckReturnRefundHandler(request) {
         updatedBy: actor,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         statusHistory: admin.firestore.FieldValue.arrayUnion({
-          from: cur.status, to: '返金済', actor, action: 'refund-check',
+          from: cur.status, to: '完了', actor, action: 'refund-check',
           reason: 'Stripe返金succeeded確認（' + refund.id + '）',
           at: new Date().toISOString(),
         }),
       });
     });
     return {
-      status: '返金済', refundStatus: 'succeeded', refundId: refund.id,
-      message: 'Stripeで返金が succeeded であることを確認し、「返金済」に記録しました。' +
-        'お客様へのメールは「完了」時に、返金の実施日・返金先・反映目安（5〜10営業日）を含めて自動送信されます。次に「完了にする」を押してください。',
+      status: '完了', refundStatus: 'succeeded', refundId: refund.id,
+      message: 'Stripeで返金が succeeded であることを確認し、そのまま「完了」にいたしました。' +
+        'お客様へは返金の実施日・返金先・反映目安（5〜10営業日）を含めた完了メールが自動送信されます。追加の操作は不要です。',
     };
 }
 exports.adminRecordReturnRefund = onCall(
@@ -7094,7 +7124,43 @@ exports.adminCheckReturnRefund = onCall(
 // ════════════════════════════════════════════════════════════
 async function runReturnShipReminders(via) {
   const summary = { ok: true, via, scanned: 0, reminded: 0,
-    autoCancelled: 0, skipped: 0, errors: 0 };
+    autoCancelled: 0, mergedRefunded: 0, skipped: 0, errors: 0 };
+  // 20261231returnmerge1: 統合前に「返金済」で止まっている旧受付を
+  // 「完了」へ移す（完了メールは onReturnStatusChange が自動送信）。
+  try {
+    const legacySnap = await db.collection('returns')
+      .where('status', '==', '返金済').limit(500).get();
+    for (const doc of legacySnap.docs) {
+      let merged = false;
+      await db.runTransaction(async (tx) => {
+        const fresh = await tx.get(doc.ref);
+        if (!fresh.exists) return;
+        const cur = fresh.data() || {};
+        if (cur.status !== '返金済' || cur.completeNotifyStatus === 'sent' ||
+            !(cur.refundId || cur.manualRefund ||
+              Number(cur.actualRefundAmount) > 0)) return;
+        tx.update(doc.ref, {
+          status: '完了',
+          completedAt: admin.firestore.FieldValue.serverTimestamp(),
+          statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+          refundNotifyStatus: 'pending',
+          completeNotifyStatus: 'pending',
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          statusHistory: admin.firestore.FieldValue.arrayUnion({
+            from: '返金済', to: '完了', actor: 'system',
+            action: 'merge-refunded-complete',
+            reason: '「返金済」と「完了」の統合に伴う自動完了',
+            at: new Date().toISOString(),
+          }),
+        });
+        merged = true;
+      });
+      if (merged) summary.mergedRefunded++;
+    }
+  } catch (e) {
+    summary.errors++;
+    console.error('merge legacy refunded returns', e && e.message);
+  }
   const stages = [3, 1, 0, -3, -7];
   for (const status of ['承認', '返送待ち']) {
     const snap = await db.collection('returns')

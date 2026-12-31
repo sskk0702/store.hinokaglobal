@@ -900,8 +900,9 @@ service cloud.firestore {
           (from == '返送待ち' && to in ['返送済み', '検品中', '却下', '取消']) ||
           (from == '返送済み' && to == '検品中') ||
           (from == '検品中' && to in ['返金手続き中', '却下', '取消']) ||
-          // 20261231refundconfirm1: 返金済・完了は証跡検証と通知確認を
-          // 行うサーバー（Admin SDK）経由のみ。クライアント直書きでは不可。
+          // 20261231returnmerge1: 旧「返金済」は「完了」に統合。返金ありの
+          // 完了は証跡検証を行うサーバー（Admin SDK）経由のみで、
+          // クライアント直書きでは作れない。旧「返金済」はサーバーが自動移行。
           (from == '返金手続き中' && to == from) ||
           (from == '返金済' && to == from) ||
           (from == '取消' && to == '検品中'
@@ -919,7 +920,9 @@ service cloud.firestore {
                            'refundSubmittedAt', 'refundPendingId',
                            'refundPendingStatus', 'refundNotifyStatus',
                            'refundNotifySentAt', 'refundNotifyMessageId',
-                           'notifyLog'])
+                           'completeNotifyStatus', 'completeNotifySentAt',
+                           'completeNotifyMessageId', 'completedAt',
+                           'refundedAt', 'refundedBy', 'notifyLog'])
                     && request.resource.data.returnNumber == resource.data.returnNumber
                     && request.resource.data.orderId == resource.data.orderId;
       allow delete: if isFullAdmin();
