@@ -2362,7 +2362,7 @@ async function checkLoginEmailHandler(request) {
 
 
 // ════════════════════════════════════════════════════════════
-// メールアドレス確認メール（正式版・20261231verifyformal1）
+// メールアドレス確認メール（正式版・20261231verifyformal1／ボタン1行化20261231verifybtn1）
 // Firebase標準テンプレートは文面・署名とも簡素で正式感に欠けるため、
 // 確認リンクだけAdmin SDKで発行し、注文確認メールと共通の
 // mailLayout（ブランド署名付き）でBrevoから送信する。
@@ -2434,8 +2434,8 @@ async function sendVerificationEmailHandler(request) {
     '<p style="text-align:center;margin:28px 0 8px;">' +
       '<a href="' + escHtml(link) + '" style="display:inline-block;' +
       'background:linear-gradient(135deg,#c9a96e,#a98a52);color:#ffffff;' +
-      'text-decoration:none;font-size:14px;font-weight:600;letter-spacing:1px;' +
-      'padding:14px 44px;border-radius:999px;">メールアドレスの確認を完了する</a></p>' +
+      'text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap;' +
+      'padding:12px 28px;border-radius:999px;">メールアドレスを確認する</a></p>' +
     '<p style="text-align:center;margin:0 0 20px;font-size:11px;color:#8a8175;">' +
       'ボタンが開けない場合は、下記URLをブラウザへ直接ご入力ください。<br>' +
       '<a href="' + escHtml(link) + '" style="color:#8a6420;word-break:break-all;">' +
@@ -3643,8 +3643,8 @@ function couponIssueEmailHtml(recipient, held) {
     '<p style="text-align:center;margin:28px 0 8px;">' +
       '<a href="' + SITE + '/store.html" style="display:inline-block;' +
       'background:linear-gradient(135deg,#c9a96e,#a98a52);color:#ffffff;' +
-      'text-decoration:none;font-size:14px;font-weight:600;letter-spacing:1px;' +
-      'padding:14px 44px;border-radius:999px;">クーポンを使ってお買い物する</a></p>' +
+      'text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap;' +
+      'padding:12px 28px;border-radius:999px;">クーポンを使ってお買い物する</a></p>' +
     '<p style="text-align:center;margin:0 0 20px;">' +
       '<a href="' + SITE + '/account.html#coupons" style="color:#8a6420;' +
       'font-size:12px;">マイアカウントでクーポンを確認する ›</a></p>' +
