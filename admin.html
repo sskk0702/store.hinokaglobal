@@ -1344,7 +1344,11 @@
       white-space:nowrap;line-height:1.3;text-align:center}
     #view-orders .detail-section .action-btns button.primary{grid-column:1/-1;
       font-size:13px}
-    #view-orders .detail-section .action-btns button:last-child:nth-child(odd){
+    /* 20261231threefig1 末尾ボタンが1個だけ余る時だけ全幅にする。
+       主操作(全幅)が先頭にあると子の奇偶がずれるため、主操作の有無で
+       判定を分ける（主操作+副4個=2列×2行で揃い、領収書だけ全幅にならない）。 */
+    #view-orders .detail-section .action-btns:has(>button.primary)>button:last-child:nth-child(even),
+    #view-orders .detail-section .action-btns:not(:has(>button.primary))>button:last-child:nth-child(odd){
       grid-column:1/-1}
     /* 20261231carrierfull1 配送会社名は省略しない: 2:3比率だと「ヤマト運輸」(5文字)が
        「ヤマト…」に切れていた。会社列に140pxの下限(5文字16px+左右padding)を保証し、
@@ -1482,7 +1486,8 @@
       gap:8px 14px;margin:11px 0 0;padding:10px 12px;border-radius:14px;
       background:rgba(255,255,255,.80);
       border:.5px solid rgba(138,109,47,.18)}
-    .order-detail-meta>div{min-width:0}
+    /* 20261231threefig1 情報格の文字・数字は各列の中央に揃える */
+    .order-detail-meta>div{min-width:0;text-align:center}
     .order-detail-meta dt{font-size:10.5px;font-weight:600;letter-spacing:.05em;
       color:rgba(60,60,67,.55);line-height:1.35}
     .order-detail-meta dd{margin:1px 0 0;font-size:13px;font-weight:600;

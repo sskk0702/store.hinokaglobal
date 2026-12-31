@@ -3528,7 +3528,7 @@
         (r.cancelRequestPending ? '・取消申請確認中' : '') + '</span></div>' +
       '<div class="acct-head-numrow"><span class="acct-head-label">受付番号</span>' +
       '<span class="acct-head-number">' + esc(r.returnNumber || '—') + '</span></div>' +
-      '<div class="acct-head-grid">' +
+      '<div class="acct-head-grid acct-head-grid-return">' +
       '<div><span>申請日</span><strong>' +
         esc(r.createdAt ? orderDateText(null, orderTimestampRaw(r.createdAt)) : '—') + '</strong></div>' +
       '<div><span>返金額</span><strong>' +
