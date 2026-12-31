@@ -899,9 +899,11 @@ service cloud.firestore {
           (from == '承認' && to in ['返送待ち', '返送済み', '検品中', '却下', '取消']) ||
           (from == '返送待ち' && to in ['返送済み', '検品中', '却下', '取消']) ||
           (from == '返送済み' && to == '検品中') ||
-          (from == '検品中' && to in ['返金手続き中', '返金済', '却下', '取消', '完了']) ||
-          (from == '返金手続き中' && to in ['返金済', '完了']) ||
-          (from == '返金済' && to == '完了') ||
+          (from == '検品中' && to in ['返金手続き中', '却下', '取消']) ||
+          // 20261231refundconfirm1: 返金済・完了は証跡検証と通知確認を
+          // 行うサーバー（Admin SDK）経由のみ。クライアント直書きでは不可。
+          (from == '返金手続き中' && to == from) ||
+          (from == '返金済' && to == from) ||
           (from == '取消' && to == '検品中'
             && (('cancelKind' in resource.data
                   && resource.data.cancelKind == 'auto-deadline')
@@ -909,6 +911,15 @@ service cloud.firestore {
       }
       allow update: if isStaffOrAbove()
                     && returnTransitionOk()
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                         .hasAny(['refundId', 'manualRefund',
+                           'actualRefundAmount', 'refundChannel',
+                           'refundStatus', 'refundReference',
+                           'refundDestinationMasked', 'refundExecutedDate',
+                           'refundSubmittedAt', 'refundPendingId',
+                           'refundPendingStatus', 'refundNotifyStatus',
+                           'refundNotifySentAt', 'refundNotifyMessageId',
+                           'notifyLog'])
                     && request.resource.data.returnNumber == resource.data.returnNumber
                     && request.resource.data.orderId == resource.data.orderId;
       allow delete: if isFullAdmin();

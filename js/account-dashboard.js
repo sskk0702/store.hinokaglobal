@@ -3016,7 +3016,7 @@
     }
     return r.targetItems || '';
   }
-  var RETURN_STEPS = ['申請受付', '承認', '返送済み', '検品中', '返金手続き中', '返金完了'];
+  var RETURN_STEPS = ['申請受付', '承認', '返送済み', '検品中', '返金手続き中', '返金手続き完了'];
   function returnStepIndex(status) {
     return ({ '申請受付': 0, '受付': 0, '承認': 1, '返送待ち': 1,
       '返送済み': 2, '検品中': 3, '返金手続き中': 4,
@@ -3038,6 +3038,41 @@
       return '<li class="' + (i < cur ? 'done' : i === cur ? 'current' : '') + '">' +
         '<span class="return-dot"></span><span>' + s + '</span></li>';
     }).join('') + '</ol>';
+  }
+  // 20261231refundconfirm1: 返金手続き完了と明細・口座反映は分けて案内する。
+  function returnRefundEvidenceHtml(r) {
+    if (r.status === '返金手続き中' && r.refundPendingId) {
+      return '<div class="return-guide"><strong>返金状況を確認中です</strong><br>' +
+        'Stripe返金ID：' + esc(r.refundPendingId) +
+        '（状態：' + esc(r.refundPendingStatus || '処理中') + '）<br>' +
+        '現在Stripe側で処理中のため、この時点ではまだ返金完了・明細反映完了ではございません。' +
+        'Stripeで返金が確定しましたら、実施日・反映目安（通常5〜10営業日）を記載したメールを改めてお送りいたします。' +
+        'お客様の追加のお手続きは不要です。</div>';
+    }
+    if (['返金済', '完了'].indexOf(r.status) === -1) return '';
+    var channel = r.refundChannel ||
+      (r.refundId ? 'stripe' : r.refundMethod === '銀行振込' ? 'bank-transfer' : 'manual-original');
+    var lines = [];
+    lines.push('返金額：' + yen(r.actualRefundAmount || r.refundAmount || 0));
+    lines.push('返金方法：' + (r.refundMethodLabel || r.refundMethod || '元の支払い方法へ返金'));
+    if (r.refundExecutedDate) {
+      lines.push((channel === 'bank-transfer' ? '振込実施日：' : '返金手続き日：') +
+        r.refundExecutedDate);
+    }
+    if (channel === 'stripe' && r.refundId) lines.push('Stripe返金ID：' + r.refundId);
+    if (r.refundProvider) lines.push('返金事業者：' + r.refundProvider);
+    if (r.refundDestinationMasked) lines.push('返金先：' + r.refundDestinationMasked);
+    if (r.refundReference && r.refundReference !== r.refundId) {
+      lines.push('受付・取引番号：' + r.refundReference);
+    }
+    var arrival = channel === 'stripe'
+      ? 'この表示は返金手続き完了のお知らせであり、明細への反映完了とは限りません。通常、返金手続き日から5〜10営業日程度でご利用明細に反映されます（カード会社・決済事業者により異なります）。明細に「返金」として表示される場合と、元の請求自体が取り消されて表示される場合がございます。10営業日を過ぎても反映が確認できず元の請求も残っている場合は、受付番号とStripe返金IDを添えて info@hinokaglobal.com へご連絡ください。'
+      : channel === 'bank-transfer'
+        ? 'この表示は当店の振込手続き完了のお知らせであり、着金完了とは限りません。着金は通常、振込実施日の当日中から翌営業日が目安ですが、受付時間、土日祝日・年末年始、金融機関の取扱いにより翌営業日以降になる場合がございます。通帳・入出金明細でご確認ください。翌営業日を過ぎても着金が確認できない場合は、受付番号を添えて info@hinokaglobal.com へご連絡ください。'
+        : 'この表示は返金手続き完了のお知らせであり、アカウント・口座・明細への反映完了とは限りません。反映時期は決済事業者・金融機関により異なります。10営業日を過ぎても反映が確認できない場合は、受付番号と返金取引番号を添えて info@hinokaglobal.com へご連絡ください。';
+    return '<div class="return-guide"><strong>返金手続き完了の明細</strong><br>' +
+      lines.map(function (line) { return esc(line); }).join('<br>') +
+      '<br>' + esc(arrival) + '</div>';
   }
   function returnGuideHtml(r) {
     var addr = '〒556-0014 大阪府大阪市浪速区大国2-12-3-201 株式会社HINOKA 返品受付係';
@@ -3093,6 +3128,7 @@
         (url ? '　<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">配送状況を確認する →</a>' : '') +
         '</div>';
     }
+    html += returnRefundEvidenceHtml(r);
     html += '<div class="return-card-note">' + returnStatusGuide(r.status) + '</div>';
     if (['申請受付', '受付', '承認', '返送待ち'].indexOf(r.status) !== -1 &&
         !r.cancelRequestPending) {
@@ -3114,9 +3150,11 @@
           '返送待ち': ['お客様のご発送待ち', '期限日中に下記の返送先へご発送ください。追跡番号の登録は任意です。'],
           '返送済み': ['当店への到着待ち', '商品が到着したら、そのまま検品へ進みます。追加のお手続きは不要です。'],
           '検品中': ['当店で検品中', '検品が終わったら返金手続きへ進みます。追加のお手続きは不要です。'],
-          '返金手続き中': ['当店で返金手続き中', '返金処理が完了したらご案内いたします。反映時期はお支払い方法により異なります。'],
-          '返金済': ['返金処理完了', '入金反映をご確認ください。反映時期はお支払い方法・金融機関により異なります。'],
-          '完了': ['すべての手続き完了', '追加のお手続きはございません。'],
+          '返金手続き中': r.refundPendingId
+            ? ['Stripe返金状況を確認中', 'まだ返金完了ではございません。確定したら反映目安をメールでご案内いたします。']
+            : ['当店で返金手続き中', 'この時点ではまだ返金の実行・反映は完了しておりません。完了したら実施日・返金先・反映目安をメールでご案内いたします。'],
+          '返金済': ['返金手続き完了', '明細・口座への反映は下記の目安をご確認ください。手続き完了と反映完了は同じ時点とは限りません。'],
+          '完了': ['当店の手続き完了', '返金の反映時期は返金手続き完了メールの目安をご確認ください。'],
           '却下': ['申請終了（却下）', '理由は下記・メール・メッセージをご確認ください。'],
           '取消': ['申請終了（取消）', '商品の返送は不要です。']
         })[r.status] || ['当店で確認中', '結果をご案内いたします。'];
@@ -3157,7 +3195,8 @@
           esc(r.refundMethodLabel || r.refundMethod || '—') +
           (r.shippingPayer ? '／返送料：' + esc(r.shippingPayer) : '') + '</div>' +
         '</div><div class="item-price">' +
-          (r.refundAmount ? yen(r.refundAmount) : '') + '</div></div></div>' +
+          ((r.actualRefundAmount || r.refundAmount)
+            ? yen(r.actualRefundAmount || r.refundAmount) : '') + '</div></div></div>' +
         returnCurrentHtml(r) + returnTimelineHtml(r) + returnGuideHtml(r) +
         '</article>';
     }).join('') + '</div>';
@@ -3170,11 +3209,11 @@
       '返送待ち': '商品の返送をお待ちしております。上記の返送先へ期限日中にご発送ください。追跡番号の登録は任意です。',
       '返送済み': '返送のご登録ありがとうございます。商品到着後に検品を行います。',
       '検品中': '返送商品を確認しております。検品完了後に返金手続きへ進みます。',
-      '返金手続き中': '検品が完了し、返金手続きを進めております。反映時期はお支払い方法により異なります。',
-      '返金済': '返金手続きが完了いたしました。反映時期はお支払い方法により異なります。',
+      '返金手続き中': '検品が完了し、返金手続きを進めております。この時点ではまだ返金の実行・お客様口座への反映は完了しておりません。返金手続きが完了しましたら、実施日・返金先・反映目安を記載したメールをお送りいたします。',
+      '返金済': '返金手続きが完了いたしました。明細・口座への反映は上記の目安をご確認ください。',
       '却下': '恐れ入りますが、今回の申請は返品条件を満たさないため承れませんでした。詳細はメールをご確認ください。',
       '取消': '申請を取り消しました。詳細は上記のご案内・メールをご確認ください。',
-      '完了': '返品・返金手続きが完了いたしました。'
+      '完了': '返品・返金に関する当店の手続きが完了いたしました。反映時期は返金手続き完了メールの目安をご確認ください。'
     })[status] || '申請状況はメールでもご案内いたします。';
   }
   function bindReturnCardActions() {

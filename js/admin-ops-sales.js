@@ -1068,9 +1068,47 @@
   // 次の操作ガイド：現在の状態から次に押すボタンを1つに絞って明示する
   // （20261231returntpl1）。検品中はまず「検品完了・返金手続きへ」、
   // その後に「返金処理」という単線フローに統一し、迷子にならない。
+  function retRefundNotifyDone(r) {
+    return ['sent', 'no-email'].indexOf(r.refundNotifyStatus) !== -1 ||
+      (Array.isArray(r.notifyLog) && r.notifyLog.some(function (k) {
+        return String(k).indexOf('返金済:') === 0;
+      }));
+  }
+  function retRefundEvidenceText(r) {
+    var parts = [];
+    if (r.refundPendingId) {
+      parts.push('Stripe返金確認待ち：' + r.refundPendingId +
+        '（' + (r.refundPendingStatus || r.refundStatus || '処理中') + '）');
+    }
+    if (r.refundId) parts.push('Stripe返金ID：' + r.refundId +
+      (r.refundStatus ? '（' + r.refundStatus + '）' : ''));
+    if (r.manualRefund) parts.push('手動返金（証跡登録済み）');
+    if (r.refundExecutedDate) parts.push('実施日：' + r.refundExecutedDate);
+    if (r.refundDestinationMasked) parts.push('返金先：' + r.refundDestinationMasked);
+    if (r.refundReference && r.refundReference !== r.refundId) {
+      parts.push('受付・取引番号：' + r.refundReference);
+    }
+    if (r.refundAttestedBy) parts.push('確認者：' + r.refundAttestedBy);
+    if (r.status === '返金済' || r.status === '完了') {
+      parts.push('お客様メール：' + ({
+        sent: '送信済み', 'no-email': 'メール未登録（メッセージのみ）',
+        pending: '送信待ち', error: '送信エラー・自動再試行中'
+      }[r.refundNotifyStatus] || (retRefundNotifyDone(r) ? '送信済み（旧記録）' : '確認中')));
+    }
+    return parts.join('／');
+  }
   function retNextGuide(r) {
     if (r.cancelRequestPending) return '次：お客様の取消申請を「承認」または「却下」で判定（判定まで他の操作は停止）';
     if (retIsAutoCancelled(r)) return '次：商品が実際に届いた場合のみ「期限超過取消・商品到着で再開」';
+    if (r.status === '返金手続き中' && r.refundPendingId) {
+      return '次：Stripe返金は「' + (r.refundPendingStatus || '処理中') +
+        '」のため未完了。「返金状況を確認する」でStripeの確定状態を確認（確定までお客様へ完了メールは送られません）';
+    }
+    if (r.status === '返金済' && !retRefundNotifyDone(r)) {
+      return r.refundNotifyStatus === 'error'
+        ? '次：返金手続き完了メールの送信エラー（自動再試行中）。送信済みになるまで「完了」にはできません'
+        : '次：返金手続き完了メールを送信中。送信済みを確認してから「完了にする」';
+    }
     return {
       '申請受付': '次：「承認する」→ お客様へ返送案内が自動送信',
       '受付': '次：「承認する」→ お客様へ返送案内が自動送信',
@@ -1083,7 +1121,7 @@
       '返金手続き中': r.refundMethod === '返金なし（交換）'
         ? '次：交換商品を発送したら「交換完了として記録」'
         : '次：「返金処理」を実行 → 返金済',
-      '返金済': '次：「完了にする」',
+      '返金済': '次：返金手続き完了メールの送信済みを確認して「完了にする」',
       '却下': '終了（再開不可）',
       '取消': '終了（再開不可）',
       '完了': '終了'
@@ -1333,15 +1371,20 @@
               esc(r._id) + '"' + btnPrimaryStyle() + '>交換完了として記録</button>';
           } else if (!OPS.isAdmin()) {
             actions += '<span class="note-text" style="margin:0;">返金処理は管理者のみ</span>';
+          } else if (r.refundPendingId) {
+            actions += '<button type="button" class="toolbar-btn" data-ret-act="check-refund" data-id="' +
+              esc(r._id) + '"' + btnPrimaryStyle() + '>返金状況を確認する</button>';
           } else {
             actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
               esc(r._id) + '"' + btnPrimaryStyle() + '>' +
-              (stripeAuto ? '返金処理（Stripe全額返金）' : '返金処理') + '</button>';
+              (stripeAuto ? '返金処理（Stripe全額返金）' : '返金処理（証跡登録）') + '</button>';
           }
         }
-        if (r.status === '返金済') {
+        if (r.status === '返金済' && retRefundNotifyDone(r)) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="complete" data-id="' +
             esc(r._id) + '"' + btnPrimaryStyle() + '>完了にする</button>';
+        } else if (r.status === '返金済') {
+          actions += '<span class="note-text" style="margin:0;color:#b3261e;font-weight:700;">返金完了メール送信確認待ち</span>';
         }
         if (['申請受付', '受付', '承認', '返送待ち', '検品中'].indexOf(r.status) !== -1) {
           actions += '<button type="button" class="toolbar-btn" data-ret-act="reject" data-id="' +
@@ -1404,6 +1447,10 @@
             ? '<br>取消申請の判定：却下（' + esc(r.cancelRequestDecisionReason) + '）' : '') +
           (r.reopenedAt ? '<br>再開：' + esc(OPS.fmtDate(r.reopenedAt)) +
             '（期限超過取消後に商品到着）' : '') +
+          (retRefundEvidenceText(r)
+            ? '<br><strong>返金証跡・通知：</strong>' + esc(retRefundEvidenceText(r)) +
+              '<br><span class="seed-label">「返金手続き完了」は実施・受付の確認であり、お客様口座・明細への反映完了とは限りません。オンライン決済は通常5〜10営業日、銀行振込は通常当日中〜翌営業日（受付時間・土日祝日・金融機関により変動）が目安です。</span>'
+            : '') +
           (Array.isArray(r.statusHistory) && r.statusHistory.length
             ? '<br>履歴：' + r.statusHistory.map(function (h) {
                 return esc((h.from || '') + '→' + (h.to || '') +
@@ -1427,9 +1474,10 @@
         '<td>' + esc(r.reason || '—') +
           (r.reasonDetail ? '<br><span class="seed-label">' + esc(r.reasonDetail) + '</span>' : '') +
           '<br><span class="seed-label">' + esc(r.targetItems || '') + '</span></td>' +
-        '<td>' + esc(r.refundMethod || '—') + '<br>' + yen(r.refundAmount) +
-          (r.refundId ? '<br><span class="seed-label">返金ID：' + esc(r.refundId) + '</span>' : '') +
-          (r.manualRefund ? '<br><span class="seed-label">手動返金</span>' : '') + '</td>' +
+        '<td>' + esc(r.refundMethod || '—') + '<br>' + yen(r.actualRefundAmount || r.refundAmount) +
+          (retRefundEvidenceText(r)
+            ? '<br><span class="seed-label" style="white-space:normal;">' +
+              esc(retRefundEvidenceText(r)) + '</span>' : '') + '</td>' +
         '<td>' + retStatusBadge(r.status) +
           (function () { var dl = retShipDeadline(r);
             if (!dl || ['承認', '返送待ち'].indexOf(r.status) === -1) return '';
@@ -1445,7 +1493,7 @@
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="note-text" style="margin-top:8px;">流れ：申請受付 → 承認 → 商品到着・検品中 → 検品完了・返金手続き中 → 返金処理（返金済）→ 完了。各行の金色ボタンが「次の操作」です。' +
       'お客様申請は「申請受付」で当店が「承認」または「却下」を判定してから次へ進みます。お客様の取消も取消申請として受け付け、当店が承認した場合のみ「取消」となり、却下した場合は元の手続きを継続します（判定待ちの間は他の操作・返送登録・期限リマインドを停止）。返送期限は承認日の7日後の日付いっぱいで、期限前後に自動リマインドが送られます。追跡番号の登録は任意で、未登録のまま商品が届いたら「商品到着・検品へ」を押してください。' +
-      '状態変更のたびにお客様へメールとマイアカウントのメッセージで自動通知されます。検品の結果、返品条件を満たさない場合は理由を入力して「却下」にしてください。' +
+      '状態変更のたびにお客様へメールとマイアカウントのメッセージで自動通知されます。返金は証跡がそろうまで「返金済」にできません：StripeはサーバーがStripeへ照会し succeeded の場合のみ確定し、処理中は確認待ちとして残ります。銀行振込等の手動返金は実施日・振込先（口座番号下4桁のみ保存）・受付番号・金額再入力が必要です。返金手続き完了メールには実施日・返金先・反映目安（オンライン通常5〜10営業日／銀行振込通常当日中〜翌営業日）を記載し、着金・反映完了とは断定しません。メール送信済みを確認するまで「完了」にはできません。検品の結果、返品条件を満たさない場合は理由を入力して「却下」にしてください。' +
       '却下・完了・お客様が取り消した申請は再開できません。取消から再開できるのは、返送期限超過で自動取消となった後に商品が実際に到着した場合のみです。</p>';
   }
   function renderReturnOrderOptions() {
@@ -1572,7 +1620,8 @@
     var routed = {
       adminUpdateReturnStatus: 'admin-return-status',
       adminClaimReturnRefund: 'admin-return-claim-refund',
-      adminRecordReturnRefund: 'admin-return-record-refund'
+      adminRecordReturnRefund: 'admin-return-record-refund',
+      adminCheckReturnRefund: 'admin-return-check-refund'
     }[name];
     var call = routed
       ? retCallable('ensureOwnCustomerCode')(Object.assign({}, data, {
@@ -1689,6 +1738,121 @@
       });
     });
   }
+  // 20261231refundconfirm1: 手動返金はワンクリックで「返金済」にしない。
+  // 実際の振込・返金が終わった後に、実施証跡を1項目ずつ登録させる。
+  // 口座番号は下4桁だけをサーバーへ送り、全体は保存しない。
+  async function collectManualRefundEvidence(r, amount) {
+    var today = new Date();
+    var todayText = today.getFullYear() + '-' + pad2(today.getMonth() + 1) +
+      '-' + pad2(today.getDate());
+    var executedDate = await adminPrompt(
+      '手動返金の証跡を登録します。\n受付番号：' + (r.returnNumber || '') +
+      '\n返金額：' + yen(amount) + '\n返金方法：' + (r.refundMethod || '') +
+      '\n\n【1】実際の振込・返金を実施した日を入力してください（YYYY-MM-DD、未来日不可）。\n' +
+      'まだ実施していない場合はキャンセルし、先に振込・返金を実行してください。',
+      todayText);
+    if (executedDate === null) return null;
+    executedDate = String(executedDate).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(executedDate) || executedDate > todayText) {
+      adminAlert('実施日が正しくありません（YYYY-MM-DD、未来日不可）。返金は記録しておりません。');
+      return null;
+    }
+    var ev = { executedDate: executedDate, attested: true };
+    if (r.refundMethod === '銀行振込') {
+      ev.bankName = await adminPrompt('【2】振込先の銀行名を入力してください。', '');
+      if (ev.bankName === null) return null;
+      ev.branchName = await adminPrompt('【3】振込先の支店名を入力してください。', '');
+      if (ev.branchName === null) return null;
+      ev.accountType = await adminPrompt(
+        '【4】口座種別を入力してください（普通／当座など）。', '普通');
+      if (ev.accountType === null) return null;
+      ev.accountLast4 = await adminPrompt(
+        '【5】振込先口座番号の下4桁だけを入力してください。\n口座番号全体は入力・保存しません。', '');
+      if (ev.accountLast4 === null) return null;
+      ev.accountLast4 = String(ev.accountLast4).replace(/\D/g, '');
+      ev.holderName = await adminPrompt('【6】振込先口座名義を入力してください。', '');
+      if (ev.holderName === null) return null;
+      if (!String(ev.bankName).trim() || !String(ev.branchName).trim() ||
+          !String(ev.accountType).trim() || !/^\d{4}$/.test(ev.accountLast4) ||
+          !String(ev.holderName).trim()) {
+        adminAlert('振込先の証跡が不足しています。返金は記録しておりません。');
+        return null;
+      }
+    } else {
+      ev.provider = await adminPrompt(
+        '【2】返金事業者名を入力してください（例：PayPal、Alipay、WeChat Pay、銀行名など）。',
+        r.refundMethod || '');
+      if (ev.provider === null) return null;
+      ev.destinationMasked = await adminPrompt(
+        '【3】返金先をマスク表示で入力してください。\n例：PayPal登録メールの一部、口座番号下4桁など。全体は入力しないでください。', '');
+      if (ev.destinationMasked === null) return null;
+      if (!String(ev.provider).trim() || !String(ev.destinationMasked).trim()) {
+        adminAlert('返金事業者・返金先の証跡が不足しています。返金は記録しておりません。');
+        return null;
+      }
+    }
+    ev.reference = await adminPrompt(
+      '【' + (r.refundMethod === '銀行振込' ? '7' : '4') +
+      '】振込受付番号・明細確認番号・返金取引番号を入力してください。\n' +
+      'この番号はお客様への返金手続き完了メールにも記載されます。', '');
+    if (ev.reference === null) return null;
+    if (!String(ev.reference).trim()) {
+      adminAlert('受付番号・取引番号が未入力です。返金は記録しておりません。');
+      return null;
+    }
+    var confirmed = await adminPrompt(
+      '【最終確認】実際に返金した金額を数字だけで再入力してください。\n返金予定額：' +
+      yen(amount) + '\n金額が一致しない場合は記録できません。', '');
+    if (confirmed === null) return null;
+    ev.confirmedAmount = Math.floor(Number(String(confirmed).replace(/[^\d]/g, '')) || 0);
+    if (ev.confirmedAmount !== Math.floor(Number(amount) || 0)) {
+      adminAlert('再入力された金額が返金額と一致しません。返金は記録しておりません。');
+      return null;
+    }
+    var destText = r.refundMethod === '銀行振込'
+      ? ev.bankName + ' ' + ev.branchName + ' ' + ev.accountType +
+        ' ****' + ev.accountLast4 + '／' + ev.holderName + ' 様'
+      : ev.provider + '／' + ev.destinationMasked;
+    if (!await adminConfirm(
+        '以下の証跡で「返金済」として記録し、お客様へ返金手続き完了メールを送信します。\n' +
+        '実施日：' + ev.executedDate + '\n返金額：' + yen(amount) +
+        '\n返金先：' + destText + '\n受付・取引番号：' + ev.reference +
+        '\n\nメールには「手続き完了であり、着金・明細反映は通常' +
+        (r.refundMethod === '銀行振込' ? '当日中〜翌営業日' : '事業者により変動') +
+        'が目安」と明記されます。\n実際の振込・返金が完了していることを確認しましたか。')) {
+      return null;
+    }
+    return ev;
+  }
+  async function checkReturnRefund(r, btn) {
+    if (!guardWrite()) return Promise.resolve();
+    var stopLoading = retLoadingToast('処理中…Stripeの返金状況を確認しています');
+    return busy(btn, function () {
+      return retCall('adminCheckReturnRefund', { returnId: r._id })
+        .then(async function (res) {
+          stopLoading();
+          var d = (res && res.data) || {};
+          var synced = syncReturnLocal(r, d.status || r.status);
+          if (d.status === '返金済') {
+            synced.refundPendingId = ''; r.refundPendingId = '';
+            synced.refundNotifyStatus = 'pending';
+            r.refundNotifyStatus = 'pending';
+          }
+          retDetailId = r._id; retHighlightId = r._id;
+          retForceRender = true;
+          try { renderReturns(); } finally { retForceRender = false; }
+          await adminAlert(d.message ||
+            ('Stripe返金状況：' + (d.refundStatus || '不明') +
+             '\n現在の状態：「' + synced.status + '」'));
+          focusReturnRow(r._id);
+          return loadReturns();
+        }).catch(function (e) {
+          stopLoading();
+          failAlert('Stripe返金状況を確認できませんでした。', e);
+          return loadReturns();
+        });
+    });
+  }
   async function processReturnRefund(r, btn) {
     if (!guardWrite()) return Promise.resolve();
     if (r.refundMethod === '返金なし（交換）') {
@@ -1703,29 +1867,29 @@
         if (!order) throw new Error('対象注文が見つかりませんでした。');
         var stripeAuto = r.refundMethod === '原路返金' && isStripeOrder(order);
         if (!stripeAuto) {
-          // 非Stripe／銀行振込指定：自動返金は行わず、手動返金済みとして記録する。
-          // refundOrder は非Stripeでも注文をキャンセルしてしまうため呼ばない。
-          if (!await adminConfirm('手動返金の記録を行います。\n受付番号：' + (r.returnNumber || '') +
-            '\n返金方法：' + r.refundMethod + '\n返金額：' + yen(r.refundAmount) +
-            '\n実際の振込・返金手続きが完了していることをご確認のうえ、' +
-            '状態を「返金済」に更新いたします。よろしいですか。')) return null;
-          var stopManual = retLoadingToast('処理中…返金を記録しています');
+          var manualEvidence = await collectManualRefundEvidence(
+            r, Number(r.refundAmount) || 0);
+          if (!manualEvidence) return null;
+          var stopManual = retLoadingToast('処理中…返金証跡を記録しています');
           return retCall('adminClaimReturnRefund', { returnId: r._id })
             .then(function () {
               return retCall('adminRecordReturnRefund', {
-                returnId: r._id, amount: Number(r.refundAmount) || 0, manual: true
+                returnId: r._id, amount: Number(r.refundAmount) || 0,
+                manual: true, evidence: manualEvidence
               });
             }).then(function () {
               stopManual();
               OPS.log('返品の手動返金を記録', r.returnNumber || r._id,
                 yen(r.refundAmount) + '／' + r.refundMethod);
-              syncReturnLocal(r, '返金済');
+              var syncedManual = syncReturnLocal(r, '返金済');
+              syncedManual.refundNotifyStatus = 'pending';
+              r.refundNotifyStatus = 'pending';
               var sf2 = $('retStatusFilter');
               if (sf2 && sf2.value && sf2.value !== r.status) sf2.value = '';
               retDetailId = r._id; retHighlightId = r._id;
               retForceRender = true;
               try { renderReturns(); } finally { retForceRender = false; }
-              return adminAlert('手動返金済みとして記録いたしました。\n現在の状態：「返金済」\n次：金色の「完了にする」を押してください。\nお客様画面へリアルタイム反映され、メールとメッセージでも自動通知されます。')
+              return adminAlert('手動返金の証跡を記録し、「返金済」にいたしました。\n現在の状態：「返金済」\nお客様へ実施日・返金先・受付番号・着金目安を記載した返金手続き完了メールが自動送信されます。\n次：メール送信済みを確認してから金色の「完了にする」を押してください（送信確認前は完了にできません）。')
                 .then(function () { focusReturnRow(r._id); return loadReturns(); });
             });
         }
@@ -1742,7 +1906,7 @@
         if (!await adminConfirm('Stripe決済へ原路返金を実行いたします。\n受付番号：' + (r.returnNumber || '') +
           '\n注文：' + (order.orderNumber || r.orderId) + '\n返金額：注文全額 ' + yen(total) +
           diffWarn +
-          '\n実行すると注文は「キャンセル」となり、在庫が回補され、お客様へキャンセル通知メールが送信されます。' +
+          '\n実行すると注文は「キャンセル」となり、在庫が回補されます。Stripeで返金が succeeded になった場合のみ返品受付を「返金済」にし、お客様へ返金手続き完了メール（明細反映は通常5〜10営業日）を送ります。処理中（pending等）の場合は「返金手続き中」のまま確認待ちとなり、完了メールは送られません。' +
           '検品が完了し、返品条件を満たしていることをご確認ください。よろしいですか。')) return null;
         if (!await adminConfirm('最終確認です。全額返金を実行してよろしいですか。この操作は取り消せません。')) return null;
         var stopStripe = retLoadingToast('処理中…返金処理を実行しています');
@@ -1752,27 +1916,73 @@
             cancelReason: '返品受付による返金' + (r.reason ? '（' + r.reason + '）' : '') });
           }).then(function (res) {
           var d = (res && res.data) || {};
+          if (d.manual || !d.refundId) {
+            stopStripe();
+            return collectManualRefundEvidence(
+              r, Number(d.refundAmount) || total).then(function (ev2) {
+              if (!ev2) {
+                return adminAlert('手動返金の証跡が未登録のため、返品受付は「返金手続き中」のままです。' +
+                  '実際の返金が終わってから、もう一度「返金処理」で証跡を登録してください。')
+                  .then(function () { return loadReturns(); });
+              }
+              var stopManual2 = retLoadingToast('処理中…返金証跡を記録しています');
+              return retCall('adminRecordReturnRefund', {
+                returnId: r._id, amount: Number(d.refundAmount) || total,
+                manual: true, evidence: ev2
+              }).then(function () {
+                stopManual2();
+                var syncedM2 = syncReturnLocal(r, '返金済');
+                syncedM2.refundNotifyStatus = 'pending';
+                r.refundNotifyStatus = 'pending';
+                retDetailId = r._id; retHighlightId = r._id;
+                retForceRender = true;
+                try { renderReturns(); } finally { retForceRender = false; }
+                return adminAlert('手動返金の証跡を記録し、「返金済」にいたしました。' +
+                  '\nお客様へ返金手続き完了メールが自動送信されます。送信済みを確認してから「完了にする」を押してください。')
+                  .then(function () { focusReturnRow(r._id); return loadReturns(); });
+              }).catch(function (e2) {
+                stopManual2();
+                failAlert('手動返金証跡を記録できませんでした。', e2);
+                return loadReturns();
+              });
+            });
+          }
           return retCall('adminRecordReturnRefund', {
             returnId: r._id, amount: Number(d.refundAmount) || total,
-            refundId: d.refundId || '', manual: !!d.manual
-          }).then(function () {
+            refundId: d.refundId || '', manual: false
+          }).then(function (recordRes) {
             stopStripe();
+            var rd = (recordRes && recordRes.data) || {};
             OPS.log('返品の返金処理を実行', r.returnNumber || r._id,
-              yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—'));
-            syncReturnLocal(r, '返金済');
+              yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—') +
+              '／' + (rd.refundStatus || d.refundStatus || ''));
+            var syncedStripe = syncReturnLocal(r, rd.status || '返金手続き中');
+            if (rd.refundPending) {
+              syncedStripe.refundPendingId = d.refundId;
+              r.refundPendingId = d.refundId;
+              syncedStripe.refundPendingStatus = rd.refundStatus || '';
+              r.refundPendingStatus = rd.refundStatus || '';
+            } else {
+              syncedStripe.refundNotifyStatus = 'pending';
+              r.refundNotifyStatus = 'pending';
+            }
             var sf3 = $('retStatusFilter');
             if (sf3 && sf3.value && sf3.value !== r.status) sf3.value = '';
             retDetailId = r._id; retHighlightId = r._id;
             retForceRender = true;
             try { renderReturns(); } finally { retForceRender = false; }
-            return adminAlert((d.message || '返金処理が完了いたしました。') +
-              '\n現在の状態：「返金済」\n次：金色の「完了にする」を押してください。\nお客様画面へリアルタイム反映され、メールとメッセージでも自動通知されます。')
+            return adminAlert(rd.refundPending
+              ? (rd.message || 'Stripe返金はまだ処理中です。') +
+                '\n現在の状態：「返金手続き中」\n次：時間をおいて金色の「返金状況を確認する」を押してください。'
+              : (d.message || 'Stripe返金手続きが完了いたしました。') +
+                '\n現在の状態：「返金済」\nお客様へ返金手続き完了メールが自動送信されます。' +
+                '\n次：メール送信済みを確認してから金色の「完了にする」を押してください。')
               .then(function () { focusReturnRow(r._id); return loadReturns(); });
           }).catch(function (e) {
             stopStripe();
-            adminAlert('返金は実行されました（返金ID：' + (d.refundId || '不明') +
-              '）が、返品受付側の状態更新に失敗しました。二重返金を防ぐため再度実行せず、' +
-              '返金IDを控えて管理者へご連絡ください。\n' + ((e && e.message) || ''));
+            adminAlert('Stripe返金は作成されました（返金ID：' + (d.refundId || '不明') +
+              '）が、返品受付側の検証・状態更新に失敗しました。二重返金を防ぐため再度返金実行せず、' +
+              '返金IDを控え、Stripeダッシュボードで状態・金額を確認してください。\n' + ((e && e.message) || ''));
             return loadReturns();
           });
         });
@@ -1952,7 +2162,7 @@
             updateReturnStatus(r, 'refund-processing', t);
           }
         } else if (act === 'complete') {
-          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' を「完了」にいたします。よろしいですか。')) {
+          if (await adminConfirm('受付番号 ' + (r.returnNumber || '') + ' を「完了」にいたします。\n返金手続き完了メールのお客様への送信済みを確認済みですか。\n（明細・口座への反映時期はメール記載の目安どおりで、完了操作は着金確認を意味しません）')) {
             updateReturnStatus(r, 'complete', t);
           }
         } else if (act === 'reject') {
@@ -2019,6 +2229,8 @@
           }
         } else if (act === 'refund') {
           processReturnRefund(r, t);
+        } else if (act === 'check-refund') {
+          checkReturnRefund(r, t);
         }
       });
     }
