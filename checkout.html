@@ -575,7 +575,7 @@
       .postal-wrap .form-input { max-width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formapple1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231soldoutapple1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -2093,7 +2093,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           </div>
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261231unverifiedmenu1"></script>
-  <script src="js/products.js?v=20261229zh2ja1"></script>
+  <script src="js/products.js?v=20261231soldoutapple1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -3335,7 +3335,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         const el = document.createElement('div');
         el.className = 'summary-item';
         el.innerHTML = `
-          <img src="${escHtml((function(){ const allP=window.HINOKA_PRODUCTS||[]; const pd=allP.find(p=>p.id===item.id); const isPh=u=>!u||/(soldout|placeholder)/i.test(String(u))||String(u).indexOf('data:image/svg')===0; /*20261231photosync1*/ if(pd&&pd.colorOptions){const co=pd.colorOptions.find(c=>c.hex===item.color||c.name===item.colorName); const mapped=co&&(co.img||co.image||(typeof co.imgIndex==='number'&&pd.images&&pd.images[co.imgIndex])); if(!isPh(mapped))return mapped;} if(pd&&pd.images&&!isPh(pd.images[0]))return pd.images[0]; if(pd&&!isPh(pd.mainImg))return pd.mainImg; if(!isPh(item.img))return item.img; if(pd&&!pd.madeToOrder&&!(Number(pd.stock)>0))return 'assets/images/soldout.jpg'; /*20261231soldoutimg1*/ return 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'; })())}" alt="${escHtml(item.name)}"
+          <img src="${escHtml((function(){ const allP=window.HINOKA_PRODUCTS||[]; const pd=allP.find(p=>p.id===item.id); const isPh=u=>!u||/(soldout|placeholder)/i.test(String(u))||String(u).indexOf('data:image/svg')===0; /*20261231photosync1*/ if(pd&&pd.colorOptions){const co=pd.colorOptions.find(c=>c.hex===item.color||c.name===item.colorName); const mapped=co&&(co.img||co.image||(typeof co.imgIndex==='number'&&pd.images&&pd.images[co.imgIndex])); if(!isPh(mapped))return mapped;} if(pd&&pd.images&&!isPh(pd.images[0]))return pd.images[0]; if(pd&&!isPh(pd.mainImg))return pd.mainImg; if(!isPh(item.img))return item.img; if(pd&&!pd.madeToOrder&&!(Number(pd.stock)>0))return 'assets/images/soldout.svg'; /*20261231soldoutimg1*/ return 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'; })())}" alt="${escHtml(item.name)}"
                onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E'">
           <div class="summary-item-info">
             <p class="summary-item-name">${escHtml(item.name)}</p>

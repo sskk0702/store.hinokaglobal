@@ -291,7 +291,7 @@
       .cart-item { grid-template-columns: 90px 1fr; gap: 12px; padding: 13px; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231formapple1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231soldoutapple1">
   <style id="cart-redesign">
     body{background:#faf6ee}
     .cart-header{background:transparent;border-bottom:1px solid #ece5d8}
@@ -538,7 +538,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261231unverifiedmenu1" charset="utf-8"></script>
-  <script src="js/products.js?v=20261229zh2ja1"></script>
+  <script src="js/products.js?v=20261231soldoutapple1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -700,7 +700,7 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
         if (isPhImg(itemImg) && pd && !isPhImg(pd.mainImg)) itemImg = pd.mainImg;
         if (isPhImg(itemImg) && !isPhImg(item.img)) itemImg = item.img;
         // 20261231soldoutimg1: 実写真なし＋在庫なしはsoldout図（在庫ありは画像準備中の占位図のまま）
-        if (isPhImg(itemImg) && pd && !pd.madeToOrder && !(Number(pd.stock) > 0)) itemImg = 'assets/images/soldout.jpg';
+        if (isPhImg(itemImg) && pd && !pd.madeToOrder && !(Number(pd.stock) > 0)) itemImg = 'assets/images/soldout.svg';
 
         const pdStock = pd && typeof pd.stock === 'number' ? pd.stock : null;
         const itemMoq = Math.max(1, Number(item.moq || (pd && pd.moq)) || 1);

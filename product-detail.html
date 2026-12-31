@@ -113,6 +113,8 @@
       border: 1px solid transparent;
     }
     .gallery-thumbs img.active { opacity: 1; border-color: var(--black); }
+    /* 20261231soldoutapple1 詳細主図のガラス胶囊（design-systemと同风格） */
+    .gallery-main .soldout-overlay { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: rgba(250,246,238,0.38); display: flex; align-items: center; justify-content: center; }
 
     /* 右：商品情報 */
     .product-info {
@@ -467,7 +469,7 @@
     body .product-info .delivery-note .dn-date{font-weight:700;color:#232a3d}
     @media (max-width:768px){body .product-info{padding:18px 16px 36px}body .product-info .product-name{font-size:18px}body .product-info .product-price{font-size:22px}}
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231reviewapple1">
+  <link rel="stylesheet" href="css/design-system.css?v=20261231soldoutapple1">
   <script src="js/hinoka-ui.js?v=20261230warnall1"></script>
 <style id="detail-apple-20261230">
 /* 20261230checkoutfix1 商品详情明显Apple质感: 玻璃选项胶囊+玻璃购买按钮 */
@@ -808,7 +810,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
 
   <script src="js/hinoka-mode.js?v=20261228member1"></script>
   <script src="js/nav.js?v=20261231unverifiedmenu1"></script>
-  <script src="js/products.js?v=20261229zh2ja1"></script>
+  <script src="js/products.js?v=20261231soldoutapple1"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -1304,6 +1306,12 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       const u = co && (co.img || co.image);
       if (u && !galleryImages.includes(u)) galleryImages.push(u);
     });
+    // 20261231soldoutapple1: 実写真なし＋在庫なしはApple風SOLD OUT整図、
+    // 実写真あり＋在庫なしは写真の上に同风格ガラス胶囊を重ねる
+    const _galIsPh = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0;
+    const _galSoldOut = !product.madeToOrder && !(Number(product.stock) > 0);
+    const _galHasReal = galleryImages.some(u => !_galIsPh(u));
+    if (_galSoldOut && !_galHasReal) { galleryImages.length = 0; galleryImages.push('assets/images/soldout.svg'); }
     if (!galleryImages.length) galleryImages.push('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E');
     function colorImageIndex(co) {
       if (!co) return -1;
@@ -1318,6 +1326,13 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
       return i >= 0 ? galleryImages[i] : (galleryImages[0] || product.images[0]);
     }
 
+    if (_galSoldOut && _galHasReal) {
+      const ov = document.createElement('div');
+      ov.className = 'soldout-overlay';
+      ov.setAttribute('aria-hidden', 'true');
+      ov.innerHTML = '<span><b>SOLD OUT</b><small>完売しました</small></span>';
+      galleryMain.appendChild(ov);
+    }
     const galleryImgs = [];
     function loadGalleryImg(i) {
       const img = galleryImgs[i];
@@ -1667,7 +1682,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
           if (isPhImg(itemImg) && pd && pd.images && !isPhImg(pd.images[0])) itemImg = pd.images[0];
           if (isPhImg(itemImg) && pd && !isPhImg(pd.mainImg)) itemImg = pd.mainImg;
           if (isPhImg(itemImg) && !isPhImg(item.img)) itemImg = item.img;
-          if (isPhImg(itemImg) && pd && !pd.madeToOrder && !(Number(pd.stock) > 0)) itemImg = 'assets/images/soldout.jpg'; // 20261231soldoutimg1
+          if (isPhImg(itemImg) && pd && !pd.madeToOrder && !(Number(pd.stock) > 0)) itemImg = 'assets/images/soldout.svg'; // 20261231soldoutimg1
           const el = document.createElement('div');
           el.className = 'cart-sidebar-item';
           const detailUrl = 'product-detail.html?id=' + encodeURIComponent(item.id);
@@ -1923,7 +1938,7 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
     // ── 関連商品・最近チェックした商品 ──
     function relatedCard(p) {
       const _isPh = u => !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0; // 20261231photosync1
-      const img = (!_isPh(p.images && p.images[0]) ? p.images[0] : (!_isPh(p.mainImg) ? p.mainImg : (!_isPh(p.img) ? p.img : ((!p.madeToOrder && !(Number(p.stock) > 0)) ? 'assets/images/soldout.jpg' : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E')))); // 20261231soldoutimg1
+      const img = (!_isPh(p.images && p.images[0]) ? p.images[0] : (!_isPh(p.mainImg) ? p.mainImg : (!_isPh(p.img) ? p.img : ((!p.madeToOrder && !(Number(p.stock) > 0)) ? 'assets/images/soldout.svg' : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E')))); // 20261231soldoutimg1
       const stockTxt = p.madeToOrder ? '受注生産'
         : (typeof p.stock === 'number' ? (p.stock > 0 ? '在庫あり' : '在庫なし') : '');
       return '<a class="related-card" href="product-detail.html?id=' + encodeURIComponent(p.id) + '">' +

@@ -196,7 +196,7 @@ var info = priceInfo(p);
 var soldOut = isSoldOut(p);
 var wished = window.HinokaUI ? HinokaUI.wishlist.has(p.id) : getWishlist().some(function (e) { return (e.id || e) === p.id; });
 var _isPhImg = function (u) { return !u || /(soldout|placeholder)/i.test(String(u)) || String(u).indexOf('data:image/svg') === 0; }; // 20261231photosync1
-var img1 = !_isPhImg(p.images && p.images[0]) ? p.images[0] : (!_isPhImg(p.mainImg) ? p.mainImg : (soldOut ? 'assets/images/soldout.jpg' : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E')); // 20261231soldoutimg1 実写真なし＋在庫なしはsoldout図、在庫ありは画像準備中
+var img1 = !_isPhImg(p.images && p.images[0]) ? p.images[0] : (!_isPhImg(p.mainImg) ? p.mainImg : (soldOut ? 'assets/images/soldout.svg' : 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3eee3%22/%3E%3Ctext x=%22200%22 y=%22208%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%226%22 fill=%22%23a8843f%22 text-anchor=%22middle%22%3EHINOKA%3C/text%3E%3Ctext x=%22200%22 y=%22238%22 font-family=%22sans-serif%22 font-size=%2214%22 letter-spacing=%224%22 fill=%22%23b39b6d%22 text-anchor=%22middle%22%3E%E7%94%BB%E5%83%8F%E6%BA%96%E5%82%99%E4%B8%AD%3C/text%3E%3C/svg%3E')); // 20261231soldoutapple1 実写真なし＋在庫なしはApple風SOLD OUT図（整図）、在庫ありは画像準備中
 var img2 = !_isPhImg(p.images && p.images[1]) ? p.images[1] : (!_isPhImg(p.subImg) ? p.subImg : null);
 if (img2 === img1) img2 = null; // 単一画像は二重ダウンロードしない
 var eager = (opts.index || 0) < (opts.eagerCount == null? 2: opts.eagerCount);
@@ -278,7 +278,7 @@ card.innerHTML =
 (p.featured? '<span class="featured-badge">おすすめ</span>': '') +
 stockBadge(p) +
 '</div>' +
-(soldOut? '<div class="soldout-overlay"><span>在庫なし</span></div>': '') +
+((soldOut && !_isPhImg(img1))? '<div class="soldout-overlay"><span><b>SOLD OUT</b><small>完売しました</small></span></div>': '') + // 20261231soldoutapple1 実写真あり＋在庫なしはガラス胶囊、整図の時は重ねない
 (p.madeToOrder? '<div class="soldout-overlay"><span>受注生産</span></div>': '') +
 '<button type="button" class="product-wish' + (wished? ' active': '') + '" data-action="wish" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + 'をお気に入り' + (wished? 'から削除': 'に追加') + '" aria-pressed="' + wished + '">' +
 '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>' +
@@ -517,8 +517,10 @@ style.textContent = [
 '.product-card .product-wish svg{width:14.5px;height:14.5px;stroke:#0d1526;fill:none;stroke-width:1.6}',
 '.product-card .product-wish.active svg{fill:#b3261e;stroke:#b3261e}',
 '.pc-img-badges{position:absolute;top:8px;left:8px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.product-card .new-badge{font-size:9px;font-weight:600;letter-spacing:.18em;text-indent:.18em;padding:3px 9px 3px 7px;border-radius:999px;background:rgba(13,21,38,.78);backdrop-filter:blur(8px);color:#e8d5a8}',
-'.product-card .soldout-overlay{position:absolute;inset:0;z-index:2;background:rgba(250,246,238,.55);display:flex;align-items:center;justify-content:center}',
-'.product-card .soldout-overlay span{font-size:11px;letter-spacing:.14em;font-weight:600;color:#fff;background:rgba(13,21,38,.72);padding:5px 14px;border-radius:999px}',
+'.product-card .soldout-overlay{position:absolute;inset:0;z-index:2;background:rgba(250,246,238,.38);display:flex;align-items:center;justify-content:center;pointer-events:none}', // 20261231soldoutapple1
+'.product-card .soldout-overlay span{display:flex;flex-direction:column;align-items:center;gap:1px;color:#1d1f23;background:rgba(255,255,255,.62);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(201,169,110,.55);box-shadow:0 6px 20px rgba(13,21,38,.12),inset 0 1px 0 rgba(255,255,255,.85);padding:8px 20px;border-radius:999px;line-height:1.35}',
+'.product-card .soldout-overlay span b{font-size:12px;letter-spacing:.22em;text-indent:.22em;font-weight:650}',
+'.product-card .soldout-overlay span small{font-size:9.5px;letter-spacing:.14em;text-indent:.14em;color:#6e6e73;font-weight:500}',
 '.product-card .stock-badge,.product-card .moq-badge,.product-card .featured-badge{display:inline-flex;align-items:center;font-size:9.5px;line-height:1.5;letter-spacing:.05em;padding:2px 8px;border-radius:999px;margin:0;white-space:nowrap}',
 '.product-card .stock-ok{background:rgba(238,246,238,.72);backdrop-filter:blur(8px);color:#2e7d32;border:1px solid rgba(207,227,207,.8)}',
 '.product-card .stock-low{background:rgba(253,246,227,.75);backdrop-filter:blur(8px);color:#8a6420;border:1px solid rgba(236,220,180,.85)}',

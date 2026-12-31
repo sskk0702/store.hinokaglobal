@@ -297,7 +297,7 @@
     if (!v) return true;
     var t = String(v);
     return t.indexOf('placeholder') !== -1 ||
-      t.indexOf('soldout.jpg') !== -1 ||
+      t.indexOf('soldout.') !== -1 ||
       t.indexOf('data:image/svg') === 0;
   }
   var HEX_COLOR_NAMES = {
@@ -356,7 +356,7 @@
     // 20261231soldoutimg1: 実写真なし＋在庫なしはsoldout図を表示する
     // （在庫ありで写真だけ無い商品は画像準備中の占位図のまま）
     if (master && !master.madeToOrder && !(Number(master.stock) > 0)) {
-      return 'assets/images/soldout.jpg';
+      return 'assets/images/soldout.svg'; // 20261231soldoutapple1
     }
     return PLACEHOLDER_IMG;
   }
