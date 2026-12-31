@@ -2166,3 +2166,22 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 /*20261231acctnoarrow1 概要カードの灰色丸矢印を撤去*/
 
 /*20261231ordersfilterin1 注文履歴の状態は横スライド行を撤去し、期間/並び替え/検索と同じセレクトで絞り込みパネルへ統合（状態→期間→並び替え→検索の2x2、検索は右下の1格）*/
+
+/*20261231acctheadshape1 概要カードのステータス色ヘッダーは直角の長方形をやめ、
+  カード内に余白を持たせた角丸パネルにする（注文/返品の概要カード共通。
+  ホーム最近のご注文・注文履歴・返品一覧すべて同型）。design-system の
+  .order-card padding(スマホ18px)がヘッダーを内側に浮かせ直角に見せていたため、
+  カード側の余白をこちらで決め、商品行・ヒントの左端をヘッダー本文に揃える。
+  詳細シートのヘッダーはシート上端に密着する管理画面同方式のため対象外
+  （上端はシートの角丸で切れており長方形には見えない）。*/
+#accountShell .acct-summary-card{padding:10px 10px 6px}
+#accountShell .acct-summary-card>.order-head.acct-head{border-radius:20px;border-bottom:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 6px 18px rgba(13,21,38,.07)}
+#accountShell .acct-summary-item{padding:14px 16px 6px}
+#accountShell .acct-summary-hint{padding:2px 16px 12px}
+#accountShell .return-card.is-return-done::before{top:60px;right:24px}
+@media(max-width:640px){
+  #accountShell .acct-summary-card{padding:9px 9px 5px}
+  #accountShell .acct-summary-card>.order-head.acct-head{border-radius:18px}
+  #accountShell .acct-summary-item{padding:13px 15px 6px}
+  #accountShell .acct-summary-hint{padding:2px 15px 11px}
+}
