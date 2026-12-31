@@ -1322,7 +1322,10 @@
     #view-orders .detail-section .action-btns button{flex:1 1 140px;min-width:0;
       width:auto!important;height:auto;min-height:40px;padding:8px 10px;
       white-space:normal;line-height:1.35;text-align:center}
-    #view-orders .ship-form{grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+    /* 20261231carrierfull1 配送会社名は省略しない: 2:3比率だと「ヤマト運輸」(5文字)が
+       「ヤマト…」に切れていた。会社列に140pxの下限(5文字16px+左右padding)を保証し、
+       追跡番号列が残りを取る。狭い画面は縦積みで全文字表示。 */
+    #view-orders .ship-form{grid-template-columns:minmax(140px,min(44%,190px)) minmax(0,1fr);
       gap:8px;align-items:center;margin-top:10px;padding:10px;box-sizing:border-box;
       border:1px solid rgba(201,169,110,.35);border-radius:16px;
       background:rgba(255,255,255,.55)}
@@ -1330,8 +1333,9 @@
     #view-orders .ship-form .ap-combo .ap-input,
     #view-orders .ship-form .tracking-input{width:100%;box-sizing:border-box;
       height:44px!important;min-height:44px!important;max-height:44px;flex:none;
-      border-radius:12px;padding:0 12px;font-size:16px}
-    #view-orders .ship-form .ap-combo .ap-input{padding-right:36px}
+      border-radius:12px;padding:0 10px;font-size:16px}
+    #view-orders .ship-form .ap-combo .ap-input{padding-left:10px;padding-right:32px;
+      letter-spacing:-.01em;text-overflow:clip}
     #view-orders .ship-form .tracking-input{border:1px solid rgba(201,169,110,.45);
       background:rgba(255,255,255,.85);color:#1d2a44;font-family:inherit;outline:none}
     #view-orders .ship-form .tracking-input:focus{box-shadow:0 0 0 3px rgba(201,169,110,.28)}
@@ -1370,7 +1374,8 @@
       height:44px;min-height:44px!important;border-radius:999px;font-size:13px;
       font-weight:700;color:#2c3852;border-color:rgba(201,169,110,.65);
       background:linear-gradient(135deg,rgba(244,233,210,.98),rgba(222,196,148,.95))}
-    @media (max-width:360px){
+    @media (max-width:390px){
+      /* 20261231carrierfull1 狭幅では会社名・追跡番号とも切らさず縦積み */
       #view-orders .ship-form{grid-template-columns:minmax(0,1fr)}
       #view-orders .ship-form .ship-send{grid-column:auto}
     }
