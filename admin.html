@@ -1420,13 +1420,13 @@ function formatDialogMessage(msg) {
       window.adminAlert=function(msg){return show(msg,{single:true});};
       window.adminPrompt=function(msg,def,templates){return show(msg,{prompt:true,defaultValue:def||'',templates:templates||null});};
       var toastEl=null,toastTimer=null;
-      window.adminToast=function(msg,type){
+      window.adminToast=function(msg,type,persistent){
         if(!toastEl){toastEl=document.createElement('div');toastEl.className='adm-toast';toastEl.setAttribute('role','status');document.body.appendChild(toastEl);}
         clearTimeout(toastTimer);
         toastEl.className='adm-toast open'+(type==='ok'?' ok':type==='err'?' err':'');
         toastEl.innerHTML=(type==='loading'?'<span class="adm-spin"></span>':'')+'<span></span>';
         (function(){var tx=String(msg||'').trim();var mm=/^(.+?)を(ショッピングバッグ|お気に入り)(から|に)(削除|追加)しました$/.exec(tx);var ti=tx,su='';if(mm){ti=mm[1];su=mm[2]+mm[3]+mm[4]+'しました';}else{var d=tx.indexOf('。');if(d>0&&d<tx.length-1){ti=tx.slice(0,d);su=tx.slice(d+1).trim();}else ti=tx.replace(/。$/,'');}var sp=toastEl.lastChild;sp.innerHTML='';var b=document.createElement('span');b.className='adm-toast-title';b.textContent=ti;sp.appendChild(b);if(su){var sm=document.createElement('span');sm.className='adm-toast-sub';sm.textContent=su;sp.appendChild(sm);}})();
-        toastTimer=setTimeout(function(){toastEl.classList.remove('open');},type==='loading'?12000:2600);
+        if(!(type==='loading'&&persistent))toastTimer=setTimeout(function(){toastEl.classList.remove('open');},type==='loading'?12000:2600);
       };
       window.adminToastHide=function(){if(toastEl)toastEl.classList.remove('open');};
       var _alert=window.adminAlert,_confirm=window.adminConfirm;
@@ -4760,7 +4760,7 @@ function formatDialogMessage(msg) {
   </script>
   <script src="js/admin-extras.js?v=20261231coupondedupe1"></script>
   <script src="js/admin-ops-common.js?v=20261231docpreview1"></script>
-  <script src="js/admin-ops-sales.js?v=20261231returnnext1"></script>
+  <script src="js/admin-ops-sales.js?v=20261231returndeploy1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-security.js?v=20261229rtall1"></script>
   <script src="js/admin-growth.js?v=20261229zh2ja1"></script>

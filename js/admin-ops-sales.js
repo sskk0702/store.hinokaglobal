@@ -1563,6 +1563,39 @@
   function retCallable(name) {
     return firebase.functions().region('asia-northeast1').httpsCallable(name);
   }
+  // 返品操作は「回って消えて無反応」を絶対に起こさない（20261231returndeploy1）。
+  // ・処理中トーストは完了まで消えず、経過秒数を表示する
+  // ・45秒でタイムアウトし、成功/失敗どちらも必ずダイアログで知らせる
+  function retCall(name, data) {
+    var call = retCallable(name)(data);
+    return Promise.race([call, new Promise(function (_, reject) {
+      setTimeout(function () {
+        reject(new Error('サーバーからの応答が45秒以内にありませんでした。' +
+          '通信状況をご確認のうえ、画面を再読み込みして現在の状態を確認してから、' +
+          '必要な場合のみもう一度お試しください（状態が既に進んでいる場合があります）。'));
+      }, 45000);
+    })]);
+  }
+  function retLoadingToast(label) {
+    var started = Date.now(), stopped = false;
+    function show() {
+      if (stopped || !window.adminToast) return;
+      var sec = Math.floor((Date.now() - started) / 1000);
+      window.adminToast(label + (sec >= 3 ? '（' + sec + '秒）' : ''), 'loading', true);
+    }
+    show();
+    var timer = setInterval(show, 1000);
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(timer);
+      if (window.__retLoadingStop === stop) window.__retLoadingStop = null;
+      if (window.adminToastHide) window.adminToastHide();
+    }
+    if (window.__retLoadingStop) window.__retLoadingStop();
+    window.__retLoadingStop = stop;
+    return stop;
+  }
   // サーバー更新の結果を一覧側の最新オブジェクトにも必ず反映する。
   // リアルタイム購読で returnsList が差し替わった後に古い r だけを
   // 書き換えると、画面は旧状態のままで次の操作ボタンが出ない（20261231returnnext1）。
@@ -1600,11 +1633,12 @@
   }
   function updateReturnStatus(r, action, btn, reason) {
     if (!guardWrite()) return Promise.resolve();
-    if (window.adminToast) window.adminToast('処理中…返品状態を更新しています', 'loading');
+    var stopLoading = retLoadingToast('処理中…返品状態を更新しています');
     return busy(btn, function () {
-      return retCallable('adminUpdateReturnStatus')({
+      return retCall('adminUpdateReturnStatus', {
         returnId: r._id, action: action, reason: reason || ''
       }).then(async function (res) {
+        stopLoading();
         var d = (res && res.data) || {};
         OPS.log('返品の状態を変更', r.returnNumber || r._id,
           (d.from || r.status || '') + ' → ' + (d.status || action) +
@@ -1638,6 +1672,7 @@
         focusReturnRow(r._id);
         return loadReturns();
       }).catch(function (e) {
+        stopLoading();
         failAlert('状態を更新できませんでした。最新の状態を再読み込みします。', e);
         return loadReturns();
       });
@@ -1663,12 +1698,14 @@
             '\n返金方法：' + r.refundMethod + '\n返金額：' + yen(r.refundAmount) +
             '\n実際の振込・返金手続きが完了していることをご確認のうえ、' +
             '状態を「返金済」に更新いたします。よろしいですか。')) return null;
-          return retCallable('adminClaimReturnRefund')({ returnId: r._id })
+          var stopManual = retLoadingToast('処理中…返金を記録しています');
+          return retCall('adminClaimReturnRefund', { returnId: r._id })
             .then(function () {
-              return retCallable('adminRecordReturnRefund')({
+              return retCall('adminRecordReturnRefund', {
                 returnId: r._id, amount: Number(r.refundAmount) || 0, manual: true
               });
             }).then(function () {
+              stopManual();
               OPS.log('返品の手動返金を記録', r.returnNumber || r._id,
                 yen(r.refundAmount) + '／' + r.refundMethod);
               syncReturnLocal(r, '返金済');
@@ -1697,17 +1734,18 @@
           '\n実行すると注文は「キャンセル」となり、在庫が回補され、お客様へキャンセル通知メールが送信されます。' +
           '検品が完了し、返品条件を満たしていることをご確認ください。よろしいですか。')) return null;
         if (!await adminConfirm('最終確認です。全額返金を実行してよろしいですか。この操作は取り消せません。')) return null;
-        var callable = firebase.functions().region('asia-northeast1').httpsCallable('refundOrder');
-        return retCallable('adminClaimReturnRefund')({ returnId: r._id })
+        var stopStripe = retLoadingToast('処理中…返金処理を実行しています');
+        return retCall('adminClaimReturnRefund', { returnId: r._id })
           .then(function () {
-            return callable({ orderId: r.orderId, force: true,
+            return retCall('refundOrder', { orderId: r.orderId, force: true,
             cancelReason: '返品受付による返金' + (r.reason ? '（' + r.reason + '）' : '') });
           }).then(function (res) {
           var d = (res && res.data) || {};
-          return retCallable('adminRecordReturnRefund')({
+          return retCall('adminRecordReturnRefund', {
             returnId: r._id, amount: Number(d.refundAmount) || total,
             refundId: d.refundId || '', manual: !!d.manual
           }).then(function () {
+            stopStripe();
             OPS.log('返品の返金処理を実行', r.returnNumber || r._id,
               yen(d.refundAmount || total) + '／返金ID：' + (d.refundId || '—'));
             syncReturnLocal(r, '返金済');
@@ -1720,13 +1758,17 @@
               '\n現在の状態：「返金済」\n次：金色の「完了にする」を押してください。\nお客様画面へリアルタイム反映され、メールとメッセージでも自動通知されます。')
               .then(function () { focusReturnRow(r._id); return loadReturns(); });
           }).catch(function (e) {
+            stopStripe();
             adminAlert('返金は実行されました（返金ID：' + (d.refundId || '不明') +
               '）が、返品受付側の状態更新に失敗しました。二重返金を防ぐため再度実行せず、' +
               '返金IDを控えて管理者へご連絡ください。\n' + ((e && e.message) || ''));
             return loadReturns();
           });
         });
-      }).catch(function (e) { failAlert('返金処理を実行できませんでした。', e); });
+      }).catch(function (e) {
+        if (window.__retLoadingStop) window.__retLoadingStop();
+        failAlert('返金処理を実行できませんでした。', e);
+      });
     });
   }
 
