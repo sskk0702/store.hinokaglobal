@@ -876,16 +876,34 @@ service cloud.firestore {
       allow read:   if isAdmin()
                     || (isSignedIn() && 'uid' in resource.data
                         && resource.data.uid == request.auth.uid);
-      // 本人直書き（云函数未部署時の兜底）：自分の申請受付のみ作成可。
-      allow create: if isStaffOrAbove()
-                    || (isSignedIn()
-                        && request.resource.data.uid == request.auth.uid
-                        && request.resource.data.status == '申請受付'
-                        && request.resource.data.source == 'customer-direct'
-                        && request.resource.data.reason is string
-                        && request.resource.data.orderNumber is string
-                        && returnDirectOrderOk());
-      allow update: if isStaffOrAbove();
+      // 作成は submitReturnRequest（Admin SDK）または staff 以上の
+      // 手動受付のみ。本人直書きは二重申請防止のため不可。
+      allow create: if isStaffOrAbove();
+      // 状態遷移は厳格に制限する（終端状態の復活防止）。
+      // 取消→検品中は「返送期限超過の自動取消」後の到着再開のみ。
+      // お客様取消（cancelKind=customer）・却下・完了からは変更不可。
+      // サーバー（Admin SDK）の遷移はルールを経由しない。
+      function returnTransitionOk() {
+        let from = resource.data.status;
+        let to = request.resource.data.status;
+        return
+          (from == '申請受付' && to in ['承認', '却下', '取消']) ||
+          (from == '受付' && to in ['承認', '却下', '取消']) ||
+          (from == '承認' && to in ['返送待ち', '返送済み', '検品中', '却下', '取消']) ||
+          (from == '返送待ち' && to in ['返送済み', '検品中', '却下', '取消']) ||
+          (from == '返送済み' && to == '検品中') ||
+          (from == '検品中' && to in ['返金手続き中', '返金済', '却下', '取消', '完了']) ||
+          (from == '返金手続き中' && to in ['返金済', '完了']) ||
+          (from == '返金済' && to == '完了') ||
+          (from == '取消' && to == '検品中'
+            && (('cancelKind' in resource.data
+                  && resource.data.cancelKind == 'auto-deadline')
+                || 'autoCancelledAt' in resource.data));
+      }
+      allow update: if isStaffOrAbove()
+                    && returnTransitionOk()
+                    && request.resource.data.returnNumber == resource.data.returnNumber
+                    && request.resource.data.orderId == resource.data.orderId;
       allow delete: if isFullAdmin();
     }
     match /suppliers/{docId} {

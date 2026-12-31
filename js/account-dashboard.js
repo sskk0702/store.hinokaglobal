@@ -2520,64 +2520,9 @@
             });
           data = (res && res.data) || {};
         } catch (callErr) {
-          // 云函数未部署/internal 等の場合は Firestore へ直書きして受付を成立させる。
-          // メール通知は onReturnCreated（mailPending）で info@ とお客様へ送る。
-          var code = String((callErr && callErr.code) || '');
-          var cmsg = String((callErr && callErr.message) || '');
-          var retryable = /internal|not-found|unavailable|no-functions/i.test(code + ' ' + cmsg);
-          if (!retryable) throw callErr;
-          if (!window.firebase || !firebase.firestore) throw callErr;
-          var amount = 0;
-          var directItems = draft.items.map(function (sel) {
-            var item = order.items[sel.index] || {};
-            amount += (Number(item.price) || 0) * sel.returnQty;
-            return {
-              id: String(item.id || ''), name: String(item.name || '商品'),
-              spec: String(item.spec || ''), img: String(item.img || ''),
-              price: Number(item.price) || 0,
-              qty: Number(item.qty) || 1, returnQty: sel.returnQty
-            };
-          });
-          var d = new Date();
-          var returnNumber = 'RTN-' + d.getFullYear() +
-            ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) +
-            '-' + String(Math.floor(1000 + Math.random() * 9000));
-          var email = String(state.user.email || '');
-          var docRef = await firebase.firestore().collection('returns').add({
-            returnNumber: returnNumber,
-            orderId: order.docId || '',
-            orderNumber: String(order.id),
-            uid: state.user.uid,
-            customerName: String(state.user.displayName || ''),
-            email: email,
-            orderTotal: Number(order.total) || 0,
-            paymentMethod: String(order.paymentMethod || ''),
-            reason: draft.reason,
-            reasonDetail: draft.detail,
-            targetItems: directItems.map(function (it) {
-              return it.name + (it.spec ? '（' + it.spec + '）' : '') + ' ×' + it.returnQty;
-            }).join('、'),
-            items: directItems,
-            itemCondition: '',
-            refundMethod: draft.refundMethod === 'bank' ? '銀行振込' : '原路返金',
-            refundMethodLabel: draft.refundMethod === 'bank' ? '銀行振込' : '元の支払い方法へ返金',
-            refundAmount: amount,
-            shippingPayer: returnShippingPayer(draft.reason),
-            photoUrls: photoUrls,
-            photoPaths: photoPaths,
-            note: '',
-            status: '申請受付',
-            source: 'customer-direct',
-            mailPending: true,
-            refundId: '',
-            manualRefund: false,
-            createdBy: email || state.user.uid,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            updatedBy: email || state.user.uid,
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-          data = { returnId: docRef.id, returnNumber: returnNumber,
-            status: '申請受付', refundAmount: amount };
+          // 直書き兜底は二重申請・返金済み数量の再申請を招くため廃止。
+          // サーバー判定（期限・重複・数量）を通った申請のみ受け付ける。
+          throw callErr;
         }
         state.returns = [{
           returnNumber: data.returnNumber || '', orderId: order.docId,
@@ -3062,9 +3007,13 @@
   }
   function returnTimelineHtml(r) {
     if (r.status === '取消' || r.status === '却下') {
+      var autoCancelled = r.cancelKind === 'auto-deadline' || !!r.autoCancelledAt;
       return '<div class="return-timeline-end">' +
-        (r.status === '取消' ? '申請は取り消されました。商品の返送は不要です。'
-          : '申請は却下されました。詳細はメール・メッセージをご確認ください。') + '</div>';
+        (r.status === '却下'
+          ? '申請は却下されました。詳細はメール・メッセージをご確認ください。'
+          : autoCancelled
+            ? '返送期限を過ぎても発送・到着が確認できなかったため、申請を取り消しました。すでに発送済みの場合は、受付番号を添えて info@hinokaglobal.com へご連絡ください。商品到着後に当店で確認して手続きを再開いたします。'
+            : '申請は取り消されました。商品の返送は不要です。') + '</div>';
     }
     var cur = returnStepIndex(r.status);
     if (cur === undefined) cur = 0;
@@ -3169,7 +3118,7 @@
       '返金手続き中': '検品が完了し、返金手続きを進めております。反映時期はお支払い方法により異なります。',
       '返金済': '返金手続きが完了いたしました。反映時期はお支払い方法により異なります。',
       '却下': '恐れ入りますが、今回の申請は返品条件を満たさないため承れませんでした。詳細はメールをご確認ください。',
-      '取消': '申請を取り消しました。商品の返送は不要です。',
+      '取消': '申請を取り消しました。詳細は上記のご案内・メールをご確認ください。',
       '完了': '返品・返金手続きが完了いたしました。'
     })[status] || '申請状況はメールでもご案内いたします。';
   }

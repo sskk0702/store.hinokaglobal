@@ -5319,6 +5319,7 @@ exports.submitReturnRequest = onCall(
       const price = Number(item.price) || 0;
       refundAmount += price * returnQty;
       items.push({
+        index,
         id: String(item.id || item.productId || item.sku || ''),
         name: String(item.name || '商品').slice(0, 200),
         spec: String(item.spec ||
@@ -5336,17 +5337,47 @@ exports.submitReturnRequest = onCall(
       .slice(0, 3).map((p) => String(p || '').slice(0, 500))
       .filter((p) => p.startsWith('return-photos/' + uid + '/'));
     const resolvedOrderNumber = String(order.orderNumber || orderNumber || orderRef.id);
-    const ownReturns = await db.collection('returns')
-      .where('uid', '==', uid).limit(100).get();
-    const duplicate = ownReturns.docs.some((doc) => {
+    // 同一注文の返品済み・受付中数量を合算し、購入数量を超える
+    // 再申請（返金済み商品の二度返品等）を防ぐ。取消・却下分は
+    // 数量を消費しない（期限内であれば再申請可）。
+    const priorReturns = await db.collection('returns')
+      .where('orderId', '==', orderRef.id).limit(100).get();
+    const consumedByIndex = new Map();
+    let hasOpenReturn = false;
+    priorReturns.docs.forEach((doc) => {
       const r = doc.data() || {};
-      return RETURN_OPEN_STATUSES.indexOf(r.status) !== -1 &&
-        (String(r.orderNumber || '') === resolvedOrderNumber ||
-         String(r.orderId || '') === orderRef.id);
+      if (RETURN_OPEN_STATUSES.indexOf(r.status) !== -1) hasOpenReturn = true;
+      if (['取消', '却下'].indexOf(r.status) !== -1) return;
+      (Array.isArray(r.items) ? r.items : []).forEach((it) => {
+        let idx = Number(it && it.index);
+        if (!Number.isInteger(idx)) {
+          idx = orderItems.findIndex((oi) =>
+            String(oi.id || oi.productId || oi.sku || '') === String(it.id || '') &&
+            String(oi.spec || [oi.colorName || oi.color, oi.size].filter(Boolean).join(' / ')) ===
+              String(it.spec || ''));
+        }
+        if (idx < 0) return;
+        consumedByIndex.set(idx,
+          (consumedByIndex.get(idx) || 0) + (Number(it.returnQty) || 0));
+      });
+      // 明細の無い旧手動受付が返金済み／完了の場合は注文全体を消費済みとみなす
+      if (!Array.isArray(r.items) || !r.items.length) {
+        if (['返金済', '完了'].indexOf(r.status) !== -1) {
+          orderItems.forEach((oi, idx) =>
+            consumedByIndex.set(idx, Number(oi.qty) || 1));
+        }
+      }
     });
-    if (duplicate) {
+    if (hasOpenReturn) {
       throw new HttpsError('already-exists',
         'この注文の返品申請はすでに受け付けております。申請状況をご確認ください。');
+    }
+    for (const it of items) {
+      const already = consumedByIndex.get(it.index) || 0;
+      if (already + it.returnQty > it.qty) {
+        throw new HttpsError('failed-precondition',
+          'この商品はすでに返品手続き済みの数量を含めると購入数量を超えるため、追加で申請できません。');
+      }
     }
     const shippingPayer = ['不良・故障', '破損・汚れ', '誤配送'].indexOf(reason) !== -1
       ? '当店負担' : 'お客様負担';
@@ -5406,7 +5437,35 @@ exports.submitReturnRequest = onCall(
       updatedBy: customerEmail || uid,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     };
-    const ref = await db.collection('returns').add(docData);
+    const ref = db.collection('returns').doc();
+    await db.runTransaction(async (tx) => {
+      const prior = await tx.get(db.collection('returns')
+        .where('orderId', '==', orderRef.id).limit(100));
+      let openNow = false;
+      const consumedNow = new Map();
+      prior.docs.forEach((doc) => {
+        const r = doc.data() || {};
+        if (RETURN_OPEN_STATUSES.indexOf(r.status) !== -1) openNow = true;
+        if (['取消', '却下'].indexOf(r.status) !== -1) return;
+        (Array.isArray(r.items) ? r.items : []).forEach((it) => {
+          const idx = Number(it && it.index);
+          if (!Number.isInteger(idx)) return;
+          consumedNow.set(idx,
+            (consumedNow.get(idx) || 0) + (Number(it.returnQty) || 0));
+        });
+      });
+      if (openNow) {
+        throw new HttpsError('already-exists',
+          'この注文の返品申請はすでに受け付けております。申請状況をご確認ください。');
+      }
+      for (const it of items) {
+        if ((consumedNow.get(it.index) || 0) + it.returnQty > it.qty) {
+          throw new HttpsError('failed-precondition',
+            'この商品はすでに返品手続き済みの数量を含めると購入数量を超えるため、追加で申請できません。');
+        }
+      }
+      tx.set(ref, docData);
+    });
     const summaryHtml =
       '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
       '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">受付番号</td>' +
@@ -5592,9 +5651,15 @@ function returnNotifyText(status, r) {
       (r.rejectReason ? '\n理由：' + r.rejectReason : '') +
       '\nご不明な点は info@hinokaglobal.com へご連絡ください。'],
     '取消': ['【返品申請を取り消しました】受付番号：' + no,
-      r.autoCancelledAt
+      r.cancelKind === 'correction'
+        ? '操作の訂正のため、返品申請の状態を「取消」に戻しました。' +
+          (r.cancelReason ? '\n理由：' + r.cancelReason : '') +
+          '\nご不明な点は info@hinokaglobal.com へ受付番号を添えてご連絡ください。'
+        : r.autoCancelledAt
         ? '返送期限を過ぎても発送・到着が確認できなかったため、返品申請を取り消しました。すでに発送済みの場合は、商品到着後に当店で確認して手続きを再開いたしますので、info@hinokaglobal.com へ受付番号を添えてご連絡ください。'
-        : '返品申請を取り消しました。商品の返送は不要です。'],
+        : '返品申請を取り消しました。商品の返送は不要です。' +
+          (r.cancelReason && r.cancelKind === 'admin'
+            ? '\n理由：' + r.cancelReason : '')],
   };
   return map[status] || null;
 }
@@ -5782,19 +5847,38 @@ exports.cancelReturnRequest = onCall(
   { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'ログインが必要です。');
-    const { ref, data } = await ownReturn(request.auth.uid,
-      String((request.data || {}).returnId || ''));
-    if (['申請受付', '受付'].indexOf(data.status) === -1) {
-      throw new HttpsError('failed-precondition',
-        '承認後の申請は取り消せません。info@hinokaglobal.com へご連絡ください。');
+    const returnId = String((request.data || {}).returnId || '');
+    if (!returnId || returnId.includes('/')) {
+      throw new HttpsError('invalid-argument', '申請が指定されていません。');
     }
-    await ref.update({
-      status: '取消',
-      cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
-      statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    const ref = db.collection('returns').doc(returnId);
+    let returnNumber = '';
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const data = snap.exists ? (snap.data() || {}) : {};
+      if (!snap.exists || data.uid !== request.auth.uid) {
+        throw new HttpsError('permission-denied', 'この申請を操作する権限がありません。');
+      }
+      if (['申請受付', '受付'].indexOf(data.status) === -1) {
+        throw new HttpsError('failed-precondition',
+          '承認後の申請は取り消せません。info@hinokaglobal.com へご連絡ください。');
+      }
+      returnNumber = data.returnNumber || '';
+      tx.update(ref, {
+        status: '取消',
+        cancelKind: 'customer',
+        cancelReason: 'お客様による取消',
+        cancelledBy: request.auth.uid,
+        cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+        statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        statusHistory: admin.firestore.FieldValue.arrayUnion({
+          from: data.status, to: '取消', actor: 'customer',
+          reason: 'お客様による取消', at: new Date().toISOString(),
+        }),
+      });
     });
-    return { status: '取消', returnNumber: data.returnNumber || '' };
+    return { status: '取消', returnNumber };
   }
 );
 exports.registerReturnShipment = onCall(
@@ -5811,24 +5895,249 @@ exports.registerReturnShipment = onCall(
       throw new HttpsError('invalid-argument',
         '配送会社と追跡番号（6〜30桁）をご確認ください。');
     }
-    const { ref, data } = await ownReturn(request.auth.uid, String(d.returnId || ''));
-    if (['承認', '返送待ち'].indexOf(data.status) === -1) {
-      throw new HttpsError('failed-precondition',
-        '返送のご登録は、申請承認後に行っていただけます。');
+    const returnId = String(d.returnId || '');
+    if (!returnId || returnId.includes('/')) {
+      throw new HttpsError('invalid-argument', '申請が指定されていません。');
     }
-    await ref.update({
-      status: '返送済み',
-      returnCarrier: tracking ? carrier : '',
-      returnTrackingNumber: tracking,
-      returnTrackingRegistered: !!tracking,
-      returnShippedAt: admin.firestore.FieldValue.serverTimestamp(),
-      statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    const ref = db.collection('returns').doc(returnId);
+    let returnNumber = '';
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const data = snap.exists ? (snap.data() || {}) : {};
+      if (!snap.exists || data.uid !== request.auth.uid) {
+        throw new HttpsError('permission-denied', 'この申請を操作する権限がありません。');
+      }
+      if (['承認', '返送待ち'].indexOf(data.status) === -1) {
+        throw new HttpsError('failed-precondition',
+          '返送のご登録は、申請承認後に行っていただけます。現在の状態：' +
+          (data.status || '不明'));
+      }
+      returnNumber = data.returnNumber || '';
+      tx.update(ref, {
+        status: '返送済み',
+        returnCarrier: tracking ? carrier : '',
+        returnTrackingNumber: tracking,
+        returnTrackingRegistered: !!tracking,
+        returnShippedAt: admin.firestore.FieldValue.serverTimestamp(),
+        statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        statusHistory: admin.firestore.FieldValue.arrayUnion({
+          from: data.status, to: '返送済み', actor: 'customer',
+          reason: tracking ? '追跡番号登録' : '発送済み登録（追跡番号なし）',
+          at: new Date().toISOString(),
+        }),
+      });
     });
-    return { status: '返送済み', returnNumber: data.returnNumber || '' };
+    return { status: '返送済み', returnNumber };
   }
 );
 
+
+// ════════════════════════════════════════════════════════════
+// 管理画面の返品状態変更（厳格な状態機械・トランザクション）
+// ・終端状態（却下／完了／お客様取消）は再開不可
+// ・取消から再開できるのは「返送期限超過の自動取消」後に商品が
+//   実際に到着した場合のみ（reopen-auto）
+// ・却下・管理者取消・誤操作訂正は理由必須、履歴を残す
+// ════════════════════════════════════════════════════════════
+const RETURN_ADMIN_ACTIONS = {
+  approve: { from: ['申請受付', '受付'], to: '承認' },
+  received: { from: ['承認', '返送待ち', '返送済み'], to: '検品中' },
+  'reopen-auto': { from: ['取消'], to: '検品中' },
+  'refund-processing': { from: ['検品中'], to: '返金手続き中' },
+  reject: { from: ['申請受付', '受付', '承認', '返送待ち', '検品中'], to: '却下', reasonRequired: true },
+  'cancel-admin': { from: ['申請受付', '受付', '承認', '返送待ち'], to: '取消', reasonRequired: true },
+  'correct-cancel': { from: ['検品中'], to: '取消', reasonRequired: true, adminOnly: true },
+  complete: { from: ['返金済'], to: '完了' },
+  'complete-exchange': { from: ['検品中', '返金手続き中'], to: '完了' },
+};
+exports.adminUpdateReturnStatus = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    const role = await requireAdminRole(request, ['admin', 'staff']);
+    const d = request.data || {};
+    const returnId = String(d.returnId || '');
+    const action = String(d.action || '');
+    const reason = String(d.reason || '').trim().slice(0, 500);
+    const spec = RETURN_ADMIN_ACTIONS[action];
+    if (!returnId || returnId.includes('/') || !spec) {
+      throw new HttpsError('invalid-argument', '操作が正しくありません。');
+    }
+    if (spec.adminOnly && role !== 'admin') {
+      throw new HttpsError('permission-denied', 'この操作は管理者のみ可能です。');
+    }
+    if (spec.reasonRequired && !reason) {
+      throw new HttpsError('invalid-argument', '理由を入力してください（お客様への案内に記載されます）。');
+    }
+    const actor = (request.auth.token && request.auth.token.email) || request.auth.uid;
+    const ref = db.collection('returns').doc(returnId);
+    let result = null;
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
+      const r = snap.data() || {};
+      if (spec.from.indexOf(r.status) === -1) {
+        throw new HttpsError('failed-precondition',
+          '現在の状態「' + (r.status || '不明') + '」からはこの操作を行えません。画面を再読み込みして最新の状態をご確認ください。');
+      }
+      const update = {
+        status: spec.to,
+        statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedBy: actor,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        statusHistory: admin.firestore.FieldValue.arrayUnion({
+          from: r.status, to: spec.to, actor, action,
+          reason: reason || '', at: new Date().toISOString(),
+        }),
+      };
+      if (action === 'approve') {
+        if (r.approvedAt) {
+          throw new HttpsError('failed-precondition', 'すでに承認済みです。');
+        }
+        update.approvedAt = admin.firestore.FieldValue.serverTimestamp();
+      } else if (action === 'received') {
+        update.returnReceivedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.returnReceivedWithoutTracking = !r.returnTrackingNumber;
+      } else if (action === 'reopen-auto') {
+        const isAuto = r.cancelKind === 'auto-deadline' || !!r.autoCancelledAt;
+        if (!isAuto) {
+          throw new HttpsError('failed-precondition',
+            'お客様が取り消した申請・管理者が取り消した申請は再開できません。再開できるのは返送期限超過で自動取消となり、その後商品が到着した場合のみです。');
+        }
+        if (r.refundId || r.manualRefund) {
+          throw new HttpsError('failed-precondition', '返金済みの申請は再開できません。');
+        }
+        update.returnReceivedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.returnReceivedWithoutTracking = !r.returnTrackingNumber;
+        update.reopenedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.reopenCount = (Number(r.reopenCount) || 0) + 1;
+        update.previousCancelKind = r.cancelKind || 'auto-deadline';
+        update.cancelKind = admin.firestore.FieldValue.delete();
+        // autoCancelledAt は履歴として保持する（消さない）
+      } else if (action === 'reject') {
+        if (r.refundId || r.manualRefund) {
+          throw new HttpsError('failed-precondition', '返金済みの申請は却下できません。');
+        }
+        update.rejectReason = reason;
+        update.rejectedAt = admin.firestore.FieldValue.serverTimestamp();
+        update.rejectedBy = actor;
+      } else if (action === 'cancel-admin' || action === 'correct-cancel') {
+        if (r.refundId || r.manualRefund || r.refundClaimAt) {
+          throw new HttpsError('failed-precondition',
+            '返金処理中・返金済みの申請は取消に戻せません。');
+        }
+        update.cancelKind = action === 'correct-cancel' ? 'correction' : 'admin';
+        update.cancelReason = reason;
+        update.cancelledBy = actor;
+        update.cancelledAt = admin.firestore.FieldValue.serverTimestamp();
+      } else if (action === 'complete' || action === 'complete-exchange') {
+        if (action === 'complete-exchange' &&
+            r.refundMethod !== '返金なし（交換）') {
+          throw new HttpsError('failed-precondition',
+            '交換以外の申請は返金完了後に完了にしてください。');
+        }
+        update.completedAt = admin.firestore.FieldValue.serverTimestamp();
+      }
+      tx.update(ref, update);
+      result = { status: spec.to, returnNumber: r.returnNumber || '', from: r.status };
+    });
+    return result;
+  }
+);
+// 返金実行の排他クレーム＋手動返金記録（管理者のみ・状態検証付き）
+exports.adminClaimReturnRefund = onCall(
+  { cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    await requireAdminRole(request, ['admin']);
+    const returnId = String((request.data || {}).returnId || '');
+    if (!returnId || returnId.includes('/')) {
+      throw new HttpsError('invalid-argument', '申請が指定されていません。');
+    }
+    const actor = (request.auth.token && request.auth.token.email) || request.auth.uid;
+    const ref = db.collection('returns').doc(returnId);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
+      const r = snap.data() || {};
+      if (['検品中', '返金手続き中'].indexOf(r.status) === -1) {
+        throw new HttpsError('failed-precondition',
+          '現在の状態「' + (r.status || '不明') + '」では返金処理を行えません。検品中／返金手続き中のみ可能です。');
+      }
+      if (r.refundMethod === '返金なし（交換）') {
+        throw new HttpsError('failed-precondition', '交換の申請に返金処理は行えません。');
+      }
+      if (r.refundId || r.manualRefund) {
+        throw new HttpsError('failed-precondition', 'すでに返金済みとして記録されています。二重返金を防ぐため再実行できません。');
+      }
+      const claimMs = tsMs(r.refundClaimAt);
+      if (claimMs && Date.now() - claimMs < 15 * 60 * 1000 &&
+          r.refundClaimBy !== actor) {
+        throw new HttpsError('failed-precondition',
+          '別の管理者が返金処理中です（' + (r.refundClaimBy || '') + '）。完了後に再読み込みしてください。');
+      }
+      tx.update(ref, {
+        refundClaimAt: admin.firestore.FieldValue.serverTimestamp(),
+        refundClaimBy: actor,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    });
+    return { ok: true };
+  }
+);
+exports.adminRecordReturnRefund = onCall(
+  { secrets: [BREVO_API_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
+  async (request) => {
+    await requireAdminRole(request, ['admin']);
+    const d = request.data || {};
+    const returnId = String(d.returnId || '');
+    if (!returnId || returnId.includes('/')) {
+      throw new HttpsError('invalid-argument', '申請が指定されていません。');
+    }
+    const actor = (request.auth.token && request.auth.token.email) || request.auth.uid;
+    const ref = db.collection('returns').doc(returnId);
+    let result = null;
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new HttpsError('not-found', '返品受付が見つかりません。');
+      const r = snap.data() || {};
+      if (['検品中', '返金手続き中'].indexOf(r.status) === -1) {
+        throw new HttpsError('failed-precondition',
+          '現在の状態「' + (r.status || '不明') + '」では返金済みにできません。');
+      }
+      if (r.refundId || r.manualRefund) {
+        throw new HttpsError('failed-precondition', 'すでに返金済みとして記録されています。');
+      }
+      const amount = Math.floor(Number(d.amount) || 0);
+      const expected = Math.floor(Number(r.refundAmount) || 0);
+      const orderTotal = Math.floor(Number(r.orderTotal) || 0);
+      if (!(amount > 0) || (expected > 0 && amount !== expected && !d.refundId) ||
+          (orderTotal > 0 && amount > orderTotal)) {
+        throw new HttpsError('invalid-argument',
+          '返金額が返金予定額・注文合計と一致しません。金額をご確認ください。');
+      }
+      tx.update(ref, {
+        status: '返金済',
+        statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+        refundId: String(d.refundId || '').slice(0, 200),
+        manualRefund: !!d.manual,
+        actualRefundAmount: amount,
+        refundedAt: admin.firestore.FieldValue.serverTimestamp(),
+        refundedBy: actor,
+        refundClaimAt: admin.firestore.FieldValue.delete(),
+        refundClaimBy: admin.firestore.FieldValue.delete(),
+        updatedBy: actor,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        statusHistory: admin.firestore.FieldValue.arrayUnion({
+          from: r.status, to: '返金済', actor, action: 'refund',
+          reason: d.manual ? '手動返金記録' : 'Stripe返金',
+          at: new Date().toISOString(),
+        }),
+      });
+      result = { status: '返金済', returnNumber: r.returnNumber || '' };
+    });
+    return result;
+  }
+);
 
 // ════════════════════════════════════════════════════════════
 // 返送期限のリマインド＋猶予対応（毎日9:00、既存スケジューラに相乗り）
@@ -5864,6 +6173,7 @@ async function runReturnShipReminders(via) {
             if (['承認', '返送待ち'].indexOf(d.status) === -1) return;
             tx.update(doc.ref, {
               status: '取消',
+              cancelKind: 'auto-deadline',
               cancelReason: '返送期限超過（発送・到着未確認）',
               autoCancelledAt: admin.firestore.FieldValue.serverTimestamp(),
               statusChangedAt: admin.firestore.FieldValue.serverTimestamp(),
