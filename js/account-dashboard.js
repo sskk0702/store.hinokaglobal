@@ -188,7 +188,7 @@
     user: null,
     activeView: location.hash ? location.hash.replace('#', '') : 'overview',
     orderFilter: 'all',
-    orderSort: 'newest',      // newest|oldest|total-desc|total-asc
+    orderSort: 'type',        // type|newest|oldest|total-desc|total-asc（20261231accttypesort1: 既定は種類（状態）順）
     orderPeriod: 'all',       // all|30d|90d|year
     orderQuery: '',
     assetFilter: 'points',
@@ -621,6 +621,24 @@
       cancel:  'キャンセル',
       refund:  '返品・返金'
     })[status] || '受付済み';
+  }
+
+  // 20261231accttypesort1: 客人端はできるだけ種類（状態）ごとにまとめて並べる。
+  // 注文はタブと同じ順（お支払い待ち→発送待ち→発送済み→レビュー待ち→
+  // 完了→キャンセル→返品・返金）、同じ種類の中は新しい順。
+  function orderTypeRank(order) {
+    var rank = { pay: 0, ship: 1, receive: 2, review: 3, done: 4, cancel: 5, refund: 6 };
+    var r = rank[order && order.status];
+    return r == null ? 7 : r;
+  }
+  // 返品は手続きの段階順（申請受付→承認→返送済み→検品中→返金手続き中→
+  // 完了→却下→取消）、同じ段階の中は新しい順。
+  function returnTypeRank(r) {
+    var rank = { '申請受付': 0, '受付': 0, '承認': 1, '返送待ち': 1,
+      '返送済み': 2, '検品中': 3, '返金手続き中': 4, '完了': 5,
+      '却下': 6, '取消': 7, 'キャンセル': 7 };
+    var v = rank[r && r.status];
+    return v == null ? 8 : v;
   }
 
   // ══════════════════════════════════
@@ -2171,6 +2189,23 @@
         actions.push(['返品・返金申請','return-request','subtle']);
       }
     }
+    // 20261231accttypesort1: 操作ボタンも種類ごとにまとめる
+    // （主手続き・配送→レビュー→書類→購入・サポート→返品→キャンセル・削除）。
+    var actionTypeRank = {
+      'bank-panel': 0, 'pay-now': 0, 'expedite-shipping': 0,
+      'confirm-received': 0, 'track-order': 0, 'detail': 0,
+      'write-review': 1,
+      'download-receipt': 2,
+      'rebuy': 3, 'contact-support': 3, 'after-service': 3,
+      'return-status': 4, 'return-request': 4, 'request-refund': 4,
+      'cancel-order': 5, 'delete-order': 5
+    };
+    actions = actions.map(function (a, i) { return { a: a, i: i }; })
+      .sort(function (x, y) {
+        var rx = actionTypeRank[x.a[1]]; if (rx == null) rx = 3;
+        var ry = actionTypeRank[y.a[1]]; if (ry == null) ry = 3;
+        return (rx - ry) || (x.i - y.i);
+      }).map(function (x) { return x.a; });
     return actions.map(function (a, i) {
       return '<button class="mini-btn ' + (a[2] === 'subtle' ? 'subtle-btn' : (i === 0 ? 'primary' : '')) + '" type="button" data-order-action="' + a[1] + '" data-order-id="' + esc(order.id) + '">' + a[0] + '</button>';
     }).join('');
@@ -3561,10 +3596,27 @@
         '返品・返金申請はまだございません。完了したご注文（到着後7日以内）の' +
         '「返品・返金申請」ボタンからお手続きいただけます。</div>';
     }
-    return '<div class="return-list">' + state.returns.map(function (r) {
+    // 20261231accttypesort1: 返品も段階（種類）ごとにまとめて見出しを付ける。
+    var sortedReturns = state.returns.slice().sort(function (a, b) {
+      return (returnTypeRank(a) - returnTypeRank(b)) ||
+        (orderTimestampRaw(b.createdAt) - orderTimestampRaw(a.createdAt));
+    });
+    var returnCounts = {};
+    sortedReturns.forEach(function (r) {
+      var k = r.status || '受付済み';
+      returnCounts[k] = (returnCounts[k] || 0) + 1;
+    });
+    var lastReturnType = null;
+    return '<div class="return-list">' + sortedReturns.map(function (r) {
+      var typeHead = '';
+      if ((r.status || '受付済み') !== lastReturnType) {
+        lastReturnType = r.status || '受付済み';
+        typeHead = '<h3 class="order-month">' + esc(lastReturnType) +
+          '（' + returnCounts[lastReturnType] + '件）</h3>';
+      }
       var firstItem = (Array.isArray(r.items) && r.items[0]) || null;
       var imgHtml = firstItem ? productImgTag(firstItem, 'thumb') : '';
-      return '<article class="order-card return-card acct-summary-card' +
+      var cardHtml = '<article class="order-card return-card acct-summary-card' +
         (r.status === '完了' ? ' is-return-done' : '') +
         '" data-return-detail="' + esc(r._docId || r._id || '') +
         '" role="button" tabindex="0" aria-label="返品 ' +
@@ -3577,6 +3629,7 @@
         '<div class="item-spec">理由：' + esc(r.reason || '—') + '</div></div>' +
         '<span class="acct-summary-chev" aria-hidden="true">›</span></div>' +
         '<div class="acct-summary-hint">詳細・進捗・お手続きはこちら</div></article>';
+      return typeHead + cardHtml;
     }).join('') + '</div>';
   }
   function returnStatusGuide(status) {
@@ -3792,6 +3845,12 @@
       return true;
     });
     list = list.slice().sort(function (a, b) {
+      // 20261231accttypesort1: 種類（状態）順が既定。同じ種類は新しい順。
+      if (state.orderSort === 'type') {
+        return (orderTypeRank(a) - orderTypeRank(b)) ||
+          (b.timestamp - a.timestamp) ||
+          String(b.id).localeCompare(String(a.id));
+      }
       if (state.orderSort === 'oldest') return a.timestamp - b.timestamp;
       if (state.orderSort === 'total-desc') return b.total - a.total || b.timestamp - a.timestamp;
       if (state.orderSort === 'total-asc') return a.total - b.total || b.timestamp - a.timestamp;
@@ -3804,16 +3863,33 @@
             return '<option value="' + o[0] + '"' + (state.orderPeriod === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') + '</select></label>' +
         '<label class="order-tool"><span>並び替え</span><select id="orderSortSel">' +
-          [['newest','注文日：新しい順'],['oldest','注文日：古い順'],['total-desc','金額：高い順'],['total-asc','金額：低い順']].map(function (o) {
+          [['type','種類（状態）順'],['newest','注文日：新しい順'],['oldest','注文日：古い順'],['total-desc','金額：高い順'],['total-asc','金額：低い順']].map(function (o) {
             return '<option value="' + o[0] + '"' + (state.orderSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') + '</select></label>' +
         '<label class="order-tool order-tool-search"><span>検索</span>' +
           '<input id="orderQueryInput" type="search" placeholder="注文番号・商品名" value="' + esc(state.orderQuery) + '"></label>' +
         '<div class="order-count">' + list.length + '件 ／ 全' + all.length + '件</div>' +
       '</div>';
-    // 日付順のときは年月で区切る（大手ECの注文履歴形式）
+    // 日付順のときは年月で区切る（大手ECの注文履歴形式）。
+    // 種類順で「すべて」表示のときは状態（種類）ごとに見出しで区切る。
     var listHtml = '';
-    if (list.length && (state.orderSort === 'newest' || state.orderSort === 'oldest')) {
+    if (list.length && state.orderSort === 'type' && state.orderFilter === 'all') {
+      var typeCounts = {};
+      list.forEach(function (o) {
+        var k = statusText(o.status);
+        typeCounts[k] = (typeCounts[k] || 0) + 1;
+      });
+      var lastType = '';
+      list.forEach(function (o) {
+        var label = statusText(o.status);
+        if (label !== lastType) {
+          listHtml += '<h3 class="order-month">' + esc(label) +
+            '（' + typeCounts[label] + '件）</h3>';
+          lastType = label;
+        }
+        listHtml += orderCard(o);
+      });
+    } else if (list.length && (state.orderSort === 'newest' || state.orderSort === 'oldest')) {
       var lastMonth = '';
       list.forEach(function (o) {
         var d = o.timestamp ? new Date(o.timestamp) : null;
