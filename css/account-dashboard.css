@@ -2020,20 +2020,3 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .orders-head-card .order-tool select:focus,#accountShell .orders-head-card .order-tool input:focus{border-color:rgba(201,169,110,.65);background:rgba(255,255,255,.92);box-shadow:0 0 0 3px rgba(201,169,110,.18)}
 #accountShell .orders-head-card .order-tool-search{grid-column:1/-1;min-width:0}
 @media(max-width:640px){#accountShell .orders-head-card{padding:15px 14px 13px;border-radius:22px}#accountShell .orders-head-en{display:none}}
-
-/*20261231orderssummary1 注文履歴: 外は概要カード、タップでApple頭部線シート
-  （説明・情報格・状態タブ・期間/並び替え/検索はシート内）*/
-#accountShell .orders-summary-card{margin:2px 0 14px;padding:15px 16px 13px;border-radius:24px;background:linear-gradient(165deg,rgba(255,253,249,.97),rgba(250,246,238,.92));border:1px solid rgba(231,221,203,.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 24px rgba(138,109,47,.08);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s ease}
-#accountShell .orders-summary-card:active{transform:scale(.995)}
-#accountShell .orders-summary-card:focus-visible{outline:2px solid rgba(201,169,110,.7);outline-offset:2px}
-#accountShell .orders-summary-card .acct-summary-chev{margin-left:auto}
-#accountShell .orders-summary-meta{display:flex;gap:18px;margin-top:10px;font-size:12px;color:rgba(60,60,67,.62);font-variant-numeric:tabular-nums}
-#accountShell .orders-summary-meta strong{font-size:14px;font-weight:800;color:#1d2a44}
-#accountShell .orders-summary-cond{margin:7px 0 0;font-size:12px;line-height:1.6;color:#6f675c;overflow-wrap:anywhere}
-#accountShell .orders-summary-hint{margin:3px 0 0;font-size:11px;color:rgba(60,60,67,.55);letter-spacing:.04em}
-#accountShell .orders-sheet-head .orders-head-en{margin-right:34px}
-#accountShell .orders-sheet-body{padding:14px 16px 22px}
-#accountShell .orders-sheet-card{margin:0}
-#accountShell .orders-sheet-card .tabs{margin-top:0}
-#accountShell .orders-sheet-apply{display:block;width:100%;height:48px;margin-top:14px;border:0;border-radius:999px;background:linear-gradient(160deg,#e8d5a8,#c9a96e);color:#1d2a44;font-size:14px;font-weight:800;letter-spacing:.04em;cursor:pointer;white-space:nowrap;box-shadow:0 8px 20px rgba(138,109,47,.22);-webkit-tap-highlight-color:transparent}
-#accountShell .orders-sheet-apply:active{transform:scale(.985)}
