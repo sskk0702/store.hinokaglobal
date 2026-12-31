@@ -1352,6 +1352,54 @@
       #view-orders .ship-form{grid-template-columns:minmax(0,1fr)}
       #view-orders .ship-form .ship-send{grid-column:auto}
     }
+
+    /* ===== 注文詳細ポップアップ 20261231orderdetailmodal1 =====
+       一覧の下に詳細を開かず、タップでAppleガラスのポップアップを開いて
+       その中で入金確認・発送・キャンセル・伝票プレビューまで操作する。 */
+    .order-detail-overlay{position:fixed;inset:0;z-index:9990;display:flex;
+      align-items:center;justify-content:center;padding:20px;
+      background:rgba(13,21,38,.28);backdrop-filter:blur(10px) saturate(1.25);
+      -webkit-backdrop-filter:blur(10px) saturate(1.25);
+      opacity:0;transition:opacity .22s ease}
+    .order-detail-overlay.open{opacity:1}
+    .order-detail-dialog{width:min(720px,100%);max-height:min(88dvh,920px);
+      display:flex;flex-direction:column;box-sizing:border-box;border-radius:32px;
+      overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.88),rgba(252,249,243,.74));
+      backdrop-filter:blur(36px) saturate(1.9) brightness(1.06);
+      -webkit-backdrop-filter:blur(36px) saturate(1.9) brightness(1.06);
+      border:1px solid rgba(255,255,255,.92);
+      box-shadow:0 28px 72px rgba(7,13,24,.28),inset 0 1px 0 rgba(255,255,255,.95);
+      transform:translateY(14px) scale(.985);opacity:0;
+      transition:transform .32s cubic-bezier(.3,1.2,.36,1),opacity .2s ease}
+    .order-detail-overlay.open .order-detail-dialog{transform:none;opacity:1}
+    .order-detail-head{flex:none;display:flex;align-items:center;
+      justify-content:space-between;gap:12px;padding:16px 18px 12px;
+      border-bottom:1px solid rgba(201,169,110,.30)}
+    .order-detail-title-wrap{min-width:0}
+    .order-detail-kicker{font-size:11px;font-weight:700;letter-spacing:.14em;color:#8a6420}
+    .order-detail-number{font-size:17px;font-weight:700;color:#1d2a44;
+      line-height:1.35;word-break:break-all}
+    .order-detail-customer{font-size:12px;color:#8a8175;line-height:1.5;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .order-detail-close{flex:none;min-height:40px;padding:0 20px;border-radius:999px;
+      border:1px solid rgba(201,169,110,.55);background:rgba(255,255,255,.68);
+      font-family:inherit;font-size:13px;font-weight:700;color:#2c3852;cursor:pointer;
+      -webkit-tap-highlight-color:transparent}
+    .order-detail-close:active{background:rgba(201,169,110,.22)}
+    .order-detail-body{overflow-y:auto;-webkit-overflow-scrolling:touch;
+      overscroll-behavior:contain;padding:2px 18px 22px}
+    .order-detail-body .detail-section{margin-top:12px;padding:14px;
+      border:1px solid rgba(201,169,110,.30);border-radius:18px;
+      background:rgba(255,255,255,.52)}
+    body.order-detail-open{overflow:hidden}
+    @media (max-width:768px){
+      .order-detail-overlay{align-items:flex-end;padding:0}
+      .order-detail-dialog{width:100%;max-height:92dvh;border-radius:28px 28px 0 0;
+        transform:translateY(28px)}
+      .order-detail-body{padding:2px 14px calc(20px + env(safe-area-inset-bottom))}
+    }
+    @media (prefers-reduced-motion:reduce){
+      .order-detail-overlay,.order-detail-dialog{transition-duration:.01s}}
     /* 印刷时去玻璃（白底黑字） */
     @media print{
       body{background:#fff}body::before{display:none}
@@ -2893,14 +2941,185 @@ function formatDialogMessage(msg) {
       ti.classList.toggle('ng', !v.ok);
       return v;
     }
+
+    /* 20261231orderdetailmodal1 注文詳細ポップアップ。
+       一覧行タップで開き、操作はすべてポップアップ内で行う。
+       リアルタイム再描画時は開いたまま中身だけ最新化し、
+       入力中の追跡番号・配送会社・スクロール位置を保持する。 */
+    var _orderDetailModalId = null;
+    var _orderDetailHtmlById = {};
+    function ensureOrderDetailModal() {
+      var overlay = document.getElementById('orderDetailModal');
+      if (overlay) return overlay;
+      overlay = document.createElement('div');
+      overlay.id = 'orderDetailModal';
+      overlay.className = 'order-detail-overlay';
+      overlay.style.display = 'none';
+      overlay.innerHTML =
+        '<div class="order-detail-dialog" role="dialog" aria-modal="true" aria-label="注文詳細">' +
+        '<div class="order-detail-head"><div class="order-detail-title-wrap">' +
+        '<div class="order-detail-kicker">注文詳細</div>' +
+        '<div class="order-detail-number"></div>' +
+        '<div class="order-detail-customer"></div></div>' +
+        '<button type="button" class="order-detail-close">閉じる</button></div>' +
+        '<div class="order-detail-body"></div></div>';
+      (document.getElementById('view-orders') || document.body).appendChild(overlay);
+      overlay.addEventListener('click', function(e) {
+        if (e.target === overlay || e.target.closest('.order-detail-close')) {
+          closeOrderDetailModal();
+        }
+      });
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && _orderDetailModalId) closeOrderDetailModal();
+      });
+      bindOrderDetailEvents(overlay);
+      return overlay;
+    }
+    function openOrderDetailModal(id) {
+      _orderDetailModalId = id;
+      var overlay = ensureOrderDetailModal();
+      refreshOrderDetailModal(true);
+      if (!_orderDetailModalId) return;
+      overlay.style.display = 'flex';
+      document.body.classList.add('order-detail-open');
+      requestAnimationFrame(function() { overlay.classList.add('open'); });
+    }
+    function closeOrderDetailModal() {
+      _orderDetailModalId = null;
+      var overlay = document.getElementById('orderDetailModal');
+      document.body.classList.remove('order-detail-open');
+      if (!overlay) return;
+      overlay.classList.remove('open');
+      setTimeout(function() {
+        if (!_orderDetailModalId) overlay.style.display = 'none';
+      }, 220);
+    }
+    function refreshOrderDetailModal(resetScroll) {
+      if (!_orderDetailModalId) return;
+      var overlay = ensureOrderDetailModal();
+      var body = overlay.querySelector('.order-detail-body');
+      var html = _orderDetailHtmlById[_orderDetailModalId];
+      if (html == null) { closeOrderDetailModal(); return; }
+      var order = allOrders.find(function(x) { return x._id === _orderDetailModalId; }) || {};
+      overlay.querySelector('.order-detail-number').textContent =
+        order.orderNumber || _orderDetailModalId;
+      overlay.querySelector('.order-detail-customer').textContent =
+        [order.name || '', order.email || ''].filter(Boolean).join('／');
+      var oldForm = body.querySelector('.ship-form');
+      var shipOpen = !!(oldForm && oldForm.style.display !== 'none');
+      var oldInput = oldForm ? oldForm.querySelector('.tracking-input') : null;
+      var oldSelect = oldForm ? oldForm.querySelector('.carrier-select') : null;
+      var trackingVal = oldInput ? oldInput.value : null;
+      var carrierVal = oldSelect ? oldSelect.value : null;
+      var hadFocus = !!(oldInput && document.activeElement === oldInput);
+      var selStart = hadFocus ? oldInput.selectionStart : null;
+      var scrollTop = body.scrollTop;
+      body.innerHTML = html;
+      var form = body.querySelector('.ship-form');
+      if (form) {
+        if (shipOpen) form.style.display = 'grid';
+        var input = form.querySelector('.tracking-input');
+        var select = form.querySelector('.carrier-select');
+        if (input && trackingVal != null) input.value = trackingVal;
+        if (select && carrierVal) select.value = carrierVal;
+        updateTrackingHint(form);
+        if (input && hadFocus) {
+          input.focus();
+          try { input.setSelectionRange(selStart, selStart); } catch (e) {}
+        }
+      }
+      body.scrollTop = resetScroll ? 0 : scrollTop;
+    }
+    function bindOrderDetailEvents(container) {
+      container.addEventListener('click', async function(e) {
+        var printBtn = e.target.closest('button[data-print]');
+        if (printBtn) {
+          e.stopPropagation();
+          previewOrderDocument(printBtn.dataset.id, printBtn.dataset.print);
+          return;
+        }
+        var shipBtn = e.target.closest('.ship-send');
+        if (shipBtn) {
+          if (shipBtn.disabled) return;
+          e.stopPropagation();
+          var form = shipBtn.closest('.ship-form');
+          var sid = form.dataset.id;
+          var carrier = form.querySelector('.carrier-select').value;
+          var ti = form.querySelector('.tracking-input');
+          var v = validateTrackingNumber(carrier, ti.value);
+          updateTrackingHint(form);
+          if (!v.ok) { adminAlert(v.message); ti.focus(); return; }
+          var tracking = v.normalized;
+          var dup = allOrders.find(function(x) {
+            return x._id !== sid && x.trackingNumber &&
+              normalizeTrackingNumber(x.trackingNumber) === tracking;
+          });
+          if (dup && !await adminConfirm('同じ追跡番号（' + v.formatted + '）が別の注文（' +
+              (dup.orderNumber || dup._id) + '）にも登録されています。' +
+              '同じ荷物の番号を使い回していないかご確認ください。このまま発送済みにしますか？')) return;
+          if (!await adminConfirm('発送済みに更新し、お客様へ発送通知メールを送信します。\n\n配送会社：' +
+              (TRACKING_CARRIERS[carrier] || {}).label + '\n追跡番号：' + v.formatted +
+              '\n\nよろしいですか？')) return;
+          shipBtn.disabled = true;
+          setOrderButtonsDisabled(container, sid, true);
+          shipOrder(sid, carrier, tracking).catch(function() {
+            shipBtn.disabled = false;
+            setOrderButtonsDisabled(container, sid, false);
+          });
+          return;
+        }
+        var btn = e.target.closest('button[data-action]');
+        if (!btn || btn.disabled) return;
+        e.stopPropagation();
+        var id = btn.dataset.id;
+        var action = btn.dataset.action;
+        if (action === 'ship') {
+          var sf = container.querySelector('.ship-form[data-id="' + id + '"]');
+          if (sf) {
+            var opening = sf.style.display === 'none';
+            sf.style.display = opening ? 'grid' : 'none';
+            if (opening) {
+              var sti = sf.querySelector('.tracking-input');
+              if (sti) setTimeout(function() { sti.focus(); }, 60);
+            }
+          }
+          return;
+        }
+        if (action === 'cancel') {
+          cancelOrderWithRefund(container, id).catch(function() {
+            setOrderButtonsDisabled(container, id, false);
+          });
+          return;
+        }
+        var statusMap = { confirm: '処理中', prepare: '処理中', complete: '注文完了' };
+        if (statusMap[action]) {
+          var ord = allOrders.find(function(x) { return x._id === id; }) || {};
+          var confirmMsg = {
+            confirm: '会社口座への入金を確認済みですか？\n\n注文番号：' + (ord.orderNumber || id) + '\n金額：¥' + (Number(ord.total) || 0).toLocaleString('ja-JP') + '\n照合：金額・振込依頼人名（注文番号＋注文者名／会社名）\n\n「OK」を押すと入金確認済み（処理中・発送準備）となり、お客様へ入金確認メールが自動送信されます。未入金・金額不一致の場合はキャンセルしてください。',
+            prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
+            complete: 'この注文を「注文完了」に更新しますか？'
+          }[action];
+          if (!await adminConfirm(confirmMsg)) return;
+          setOrderButtonsDisabled(container, id, true);
+          updateOrderStatus(id, statusMap[action]).catch(function() {
+            setOrderButtonsDisabled(container, id, false);
+          });
+        }
+      });
+      container.addEventListener('input', function(e) {
+        var form = e.target.closest && e.target.closest('.ship-form');
+        if (form) setTimeout(function() { updateTrackingHint(form); }, 0);
+      });
+      container.addEventListener('change', function(e) {
+        var form = e.target.closest && e.target.closest('.ship-form');
+        if (form) updateTrackingHint(form);
+      });
+    }
     function renderOrders() {
       var filtered = filteredOrders();
       // リアルタイム再描画で開いている詳細・入力中の追跡番号を失わない
-      var _openIds = {}, _shipOpen = {}, _trackingVals = {}, _carrierVals = {};
-      document.querySelectorAll('#ordersArea .detail-row').forEach(function(r) {
-        if (r.style.display !== 'none' && r.dataset.orderId) _openIds[r.dataset.orderId] = true;
-      });
-      document.querySelectorAll('#ordersArea .ship-form').forEach(function(f) {
+      var _shipOpen = {}, _trackingVals = {}, _carrierVals = {};
+      document.querySelectorAll('#ordersArea .ship-form, #orderDetailModal .ship-form').forEach(function(f) {
         if (f.style.display !== 'none') _shipOpen[f.dataset.id] = true;
         var ti = f.querySelector('.tracking-input');
         if (ti && ti.value) _trackingVals[f.dataset.id] = ti.value;
@@ -2914,9 +3133,60 @@ function formatDialogMessage(msg) {
         if (_ff) _focusId = _ff.dataset.id;
       }
 
+      function buildOrderDetailHtml(o) {
+        var pay = paymentStatus(o);
+        var items = (o.items || []).map(function(it) {
+          return esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) +
+            '　¥' + (((Number(it.price) || 0) * (Number(it.qty) || 1)).toLocaleString('ja-JP'));
+        }).join('<br>');
+        return '<div class="detail-section"><h4>お支払い・金額</h4><div style="font-size:12px;line-height:2;">' +
+          '支払方法：' + esc(o.paymentMethod || '—') + '　支払い状況：<strong>' + pay.label + '</strong><br>' +
+          '商品小計 ¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP') +
+          (o.discount ? '　割引 −¥' + (Number(o.discount) || 0).toLocaleString('ja-JP') : '') +
+          '　送料 ¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') +
+          '　<strong>合計（税込） ¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</strong>' +
+          (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
+          (o.refundId ? '<br><span style="color:#2e7d32;font-weight:700;">返金済み：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '（返金ID：' + esc(o.refundId) + '）</span>' : '') +
+          (o.refundStatus === 'manual-required' ? '<br><span style="color:#c00;font-weight:700;">⚠ 手動返金が必要です（返金予定額：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '）。返金完了後はStripe／PayPal／銀行の記録をご確認ください。</span>' : '') +
+          '</div></div>' +
+          '<div class="detail-section"><h4>請求書・領収書の宛名</h4><div style="font-size:12px;">' +
+          (o.receiptName
+            ? '<strong>' + esc(o.receiptName) + '</strong>（お客様指定）'
+            : '指定なし（注文者名「' + esc(o.name || '—') + '」で発行）') +
+          '</div></div>' +
+          '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
+          (o.trackingNumber
+            ? '<div class="detail-section"><h4>配送情報</h4><div style="font-size:12px;">' +
+              esc({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸' }[o.carrier] || o.carrier || '') +
+              '　追跡番号：' + esc(o.trackingNumber) + '</div></div>'
+            : '') +
+          '<div class="detail-section"><h4>商品明細</h4><div class="detail-items">' + (items || '明細なし') + '</div></div>' +
+          '<div class="detail-section"><h4>注文の流れ・次の操作</h4>' +
+          orderFlowHtml(o) +
+          '<div class="action-btns">' + orderActionButtonsHtml(o) + '</div>' +
+          '<div class="ship-form" data-id="' + esc(o._id) + '" style="display:' + (_shipOpen[o._id] ? 'grid' : 'none') + ';">' + /*20261231shipform1*/
+          '<select class="carrier-select">' +
+          ['sagawa|佐川急便', 'yamato|ヤマト運輸', 'japanpost|日本郵便', 'seino|西濃運輸'].map(function(c) {
+            var p = c.split('|');
+            return '<option value="' + p[0] + '"' + ((_carrierVals[o._id] || o.carrier) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+          }).join('') +
+          '</select>' +
+          '<input type="text" class="tracking-input" autocomplete="off" inputmode="text" maxlength="20" aria-label="追跡番号" placeholder="追跡番号を入力" value="' + esc(_trackingVals[o._id] || o.trackingNumber || '') + '">' +
+          '<div class="tracking-hint" role="status"></div>' +
+          '<button class="ship-send">発送済みに更新</button>' +
+          '</div>' +
+          '</div>' +
+          '';
+      }
+      _orderDetailHtmlById = {};
       if (filtered.length === 0) {
         document.getElementById('ordersArea').innerHTML = '<div class="empty">' +
           (allOrders.length ? (document.getElementById('filterStatus').value === '__ship_pending__' && !document.getElementById('filterSearch').value ? '発送待ちの注文はありません。全ステータスに切り替えると全注文を表示できます。' : '検索条件に該当する注文がありません。条件を変更してお試しください。') : '注文はまだありません。') + '</div>';
+        if (_orderDetailModalId) {
+          var _emptyModalOrder = allOrders.find(function(x) { return x._id === _orderDetailModalId; });
+          if (_emptyModalOrder) _orderDetailHtmlById[_orderDetailModalId] = buildOrderDetailHtml(_emptyModalOrder);
+        }
+        refreshOrderDetailModal(false);
         if (window.__adminExtrasOnOrdersRendered) window.__adminExtrasOnOrdersRendered();
         return;
       }
@@ -2995,149 +3265,20 @@ function formatDialogMessage(msg) {
           })() + '</td>';
         tbody.appendChild(tr);
 
-        var detailTr = document.createElement('tr');
-        detailTr.className = 'detail-row';
-        detailTr.dataset.orderId = o._id;
-        detailTr.style.display = _openIds[o._id] ? '' : 'none';
-        var items = (o.items || []).map(function(it) {
-          return esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) +
-            '　¥' + (((Number(it.price) || 0) * (Number(it.qty) || 1)).toLocaleString('ja-JP'));
-        }).join('<br>');
-        detailTr.innerHTML = '<td colspan="7">' +
-          '<div class="detail-section"><h4>お支払い・金額</h4><div style="font-size:12px;line-height:2;">' +
-          '支払方法：' + esc(o.paymentMethod || '—') + '　支払い状況：<strong>' + pay.label + '</strong><br>' +
-          '商品小計 ¥' + (Number(o.subtotal) || 0).toLocaleString('ja-JP') +
-          (o.discount ? '　割引 −¥' + (Number(o.discount) || 0).toLocaleString('ja-JP') : '') +
-          '　送料 ¥' + (Number(o.shipping) || 0).toLocaleString('ja-JP') +
-          '　<strong>合計（税込） ¥' + (Number(o.total) || 0).toLocaleString('ja-JP') + '</strong>' +
-          (o.needsReview ? '<br><span style="color:#c00;font-weight:700;">⚠ 在庫不足のため要確認（発送前に在庫をご確認ください）</span>' : '') +
-          (o.refundId ? '<br><span style="color:#2e7d32;font-weight:700;">返金済み：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '（返金ID：' + esc(o.refundId) + '）</span>' : '') +
-          (o.refundStatus === 'manual-required' ? '<br><span style="color:#c00;font-weight:700;">⚠ 手動返金が必要です（返金予定額：¥' + (Number(o.refundAmount) || 0).toLocaleString('ja-JP') + '）。返金完了後はStripe／PayPal／銀行の記録をご確認ください。</span>' : '') +
-          '</div></div>' +
-          '<div class="detail-section"><h4>請求書・領収書の宛名</h4><div style="font-size:12px;">' +
-          (o.receiptName
-            ? '<strong>' + esc(o.receiptName) + '</strong>（お客様指定）'
-            : '指定なし（注文者名「' + esc(o.name || '—') + '」で発行）') +
-          '</div></div>' +
-          '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
-          (o.trackingNumber
-            ? '<div class="detail-section"><h4>配送情報</h4><div style="font-size:12px;">' +
-              esc({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸' }[o.carrier] || o.carrier || '') +
-              '　追跡番号：' + esc(o.trackingNumber) + '</div></div>'
-            : '') +
-          '<div class="detail-section"><h4>商品明細</h4><div class="detail-items">' + (items || '明細なし') + '</div></div>' +
-          '<div class="detail-section"><h4>注文の流れ・次の操作</h4>' +
-          orderFlowHtml(o) +
-          '<div class="action-btns">' + orderActionButtonsHtml(o) + '</div>' +
-          '<div class="ship-form" data-id="' + esc(o._id) + '" style="display:' + (_shipOpen[o._id] ? 'grid' : 'none') + ';">' + /*20261231shipform1*/
-          '<select class="carrier-select">' +
-          ['sagawa|佐川急便', 'yamato|ヤマト運輸', 'japanpost|日本郵便', 'seino|西濃運輸'].map(function(c) {
-            var p = c.split('|');
-            return '<option value="' + p[0] + '"' + ((_carrierVals[o._id] || o.carrier) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
-          }).join('') +
-          '</select>' +
-          '<input type="text" class="tracking-input" autocomplete="off" inputmode="text" maxlength="20" aria-label="追跡番号" placeholder="追跡番号を入力" value="' + esc(_trackingVals[o._id] || o.trackingNumber || '') + '">' +
-          '<div class="tracking-hint" role="status"></div>' +
-          '<button class="ship-send">発送済みに更新</button>' +
-          '</div>' +
-          '</div>' +
-          '</td>';
-        tbody.appendChild(detailTr);
-
-        tr.addEventListener('click', function() {
-          detailTr.style.display = detailTr.style.display === 'none' ? '' : 'none';
+        _orderDetailHtmlById[o._id] = buildOrderDetailHtml(o);
+        tr.title = 'タップで注文詳細を開く';
+        tr.addEventListener('click', function(e) {
+          if (e.target.closest('input,button,a,select,label')) return;
+          openOrderDetailModal(o._id);
         });
+
       });
 
-      tbody.addEventListener('click', async function(e) {
-        var printBtn = e.target.closest('button[data-print]');
-        if (printBtn) {
-          e.stopPropagation();
-          previewOrderDocument(printBtn.dataset.id, printBtn.dataset.print);
-          return;
-        }
-        var btn = e.target.closest('button[data-action]');
-        if (!btn || btn.disabled) return;
-        e.stopPropagation();
-        var id = btn.dataset.id;
-        var action = btn.dataset.action;
-        if (action === 'ship') {
-          var sf = tbody.querySelector('.ship-form[data-id="' + id + '"]');
-          if (sf) {
-            var _opening = sf.style.display === 'none';
-            sf.style.display = _opening ? 'grid' : 'none'; /*20261231shipform1*/
-            if (_opening) { var _ti = sf.querySelector('.tracking-input'); if (_ti) setTimeout(function(){ _ti.focus(); }, 60); }
-          }
-          return;
-        }
-        if (action === 'cancel') {
-          cancelOrderWithRefund(tbody, id).catch(function() {
-            setOrderButtonsDisabled(tbody, id, false);
-          });
-          return;
-        }
-        var statusMap = { confirm: '処理中', prepare: '処理中', complete: '注文完了' };
-        if (statusMap[action]) {
-          var _ord = allOrders.find(function(x){ return x._id === id; }) || {};
-          var confirmMsg = {
-            confirm: '会社口座への入金を確認済みですか？\n\n注文番号：' + (_ord.orderNumber || id) + '\n金額：¥' + (Number(_ord.total)||0).toLocaleString('ja-JP') + '\n照合：金額・振込依頼人名（注文番号＋注文者名／会社名）\n\n「OK」を押すと入金確認済み（処理中・発送準備）となり、お客様へ入金確認メールが自動送信されます。未入金・金額不一致の場合はキャンセルしてください。',
-            prepare: '発送準備を開始し、「処理中」に更新しますか？\n（請求書払いのため、この時点ではお客様へのメールは送信されません）',
-            complete: 'この注文を「注文完了」に更新しますか？'
-          }[action];
-          if (!await adminConfirm(confirmMsg)) return;
-          setOrderButtonsDisabled(tbody, id, true);
-          updateOrderStatus(id, statusMap[action]).catch(function() {
-            setOrderButtonsDisabled(tbody, id, false);
-          });
-        }
-      });
-
-      tbody.addEventListener('input', function(e) {
-        var form = e.target.closest && e.target.closest('.ship-form');
-        if (form) setTimeout(function() { updateTrackingHint(form); }, 0);
-      });
-      tbody.addEventListener('change', function(e) {
-        var form = e.target.closest && e.target.closest('.ship-form');
-        if (form) updateTrackingHint(form);
-      });
-      tbody.querySelectorAll('.ship-form').forEach(updateTrackingHint);
-      tbody.addEventListener('click', async function(e) {
-        var btn = e.target.closest('.ship-send');
-        if (!btn || btn.disabled) return;
-        e.stopPropagation();
-        var form = btn.closest('.ship-form');
-        var id = form.dataset.id;
-        var carrier = form.querySelector('.carrier-select').value;
-        var _ti2 = form.querySelector('.tracking-input');
-        var _v = validateTrackingNumber(carrier, _ti2.value);
-        updateTrackingHint(form);
-        if (!_v.ok) {
-          adminAlert(_v.message);
-          _ti2.focus();
-          return;
-        }
-        var tracking = _v.normalized;
-        var _dup = allOrders.find(function(x) {
-          return x._id !== id && x.trackingNumber &&
-            normalizeTrackingNumber(x.trackingNumber) === tracking;
-        });
-        if (_dup && !await adminConfirm('同じ追跡番号（' + _v.formatted + '）が別の注文（' +
-            (_dup.orderNumber || _dup._id) + '）にも登録されています。' +
-            '同じ荷物の番号を使い回していないかご確認ください。このまま発送済みにしますか？')) return;
-        if (!await adminConfirm('発送済みに更新し、お客様へ発送通知メールを送信します。\n\n配送会社：' +
-            (TRACKING_CARRIERS[carrier] || {}).label + '\n追跡番号：' + _v.formatted +
-            '\n\nよろしいですか？')) return;
-        btn.disabled = true;
-        setOrderButtonsDisabled(tbody, id, true);
-        shipOrder(id, carrier, tracking).catch(function() {
-          btn.disabled = false;
-          setOrderButtonsDisabled(tbody, id, false);
-        });
-      });
-      if (_focusId) {
-        var _fi = tbody.querySelector('.ship-form[data-id="' + _focusId + '"] .tracking-input');
-        if (_fi) { _fi.focus(); try { _fi.setSelectionRange(_fi.value.length, _fi.value.length); } catch (e) {} }
+      if (_orderDetailModalId && _orderDetailHtmlById[_orderDetailModalId] == null) {
+        var _modalOrder = allOrders.find(function(x) { return x._id === _orderDetailModalId; });
+        if (_modalOrder) _orderDetailHtmlById[_orderDetailModalId] = buildOrderDetailHtml(_modalOrder);
       }
+      refreshOrderDetailModal(false);
       if (window.__adminExtrasOnOrdersRendered) window.__adminExtrasOnOrdersRendered();
     }
 
