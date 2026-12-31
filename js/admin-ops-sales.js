@@ -1605,7 +1605,9 @@
     });
   }
   function retCallable(name) {
-    return firebase.functions().region('asia-northeast1').httpsCallable(name);
+    // 20261231refundregion1: compat SDKは firebase.app().functions(region)。
+    // firebase.functions().region() は存在せず返金処理が即エラーになっていた。
+    return firebase.app().functions('asia-northeast1').httpsCallable(name);
   }
   // 返品操作は「回って消えて無反応」を絶対に起こさない（20261231returndeploy1）。
   // ・処理中トーストは完了まで消えず、経過秒数を表示する
