@@ -1102,7 +1102,7 @@
     if (retIsAutoCancelled(r)) return '次：商品が実際に届いた場合のみ「期限超過取消・商品到着で再開」';
     if (r.status === '返金手続き中' && r.refundPendingId) {
       return '次：Stripe返金は「' + (r.refundPendingStatus || '処理中') +
-        '」のため未完了。「返金状況を確認する」でStripeの確定状態を確認（確定までお客様へ完了メールは送られません）';
+        '」のため未完了。サーバーが自動でStripeへ照会し続け、succeeded になった時点で自動で「完了」となり完了メールが送信されます。追加の操作は不要です（確定までお客様へ完了メールは送られません）';
     }
     return {
       '申請受付': '次：「承認する」→ お客様へ返送案内が自動送信',
@@ -1267,12 +1267,49 @@
       });
       returnsLoaded = true;
       renderReturns();
+      scheduleReturnRefundAutoChecks();
     }, function (e) {
       if (!returnsLoaded && area) {
         area.innerHTML = OPS.errorBox('返品受付データを読み込めませんでした。', e);
       }
     });
   }
+  // 20261231refundauto1: 確認待ちStripe返金は、管理画面を開いている間も
+  // 30秒ごとに自動でStripeへ照会する（ボタンを押す必要はない）。
+  // succeeded になればサーバーが「完了」にし、完了メールも自動送信され、
+  // 一覧はリアルタイム購読でそのまま更新される。サーバー側でも
+  // pending直後ポーリング＋Webhook＋毎日9:00自動確認が並行して働く。
+  var retRefundAutoCheckAt = {};
+  var retRefundAutoCheckBusy = {};
+  function scheduleReturnRefundAutoChecks() {
+    if (!OPS.isAdmin || !OPS.isAdmin()) return;
+    returnsList.forEach(function (r) {
+      if (r.status !== '返金手続き中' || !r.refundPendingId) return;
+      var now = Date.now();
+      if (retRefundAutoCheckBusy[r._id]) return;
+      if (now - (retRefundAutoCheckAt[r._id] || 0) < 30000) return;
+      retRefundAutoCheckAt[r._id] = now;
+      retRefundAutoCheckBusy[r._id] = true;
+      retCall('adminCheckReturnRefund', { returnId: r._id })
+        .then(function (res) {
+          var d = (res && res.data) || {};
+          if (d.status === '完了') {
+            var synced = syncReturnLocal(r, '完了');
+            synced.refundPendingId = ''; r.refundPendingId = '';
+            synced.refundNotifyStatus = 'pending';
+            r.refundNotifyStatus = 'pending';
+            retForceRender = true;
+            try { renderReturns(); } finally { retForceRender = false; }
+            if (window.adminToast) {
+              window.adminToast('Stripe返金を確認し「完了」にしました。完了メールは自動送信されます。', 'success');
+            }
+          }
+        })
+        .catch(function () { /* 自動確認の失敗は次回に再試行（画面は止めない） */ })
+        .then(function () { retRefundAutoCheckBusy[r._id] = false; });
+    });
+  }
+  setInterval(scheduleReturnRefundAutoChecks, 30000);
   function retStatusBadge(s) {
     var cls = { '申請受付': 'pay', '受付': 'pay', '承認': 'processing',
       '返送待ち': 'processing', '返送済み': 'processing', '検品中': 'invoice', '返金手続き中': 'invoice', '取消': 'cancel',
@@ -1369,8 +1406,10 @@
           } else if (!OPS.isAdmin()) {
             actions += '<span class="note-text" style="margin:0;">返金処理は管理者のみ</span>';
           } else if (r.refundPendingId) {
+            // 20261231refundauto1: 確認はサーバー＋この画面が自動で行う。
+            // ボタンは今すぐ確認したい時用の補助（押さなくても自動で進む）。
             actions += '<button type="button" class="toolbar-btn" data-ret-act="check-refund" data-id="' +
-              esc(r._id) + '"' + btnPrimaryStyle() + '>返金状況を確認する</button>';
+              esc(r._id) + '"' + btnStyle() + '>今すぐ確認する（自動確認中）</button>';
           } else {
             actions += '<button type="button" class="toolbar-btn" data-ret-act="refund" data-id="' +
               esc(r._id) + '"' + btnPrimaryStyle() + '>' +
@@ -2144,7 +2183,7 @@
             try { renderReturns(); } finally { retForceRender = false; }
             return adminAlert(rd.refundPending
               ? (rd.message || 'Stripe返金はまだ処理中です。') +
-                '\n現在の状態：「返金手続き中」\n次：時間をおいて金色の「返金状況を確認する」を押してください。'
+                '\n現在の状態：「返金手続き中」\n次：サーバーが自動でStripeへ照会し続け、succeeded になった時点で自動で「完了」となり完了メールが送信されます。追加の操作は不要です。'
               : (d.message || 'Stripe返金手続きが完了いたしました。') +
                 '\n現在の状態：「完了」\nお客様へは返金案内入りの完了メールが自動送信されます。追加の操作は不要です。')
               .then(function () { focusReturnRow(r._id); return loadReturns(); });

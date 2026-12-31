@@ -4065,7 +4065,8 @@ exports.issueCouponToUser = onCall(
 // succeeded/failed/canceled へ変わった時、返品受付・注文へ反映する。
 // succeeded になるまでお客様へ「返金完了」とは通知しない。
 // ※ Stripeダッシュボードで refund.updated / charge.refunded の購読が必要。
-async function handleStripeRefundEvent(refund) {
+async function handleStripeRefundEvent(refund, source) {
+  const actor = source || 'stripe-webhook';
   if (!refund || !refund.id) return;
   const status = String(refund.status || '');
   const evidence = {
@@ -4119,12 +4120,12 @@ async function handleStripeRefundEvent(refund) {
             refundPendingId: admin.firestore.FieldValue.delete(),
             refundPendingStatus: admin.firestore.FieldValue.delete(),
             refundedAt: admin.firestore.FieldValue.serverTimestamp(),
-            refundedBy: 'stripe-webhook',
+            refundedBy: actor,
             refundClaimAt: admin.firestore.FieldValue.delete(),
             refundClaimBy: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             statusHistory: admin.firestore.FieldValue.arrayUnion({
-              from: cur.status, to: '完了', actor: 'stripe-webhook',
+              from: cur.status, to: '完了', actor,
               action: 'refund-webhook',
               reason: 'Stripe返金succeeded確認（' + refund.id + '）',
               at: new Date().toISOString(),
@@ -4138,7 +4139,13 @@ async function handleStripeRefundEvent(refund) {
           refundPendingStatus: status,
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
-        if (status === 'failed' || status === 'canceled') {
+        // 20261231refundauto1: 自動確認を繰り返しても、失敗の管理者通知は
+        // 同じ返金・同じ状態につき1回だけ送る。
+        const failKey = refund.id + ':' + status;
+        if ((status === 'failed' || status === 'canceled') &&
+            r.refundFailureNotifiedKey !== failKey) {
+          await doc.ref.update({ refundFailureNotifiedKey: failKey })
+            .catch(() => {});
           await sendBrevoMail(ADMIN_NOTIFY_EMAIL, '株式会社HINOKA',
             '【要対応：Stripe返金' + status + '】受付番号：' +
               (r.returnNumber || ''),
@@ -5987,7 +5994,8 @@ async function appendReturnMessage(r, status, title, body, idSuffix) {
   });
 }
 exports.onReturnStatusChange = onDocumentWritten(
-  { document: 'returns/{returnId}', secrets: [BREVO_API_KEY],
+  { document: 'returns/{returnId}',
+    secrets: [BREVO_API_KEY, STRIPE_SECRET_KEY],
     retry: true, memory: '512MiB', timeoutSeconds: 120 },
   async (event) => {
     const before = event.data && event.data.before.exists
@@ -6020,6 +6028,15 @@ exports.onReturnStatusChange = onDocumentWritten(
           }),
         });
       });
+      return;
+    }
+    // 20261231refundauto1: Stripe返金が pending で記録されたら、管理者が
+    // 「返金状況を確認する」を押さなくてもサーバーが自動でStripeへ照会し
+    // 続ける。succeeded になった時点で「完了」へ進み、完了メールも
+    // 自動送信される（下の状態変更処理）。まずこの実行内で短間隔に確認し、
+    // それでも確定しなければ毎日の自動確認とWebhookが引き継ぐ。
+    if (r.status === '返金手続き中' && r.refundPendingId) {
+      await pollPendingReturnRefund(afterSnap.ref, r.refundPendingId);
       return;
     }
     if (!r.status || before.status === r.status) return;
@@ -6205,24 +6222,32 @@ async function authorizeCronCall(request) {
     'この操作を実行する権限がありません。');
 }
 exports.processAutoConfirmReceipts = onCall(
-  { secrets: [BREVO_API_KEY], cors: [SITE],
+  { secrets: [BREVO_API_KEY, STRIPE_SECRET_KEY], cors: [SITE],
     memory: '512MiB', timeoutSeconds: 300 },
   async (request) => {
     const via = await authorizeCronCall(request);
     const receipts = await runAutoConfirmReceipts(via);
     const returns = await runReturnShipReminders(via)
       .catch((e) => ({ ok: false, error: String(e && e.message || e) }));
-    return { receipts, returns };
+    const refunds = await runPendingStripeRefundAutoChecks(via)
+      .catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+    return { receipts, returns, refunds };
   }
 );
 exports.dailyAutoConfirmReceipts = onSchedule(
   { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
-    region: 'asia-northeast1', secrets: [BREVO_API_KEY],
+    region: 'asia-northeast1', secrets: [BREVO_API_KEY, STRIPE_SECRET_KEY],
     memory: '512MiB', timeoutSeconds: 300 },
   async () => {
     await runAutoConfirmReceipts('schedule');
     await runReturnShipReminders('schedule')
       .catch((e) => console.error('runReturnShipReminders', e && e.message));
+    // 20261231refundauto1: 確認待ちStripe返金の自動照会（毎日）。
+    // succeeded なら自動で「完了」＋完了メール、failed/canceled なら
+    // 管理者へ1回だけ要対応メール。管理者の手動確認は不要。
+    await runPendingStripeRefundAutoChecks('schedule')
+      .catch((e) => console.error('runPendingStripeRefundAutoChecks',
+        e && e.message));
   }
 );
 // お客様の取消は「取消申請」として受け付けるだけでは確定しない。
@@ -6761,7 +6786,7 @@ async function adminExecuteReturnStripeRefundHandler(request) {
           'この時点では着金・反映完了とは限りません。返金確認と同時に「完了」となり、返金案内入りの完了メールが自動送信されます。'
         : 'Stripe返金はまだ「' + (refund.status || '不明') + '」です（返金額：' +
           amount.toLocaleString('ja-JP') + '円）。返金完了とは記録せず、' +
-          '「返金状況を確認する」で確定状態を確認してください。',
+          'サーバーが自動でStripeの確定状態を確認し、succeeded になった時点で自動で「完了」となり完了メールが送信されます。追加の操作は不要です。',
     };
 }
 exports.adminExecuteReturnStripeRefund = onCall(
@@ -6894,7 +6919,7 @@ async function adminRecordReturnRefundHandler(request) {
               stripeRefund.status === 'requires_action'
             ? 'Stripe返金はまだ処理中（' + stripeRefund.status +
               '）のため、「完了」にはしておりません。お客様へ完了メールも送信しておりません。' +
-              '時間をおいて「返金状況を確認する」でStripeの状態を再確認してください。'
+              'サーバーが自動でStripeの状態を確認し続け、succeeded になった時点で自動で「完了」となり完了メールが送信されます。追加の操作は不要です。'
             : 'Stripe返金は「' + stripeRefund.status +
               '」のため完了しておりません。お客様へ完了メールも送信しておりません。' +
               'Stripeダッシュボードで理由を確認し、別の方法で返金する場合は証跡を登録してください。',
@@ -7112,6 +7137,122 @@ exports.adminCheckReturnRefund = onCall(
   { secrets: [BREVO_API_KEY, STRIPE_SECRET_KEY], cors: [SITE], memory: '512MiB', timeoutSeconds: 60 },
   adminCheckReturnRefundHandler
 );
+
+// ════════════════════════════════════════════════════════════
+// 20261231refundauto1: Stripe返金の全自動確認
+// 返金実行時に pending/requires_action だった返金は、管理者が
+// 「返金状況を確認する」を押さなくてもサーバーが自動でStripeへ
+// 照会する。経路は3つで、どれか1つでも届けば完結する：
+//  1) pending記録直後、onReturnStatusChange 内で短間隔ポーリング
+//  2) Stripe Webhook（refund.updated / charge.refunded）
+//  3) 毎日9:00の自動確認（dailyAutoConfirmReceiptsに相乗り）
+// succeeded を確認した時点で「完了」へ進み、onReturnStatusChange が
+// 返金案内（実施日・返金先・反映目安5〜10営業日）入りの完了メールを
+// 自動送信する。failed/canceled は完了にせず、管理者へ1回だけ通知。
+// 金額・通貨・対象決済の検証は手動確認と同じ verifyStripeRefundForReturn
+// を必ず通すため、自動化でお金の確認は一切緩めない。
+// ════════════════════════════════════════════════════════════
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+async function autoCheckOneReturnRefund(doc, via) {
+  const r = doc.data() || {};
+  const refundId = String(r.refundPendingId || '');
+  if (!refundId || r.manualRefund ||
+      ['返金手続き中', '返金済'].indexOf(r.status) === -1) {
+    return 'skipped';
+  }
+  const amount = Math.floor(Number(r.actualRefundAmount || r.refundAmount) || 0);
+  // 金額・通貨・決済IDを検証してから反映する（不一致なら例外で停止）。
+  const refund = await verifyStripeRefundForReturn(r, refundId, amount);
+  await handleStripeRefundEvent(refund, 'stripe-auto-check');
+  await doc.ref.update({
+    refundAutoCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+    refundAutoCheckVia: via || 'auto',
+  }).catch(() => {});
+  return String(refund.status || '');
+}
+async function pollPendingReturnRefund(ref, refundId) {
+  // 同じpending返金に対する二重ポーリングを防ぐ（10分間の排他）。
+  let claimed = false;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return;
+    const cur = snap.data() || {};
+    if (cur.status !== '返金手続き中' ||
+        cur.refundPendingId !== refundId || cur.manualRefund) return;
+    const claimMs = tsMs(cur.refundAutoCheckClaimAt);
+    if (claimMs && Date.now() - claimMs < 10 * 60 * 1000) return;
+    claimed = true;
+    tx.update(ref, {
+      refundAutoCheckClaimAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  }).catch((e) => console.error('refund auto-check claim', e && e.message));
+  if (!claimed) return;
+  // 約90秒の間に数回照会する（WeChat Pay等の非同期返金は数十秒〜
+  // 数分で確定することが多い）。確定しなければ毎日の自動確認と
+  // Webhookが引き継ぐため、ここで無限に待ち続けない。
+  const waits = [0, 15000, 30000, 45000];
+  for (const wait of waits) {
+    if (wait) await sleepMs(wait);
+    try {
+      const snap = await ref.get();
+      if (!snap.exists) return;
+      const status = await autoCheckOneReturnRefund(
+        snap, 'pending-poll');
+      if (status !== 'pending' && status !== 'requires_action') return;
+    } catch (e) {
+      console.error('refund auto-check poll', refundId, e && e.message);
+      return;
+    }
+  }
+}
+async function runPendingStripeRefundAutoChecks(via) {
+  const summary = { ok: true, via, scanned: 0, succeeded: 0,
+    stillPending: 0, failed: 0, errors: 0 };
+  const snap = await db.collection('returns')
+    .where('status', 'in', ['返金手続き中', '返金済']).limit(200).get();
+  for (const doc of snap.docs) {
+    const r = doc.data() || {};
+    if (!r.refundPendingId || r.manualRefund) continue;
+    summary.scanned++;
+    try {
+      const status = await autoCheckOneReturnRefund(doc, via);
+      if (status === 'succeeded') summary.succeeded++;
+      else if (status === 'pending' || status === 'requires_action') {
+        summary.stillPending++;
+      } else if (status === 'failed' || status === 'canceled') {
+        summary.failed++;
+      }
+    } catch (e) {
+      summary.errors++;
+      console.error('refund auto-check', doc.id, e && e.message);
+    }
+  }
+  // 注文キャンセルの確認待ち返金も同じく自動照会する。
+  try {
+    const orderSnap = await db.collection('orders')
+      .where('refundNotifyStatus', '==', 'pending-stripe').limit(100).get();
+    const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+    for (const doc of orderSnap.docs) {
+      const order = doc.data() || {};
+      if (!order.refundId) continue;
+      summary.scanned++;
+      try {
+        const refund = await stripe.refunds.retrieve(order.refundId);
+        await handleStripeRefundEvent(refund, 'stripe-auto-check');
+        if (refund.status === 'succeeded') summary.succeeded++;
+      } catch (e) {
+        summary.errors++;
+        console.error('order refund auto-check', doc.id, e && e.message);
+      }
+    }
+  } catch (e) {
+    summary.errors++;
+    console.error('order refund auto-check scan', e && e.message);
+  }
+  return summary;
+}
 
 // ════════════════════════════════════════════════════════════
 // 返送期限のリマインド＋猶予対応（毎日9:00、既存スケジューラに相乗り）
