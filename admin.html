@@ -4250,6 +4250,7 @@ function formatDialogMessage(msg) {
         allCustomers = list;
         renderCustomers();
         maybeBackfillCustomerCodes(list); /*20261231memberid1*/
+        maybeRenumberMemberId(list); /*20270101idrenumber1*/
         // 法人申請の新規・状態変更も自動反映（件数が変わった時だけ再読込）
         var pendingSig = list.filter(function(c){return c.b2bStatus==='pending';})
           .map(function(c){return c._uid + '|' + (c.b2bDocumentPath || '') + '|' +
@@ -4298,6 +4299,49 @@ function formatDialogMessage(msg) {
         .catch(function() { /* 次回一覧更新時に再試行できるよう署名を戻す */
           if (customerCodeBackfillSig === sig) customerCodeBackfillSig = '';
         });
+    }
+    /*20270101idrenumber1 会員ID繰り上げ（一回限り・Hua指示2027-01-01）:
+       メール未確認の HNK-C000002 を抹消し HNK-C000003 を 002 へ
+       繰り上げ、次回登録を 003 からにする。001/002/003 がそろい
+       004以降が未発行で、ID未発行会員がいない時だけサーバーへ依頼
+       する。安全判定（002がメール未確認・注文なし・無用）は
+       サーバー側で行い、条件を満たさなければ何もしない。*/
+    var memberIdRenumberTried = false;
+    function maybeRenumberMemberId(list) {
+      if (currentAdminRole !== 'admin' || memberIdRenumberTried) return;
+      var nums = {};
+      var maxNum = 0;
+      var hasMissing = false;
+      list.forEach(function(c) {
+        var m = /^HNK-C(\d+)$/.exec(String(c.customerCode || ''));
+        if (m) { nums[Number(m[1])] = true; maxNum = Math.max(maxNum, Number(m[1])); }
+        else if (!c.duplicateOf) hasMissing = true;
+      });
+      if (hasMissing || maxNum !== 3 || !nums[1] || !nums[2] || !nums[3]) return;
+      memberIdRenumberTried = true;
+      firebase.app().functions('asia-northeast1')
+        .httpsCallable('ensureOwnCustomerCode')(
+          { action: 'admin-renumber-member-id' })
+        .then(function(r) {
+          var d = (r && r.data) || {};
+          if (d.renumbered) {
+            writeAdminLog('会員ID繰り上げ', '',
+              'deleted=' + ((d.identities || {}).c002 || {}).email +
+              ' renumbered=' + ((d.identities || {}).c003 || {}).email +
+              ' HNK-C000003->HNK-C000002 next=003');
+            adminAlert('会員IDを繰り上げました。メール未確認の HNK-C000002（' +
+              esc(((d.identities || {}).c002 || {}).email || '') +
+              '）を抹消し、HNK-C000003（' +
+              esc(((d.identities || {}).c003 || {}).email || '') +
+              '）が HNK-C000002 になりました。次に登録する会員は HNK-C000003 です。');
+            loadCustomers();
+          } else if (!d.alreadyDone) {
+            adminAlert('会員IDの繰り上げは実行されませんでした（' +
+              esc(d.reason || '条件を満たしていません') +
+              '）。002に注文・ポイントがあるか、メール確認済みの可能性があります。データは変更していません。');
+          }
+        })
+        .catch(function() { memberIdRenumberTried = false; });
     }
     function renderCustomers() {
       var area = document.getElementById('customersArea');
