@@ -3707,7 +3707,11 @@ exports.onUserDocCreated = onDocumentCreated(
 //   行い、入金確認（onOrderStatusChange）時に補付する。
 //   ※20270101bankpoints1 会員として直接注文した銀行振込も、
 //     入金確認時に同じ口径で付与する（Hua 拍板で口径統一）。
-//     請求書払いは未決定のため対象外のまま（付与済み印も刻まない）。
+//   ※20270101invoicepoints1 請求書払いも入金消込で全額入金が
+//     確認できた時点で法人1%を付与する（Hua 拍板）。先発送・
+//     後払いのため、発送済み等のステータスでは付与せず
+//     paymentStatus=paid/overpaid のみを入金済みとみなす。
+//     一部入金（partial）では付与しない。
 // ・冪等: pointsAwardedAt（認領分は pointsClaimedAt も）を同一
 //   トランザクションで刻み、再実行・同時実行でも二重付与しない。
 // ════════════════════════════════════════════════════════════
@@ -3720,6 +3724,9 @@ function orderPaidForClaim(d) {
     return status !== 'お支払い待ち';
   }
   if (['paid', 'overpaid'].includes(String(d.paymentStatus || ''))) return true;
+  // 請求書払いは先発送のため、ステータスが進んでいても未入金の
+  // ことがある。全額入金（paid/overpaid）以外は付与しない。
+  if (kind === 'invoice') return false;
   // 銀行振込：admin の入金確認で 処理中 以降へ進んだもの
   return ['処理中', '発送待ち', '発送済み', '注文完了', '完了',
     'レビュー待ち'].includes(status);
@@ -3745,10 +3752,12 @@ async function refundedAmountForOrder(orderId, d) {
   }
   return refunded;
 }
-// 注文へのポイント付与（ゲスト認領時・銀行振込入金確認時の共通処理）。
+// 注文へのポイント付与（ゲスト認領時・銀行振込／請求書払いの
+// 入金確認時の共通処理）。
 // 20270101bankpoints1: 会員直接注文の銀行振込も入金確認時に付与する。
-// 請求書払い（未認領）は対象外で、付与済み印も刻まない（後日決定時に
-// 遡って付与できるよう残す）。戻り値 { awarded, points, base, skipped }
+// 20270101invoicepoints1: 請求書払いも入金消込の全額入金確認時に
+// 法人1%を付与する（一部入金では付与しない）。
+// 戻り値 { awarded, points, base, skipped }
 async function awardClaimedOrderPoints(orderId) {
   const orderRef = db.collection('orders').doc(orderId);
   const pre = await orderRef.get();
@@ -3759,8 +3768,9 @@ async function awardClaimedOrderPoints(orderId) {
     return { awarded: false, points: 0, skipped: 'not-claimed-or-done' };
   }
   if (!preData.claimedAt &&
-      paymentKind(preData.paymentMethod || '') !== 'bank') {
-    return { awarded: false, points: 0, skipped: 'not-bank-or-claimed' };
+      !['bank', 'invoice'].includes(
+        paymentKind(preData.paymentMethod || ''))) {
+    return { awarded: false, points: 0, skipped: 'not-bank-invoice-or-claimed' };
   }
   const refunded = await refundedAmountForOrder(orderId, preData);
   const now = admin.firestore.FieldValue.serverTimestamp();
@@ -3773,8 +3783,9 @@ async function awardClaimedOrderPoints(orderId) {
     if (!ownerUid || d.pointsClaimedAt || d.pointsAwardedAt) {
       result.skipped = 'not-claimed-or-done'; return;
     }
-    if (!d.claimedAt && paymentKind(d.paymentMethod || '') !== 'bank') {
-      result.skipped = 'not-bank-or-claimed'; return;
+    if (!d.claimedAt &&
+        !['bank', 'invoice'].includes(paymentKind(d.paymentMethod || ''))) {
+      result.skipped = 'not-bank-invoice-or-claimed'; return;
     }
     const userRef = db.collection('users').doc(ownerUid);
     const userSnap = await tx.get(userRef);
@@ -3798,7 +3809,8 @@ async function awardClaimedOrderPoints(orderId) {
       skip('already-earned'); return;
     }
     if (!orderPaidForClaim(d)) {
-      // 未入金（銀行振込）：入金確認時に onOrderStatusChange が呼ぶ
+      // 未入金・一部入金（銀行振込／請求書払い）：全額入金確認時に
+      // onOrderStatusChange が再度呼ぶ。印は刻まない。
       result = { awarded: false, points: 0, base: 0, skipped: 'unpaid' };
       return;
     }
@@ -3821,7 +3833,9 @@ async function awardClaimedOrderPoints(orderId) {
       pointsAwardedAt: now,
       ...(d.claimedAt ? { pointsClaimedAt: now } : {}),
       pointsAwardSource: d.claimedAt
-        ? 'guest-order-claim' : 'bank-transfer-payment',
+        ? 'guest-order-claim'
+        : paymentKind(d.paymentMethod || '') === 'invoice'
+          ? 'invoice-payment' : 'bank-transfer-payment',
       pointsClaimBase: base,
       pointsClaimRefunded: refunded,
       updatedAt: now,
@@ -3842,7 +3856,9 @@ async function awardClaimedOrderPoints(orderId) {
       tx.set(db.collection('points_log').doc(), {
         uid: ownerUid, type: 'earn', points, orderId,
         source: d.claimedAt
-          ? 'guest-order-claim' : 'bank-transfer-payment',
+          ? 'guest-order-claim'
+          : paymentKind(d.paymentMethod || '') === 'invoice'
+            ? 'invoice-payment' : 'bank-transfer-payment',
         createdAt: now,
       });
     }
@@ -9551,10 +9567,13 @@ exports.onOrderStatusChange = onDocumentWritten(
     }
     if (!kind) return; // その他の遷移は通知対象外
 
-    // 20270101guestclaim1/20270101bankpoints1 入金確認時にポイントを
-    // 付与する（認領済みゲスト注文＋会員直接注文の銀行振込、冪等）。
+    // 20270101guestclaim1/20270101bankpoints1/20270101invoicepoints1
+    // 入金確認時にポイントを付与する（認領済みゲスト注文＋会員直接
+    // 注文の銀行振込・請求書払い、冪等）。請求書払いは入金消込で
+    // paymentStatus が paid/overpaid へ遷移した時（kind='payment'）
+    // のみここへ来るため、一部入金では付与されない。
     // メール再送防止の早期 return より前に行い、再試行でも付与漏れ
-    // しない。請求書払いは関数側で対象外（印も刻まない）。
+    // しない。
     if (kind === 'payment' && (after.uid || after.userId) &&
         !after.pointsClaimedAt && !after.pointsAwardedAt) {
       try {
@@ -9820,7 +9839,10 @@ exports.refundOrder = onCall(
     if (!isStripeOrder) {
       const paidLikely =
         kind === 'paypal' || // PayPal は捕捉後に注文作成される
-        (kind === 'bank' && status !== 'お支払い待ち'); // 入金確認済み
+        (kind === 'bank' && status !== 'お支払い待ち') || // 入金確認済み
+        // 請求書払いは入金消込で全額入金済みの場合のみ返金対象
+        (kind === 'invoice' &&
+          ['paid', 'overpaid'].includes(String(order.paymentStatus || '')));
       const refundAmount = paidLikely ? (Number(order.total) || 0) : 0;
       // 20270101bankpoints1 入金確認で付与したポイント・累計消費を
       // キャンセル時に巻き戻す（銀行振込・認領ゲスト・PayPal）。
@@ -9891,10 +9913,12 @@ exports.refundOrder = onCall(
         manual: true,
         refundStatus: paidLikely ? 'manual-required' : 'not-required',
         refundAmount,
-        message: kind === 'invoice'
+        message: kind === 'invoice' && !paidLikely
           ? 'キャンセルが完了しました。請求書払いのため返金は発生しません（発行済み請求書がある場合は取り消してください）。'
           : paidLikely
-            ? 'キャンセルが完了しました。' + (kind === 'paypal' ? 'PayPal' : '銀行振込') +
+            ? 'キャンセルが完了しました。' +
+              (kind === 'paypal' ? 'PayPal'
+                : kind === 'invoice' ? '請求書払い' : '銀行振込') +
               'の返金は自動処理できないため、手動で返金してください（返金予定額：' +
               refundAmount.toLocaleString('ja-JP') + '円）。'
             : 'キャンセルが完了しました。未入金のため返金は発生しません。',
