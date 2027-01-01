@@ -2196,6 +2196,22 @@ function formatDialogMessage(msg) {
             </div>
             <div id="adminMembersArea"><div class="loading">読み込み中...</div></div>
           </div>
+          <div class="admin-section" id="searchKeywordsSection">
+            <h3 class="section-title">検索キーワード（よく検索されています）</h3>
+            <p class="note-text">検索ポップアップの人気キーワードは、近30日の実際の検索から毎日03:00に自動集計されます（5回未満の語は表示されず、既定キーワードで補います）。置頂キーワードは先頭に固定表示、ブロックキーワードは集計に入りません。1行に1語で入力してください。現在の表示：<span id="skCurrent">—</span></p>
+            <div class="form-card" data-admin-only>
+              <div class="form-grid">
+                <div class="form-field wide"><label for="skPinned">置頂キーワード（先頭固定）</label>
+                  <textarea id="skPinned" rows="3" placeholder="例：作業服"></textarea></div>
+                <div class="form-field wide"><label for="skBlocked">ブロックキーワード（表示しない）</label>
+                  <textarea id="skBlocked" rows="3" placeholder="例：表示したくない語"></textarea></div>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="primary" id="skSaveBtn">検索キーワード設定を保存する</button>
+                <span style="font-size:11px;color:#999;">保存先：Firestore「settings/searchKeywords」。次回集計（毎日03:00）から反映されます。</span>
+              </div>
+            </div>
+          </div>
           <div class="admin-section" id="backupSection">
             <h3 class="section-title">データのバックアップ</h3>
             <p class="note-text">注文・顧客・商品データを全量取得してダウンロードいたします。顧客の個人情報を含むため、管理者（admin）のみ実行できます。ダウンロードしたファイルは安全な場所に保管してください。</p>
@@ -5093,6 +5109,50 @@ function formatDialogMessage(msg) {
         settingsBtn.disabled = false;
       }
     });
+
+
+    // ── 検索キーワード置頂/ブロック（20270101searchstats1）──
+    (function initSearchKeywordSettings() {
+      var pinnedEl = document.getElementById('skPinned');
+      var blockedEl = document.getElementById('skBlocked');
+      var currentEl = document.getElementById('skCurrent');
+      var saveBtn = document.getElementById('skSaveBtn');
+      if (!pinnedEl || !blockedEl || !saveBtn) return;
+      db.collection('settings').doc('searchKeywords').onSnapshot(function (snap) {
+        var d = snap.exists ? (snap.data() || {}) : {};
+        if (document.activeElement !== pinnedEl) {
+          pinnedEl.value = (Array.isArray(d.pinned) ? d.pinned : []).join('\n');
+        }
+        if (document.activeElement !== blockedEl) {
+          blockedEl.value = (Array.isArray(d.blocked) ? d.blocked : []).join('\n');
+        }
+        if (currentEl) {
+          currentEl.textContent = Array.isArray(d.keywords) && d.keywords.length
+            ? d.keywords.join('、') : '（未集計・既定キーワード表示中）';
+        }
+      }, function () {});
+      saveBtn.addEventListener('click', async function () {
+        var parse = function (v) {
+          return v.split('\n').map(function (x) { return x.trim(); })
+            .filter(Boolean).slice(0, 50);
+        };
+        saveBtn.disabled = true;
+        try {
+          await db.collection('settings').doc('searchKeywords').set({
+            pinned: parse(pinnedEl.value),
+            blocked: parse(blockedEl.value),
+          }, { merge: true });
+          writeAdminLog('検索キーワード設定変更', 'settings/searchKeywords',
+            '置頂' + parse(pinnedEl.value).length + '語／ブロック' +
+            parse(blockedEl.value).length + '語');
+          adminAlert('検索キーワード設定を保存いたしました。次回集計（毎日03:00）から反映されます。');
+        } catch (e) {
+          adminAlert('保存できませんでした。恐れ入りますが、時間をおいて再度お試しください。');
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    })();
 
     // ── 法人申請の審査 ──────────────────────────────────────
     // 承認/却下は users ドキュメントの更新のみ行う。通知メールは
