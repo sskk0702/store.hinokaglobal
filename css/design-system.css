@@ -315,10 +315,12 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
 }
 /* 20270101reqmark1: 必須星号を小さな円底に（Hua: 粉円+星が大きすぎる）
    20270101reqcenter1: *字形は行框内で上に寄るため文字で描かず、幾何学的に中心が合う
-   SVGマスクの星号を円の正中心に置く（拡大しても偏心しない） */
+   SVGマスクの星号を円の正中心に置く（拡大しても偏心しない）
+   20270101reqalign1: 中身の無いinline-blockは底辺がベースラインに乗り円が
+   ラベル文字の下に落ちるため vertical-align:middle で同行中央に揃える */
 .required, .req {
   position: relative; display: inline-block; box-sizing: border-box; flex: none;
-  width: 13px; height: 13px; margin-left: 4px; padding: 0; vertical-align: 1px;
+  width: 13px; height: 13px; margin-left: 4px; padding: 0; vertical-align: middle;
   background: var(--ds-danger-bg); color: var(--ds-danger);
   font-size: 0; line-height: 1; border-radius: 50%; letter-spacing: 0;
 }
