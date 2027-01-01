@@ -2880,6 +2880,11 @@
       });
     }
     $('couponForm').addEventListener('submit', submitCouponForm);
+    // 20270101pointclamp1 ％割引は100を上限にその場で切り下げる
+    if ($('cpValue')) $('cpValue').addEventListener('input', function () {
+      if ($('cpType') && $('cpType').value === 'percent' &&
+          Number(String($('cpValue').value).replace(/,/g, '')) > 100) $('cpValue').value = 100;
+    });
     var cpGen = $('cpCodeGen');
     if (cpGen) cpGen.addEventListener('click', function () {
       var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', suffix = '';

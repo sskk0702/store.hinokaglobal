@@ -3606,10 +3606,11 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       var ptsInputEl = document.getElementById('pointsInput');
       if (ptsInputEl) {
         ptsInputEl.max = pointsCapFor();
-        // クーポン選択等で上限が下がった場合は入力欄も表示合計に合わせる
-        // （入力中はカーソル位置を乱さないため上書きしない）
-        if (document.activeElement !== ptsInputEl) {
-          ptsInputEl.value = formatPointsValue(appliedPoints);
+        // 20270101pointclamp1 入力欄の表示値と実際の適用値を常に一致させる。
+        // クーポン・カート変更で上限が下がった場合も、入力中を含め即座に同期する。
+        var syncedPointsValue = formatPointsValue(appliedPoints);
+        if (ptsInputEl.value !== syncedPointsValue) {
+          ptsInputEl.value = syncedPointsValue;
         }
       }
 
@@ -3728,7 +3729,11 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           var caret = pointsInput.selectionStart == null
             ? pointsInput.value.length : pointsInput.selectionStart;
           var digitsBefore = pointsInput.value.slice(0, caret).replace(/[^0-9]/g, '').length;
-          appliedPoints = Math.max(0, parsePointsValue(pointsInput.value));
+          // 20270101pointclamp1 上限（残高と割引後小計50%の小さい方）を
+          // 超える入力はその場で上限へ切り下げ、表示と適用を一致させる。
+          var rawPoints = Math.max(0, parsePointsValue(pointsInput.value));
+          var pointsCap = pointsCapFor();
+          appliedPoints = Math.min(rawPoints, pointsCap);
           pointsInput.value = formatPointsValue(appliedPoints);
           var pos = 0, seen = 0;
           while (pos < pointsInput.value.length && seen < digitsBefore) {
@@ -3737,7 +3742,10 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           }
           try { pointsInput.setSelectionRange(pos, pos); } catch (_) {}
           renderSummary();
-          if (appliedPoints > 0) {
+          if (rawPoints > pointsCap) {
+            setPointsMsg('ご利用上限は' + pointsCap.toLocaleString() + ' ptのため、' +
+              appliedPoints.toLocaleString() + ' ptを適用中です。', false);
+          } else if (appliedPoints > 0) {
             setPointsMsg(appliedPoints.toLocaleString() + ' pt（¥' +
               appliedPoints.toLocaleString() + '）を適用中です。', false);
           } else setPointsMsg('', false);

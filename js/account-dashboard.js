@@ -4707,7 +4707,7 @@
       var checkout = root.querySelector('#cartToCheckoutBtn');
       if (checkout) checkout.addEventListener('click', function () { location.href = 'checkout.html'; });
       root.querySelectorAll('[data-cart-inc]').forEach(function (b) {
-        b.addEventListener('click', function () { var cart = getCartItems(); cart[+b.dataset.cartInc].qty = Number(cart[+b.dataset.cartInc].qty || 1) + 1; setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
+        b.addEventListener('click', function () { var cart = getCartItems(); var item = cart[+b.dataset.cartInc]; var master = (window.HINOKA_PRODUCTS || []).find(function (p) { return p.id === item.id; }); var stock = master && typeof master.stock === 'number' ? master.stock : (typeof item.stock === 'number' ? item.stock : null); /*20270101pointclamp1*/ if (stock !== null && Number(item.qty || 1) + 1 > stock) { showToast('在庫が不足しております。当該商品の在庫は' + stock + '点です'); return; } item.qty = Number(item.qty || 1) + 1; setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); });
       });
       root.querySelectorAll('[data-cart-del]').forEach(function (b) {
         b.addEventListener('click', function () { var cart = getCartItems(); var removed = cart[+b.dataset.cartDel]; cart.splice(+b.dataset.cartDel, 1); setCartItems(cart); window.dispatchEvent(new Event('cartUpdated')); renderCart(); showToast((removed ? removed.name + 'を' : '') + 'ショッピングバッグから削除しました'); });

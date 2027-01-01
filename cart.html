@@ -780,6 +780,13 @@ body .cart-summary .hui-continue-link:active{transform:scale(.96)}
           saveCart(items);
           render();
         });
+        // 20270101pointclamp1 在庫上限を超える入力はその場で切り下げる
+        input.addEventListener('input', () => {
+          const maxQty = parseInt(input.max, 10);
+          const capQty = (Number.isFinite(maxQty) && maxQty > 0) ? Math.min(maxQty, 9999) : 9999;
+          const typed = parseInt(input.value, 10);
+          if (Number.isFinite(typed) && typed > capQty) input.value = capQty;
+        });
         input.addEventListener('keydown', e => {
           if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
         });

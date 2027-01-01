@@ -1813,6 +1813,15 @@ body #reviewSubmitMsg{margin-left:14px;font-size:12px;color:#248a3d}
         if (typeof product.stock === 'number' && v > product.stock) { showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点です。'); return; }
         qtyInput.value = v; showQtyMsg('');
       });
+      // 20270101pointclamp1 在庫上限を超える入力はその場で切り下げる
+      qtyInput.addEventListener('input', () => {
+        const typed = parseInt(qtyInput.value, 10);
+        if (typeof product.stock === 'number' && product.stock > 0 &&
+            Number.isFinite(typed) && typed > product.stock) {
+          qtyInput.value = product.stock;
+          showQtyMsg('在庫が不足しております。当該商品の在庫は' + product.stock + '点のため、数量を調整いたしました。');
+        }
+      });
       qtyInput.addEventListener('change', () => {
         let v = parseInt(qtyInput.value, 10);
         if (isNaN(v) || v < minQtyVal) { qtyInput.value = minQtyVal; showQtyMsg('数量は' + minQtyVal + '点以上でご入力ください。'); return; }

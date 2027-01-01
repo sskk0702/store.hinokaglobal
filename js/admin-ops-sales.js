@@ -46,7 +46,7 @@
     return attempt(0);
   }
   function val(id) { var el = $(id); return el ? el.value.trim() : ''; }
-  function numVal(id) { var el = $(id); return el ? (Number(el.value) || 0) : 0; }
+  function numVal(id) { var el = $(id); return el ? (Number(String(el.value).replace(/,/g, '')) || 0) : 0; } /*20270101pointclamp1 千分位カンマ付き金額も読む*/
   function setVal(id, v) { var el = $(id); if (el) el.value = (v == null ? '' : v); }
   function badge(cls, label) {
     return '<span class="status-badge ' + cls + '">' + esc(label) + '</span>';
@@ -379,6 +379,9 @@
       var price = Number(tr.querySelector('.est-it-price').value) || 0;
       tr.querySelector('.est-it-amount').textContent = yen(qty * price);
     });
+    // 20270101pointclamp1 割引額は小計＋送料を上限にその場で切り下げる
+    var estCap = estimateTotals(readEstimateItems(), numVal('estShipping'), 0).total;
+    if (numVal('estDiscount') > Math.max(0, estCap)) setVal('estDiscount', Math.max(0, estCap));
     var t = estimateTotals(readEstimateItems(), numVal('estShipping'), numVal('estDiscount'));
     if ($('estTotalView')) $('estTotalView').textContent = yen(t.total);
     if ($('estSubtotalView')) {
@@ -1553,6 +1556,7 @@
         (isStripeOrder(o) ? '（Stripe決済のため原路返金が可能です）' : '');
     }
     setVal('retAmount', Number(o.total) || 0);
+    if ($('retAmount')) $('retAmount').max = Number(o.total) || 0; /*20270101pointclamp1*/
     var itemsText = (o.items || []).map(function (it) {
       return it.name + ' × ' + (it.qty || 1);
     }).join('、');
@@ -2328,6 +2332,12 @@
       retView.addEventListener('input', function (ev) {
         if (ev.target.id === 'retSearch') renderReturns();
         else if (ev.target.id === 'retOrderSearch') renderReturnOrderOptions();
+        else if (ev.target.id === 'retAmount') {
+          // 20270101pointclamp1 返金予定額は注文合計を上限にその場で切り下げる
+          var retMax = Number(ev.target.max);
+          var retTyped = Number(String(ev.target.value).replace(/,/g, ''));
+          if (retMax > 0 && retTyped > retMax) ev.target.value = retMax;
+        }
       });
       retView.addEventListener('change', function (ev) {
         if (ev.target.id === 'retStatusFilter') renderReturns();
