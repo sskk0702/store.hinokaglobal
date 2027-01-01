@@ -1705,7 +1705,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             <span id="pointsAvailLabel" class="discount-avail" style="font-size:11px;"></span>
             <button type="button" class="discount-apply-btn" id="pointsApplyBtn" style="display:none">適用</button>
           </div>
-          <p style="font-size:11px;line-height:1.8;margin:8px 0 0;color:var(--co-text-sub);">保有ポイントは上限まで自動で適用されます。利用数を変更する場合は、数字を書き換えてください（上限は残高と割引後小計の50%のうち小さい方です）。</p>
+          <p style="font-size:11px;line-height:1.8;margin:8px 0 0;color:var(--co-text-sub);">保有ポイントは上限まで自動で適用されます。利用数を変更する場合は、数字を書き換えてください（上限は残高と割引後小計の50%のうち小さい方です）。ポイントの有効期限は、最後にポイントを獲得した日から12か月です。ご利用では延長されません。</p>
           <p id="pointsMsg" role="status" aria-live="polite" style="font-size:11px;line-height:1.8;margin:4px 0 0;color:var(--co-text-sub);"></p>
         </div>
 
@@ -3161,7 +3161,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       if (!el) return;
       el.textContent = (method === 'stripe')
         ? '保有クーポンから1つお選びいただけます。割引額はご注文内容の合計に反映されます。'
-        : '銀行振込・請求書払いでも、ご注文確定時にポイントの減算およびクーポンの使用処理を行います。キャンセルの場合はご利用ポイントを残高へお戻しいたします（クーポンは再発行いたしません）。';
+        : '銀行振込・請求書払いでも、ご注文確定時にポイントの減算およびクーポンの使用処理を行います。キャンセルの場合はご利用ポイントを残高へお戻しいたします（クーポンは再発行いたしません）。ポイントのご利用・返還では、ポイントの有効期限は延長されません。';
     }
 
     function couponDateValue(v) {

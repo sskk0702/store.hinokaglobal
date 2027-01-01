@@ -1613,8 +1613,10 @@ function personalRankFor(totalSpent) {
   for (const r of PERSONAL_RANKS) if (spent >= r.min) rank = r;
   return rank;
 }
-// ポイント有効期限：最終の付与または利用から12か月。
-// pointsExpiresAt 未設定の旧残高は失効扱いにせず、次回付与・利用時に期限を設定する。
+// ポイント有効期限：最後にポイントを獲得した日から12か月。
+// 順延は獲得時のみ（20270101pointsexpiry1）。利用・キャンセル返還・
+// 返品返還では順延しない。pointsExpiresAt 未設定の旧残高は失効扱いに
+// せず、次回獲得時に期限を設定する（既存残高の期限は遡及変更しない）。
 const POINTS_VALID_MONTHS = 12;
 function pointsExpiryMs(userData) {
   const v = userData && userData.pointsExpiresAt;
@@ -1629,10 +1631,114 @@ function availablePoints(userData, nowMs) {
   const exp = pointsExpiryMs(userData || {});
   return exp != null && exp <= (nowMs || Date.now()) ? 0 : balance;
 }
+function addMonthsMs(ms, months) {
+  const d = new Date(ms);
+  d.setMonth(d.getMonth() + months);
+  return d.getTime();
+}
 function nextPointsExpiry(fromMs) {
-  const d = new Date(fromMs || Date.now());
-  d.setMonth(d.getMonth() + POINTS_VALID_MONTHS);
-  return admin.firestore.Timestamp.fromMillis(d.getTime());
+  return admin.firestore.Timestamp.fromMillis(
+    addMonthsMs(fromMs || Date.now(), POINTS_VALID_MONTHS));
+}
+function tsValueMs(v) {
+  if (!v) return null;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v === 'number') return v;
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+// 20270101pointsexpiry1 獲得時の期限計画（純関数）。
+// 獲得（オンライン決済成功・銀行振込／請求書払いの入金確認・
+// ゲスト認領補付）でのみ期限を獲得日から12か月へ順延し、注文側に
+// 獲得前の期限と直前の獲得注文を記録する。キャンセル／全額返品で
+// 付与を取り消す際、この記録で獲得前の期限へ戻せるようにするため
+// （注文→取消の繰り返しで期限を延ばせない）。
+function planPointsEarn(userData, orderId, nowMs) {
+  return {
+    userPatch: {
+      pointsExpiresAt: nextPointsExpiry(nowMs),
+      pointsLastEarnAt: admin.firestore.Timestamp.fromMillis(nowMs),
+      pointsLastEarnOrderId: String(orderId),
+    },
+    orderPatch: {
+      pointsExpiryBeforeEarnMs: pointsExpiryMs(userData || {}),
+      pointsLastEarnBeforeOrderId:
+        String((userData && userData.pointsLastEarnOrderId) || '') || null,
+      pointsLastEarnBeforeAtMs:
+        tsValueMs(userData && userData.pointsLastEarnAt),
+      pointsEarnedAtMs: nowMs,
+    },
+  };
+}
+function pointsExpiryRestorePatch(expiryMs, lastEarnOrderId, lastEarnAtMs) {
+  const del = admin.firestore.FieldValue.delete();
+  return {
+    pointsExpiresAt: expiryMs != null
+      ? admin.firestore.Timestamp.fromMillis(expiryMs) : del,
+    pointsLastEarnOrderId: lastEarnOrderId || del,
+    pointsLastEarnAt: lastEarnAtMs != null
+      ? admin.firestore.Timestamp.fromMillis(lastEarnAtMs) : del,
+  };
+}
+// キャンセル／全額返品で付与を取り消す際の期限計画。トランザクション
+// の読み取りフェーズ（書き込み前）で呼ぶこと。戻り値
+// { userPatch, splice }。userPatch が空なら期限は変更しない。
+// ・この注文の獲得が直近の獲得なら、獲得前の期限へ戻す。
+// ・期間中に別の獲得があれば現在の期限（直近の保留中の獲得基準）を
+//   維持し、取消対象を直前獲得として記録している後続注文の記録だけ
+//   を付け替える（splice）。
+// ・獲得前記録のない旧注文は期限を変更しない（遡及短縮なし）。
+async function planPointsExpiryRollback(tx, userData, orderId, orderData) {
+  const none = { userPatch: {}, splice: null };
+  const d = orderData || {};
+  if (d.pointsEarnedAtMs == null &&
+      d.pointsExpiryBeforeEarnMs === undefined) return none;
+  const targetId = String(orderId || '');
+  const lastEarnId =
+    String((userData && userData.pointsLastEarnOrderId) || '');
+  if (!lastEarnId) return none;
+  const beforeExpiryMs = d.pointsExpiryBeforeEarnMs != null
+    ? Number(d.pointsExpiryBeforeEarnMs) : null;
+  const beforeOrderId = d.pointsLastEarnBeforeOrderId || null;
+  const beforeAtMs = d.pointsLastEarnBeforeAtMs != null
+    ? Number(d.pointsLastEarnBeforeAtMs) : null;
+  if (lastEarnId === targetId) {
+    return {
+      userPatch: pointsExpiryRestorePatch(
+        beforeExpiryMs, beforeOrderId, beforeAtMs),
+      splice: null,
+    };
+  }
+  let cursorId = lastEarnId;
+  for (let i = 0; i < 20 && cursorId; i++) {
+    const snap = await tx.get(db.collection('orders').doc(cursorId));
+    if (!snap.exists) break;
+    const od = snap.data() || {};
+    const prevId = String(od.pointsLastEarnBeforeOrderId || '');
+    if (prevId === targetId) {
+      return {
+        userPatch: {},
+        splice: {
+          ref: snap.ref,
+          patch: {
+            pointsExpiryBeforeEarnMs: beforeExpiryMs,
+            pointsLastEarnBeforeOrderId: beforeOrderId,
+            pointsLastEarnBeforeAtMs: beforeAtMs,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+        },
+      };
+    }
+    if (!prevId || prevId === cursorId) break;
+    cursorId = prevId;
+  }
+  return none;
+}
+function applyPointsExpirySplice(tx, plan) {
+  if (plan && plan.splice) {
+    tx.set(plan.splice.ref, plan.splice.patch, { merge: true });
+  }
 }
 
 function unitPrice(product, size) {
@@ -2819,9 +2925,9 @@ async function createBankTransferOrderHandler(request) {
         }
       }
       if (userRef && redeemPoints > 0) {
+        // 利用では有効期限を順延しない（20270101pointsexpiry1）
         tx.set(userRef, {
           points: currentPoints - redeemPoints,
-          pointsExpiresAt: nextPointsExpiry(),
           updatedAt: now,
         }, { merge: true });
         if (expiredPoints > 0) {
@@ -3190,6 +3296,8 @@ async function fulfillPayPalOrder(pending, capture) {
     const pointsEarned = pending.uid ? Math.floor(pointsBase * pointRate) : 0; // ゲスト付与なし
     const newPoints =
       Math.max(0, currentPoints - pending.pointsUsed) + pointsEarned;
+    const earnPlan = pointsEarned > 0
+      ? planPointsEarn(userData, orderRef.id, Date.now()) : null;
 
     const orderNumber = 'HNK-' + pending.paypalOrderId.slice(-8).toUpperCase();
     const orderData = {
@@ -3222,6 +3330,7 @@ async function fulfillPayPalOrder(pending, capture) {
       pointsUsed: pending.pointsUsed,
       pointsEarned,
       pointsEarnedGross: pointsEarned,
+      ...(earnPlan ? earnPlan.orderPatch : {}),
       pointRate,
       personalRank: pending.mode === 'b2b' ? null : personalRank.name,
       appliedCoupon: pending.couponCode || null,
@@ -3256,8 +3365,8 @@ async function fulfillPayPalOrder(pending, capture) {
       tx.set(userRef, {
         totalSpent: admin.firestore.FieldValue.increment(goodsPaid),
         points: newPoints,
-        ...((pointsEarned > 0 || pending.pointsUsed > 0)
-          ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+        // 順延は獲得時のみ。利用だけでは期限は変わらない
+        ...(earnPlan ? earnPlan.userPatch : {}),
         updatedAt: now,
       }, { merge: true });
       if (expiredPoints > 0) {
@@ -3841,6 +3950,20 @@ async function mergeDeleteDuplicate(primary, dup) {
   if (!pData.lineUserId && dup.data.lineUserId) patch.lineUserId = dup.data.lineUserId;
   if (!pData.googleUserId && dup.data.googleUserId) patch.googleUserId = dup.data.googleUserId; /*20261231linkone1*/
   if (!pData.phone && dup.data.phone) patch.phone = dup.data.phone;
+  // ポイント期限は両アカウントの遅い方を維持する（統合で短縮しない）
+  const pExpMs = pointsExpiryMs(pData);
+  const dExpMs = pointsExpiryMs(dup.data || {});
+  if (dExpMs != null && (pExpMs == null || dExpMs > pExpMs)) {
+    patch.pointsExpiresAt = admin.firestore.Timestamp.fromMillis(dExpMs);
+    if (dup.data.pointsLastEarnOrderId) {
+      patch.pointsLastEarnOrderId = dup.data.pointsLastEarnOrderId;
+    }
+    const dLastEarnMs = tsValueMs(dup.data.pointsLastEarnAt);
+    if (dLastEarnMs != null) {
+      patch.pointsLastEarnAt =
+        admin.firestore.Timestamp.fromMillis(dLastEarnMs);
+    }
+  }
   await pRef.set(patch, { merge: true });
   // 重複側のサブコレクションとドキュメント・Authを削除（無用アカウント清掃）
   for (const sub of ['coupons', 'sync']) {
@@ -4053,8 +4176,11 @@ async function awardClaimedOrderPoints(orderId) {
     const rawPoints = Math.max(0, Math.floor(Number(userData.points) || 0));
     const currentPoints = availablePoints(userData);
     const expiredPoints = rawPoints - currentPoints;
+    const earnPlan = points > 0
+      ? planPointsEarn(userData, orderId, Date.now()) : null;
     tx.set(orderRef, {
       pointsEarned: points,
+      ...(earnPlan ? earnPlan.orderPatch : {}),
       pointsEarnedGross: Math.floor(goodsBase * pointRate),
       pointRate,
       personalRank: corporate ? null : rank.name,
@@ -4071,7 +4197,7 @@ async function awardClaimedOrderPoints(orderId) {
     tx.set(userRef, {
       totalSpent: admin.firestore.FieldValue.increment(base),
       points: currentPoints + points,
-      ...(points > 0 ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+      ...(earnPlan ? earnPlan.userPatch : {}),
       updatedAt: now,
     }, { merge: true });
     if (expiredPoints > 0) {
@@ -4194,16 +4320,29 @@ async function adjustReturnPoints(returnRef) {
     });
     const curPts = availablePoints(ud);
     const deducted = Math.min(curPts, adj.earnedBalanceDelta);
+    // 20270101pointsexpiry1 返品返還では期限を順延しない。部分返品は
+    // 保留分に対応する順延を維持し、累計で全額返品になった場合のみ
+    // 獲得前の期限へ戻す（期間中に別の獲得があればその期限を維持）。
+    const refundGrossTotal = Math.max(0,
+      Math.floor(Number(d.pointsReturnRefundGross) || 0)) + refundGross;
+    const subtotalForPoints = Math.max(0,
+      Math.floor(Number(d.subtotal) || 0));
+    const fullReturn = subtotalForPoints > 0 &&
+      refundGrossTotal >= subtotalForPoints;
+    const expiryPlan = (fullReturn && userSnap.exists &&
+        Math.floor(Number(d.pointsEarned) || 0) > 0)
+      ? await planPointsExpiryRollback(tx, ud, orderRef.id, d)
+      : { userPatch: {}, splice: null };
     if (userSnap.exists &&
-        (deducted > 0 || adj.usedDelta > 0 || adj.spentBalanceDelta > 0)) {
+        (deducted > 0 || adj.usedDelta > 0 || adj.spentBalanceDelta > 0 ||
+          Object.keys(expiryPlan.userPatch).length > 0)) {
       tx.set(userRef, {
         points: curPts - deducted + adj.usedDelta,
         ...(adj.spentBalanceDelta > 0 ? {
           totalSpent: Math.max(0,
             (Number(ud.totalSpent) || 0) - adj.spentBalanceDelta),
         } : {}),
-        ...((deducted > 0 || adj.usedDelta > 0)
-          ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+        ...expiryPlan.userPatch,
         updatedAt: now,
       }, { merge: true });
       if (deducted > 0) {
@@ -4219,10 +4358,12 @@ async function adjustReturnPoints(returnRef) {
         });
       }
     }
+    applyPointsExpirySplice(tx, expiryPlan);
     tx.update(orderRef, {
       pointsReturnEarnedDeducted: adj.cumulative.earned,
       pointsReturnUsedRestored: adj.cumulative.used,
       pointsReturnSpentRolledBack: adj.cumulative.spent,
+      pointsReturnRefundGross: refundGrossTotal,
       updatedAt: now,
     });
     tx.update(returnRef, {
@@ -5194,6 +5335,8 @@ async function fulfillOrder(stripe, session) {
     const pointRate = orderMode === 'b2b' ? 0.01 : personalRank.pointRate;
     const pointsEarned = uid ? Math.floor(pointsBase * pointRate) : 0;
     const newPoints = Math.max(0, currentPoints - pointsUsed) + pointsEarned;
+    const earnPlan = pointsEarned > 0
+      ? planPointsEarn(userData, orderRef.id, Date.now()) : null;
 
     // ── 写订单 ──
     // 字段与 firestore.rules validOrderCreate 兼容（orderNumber/date/name/
@@ -5239,6 +5382,7 @@ async function fulfillOrder(stripe, session) {
       pointsUsed,
       pointsEarned,
       pointsEarnedGross: pointsEarned,
+      ...(earnPlan ? earnPlan.orderPatch : {}),
       pointRate,
       personalRank: orderMode === 'b2b' ? null : personalRank.name,
       appliedCoupon: couponCode || null,
@@ -5274,9 +5418,9 @@ async function fulfillOrder(stripe, session) {
         {
           totalSpent: admin.firestore.FieldValue.increment(goodsPaid),
           points: newPoints,
-          // 付与または利用があった注文で有効期限を12か月先へ更新する
-          ...((pointsEarned > 0 || pointsUsed > 0)
-            ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+          // 獲得があった場合のみ有効期限を獲得日から12か月へ順延する。
+          // 利用だけでは期限は変わらない（20270101pointsexpiry1）
+          ...(earnPlan ? earnPlan.userPatch : {}),
           updatedAt: now,
         },
         { merge: true }
@@ -5887,6 +6031,14 @@ exports.cancelOwnOrder = onCall(
           invReads.push({ qty, ref, invSnap, seedStock });
         }
       }
+      // 20270101pointsexpiry1 付与を取り消す場合は獲得前の期限へ戻す
+      // （期間中に別の獲得があればその期限を維持）。利用分返還では
+      // 順延しない。計画内の読み取りがあるため書き込み前に行う。
+      const expiryPlan = (doRollback && userSnap && userSnap.exists &&
+          Math.floor(Number(d.pointsEarned) || 0) > 0)
+        ? await planPointsExpiryRollback(
+            tx, userSnap.data() || {}, orderRef.id, d)
+        : { userPatch: {}, splice: null };
       for (const r of invReads) {
         const current = r.invSnap.exists &&
           typeof r.invSnap.data().stock === 'number'
@@ -5916,8 +6068,7 @@ exports.cancelOwnOrder = onCall(
           ...(spentAdded ? { totalSpent: Math.max(0,
             (Number(ud.totalSpent) || 0) - goodsPaid) } : {}),
           points: curPts - deducted + usedBack,
-          ...((deducted > 0 || usedBack > 0)
-            ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+          ...expiryPlan.userPatch,
           updatedAt: now,
         }, { merge: true });
         if (deducted > 0) {
@@ -5933,6 +6084,7 @@ exports.cancelOwnOrder = onCall(
           });
         }
       }
+      applyPointsExpirySplice(tx, expiryPlan);
       tx.update(orderRef, {
         status: 'キャンセル',
         cancelledReason: 'customer_request',
@@ -6666,7 +6818,8 @@ function returnNotifyText(status, r) {
           (Number(r.pointsUsedRestored) > 0
             ? '（今回 ' + Number(r.pointsUsedRestored).toLocaleString('ja-JP') +
               'pt をお戻ししました）' : '') +
-          '。クーポンをご利用の場合は再発行いたしません。'
+          '。ポイントの返還により有効期限が延長されることは' +
+          'ございません。クーポンをご利用の場合は再発行いたしません。'
         : '') +
       '\nご利用ありがとうございました。'],
     '却下': ['【返品申請について】受付番号：' + no,
@@ -8651,9 +8804,9 @@ async function runBankTransferDeadlines(via) {
             }
             if (autoUserRef && autoUserSnap && autoUserSnap.exists) {
               const aud = autoUserSnap.data() || {};
+              // 利用分返還では有効期限を順延しない
               tx.set(autoUserRef, {
                 points: availablePoints(aud) + autoUsedBack,
-                pointsExpiresAt: nextPointsExpiry(),
                 updatedAt: now,
               }, { merge: true });
               tx.set(db.collection('points_log').doc(), {
@@ -9966,7 +10119,9 @@ function cancelEmail(order) {
           (order.pointsRedeemedAt || kind === 'stripe' || kind === 'paypal'))
         ? '<p>ご利用ポイント ' +
           order.pointsUsed.toLocaleString('ja-JP') +
-          'pt は、ポイント残高へお戻しいたします。</p>' : '') +
+          'pt は、ポイント残高へお戻しいたします' +
+          '（ポイントの返還により有効期限が延長されることは' +
+          'ございません）。</p>' : '') +
       (order.couponCode
         ? '<p>ご利用のクーポン（' + escHtml(order.couponCode) +
           '）は、再発行いたしません。</p>' : '') +
@@ -10305,6 +10460,11 @@ exports.refundOrder = onCall(
           ? db.collection('users').doc(ownerUid) : null;
         const userSnap = (doRollback && userRef)
           ? await tx.get(userRef) : null;
+        const expiryPlan = (doRollback && userSnap && userSnap.exists &&
+            Math.floor(Number(d.pointsEarned) || 0) > 0)
+          ? await planPointsExpiryRollback(
+              tx, userSnap.data() || {}, orderId, d)
+          : { userPatch: {}, splice: null };
         if (doRollback && userSnap && userSnap.exists) {
           const ud = userSnap.data() || {};
           const goodsPaid = Math.max(0,
@@ -10327,8 +10487,7 @@ exports.refundOrder = onCall(
             ...(spentAdded ? { totalSpent: Math.max(0,
               (Number(ud.totalSpent) || 0) - goodsPaid) } : {}),
             points: curPts - deducted + usedBack,
-            ...((deducted > 0 || usedBack > 0)
-              ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+            ...expiryPlan.userPatch,
             updatedAt: now,
           }, { merge: true });
           if (deducted > 0) {
@@ -10344,6 +10503,7 @@ exports.refundOrder = onCall(
             });
           }
         }
+        applyPointsExpirySplice(tx, expiryPlan);
         tx.update(orderRef, {
           status: 'キャンセル',
           cancelledReason: 'admin_cancel',
@@ -10456,6 +10616,11 @@ exports.refundOrder = onCall(
         userRef = db.collection('users').doc(uid);
         userSnap = await tx.get(userRef);
       }
+      const expiryPlan = (userSnap && userSnap.exists &&
+          Math.floor(Number(d.pointsEarned) || 0) > 0)
+        ? await planPointsExpiryRollback(
+            tx, userSnap.data() || {}, orderId, d)
+        : { userPatch: {}, splice: null };
 
       for (const { id, qty, ref, snap: invSnap, seedStock } of invReads) {
         const current = invSnap.exists && typeof invSnap.data().stock === 'number'
@@ -10467,7 +10632,8 @@ exports.refundOrder = onCall(
         const ud = userSnap.data() || {};
         const spent = Number(ud.totalSpent) || 0;
         // ポイント巻き戻し：付与分を取り消し（残高不足時は0まで）、
-        // 利用分を戻す。有効期限は返金処理日から12か月先へ更新する。
+        // 利用分を戻す。有効期限は順延せず、付与取消に伴い獲得前の
+        // 期限へ戻す（期間中に別の獲得があればその期限を維持）。
         const earnedBack = Math.max(0,
           Math.floor(Number(d.pointsEarned) || 0) -
           Math.max(0, Math.floor(Number(d.pointsReturnEarnedDeducted) || 0)));
@@ -10480,8 +10646,7 @@ exports.refundOrder = onCall(
         tx.set(userRef, {
           totalSpent: Math.max(0, spent - goodsPaid),
           points: newPts,
-          ...((deducted > 0 || usedBack > 0)
-            ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+          ...expiryPlan.userPatch,
           updatedAt: now,
         }, { merge: true });
         if (deducted > 0) {
@@ -10497,6 +10662,7 @@ exports.refundOrder = onCall(
           });
         }
       }
+      applyPointsExpirySplice(tx, expiryPlan);
       tx.update(orderRef, {
         status: 'キャンセル',
         cancelledReason: 'admin_cancel',
