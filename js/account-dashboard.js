@@ -1953,9 +1953,9 @@
         '<td class="oi-num">' + yen(price * qty) + '</td></tr>';
     }).join('');
     var items = itemRows
-      ? '<table class="acct-items-table"><colgroup><col>' +
-        '<col style="width:82px;"><col style="width:50px;">' +
-        '<col style="width:92px;"></colgroup>' +
+      ? '<table class="acct-items-table"><colgroup><col style="width:44%;">' +
+        '<col style="width:20%;"><col style="width:11%;">' +
+        '<col style="width:25%;"></colgroup>' +
         '<thead><tr><th class="oi-name">商品名</th>' +
         '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
         '<th class="oi-num">小計</th></tr></thead><tbody>' +

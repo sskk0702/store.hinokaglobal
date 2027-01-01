@@ -45,8 +45,8 @@
     .order-ref span:last-child{font-family:inherit;font-size:16.5px;font-weight:600;letter-spacing:.04em;color:#0d1526;font-variant-numeric:tabular-nums;white-space:nowrap;}
     /* 20270101orderlayout1 正式な明細表: 商品名｜単価｜数量｜小計 */
     .order-items-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;line-height:1.6;}
-    .order-items-table th{padding:9px 8px;border-bottom:2px solid #d8cdb4;background:#faf6ee;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:#3c4048;white-space:nowrap;}
-    .order-items-table td{padding:10px 8px;border-bottom:1px solid #f0ebdf;vertical-align:top;}
+    .order-items-table th{padding:9px 6px;border-bottom:2px solid #d8cdb4;background:#faf6ee;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:#3c4048;white-space:nowrap;}
+    .order-items-table td{padding:10px 6px;border-bottom:1px solid #f0ebdf;vertical-align:top;}
     .order-items-table .oi-name{text-align:left;word-break:break-word;}
     .order-items-table .oi-spec{display:block;font-size:11.5px;color:#8a8f98;margin-top:2px;}
     .order-items-table .oi-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
@@ -271,8 +271,8 @@
           '</td></tr>';
       }).join('');
       itemsEl.innerHTML = '<table class="order-items-table">' +
-        '<colgroup><col><col style="width:86px;"><col style="width:52px;">' +
-        '<col style="width:96px;"></colgroup>' +
+        '<colgroup><col style="width:42%;"><col style="width:21%;">' +
+        '<col style="width:12%;"><col style="width:25%;"></colgroup>' +
         '<thead><tr><th class="oi-name">商品名</th>' +
         '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
         '<th class="oi-num">小計</th></tr></thead><tbody>' +

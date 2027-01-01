@@ -8630,12 +8630,13 @@ const ORDER_NUMBER_STYLE =
   'font-family:inherit;font-weight:600;letter-spacing:.04em;' +
   'font-variant-numeric:tabular-nums;white-space:nowrap;';
 // 商品明細の正式四列表（商品名｜単価｜数量｜小計）を全メールで共用。
-// 列幅固定・数字は右揃え等幅・数量は中央・規格は商品名の下に小字。
+// 20270101emailname1 列幅は%指定（商品名42%）でスマホでも商品名が縦積みにならない。
+// 数字は右揃え等幅・数量は中央・規格は商品名の下に小字。
 function formalItemsTable(opts) {
-  const numStyle = 'padding:9px 8px;border-bottom:1px solid #eee;' +
+  const numStyle = 'padding:9px 6px;border-bottom:1px solid #eee;' +
     'text-align:right;white-space:nowrap;vertical-align:top;' +
     'font-variant-numeric:tabular-nums;';
-  const headStyle = 'padding:9px 8px;border-bottom:2px solid #d8cdb4;' +
+  const headStyle = 'padding:9px 6px;border-bottom:2px solid #d8cdb4;' +
     'background:#faf6ee;font-weight:600;white-space:nowrap;';
   const head = '<tr>' +
     '<th style="' + headStyle + 'text-align:left;">' + opts.nameLabel + '</th>' +
@@ -8644,34 +8645,34 @@ function formalItemsTable(opts) {
     '<th style="' + headStyle + 'text-align:right;">' + opts.amountLabel + '</th></tr>';
   const rows = opts.items.length
     ? opts.items.map((it) =>
-        '<tr><td style="padding:9px 8px;border-bottom:1px solid #eee;' +
-        'vertical-align:top;word-break:break-word;line-height:1.6;">' +
+        '<tr><td style="padding:9px 6px;border-bottom:1px solid #eee;' +
+        'vertical-align:top;word-break:break-word;line-height:1.55;">' +
         escHtml(it.name) +
         (it.spec
           ? '<div style="font-size:11.5px;color:#8a8f98;">' +
             escHtml(it.spec) + '</div>' : '') + '</td>' +
         '<td style="' + numStyle + '">' + yen(it.price) + '</td>' +
-        '<td style="padding:9px 8px;border-bottom:1px solid #eee;' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #eee;' +
         'text-align:center;white-space:nowrap;vertical-align:top;' +
         'font-variant-numeric:tabular-nums;">' +
         Number(it.qty).toLocaleString('ja-JP') + '</td>' +
         '<td style="' + numStyle + '">' + yen(it.amount) + '</td></tr>'
       ).join('')
-    : '<tr><td colspan="4" style="padding:9px 8px;' +
+    : '<tr><td colspan="4" style="padding:9px 6px;' +
       'border-bottom:1px solid #eee;">（明細は注文番号にてお問い合わせください）</td></tr>';
   const sumRow = (label, value, bold) =>
-    '<tr><td colspan="3" style="padding:7px 8px;text-align:right;' +
+    '<tr><td colspan="3" style="padding:7px 6px;text-align:right;' +
     'vertical-align:baseline;' +
     (bold ? 'font-weight:700;border-top:2px solid #d8cdb4;' : '') + '">' +
     escHtml(label) + '</td>' +
-    '<td style="padding:7px 8px;text-align:right;white-space:nowrap;' +
+    '<td style="padding:7px 6px;text-align:right;white-space:nowrap;' +
     'vertical-align:baseline;font-variant-numeric:tabular-nums;' +
     (bold ? 'font-weight:700;border-top:2px solid #d8cdb4;' : '') + '">' +
     value + '</td></tr>';
   let html = '<table style="border-collapse:collapse;table-layout:fixed;' +
     'width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
-    '<colgroup><col><col style="width:86px;"><col style="width:52px;">' +
-    '<col style="width:96px;"></colgroup>' + head + rows;
+    '<colgroup><col style="width:42%;"><col style="width:21%;">' +
+    '<col style="width:12%;"><col style="width:25%;"></colgroup>' + head + rows;
   opts.sumRows.forEach((r) => { html += sumRow(r[0], r[1], r[2]); });
   return html + '</table>';
 }
