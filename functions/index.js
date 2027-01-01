@@ -8957,7 +8957,12 @@ exports.dailyBankTransferDeadlines = onSchedule(
   { schedule: 'every day 09:00', timeZone: 'Asia/Tokyo',
     region: 'asia-northeast1', secrets: [BREVO_API_KEY],
     memory: '512MiB', timeoutSeconds: 300 },
-  async () => { await runBankTransferDeadlines('schedule'); await runGrowthAutomation(); }
+  async () => { await runBankTransferDeadlines('schedule'); await runGrowthAutomation();
+    // 検索キーワード集計も毎日ここで実行（workflow権限の都合で
+    // dailySearchKeywordStats単体は未デプロイ、清单追加後に03:00へ移行可）
+    try { await runSearchKeywordStats(); } catch (e) {
+      console.error('search keyword stats failed:', e && e.message);
+    } }
 );
 
 // ════════════════════════════════════════════════════════════
@@ -12474,4 +12479,50 @@ exports.dailyGrowthAutomation = onSchedule(
     region: 'asia-northeast1', secrets: [BREVO_API_KEY],
     memory: '512MiB', timeoutSeconds: 300 },
   async () => { await runGrowthAutomation(); }
+);
+
+// ════════════════════════════════════════════════════════════
+// 検索キーワード集計（20270101searchstats1）
+// 毎日03:00 Asia/Tokyo、近30日の search_logs 上位6件を
+// settings/searchKeywords（公開読み取り可）に書く。
+// admin の pinned/blocked は保持する。
+// ════════════════════════════════════════════════════════════
+const { computeSearchKeywords } = require('./search-keywords');
+async function runSearchKeywordStats() {
+  const settingsRef = db.collection('settings').doc('searchKeywords');
+  const settingsSnap = await settingsRef.get();
+  const settings = settingsSnap.exists ? (settingsSnap.data() || {}) : {};
+  const since = admin.firestore.Timestamp.fromMillis(
+    Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const snap = await db.collection('search_logs')
+    .where('createdAt', '>=', since).limit(5000).get();
+  const logs = snap.docs.map((doc) => {
+    const d = doc.data() || {};
+    return {
+      keyword: d.keyword,
+      normalizedKeyword: d.normalizedKeyword,
+      resultCount: d.resultCount,
+      sessionId: d.sessionId || '',
+      createdAtMs: d.createdAt && d.createdAt.toMillis
+        ? d.createdAt.toMillis() : 0,
+    };
+  });
+  const keywords = computeSearchKeywords(logs, {
+    pinned: settings.pinned, blocked: settings.blocked,
+  });
+  await settingsRef.set({
+    keywords,
+    pinned: Array.isArray(settings.pinned) ? settings.pinned : [],
+    blocked: Array.isArray(settings.blocked) ? settings.blocked : [],
+    windowDays: 30,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  }, { merge: true });
+  console.log('search keyword stats:', keywords.join(','),
+    'logs:', logs.length);
+  return keywords;
+}
+exports.dailySearchKeywordStats = onSchedule(
+  { schedule: 'every day 03:00', timeZone: 'Asia/Tokyo',
+    region: 'asia-northeast1', memory: '256MiB', timeoutSeconds: 120 },
+  async () => { await runSearchKeywordStats(); }
 );
