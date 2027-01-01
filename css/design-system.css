@@ -313,12 +313,20 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
   display: block; font-size: 13px; font-weight: 600; color: var(--ds-text-2);
   letter-spacing: .03em; margin-bottom: 8px;
 }
-/* 20270101reqmark1: 必須星号を小さな円底に（Hua: 粉円+星が大きすぎる） */
+/* 20270101reqmark1: 必須星号を小さな円底に（Hua: 粉円+星が大きすぎる）
+   20270101reqcenter1: *字形は行框内で上に寄るため文字で描かず、幾何学的に中心が合う
+   SVGマスクの星号を円の正中心に置く（拡大しても偏心しない） */
 .required, .req {
-  display: inline-grid; place-items: center; box-sizing: border-box;
-  min-width: 13px; height: 13px; margin-left: 4px; padding: 0 3px; vertical-align: 1px;
+  position: relative; display: inline-block; box-sizing: border-box; flex: none;
+  width: 13px; height: 13px; margin-left: 4px; padding: 0; vertical-align: 1px;
   background: var(--ds-danger-bg); color: var(--ds-danger);
-  font-size: 8.5px; font-weight: 700; line-height: 1; border-radius: 999px; letter-spacing: 0;
+  font-size: 0; line-height: 1; border-radius: 50%; letter-spacing: 0;
+}
+.required::before, .req::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 6.5px; height: 6.5px;
+  transform: translate(-50%, -50%); background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1v8M1.54 3l6.92 4M8.46 3L1.54 7' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1v8M1.54 3l6.92 4M8.46 3L1.54 7' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .form-error, .msg-error, .error-box {
   background: var(--ds-danger-bg); color: var(--ds-danger);
