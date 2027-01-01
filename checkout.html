@@ -1348,7 +1348,11 @@
 .bp-native-row{display:flex;gap:8px}
 .bp-native-row .native-select{flex:1;min-width:0}
 /* 20261229banchipick 丁目・番選択器 */
-.banchi-pick-btn{margin-top:5px;border:1px solid rgba(201,169,110,.5);background:rgba(250,243,227,.9);color:#8a6420;font-family:inherit;font-size:11px;font-weight:700;border-radius:999px;padding:5px 12px;cursor:pointer}
+/* 20270101banchiinbox1 丁目・番を選ぶを番地入力框内右侧の小ガラス胶囊に */
+.banchi-input-wrap{position:relative}
+.banchi-input-wrap .form-input{padding-right:124px !important;box-sizing:border-box}
+.banchi-pick-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:2;white-space:nowrap;border:1px solid rgba(201,169,110,.55);background:rgba(250,243,227,.72);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 2px 8px rgba(138,100,32,.12);color:#8a6420;font-family:inherit;font-size:11px;font-weight:700;line-height:1.2;border-radius:999px;padding:6px 11px;cursor:pointer}
+.banchi-pick-btn:active{transform:translateY(-50%) scale(.97)}
 .bp-sec{margin:4px 2px 2px}
 .bp-label{font-size:11px;font-weight:700;color:#8a6420;letter-spacing:.06em;margin-bottom:6px}
 .bp-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:132px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px}
@@ -1652,8 +1656,10 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         <div class="form-row">
         <div class="form-group">
           <label class="form-label" for="address">番地 <span class="required">*</span></label>
-          <input type="text" class="form-input" id="address" required aria-describedby="form-error" placeholder="〇番〇号" autocomplete="address-line1">
-          <button type="button" class="banchi-pick-btn" id="banchiPickBtn">丁目・番を選ぶ</button>
+          <div class="banchi-input-wrap">
+            <input type="text" class="form-input" id="address" required aria-describedby="form-error" placeholder="〇番〇号" autocomplete="address-line1">
+            <button type="button" class="banchi-pick-btn" id="banchiPickBtn">丁目・番を選ぶ</button>
+          </div>
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="address2">建物名・部屋番号</label>
