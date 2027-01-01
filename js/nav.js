@@ -1,3 +1,4 @@
+/* 20270101searchstats1: よく検索されています=近30日実績集計（settings/searchKeywords、読めなければ既定6語） */
 /* 20270101searchcancel1: 検索ポップアップ右上キャンセルボタン削除（空白タップ/Escで閉じる） */
 /* 20270101searchbtn1: 検索框内右侧に放大鏡ボタン+クリア×、type=search/enterkeyhint=search */
 /* 20261231unverifiedmenu1: メール未確認ユーザーはログイン済み扱いにしない（ログアウトを出さない） */
@@ -165,7 +166,7 @@
       </div>
       <div class="search-hot" aria-label="人気の検索キーワード">
         <span class="search-hot-label">よく検索されています</span>
-        <div class="search-hot-chips">
+        <div class="search-hot-chips" id="searchHotChips">
           <a href="product-list.html?q=${encodeURIComponent('耐切創手袋')}">耐切創手袋</a>
           <a href="product-list.html?q=${encodeURIComponent('ワークベルト')}">ワークベルト</a>
           <a href="product-list.html?q=${encodeURIComponent('作業服')}">作業服</a>
@@ -251,7 +252,36 @@
 
   var searchModal = document.getElementById('searchModal');
   var searchInput = document.getElementById('searchInput');
+  var hotKeywordsLoaded = false;
+  function loadHotKeywords() {
+    if (hotKeywordsLoaded) return;
+    var fetcher = null;
+    if (window.HINOKA_PUBLIC && window.HINOKA_PUBLIC.fetchSearchKeywords) {
+      fetcher = window.HINOKA_PUBLIC.fetchSearchKeywords();
+    } else if (typeof firebase !== 'undefined' && firebase.firestore &&
+        firebase.apps && firebase.apps.length) {
+      fetcher = firebase.firestore().collection('settings')
+        .doc('searchKeywords').get().then(function (snap) {
+          var kw = snap.exists ? (snap.data() || {}).keywords : null;
+          return Array.isArray(kw) ? kw.slice(0, 6) : null;
+        });
+    }
+    if (!fetcher) return;
+    hotKeywordsLoaded = true;
+    fetcher.then(function (keywords) {
+      if (!keywords || !keywords.length) return;
+      var box = document.getElementById('searchHotChips');
+      if (!box) return;
+      box.innerHTML = keywords.map(function (kw) {
+        var a = document.createElement('a');
+        a.href = 'product-list.html?q=' + encodeURIComponent(kw);
+        a.textContent = kw;
+        return a.outerHTML;
+      }).join('');
+    }).catch(function () {});
+  }
   function openSearch() {
+    loadHotKeywords();
     searchModal.classList.add('open');
     setTimeout(function () { searchInput.focus(); }, 100);
   }

@@ -565,7 +565,7 @@ service cloud.firestore {
     // Admin SDK で書くため、ルールの対象外。
     match /settings/{docId} {
       // integrationsPublic は GA4 ID・言語・通貨のみ（契約コード含まず）公開読み取り可
-      allow read:  if isAdmin() || docId == 'integrationsPublic';
+      allow read:  if isAdmin() || docId == 'integrationsPublic' || docId == 'searchKeywords';
       allow write: if isFullAdmin();
     }
     // 拡張・連携：バックアップ要約・異議申立て記録（管理者のみ）
@@ -807,7 +807,8 @@ service cloud.firestore {
     function validSearchLogCreate() {
       let d = request.resource.data;
       return d.keys().hasOnly([
-               'keyword', 'normalizedKeyword', 'resultCount', 'createdAt'
+               'keyword', 'normalizedKeyword', 'resultCount', 'createdAt',
+               'sessionId'
              ])
         && d.keys().hasAll([
              'keyword', 'normalizedKeyword', 'resultCount', 'createdAt'
@@ -819,7 +820,8 @@ service cloud.firestore {
         && d.normalizedKeyword.size() <= 100
         && d.resultCount is int
         && d.resultCount >= 0 && d.resultCount <= 100000
-        && d.createdAt == request.time;
+        && d.createdAt == request.time
+        && (!('sessionId' in d) || (d.sessionId is string && d.sessionId.size() <= 64));
     }
     match /search_logs/{logId} {
       allow get, list: if isAdmin();

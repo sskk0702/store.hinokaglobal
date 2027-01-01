@@ -274,8 +274,17 @@
       if (Date.now() - last < 2000) return Promise.resolve(false);
       sessionStorage.setItem(dedupeKey, String(Date.now()));
     } catch (e) {}
+    var sessionId = '';
+    try {
+      sessionId = sessionStorage.getItem('hinoka_search_session') || '';
+      if (!sessionId) {
+        sessionId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        sessionStorage.setItem('hinoka_search_session', sessionId);
+      }
+    } catch (e) {}
     return db().collection('search_logs').add({
       keyword: String(keyword || '').trim().slice(0, 100),
+      sessionId: sessionId.slice(0, 64),
       normalizedKeyword: normalized,
       resultCount: count,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -283,11 +292,25 @@
       .catch(function () { return false; });
   }
 
+  // 検索ポップアップ人気キーワード（毎日03:00集計 settings/searchKeywords）
+  function fetchSearchKeywords() {
+    if (!db()) return Promise.resolve(null);
+    return db().collection('settings').doc('searchKeywords').get()
+      .then(function (snap) {
+        if (!snap.exists) return null;
+        var kw = (snap.data() || {}).keywords;
+        if (!Array.isArray(kw) || !kw.length) return null;
+        return kw.filter(function (v) { return typeof v === 'string' && v.trim(); })
+          .slice(0, 6);
+      }).catch(function () { return null; });
+  }
+
   window.HINOKA_PUBLIC = {
     renderAnnouncementBar: renderAnnouncementBar,
     fetchPublishedReviews: fetchPublishedReviews,
     submitReview: submitReview,
     logSearch: logSearch,
+    fetchSearchKeywords: fetchSearchKeywords,
     normalizeKeyword: normalizeKeyword
   };
 
