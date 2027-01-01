@@ -3471,14 +3471,16 @@ async function backfillCustomerCodes() {
     scanned: snap.size };
 }
 
-// ── 会員ID繰り上げ（一回限り 20270101idrenumber1）────────────
-// Hua指示（2027-01-01）: メール未確認のまま残った HNK-C000002 を
-// 抹消し、HNK-C000003 を HNK-C000002 へ繰り上げ、採番カウンタを
-// 3 に戻して次回登録から 003・004…と連番にする。
-// 安全条件を全て満たす場合のみ実行し、一つでも外れたら何もしない:
-// ・001/002/003 が各1名だけ存在し、004以降がまだ発行されていない
-// ・002 は Auth 上メール未確認、注文なし、ポイント・累計購入0、
-//   法人承認なし、管理者・スタッフでない（無用アカウント判定）
+// ── 会員ID繰り上げ（一回限り 20270101idrenumber2）────────────
+// Hua指示（2027-01-01）: HNK-C000003 を HNK-C000002 へ繰り上げ、
+// 採番カウンタを 3 に戻して次回登録から 003・004…と連番にする。
+// 002 は既に削除・統合済みでユーザー一覧にいないことが判明した
+// ため（20270101idrenumber1 の「001/002/003 がそろう」条件では
+// 発火しなかった）、条件を次のとおり改める:
+// ・会員は 001 と 003 の2名だけ（004以降未発行・ID未発行会員なし）
+// ・002 のユーザードキュメントが存在しないこと。Auth に残骸が
+//   残っている場合は、メール未確認・注文なしの場合のみ抹消する
+//   （確認済みの残骸があれば何もしない）
 // 実行記録は settings/memberIdRenumber20270101 に残し、二度と
 // 繰り上げない（将来の本物の003を誤って触らないため）。
 async function memberIdIdentity(u) {
@@ -3508,7 +3510,7 @@ async function memberIdIdentity(u) {
     couponCount: coupons.size,
   };
 }
-async function renumberMemberId002() { /*20270101idrenumber1*/
+async function renumberMemberId002() { /*20270101idrenumber2*/
   const recordRef = db.collection('settings')
     .doc('memberIdRenumber20270101');
   const recordSnap = await recordRef.get();
@@ -3518,11 +3520,17 @@ async function renumberMemberId002() { /*20270101idrenumber1*/
   }
   const snap = await db.collection('users').limit(1000).get();
   const byCode = new Map();
+  const userUids = new Set();
   let maxCode = 0;
+  let unnumbered = 0;
   snap.forEach((doc) => {
     const d = doc.data() || {};
+    userUids.add(doc.id);
     const m = /^HNK-C(\d{6,})$/.exec(String(d.customerCode || ''));
-    if (!m) return;
+    if (!m) {
+      if (!d.duplicateOf) unnumbered += 1;
+      return;
+    }
     const n = Number(m[1]) || 0;
     maxCode = Math.max(maxCode, n);
     if (!byCode.has(n)) byCode.set(n, []);
@@ -3530,54 +3538,69 @@ async function renumberMemberId002() { /*20270101idrenumber1*/
   });
   const one = (n) => (byCode.get(n) || []).length === 1
     ? byCode.get(n)[0] : null;
-  const u1 = one(1); const u2 = one(2); const u3 = one(3);
-  if (!u1 || !u2 || !u3 || maxCode !== 3) {
+  const u1 = one(1); const u3 = one(3);
+  // 002 は既に削除・統合済み（ドキュメントなし）が前提。会員が
+  // 001 と 003 の2名だけ・004以降なし・ID未発行会員なしの場合のみ。
+  if (!u1 || !u3 || (byCode.get(2) || []).length !== 0 ||
+      maxCode !== 3 || unnumbered > 0) {
     return { renumbered: false, reason: 'unexpected-member-ids',
-      maxCode,
+      maxCode, unnumbered,
       counts: [1, 2, 3].map((n) => (byCode.get(n) || []).length) };
+  }
+  // Auth 残骸チェック: ユーザードキュメントのない Auth アカウント
+  // （旧002の残骸想定）は、メール未確認・注文なしの場合のみ抹消
+  // 対象とし、確認済みの残骸があれば安全側で何もしない。
+  const authResiduals = [];
+  let pageToken;
+  do {
+    const page = await admin.auth().listUsers(1000, pageToken);
+    for (const au of page.users) {
+      if (!userUids.has(au.uid)) {
+        authResiduals.push({
+          uid: au.uid,
+          email: String(au.email || ''),
+          emailVerified: !!au.emailVerified,
+          createdAt: (au.metadata && au.metadata.creationTime) || '',
+        });
+      }
+    }
+    pageToken = page.pageToken;
+  } while (pageToken);
+  for (const r of authResiduals) {
+    if (r.emailVerified) {
+      return { renumbered: false,
+        reason: 'auth-residual-email-verified', authResiduals };
+    }
+    for (const field of ['uid', 'userId']) {
+      const orders = await db.collection('orders')
+        .where(field, '==', r.uid).limit(1).get();
+      if (!orders.empty) {
+        return { renumbered: false,
+          reason: 'auth-residual-has-orders', authResiduals };
+      }
+    }
   }
   const identities = {
     c001: await memberIdIdentity(u1),
-    c002: await memberIdIdentity(u2),
+    c002: null, // 既に削除・統合済み（ドキュメントなし）
     c003: await memberIdIdentity(u3),
   };
-  const ordersByUserId = await db.collection('orders')
-    .where('userId', '==', u2.uid).limit(1).get();
-  if (identities.c002.emailVerified !== false ||
-      identities.c002.orderCount > 0 || !ordersByUserId.empty ||
-      !isUselessAccount(u2.data)) {
-    return { renumbered: false, reason: 'c002-not-useless-unconfirmed',
-      identities };
-  }
-  // 削除前のバックアップ記録（パスワード等の秘密情報は含めない）
+  // 実行前のバックアップ記録（パスワード等の秘密情報は含めない）
   await recordRef.set({
     status: 'started',
-    deleted: identities.c002,
+    deleted: { customerCode: 'HNK-C000002', alreadyAbsent: true,
+      authResiduals },
     renumberedFrom: identities.c003,
     counterNext: 3,
     startedAt: admin.firestore.FieldValue.serverTimestamp(),
   }, { merge: true });
-  // 002 の保有クーポン配布記録から uid を外し、サブコレクション・
-  // LINE連携・ユーザードキュメント・Authアカウントを削除する
-  const u2Ref = db.collection('users').doc(u2.uid);
-  const heldCoupons = await u2Ref.collection('coupons').limit(200).get();
-  for (const doc of heldCoupons.docs) {
-    const code = String((doc.data() || {}).code || '');
-    if (code) {
-      await db.collection('coupons').doc(code).set({
-        issuedToUids: admin.firestore.FieldValue.arrayRemove(u2.uid),
-      }, { merge: true });
-    }
+  // Auth 残骸（メール未確認・注文なしを確認済み）を抹消する
+  for (const r of authResiduals) {
+    const links = await db.collection('line_links')
+      .where('uid', '==', r.uid).limit(20).get();
+    for (const doc of links.docs) await doc.ref.delete();
+    await admin.auth().deleteUser(r.uid);
   }
-  const links = await db.collection('line_links')
-    .where('uid', '==', u2.uid).limit(20).get();
-  for (const doc of links.docs) await doc.ref.delete();
-  for (const sub of await u2Ref.listCollections()) {
-    const subSnap = await sub.limit(500).get();
-    for (const doc of subSnap.docs) await doc.ref.delete();
-  }
-  await u2Ref.delete();
-  await admin.auth().deleteUser(u2.uid);
   // 003 → 002 へ繰り上げ。注文・クーポン・ポイントは uid 紐付けの
   // ため付け替え不要（customerCode は users ドキュメントのみ保持）。
   await db.collection('users').doc(u3.uid).update({
@@ -3592,9 +3615,10 @@ async function renumberMemberId002() { /*20270101idrenumber1*/
     status: 'done',
     doneAt: admin.firestore.FieldValue.serverTimestamp(),
   }, { merge: true });
-  console.info('member id renumbered 003->002, deleted unconfirmed 002',
-    { deletedUid: u2.uid, renumberedUid: u3.uid });
-  return { renumbered: true, identities, counterNext: 3 };
+  console.info('member id renumbered 003->002 (002 already absent)',
+    { authResidualUids: authResiduals.map((r) => r.uid),
+      renumberedUid: u3.uid });
+  return { renumbered: true, identities, authResiduals, counterNext: 3 };
 }
 
 // ════════════════════════════════════════════════════════════
