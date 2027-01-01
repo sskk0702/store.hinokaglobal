@@ -132,8 +132,8 @@
 
     <section class="guest-register" id="guestRegister" style="display:none;" aria-label="会員登録のご案内">
       <p class="gr-kicker">MEMBERSHIP</p>
-      <h3>会員登録のご案内</h3>
-      <p>このメールアドレスで会員登録すると、今回のご注文もマイページに表示され、ポイントも付与されます。</p>
+      <h3 id="guestRegisterTitle">会員登録のご案内</h3>
+      <p id="guestRegisterText">このメールアドレスで会員登録すると、今回のご注文もマイページに表示され、ポイントも付与されます。</p>
       <ul>
         <li>マイページで注文履歴・配送状況を確認できます</li>
         <li>お買い物のたびにポイントが貯まります</li>
@@ -141,7 +141,7 @@
         <li>お届け先住所を保存でき、次回のご注文がスムーズです</li>
       </ul>
       <a class="gr-btn" id="guestRegisterBtn" href="account.html#register">無料で会員登録する</a>
-      <p class="gr-note">登録は無料です。ご注文時のメールアドレスが事前に入力されます。</p>
+      <p class="gr-note" id="guestRegisterNote">登録は無料です。ご注文時のメールアドレスが事前に入力されます。</p>
     </section>
 
     <div class="success-actions">
@@ -273,18 +273,46 @@
     }
     // 20270101guestclaim1 ゲスト注文のときだけ登録案内を出す。
     // ログイン済み（会員注文・登録済み）では出さない。
+    // 20270101guestregistered1 登録済みメール（サーバーの registered
+    // フラグ。無ければ限頻チェックで確認）はログイン案内に切り替える。
     function maybeShowGuestRegister(order) {
       var email = String(order.email || '').trim();
       if (!email || email.indexOf('@') === -1) return;
       var explicitGuest = order.guest === true;
       var explicitMember = order.guest === false || !!(order.uid || order.userId);
       if (explicitMember && !explicitGuest) return;
-      var show = function (user) {
-        if (user) return;
+      var render = function (registered) {
         var box = document.getElementById('guestRegister');
         var btn = document.getElementById('guestRegisterBtn');
-        if (btn) btn.href = 'account.html?email=' + encodeURIComponent(email) + '#register';
+        if (registered) {
+          var title = document.getElementById('guestRegisterTitle');
+          var text = document.getElementById('guestRegisterText');
+          var note = document.getElementById('guestRegisterNote');
+          if (title) title.textContent = 'ログインのご案内';
+          if (text) text.textContent =
+            'このメールアドレスは会員登録済みです。ログインすると今回のご注文がマイページに表示され、ポイントが付与されます。';
+          if (note) note.textContent =
+            'ご注文時のメールアドレスが事前に入力されます。';
+          if (btn) btn.textContent = 'ログインする';
+        }
+        if (btn) btn.href = 'account.html?email=' +
+          encodeURIComponent(email) + (registered ? '' : '#register');
         if (box) box.style.display = '';
+      };
+      var show = function (user) {
+        if (user) return;
+        if (typeof order.registered === 'boolean') {
+          render(order.registered); return;
+        }
+        if (typeof firebase !== 'undefined' && firebase.functions) {
+          firebase.app().functions('asia-northeast1')
+            .httpsCallable('createCheckoutSession')(
+              { action: 'check-login-email', email: email })
+            .then(function (res) {
+              render(!!(res && res.data && res.data.exists));
+            })
+            .catch(function () { render(false); });
+        } else render(false);
       };
       if (typeof firebase !== 'undefined' && firebase.auth) {
         var done = false;
@@ -513,6 +541,8 @@
         pointsEarned: Number(data.pointsEarned) || 0,
         paymentMethod: data.paymentMethod || 'オンライン決済（Stripe）',
         guest: data.guest === true || !(data.uid || data.userId),
+        registered: data.registered === true ? true :
+          (data.registered === false ? false : undefined),
         receiptName: data.receiptName || '',
         items: Array.isArray(data.items) ? data.items : [],
         status: 'done',

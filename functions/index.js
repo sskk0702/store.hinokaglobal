@@ -2654,6 +2654,30 @@ async function checkLoginEmailHandler(request) {
   return { exists, hasPassword, hasGoogle, hasLine };
 }
 
+// 20270101guestregistered1 ゲスト注文のメールアドレスが既に会員登録
+// 済みかどうか（Auth＋users 両方）。確認・発送メールの案内文面と
+// 成功画面の registered フラグで共用。判定失敗時は未登録扱い
+// （従来の登録案内）にしてメール送信自体は止めない。
+async function isRegisteredEmail(email) {
+  const addr = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) return false;
+  try {
+    await admin.auth().getUserByEmail(addr);
+    return true;
+  } catch (e) {
+    if (!e || e.code !== 'auth/user-not-found') {
+      console.error('isRegisteredEmail auth lookup failed:', e && e.message);
+    }
+  }
+  try {
+    const group = await findUsersByEmail(addr);
+    return group.length > 0;
+  } catch (e) {
+    console.error('isRegisteredEmail users lookup failed:', e && e.message);
+    return false;
+  }
+}
+
 
 // ════════════════════════════════════════════════════════════
 // メールアドレス確認メール（正式版・20261231verifyformal1／ボタン1行化20261231verifybtn1）
@@ -2950,6 +2974,9 @@ async function createBankTransferOrderHandler(request) {
         alreadyCreated: false,
       };
     });
+    // 20270101guestregistered1 ゲストで登録済みメールなら成功画面の
+    // 案内をログイン誘導に切り替えるためのフラグ。
+    if (!c.uid) result.registered = await isRegisteredEmail(formEmail);
     console.info('bank transfer order created', {
       guest: !c.uid, method, total: result.total,
       alreadyCreated: result.alreadyCreated,
@@ -5467,7 +5494,7 @@ async function fulfillOrder(stripe, session) {
 //   functions:getCheckoutOrder の追加が必要（未追加の間、フロントは
 //   Firestore ポーリングのみで動作する）。
 // ════════════════════════════════════════════════════════════
-function checkoutOrderSummary(data) {
+function checkoutOrderSummary(data, registered) {
   const d = data || {};
   return {
     orderNumber: d.orderNumber || '',
@@ -5487,6 +5514,9 @@ function checkoutOrderSummary(data) {
     pointsEarned: Number(d.pointsEarned) || 0,
     paymentMethod: d.paymentMethod || '',
     guest: d.guest === true || !(d.uid || d.userId),
+    // 20270101guestregistered1 成功画面の案内分岐用（登録済みなら
+    // ログイン誘導、未登録なら登録誘導）。
+    registered: registered === true,
     receiptName: d.receiptName || '',
     status: d.status || '',
     items: Array.isArray(d.items) ? d.items : [],
@@ -5523,7 +5553,10 @@ exports.getCheckoutOrder = onCall(
         throw new HttpsError('permission-denied',
           'この注文を表示する権限がありません。');
       }
-      return { status: 'confirmed', order: checkoutOrderSummary(data) };
+      const registered = (data.uid || data.userId)
+        ? true : await isRegisteredEmail(data.email);
+      return { status: 'confirmed',
+        order: checkoutOrderSummary(data, registered) };
     }
 
     // 注文がまだ無い：Webhook 遅延の可能性があるため Stripe へ照会する
@@ -5562,7 +5595,11 @@ exports.getCheckoutOrder = onCall(
       // フロントのポーリングに委ねる
       return { status: 'processing' };
     }
-    return { status: 'confirmed', order: checkoutOrderSummary(created.data() || {}) };
+    const createdData = created.data() || {};
+    const registeredCreated = (createdData.uid || createdData.userId)
+      ? true : await isRegisteredEmail(createdData.email);
+    return { status: 'confirmed',
+      order: checkoutOrderSummary(createdData, registeredCreated) };
   }
 );
 
@@ -9793,11 +9830,14 @@ function paymentGuidance(order) {
 // 20270101guestclaim1 ゲスト注文のみ: 会員登録の案内ブロック。
 // 確認メール（支払い案内の後）・発送メール（結尾の連絡先の前）で共用。
 // 会員注文には出さない。登録ボタンはメールアドレス事前入力付き。
-function guestRegisterGuideHtml(email) {
+// 20270101guestregistered1 既に登録済みのメールアドレスには登録案内
+// ではなくログイン案内を出す（登録済みの人に「無料で会員登録する」は
+// 誤案内になるため）。
+function guestRegisterGuideHtml(email, registered) {
   const addr = String(email || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) return '';
   const url = SITE + '/account.html?email=' + encodeURIComponent(addr) +
-    '#register';
+    (registered ? '' : '#register');
   const benefit = (text) =>
     '<div style="padding:3px 0 3px 18px;position:relative;' +
     'font-size:12.5px;line-height:1.7;color:#3c4048;">' +
@@ -9808,10 +9848,13 @@ function guestRegisterGuideHtml(email) {
     '<p style="margin:0 0 4px;font-size:11px;letter-spacing:3px;' +
     'color:#a98a52;">MEMBERSHIP</p>' +
     '<p style="margin:0 0 10px;font-size:15px;font-weight:700;' +
-    'color:#2c3852;">会員登録のご案内</p>' +
+    'color:#2c3852;">' + (registered ? 'ログインのご案内' : '会員登録のご案内') + '</p>' +
     '<p style="margin:0 0 8px;font-size:13px;line-height:1.9;">' +
-    'このメールアドレスで会員登録すると、今回のご注文もマイページに' +
-    '表示され、ポイントも付与されます。</p>' +
+    (registered
+      ? 'このメールアドレスは会員登録済みです。ログインすると今回の' +
+        'ご注文がマイページに表示され、ポイントが付与されます。'
+      : 'このメールアドレスで会員登録すると、今回のご注文もマイページに' +
+        '表示され、ポイントも付与されます。') + '</p>' +
     benefit('マイページで注文履歴・配送状況を確認できます') +
     benefit('お買い物のたびにポイントが貯まります') +
     benefit('会員限定クーポンをご利用いただけます') +
@@ -9821,9 +9864,11 @@ function guestRegisterGuideHtml(email) {
     'background:linear-gradient(135deg,#c9a96e,#a98a52);color:#ffffff;' +
     'text-decoration:none;font-size:13px;font-weight:600;' +
     'white-space:nowrap;padding:12px 28px;border-radius:999px;">' +
-    '無料で会員登録する</a></p>' +
+    (registered ? 'ログインする' : '無料で会員登録する') + '</a></p>' +
     '<p style="text-align:center;margin:0;font-size:11px;color:#8a8175;">' +
-    '登録は無料です。ご注文時のメールアドレスが事前に入力されます。</p>' +
+    (registered
+      ? 'ご注文時のメールアドレスが事前に入力されます。'
+      : '登録は無料です。ご注文時のメールアドレスが事前に入力されます。') + '</p>' +
     '</div>';
 }
 
@@ -9889,7 +9934,9 @@ exports.onOrderCreated = onDocumentCreated(
             paymentGuidance(order) +
             (confirmationPdfAttached
               ? '<p>※注文確認書PDFを添付しております。あわせてご確認ください。</p>' : '') +
-            (order.guest ? guestRegisterGuideHtml(order.email) : '') +
+            (order.guest
+              ? guestRegisterGuideHtml(order.email,
+                  await isRegisteredEmail(order.email)) : '') +
             '<p>ご注文内容に誤りがございましたら、お早めに info@hinokaglobal.com までご連絡ください。</p>'
           ),
           attachments
@@ -9972,7 +10019,7 @@ const CARRIERS = {
   },
 };
 
-function shippingEmail(order, deliveryPdfAttached) {
+function shippingEmail(order, deliveryPdfAttached, registered) {
   const carrier = CARRIERS[order.carrier] || null;
   const carrierName = carrier ? carrier.name : order.carrier;
   let deliveryHtml = '';
@@ -10012,7 +10059,7 @@ function shippingEmail(order, deliveryPdfAttached) {
           '確認いただけない場合は、自動で受け取り確認となります。' +
           '返品申請は、受け取り確認日（自動確認日を含む）から' +
           '7日以内にお願いいたします。</p>') +
-      (order.guest ? guestRegisterGuideHtml(order.email) : '') +
+      (order.guest ? guestRegisterGuideHtml(order.email, registered) : '') +
       '<p>商品到着後、内容に誤りや破損がございましたら、' +
       'お早めに info@hinokaglobal.com までご連絡ください。</p>' +
       '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'
@@ -10197,7 +10244,8 @@ exports.onOrderStatusChange = onDocumentWritten(
       }
     }
     const mail = kind === 'shipping'
-      ? shippingEmail(order, pdfAttached)
+      ? shippingEmail(order, pdfAttached,
+          order.guest ? await isRegisteredEmail(order.email) : false)
       : kind === 'cancel'
         ? cancelEmail(order)
         : paymentConfirmedEmail(order, pdfAttached);
