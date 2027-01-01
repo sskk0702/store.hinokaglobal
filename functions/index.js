@@ -1877,16 +1877,19 @@ async function computeCheckoutAmounts(request, ctx) {
     for (const item of cart) {
       const id = item && item.id;
       const qty = Number(item && item.qty);
-      const size = item && item.size ? String(item.size) : null;
+      const size = item && item.size ? String(item.size).slice(0, 64) : null;
+      const colorName = item && (item.colorName || item.color)
+        ? String(item.colorName || item.color).slice(0, 64) : null;
       if (!isValidProductId(id)) {
         throw new HttpsError('invalid-argument', `販売していない商品です: ${id}`);
       }
       if (!Number.isInteger(qty) || qty <= 0 || qty > 999) {
         throw new HttpsError('invalid-argument', `数量が不正です: ${id}`);
       }
-      const key = id + '|' + (size || '');
+      const key = id + '|' + (size || '') + '|' + (colorName || '');
       const prev = merged.get(key);
-      merged.set(key, { id, size, qty: (prev ? prev.qty : 0) + qty });
+      merged.set(key, { id, size, colorName,
+        qty: (prev ? prev.qty : 0) + qty });
     }
 
     ctx.stage = 'resolve-products';
@@ -1902,7 +1905,7 @@ async function computeCheckoutAmounts(request, ctx) {
     const cartSummary = [];
     let subtotal = 0;
     let eligibleSubtotal = 0; // 法人割引対象（整箱除外）
-    for (const { id, size, qty } of merged.values()) {
+    for (const { id, size, colorName, qty } of merged.values()) {
       const product = resolvedById.get(id);
       if (!product) {
         throw new HttpsError('invalid-argument', `販売していない商品です: ${id}`);
@@ -1945,15 +1948,23 @@ async function computeCheckoutAmounts(request, ctx) {
       subtotal += price * qty;
       if (!(product.wholeBox && Number(product.wholeBox.count) > 0) &&
           !['P031', 'P032', 'P033'].includes(id)) eligibleSubtotal += price * qty;
-      cartSummary.push({ id, name: product.name, size, qty, price });
+      cartSummary.push({ id, name: product.name, size, colorName,
+        packCount: (product.wholeBox && Number(product.wholeBox.count) > 0)
+          ? Math.floor(Number(product.wholeBox.count)) : 0,
+        qty, price });
       lineItems.push({
         quantity: qty,
         price_data: {
           currency: 'jpy', // 日元零小数，unit_amount 即含税日元金额
           unit_amount: price,
           product_data: {
-            name: size ? `${product.name}（${size}）` : product.name,
-            metadata: { productId: id },
+            name: product.name,
+            ...((size || colorName) ? { description:
+              [size ? 'サイズ：' + size : '',
+               colorName ? 'カラー：' + colorName : '']
+                .filter(Boolean).join('　') } : {}),
+            metadata: { productId: id, size: size || '',
+              colorName: colorName || '' },
           },
         },
       });
@@ -2706,6 +2717,8 @@ async function createBankTransferOrderHandler(request) {
         .slice(-8).toUpperCase().padStart(8, '0');
       const items = c.cartSummary.map((it) => ({
         id: it.id, name: it.name, size: it.size || null,
+        colorName: it.colorName || null,
+        packCount: it.packCount || 0,
         qty: it.qty, price: it.price, amount: it.price * it.qty,
       }));
       tx.set(orderRef, {
@@ -2720,6 +2733,7 @@ async function createBankTransferOrderHandler(request) {
         departmentName: addr.departmentName || '',
         contactName: addr.contactName || '',
         email: formEmail,
+        emailLower: formEmail.trim().toLowerCase(),
         phone: addr.phone || '',
         addr: addrText,
         prefecture: addr.prefecture || '',
@@ -2946,6 +2960,8 @@ exports.createPayPalOrder = onCall(
       status: 'CREATED',
       items: c.cartSummary.map((it) => ({
         id: it.id, name: it.name, size: it.size || null,
+        colorName: it.colorName || null,
+        packCount: it.packCount || 0,
         qty: it.qty, price: it.price, amount: it.price * it.qty,
       })),
       subtotal: c.subtotal,
@@ -3110,6 +3126,8 @@ async function fulfillPayPalOrder(pending, capture) {
       departmentName: addr.departmentName || '',
       contactName: addr.contactName || '',
       email: pending.email || '',
+      emailLower: String(pending.email || '').trim().toLowerCase(),
+      guest: !pending.uid,
       phone: addr.phone || '',
       addr: addrText,
       subtotal: pending.subtotal,
@@ -3662,6 +3680,241 @@ exports.onUserDocCreated = onDocumentCreated(
     } catch (err) { console.error('onUserDocCreated failed', err); }
   }
 );
+// ════════════════════════════════════════════════════════════
+// ゲスト注文の自動認領＋ポイント補付（20270101guestclaim1）
+// ゲスト注文は uid が空のため、後から同じメールで会員登録しても
+// 注文履歴（uid 照会）に出ず、ポイントも付かなかった。ログイン後に
+// アカウント画面から ensureOwnCustomerCode の
+// action='claim-guest-orders' を呼び、メール確認済みの場合のみ
+// 同一メールのゲスト注文を本人の注文へ付け替えてポイントを補う。
+// ・本人確認: Auth トークン（Google は email_verified 済み）か
+//   Auth レコードの emailVerified。LINE は custom token にメールが
+//   載らないため Auth レコードで確認する（LINE 側確認済みメールが
+//   登録されている場合のみ認領でき、メール無し LINE は対象外）。
+// ・メール大小文字: 新規注文は emailLower を保存する。旧注文は
+//   guest==true を走査して小文字化比較するため、大小文字が
+//   混ざった旧ゲスト注文も認領できる（走査は上限500件、
+//   emailLower 一致分は上限に依らず拾う）。
+// ・区分: ゲスト注文の mode は原則 personal（法人割引・請求書払いは
+//   ログイン必須）で、注文自体に会員区分は無い。そのため個人・法人
+//   どちらのアカウントでも認領でき、付与率は認領時点のアカウント
+//   区分で決める（法人承認済み=一律1%、それ以外=個人ランク率）。
+//   万一 mode='b2b' のゲスト注文があれば法人承認済みのみ認領する。
+// ・ポイント: 会員注文と同じ口径（実支払商品額＝小計−割引総額、
+//   送料除く）×付与率を切り捨て、totalSpent も同額を加算する。
+//   キャンセル・全額返金は補付しない。部分返金（返品完了分）は
+//   返金額を差し引いた純額で補付する。未入金の銀行振込は認領のみ
+//   行い、入金確認（onOrderStatusChange）時に補付する。
+//   ※会員として直接注文した銀行振込は従来どおりポイント対象外。
+//     認領したゲスト注文だけ入金時に補う（案内文の約束を守るため）。
+// ・冪等: pointsClaimedAt を同一トランザクションで刻み、
+//   再実行・同時実行でも二重付与しない。
+// ════════════════════════════════════════════════════════════
+function orderPaidForClaim(d) {
+  const status = String(d.status || '');
+  if (status === 'キャンセル') return false;
+  const kind = paymentKind(d.paymentMethod || '');
+  if (kind === 'stripe' || kind === 'paypal') {
+    // オンライン決済の注文は入金後にのみ作成される
+    return status !== 'お支払い待ち';
+  }
+  if (['paid', 'overpaid'].includes(String(d.paymentStatus || ''))) return true;
+  // 銀行振込：admin の入金確認で 処理中 以降へ進んだもの
+  return ['処理中', '発送済み', '注文完了'].includes(status);
+}
+async function refundedAmountForOrder(orderId, d) {
+  let refunded = 0;
+  try {
+    const snap = await db.collection('returns')
+      .where('orderId', '==', orderId).limit(100).get();
+    snap.forEach((doc) => {
+      const r = doc.data() || {};
+      if (['返金済', '完了'].includes(String(r.status || ''))) {
+        refunded += Math.max(0,
+          Math.floor(Number(r.actualRefundAmount || r.refundAmount) || 0));
+      }
+    });
+  } catch (e) {
+    console.warn('claim refund lookup failed', orderId, e.message);
+  }
+  // 注文自体に全額返金の記録がある場合（キャンセル返金等）
+  if (String(d.refundStatus || '') === 'succeeded') {
+    refunded = Math.max(refunded, Math.floor(Number(d.refundAmount) || 0));
+  }
+  return refunded;
+}
+// 認領済み注文へのポイント補付（認領時・入金確認時の共通処理）。
+// 戻り値 { awarded, points, base, skipped }
+async function awardClaimedOrderPoints(orderId) {
+  const orderRef = db.collection('orders').doc(orderId);
+  const pre = await orderRef.get();
+  if (!pre.exists) return { awarded: false, points: 0, skipped: 'not-found' };
+  const preData = pre.data() || {};
+  const uid = String(preData.uid || preData.userId || '');
+  if (!uid || !preData.claimedAt || preData.pointsClaimedAt) {
+    return { awarded: false, points: 0, skipped: 'not-claimed-or-done' };
+  }
+  const refunded = await refundedAmountForOrder(orderId, preData);
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  let result = { awarded: false, points: 0, base: 0, skipped: '' };
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    if (!snap.exists) { result.skipped = 'not-found'; return; }
+    const d = snap.data() || {};
+    const ownerUid = String(d.uid || d.userId || '');
+    if (!ownerUid || !d.claimedAt || d.pointsClaimedAt) {
+      result.skipped = 'not-claimed-or-done'; return;
+    }
+    const userRef = db.collection('users').doc(ownerUid);
+    const userSnap = await tx.get(userRef);
+    const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+    const status = String(d.status || '');
+    const total = Math.max(0, Math.floor(Number(d.total) || 0));
+    // 補付対象外は pointsClaimedAt を刻んで二度と処理しない
+    const skip = (reason) => {
+      tx.set(orderRef, {
+        pointsClaimedAt: now, pointsClaimSkipped: reason,
+        pointsEarned: Math.max(0, Math.floor(Number(d.pointsEarned) || 0)),
+        updatedAt: now,
+      }, { merge: true });
+      result = { awarded: false, points: 0, base: 0, skipped: reason };
+    };
+    if (status === 'キャンセル') { skip('cancelled'); return; }
+    if (total > 0 && refunded >= total) { skip('fully-refunded'); return; }
+    if (Math.floor(Number(d.pointsEarned) || 0) > 0) {
+      skip('already-earned'); return;
+    }
+    if (!orderPaidForClaim(d)) {
+      // 未入金（銀行振込）：入金確認時に onOrderStatusChange が呼ぶ
+      result = { awarded: false, points: 0, base: 0, skipped: 'unpaid' };
+      return;
+    }
+    const goodsBase = Math.max(0,
+      Math.floor(Number(d.subtotal) || 0) -
+      Math.floor(Number(d.discount) || 0));
+    const base = Math.max(0, goodsBase - refunded);
+    const corporate = memberKindOf(userData) === 'corporate';
+    const rank = personalRankFor(userData.totalSpent);
+    const pointRate = corporate ? 0.01 : rank.pointRate;
+    const points = Math.floor(base * pointRate);
+    const rawPoints = Math.max(0, Math.floor(Number(userData.points) || 0));
+    const currentPoints = availablePoints(userData);
+    const expiredPoints = rawPoints - currentPoints;
+    tx.set(orderRef, {
+      pointsEarned: points,
+      pointRate,
+      personalRank: corporate ? null : rank.name,
+      pointsClaimedAt: now,
+      pointsClaimBase: base,
+      pointsClaimRefunded: refunded,
+      updatedAt: now,
+    }, { merge: true });
+    tx.set(userRef, {
+      totalSpent: admin.firestore.FieldValue.increment(base),
+      points: currentPoints + points,
+      ...(points > 0 ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+      updatedAt: now,
+    }, { merge: true });
+    if (expiredPoints > 0) {
+      tx.set(db.collection('points_log').doc(), {
+        uid: ownerUid, type: 'expire', points: -expiredPoints,
+        orderId, createdAt: now,
+      });
+    }
+    if (points > 0) {
+      tx.set(db.collection('points_log').doc(), {
+        uid: ownerUid, type: 'earn', points, orderId,
+        source: 'guest-order-claim', createdAt: now,
+      });
+    }
+    result = { awarded: true, points, base, skipped: '' };
+  });
+  return result;
+}
+async function claimGuestOrdersForUser(request) {
+  const uid = request.auth.uid;
+  const token = request.auth.token || {};
+  let email = String(token.email || '').trim();
+  let verified = token.email_verified === true;
+  if (!email || !verified) {
+    // LINE（custom token にメール無し）等は Auth レコードで確認する
+    try {
+      const authUser = await admin.auth().getUser(uid);
+      if (authUser.email) {
+        email = String(authUser.email).trim();
+        verified = authUser.emailVerified === true;
+      }
+    } catch (e) {
+      console.warn('claim getUser failed', uid, e.message);
+    }
+  }
+  const emailLower = email.toLowerCase();
+  if (!emailLower || !verified) {
+    return { claimed: 0, pointsAwarded: 0, reason: 'email-not-verified' };
+  }
+  const userSnap = await db.collection('users').doc(uid).get();
+  const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+  const corporate = memberKindOf(userData) === 'corporate';
+  // 候補収集: emailLower 一致（新規注文）＋ guest 走査（旧注文の
+  // 大小文字混在対策）＋ email 完全一致（guest フラグ無し旧注文）
+  const candidates = new Map();
+  const collect = (snap) => snap.forEach((doc) => {
+    if (!candidates.has(doc.id)) candidates.set(doc.id, doc);
+  });
+  collect(await db.collection('orders')
+    .where('emailLower', '==', emailLower).limit(200).get());
+  collect(await db.collection('orders')
+    .where('guest', '==', true).limit(500).get());
+  collect(await db.collection('orders')
+    .where('email', '==', email).limit(200).get());
+  const targets = [...candidates.values()]
+    .filter((doc) => {
+      const d = doc.data() || {};
+      if (d.uid || d.userId) return false;
+      if (String(d.email || '').trim().toLowerCase() !== emailLower) {
+        return false;
+      }
+      // mode='b2b' のゲスト注文（通常は存在しない）は法人承認済みのみ
+      if (String(d.mode || '') === 'b2b' && !corporate) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const am = (a.data().date && a.data().date.toMillis)
+        ? a.data().date.toMillis() : 0;
+      const bm = (b.data().date && b.data().date.toMillis)
+        ? b.data().date.toMillis() : 0;
+      return am - bm; // 古い注文から補い、ランク進行を自然にする
+    });
+  let claimed = 0;
+  let pointsAwarded = 0;
+  const orderNumbers = [];
+  for (const doc of targets) {
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    let didClaim = false;
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (!snap.exists) return;
+      const d = snap.data() || {};
+      if (d.uid || d.userId) return; // 同時実行・他者認領済み
+      if (String(d.email || '').trim().toLowerCase() !== emailLower) return;
+      tx.set(doc.ref, {
+        uid, userId: uid, guest: false,
+        emailLower, claimedAt: now, updatedAt: now,
+      }, { merge: true });
+      didClaim = true;
+      orderNumbers.push(String(d.orderNumber || doc.id));
+    });
+    if (!didClaim) continue;
+    claimed += 1;
+    const award = await awardClaimedOrderPoints(doc.id);
+    pointsAwarded += award.points || 0;
+  }
+  if (claimed > 0) {
+    console.info('guest orders claimed', { uid, claimed, pointsAwarded });
+  }
+  return { claimed, pointsAwarded, orderNumbers };
+}
+
 // 存量补齐：ログイン済み本人が自分の会員IDを取得（無ければ発行）。
 // action='dedupe-check': 本人の同一メール重複を整理（本人が重複側なら
 // 正本へ統合して本アカウントを削除し duplicateDeleted を返す）。
@@ -3757,6 +4010,9 @@ exports.ensureOwnCustomerCode = onCall(
       // 整理後に残った存量会員（個人会員含む）の会員IDも補発する
       report.customerCodes = await backfillCustomerCodes();
       return report;
+    }
+    if (action === 'claim-guest-orders') { /*20270101guestclaim1*/
+      return claimGuestOrdersForUser(request);
     }
     if (action === 'dedupe-coupons') { /*20261231coupondedupe1*/
       // 本人の保有クーポンの重複（同一コード複数枚）を整理する。
@@ -4334,9 +4590,12 @@ async function fulfillOrder(stripe, session) {
   });
   const items = lineItems.data.map((li) => {
     const product = li.price && li.price.product;
+    const meta = (product && product.metadata) || {};
     return {
-      id: (product && product.metadata && product.metadata.productId) || '',
+      id: meta.productId || '',
       name: li.description || '',
+      size: meta.size || null,
+      colorName: meta.colorName || null,
       qty: li.quantity,
       price: li.price ? li.price.unit_amount : 0,
       amount: li.amount_total,
@@ -4541,6 +4800,9 @@ async function fulfillOrder(stripe, session) {
       contactName: shipContact,
       email: (session.customer_details && session.customer_details.email) ||
         String(meta.customerEmail || '').trim() || '',
+      emailLower: String(
+        (session.customer_details && session.customer_details.email) ||
+        meta.customerEmail || '').trim().toLowerCase(),
       guest: !uid,
       phone: shippingDetails.phone ||
         (session.customer_details && session.customer_details.phone) || '',
@@ -4666,6 +4928,7 @@ function checkoutOrderSummary(data) {
     pointsUsed: Number(d.pointsUsed) || 0,
     pointsEarned: Number(d.pointsEarned) || 0,
     paymentMethod: d.paymentMethod || '',
+    guest: d.guest === true || !(d.uid || d.userId),
     receiptName: d.receiptName || '',
     status: d.status || '',
     items: Array.isArray(d.items) ? d.items : [],
@@ -8629,14 +8892,83 @@ function formatAddressText(raw, keepPrefix) {
 const ORDER_NUMBER_STYLE =
   'font-family:inherit;font-weight:600;letter-spacing:.04em;' +
   'font-variant-numeric:tabular-nums;white-space:nowrap;';
+// 20270101itemtable1 商品名の括弧段は途中で割らない（放不下整段另起一行）。
+// 括弧段を white-space:nowrap の span で包み、右括弧だけが
+// 次行へ落ちる／括弧内が縦積みになるのを防ぐ。
+function itemNameHtml(name) {
+  return escHtml(name).replace(
+    /（[^）]*）|\([^)]*\)/g,
+    (seg) => '<span style="white-space:nowrap;">' + seg + '</span>');
+}
+// 旧 Stripe 注文は商品名末尾に（サイズ）が付いている。規格として
+// 下段へ回すため、サイズ・入数らしい末尾括弧だけを取り除く
+// （（3種）等の商品名の一部は残す）。
+function cleanItemName(name, size) {
+  let n = String(name || '商品').trim();
+  const m = n.match(/（([^）]{1,24})）\s*$/) || n.match(/\(([^)]{1,24})\)\s*$/);
+  if (m) {
+    const inner = m[1].trim();
+    const sizeLike =
+      /^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(inner) ||
+      /^\d+\s*個(（整箱）)?$/.test(inner) ||
+      (size && inner === String(size).trim());
+    if (sizeLike) n = n.slice(0, m.index).trim();
+  }
+  return n || '商品';
+}
+// 規格のラベル付き表示（サイズ／カラー／入数／規格）。
+// あるものだけ出し、無いものは出さない。
+function itemSpecParts(it) {
+  const parts = [];
+  const size = String((it && it.size) || '').trim();
+  const color = String((it && (it.colorName || it.color)) || '').trim();
+  const pack = Number(it && (it.packCount || it.wholeBoxCount)) || 0;
+  const push = (label, value) => {
+    const text = label + '：' + value;
+    if (value && !parts.includes(text)) parts.push(text);
+  };
+  if (pack > 0) push('入数', pack.toLocaleString('ja-JP') + '個（整箱）');
+  if (size) {
+    if (/^\d+\s*個/.test(size)) {
+      if (!(pack > 0)) push('入数', size);
+    } else {
+      push('サイズ', size);
+    }
+  }
+  if (color && !/^#/.test(color) && color !== size) push('カラー', color);
+  // 旧データの spec 文字列（「L／透明」「特別価格」等）を分類する
+  const spec = String((it && it.spec) || '').trim();
+  if (spec && !parts.length) {
+    spec.split(/[／/]/).map((v) => v.trim()).filter(Boolean)
+      .forEach((v) => {
+        if (/^\d+\s*個/.test(v)) push('入数', v);
+        else if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(v)) {
+          push('サイズ', v);
+        } else if (v === '特別価格') push('規格', v);
+        else if (!parts.some((p) => p.startsWith('カラー：'))) {
+          push('カラー', v);
+        } else push('規格', v);
+      });
+  } else if (spec && spec.includes('特別価格')) {
+    push('規格', '特別価格');
+  }
+  return parts;
+}
+function itemCodeOf(it) {
+  return String((it && (it.code || it.id || it.productId || it.sku)) || '')
+    .trim();
+}
 // 商品明細の正式四列表（商品名｜単価｜数量｜小計）を全メールで共用。
 // 20270101emailname1 列幅は%指定（商品名42%）でスマホでも商品名が縦積みにならない。
 // 数字は右揃え等幅・数量は中央・規格は商品名の下に小字。
 function formalItemsTable(opts) {
-  const numStyle = 'padding:9px 6px;border-bottom:1px solid #eee;' +
+  // 20270101itemtable1 プレビュー準拠: 商品名48%・単価19%・数量10%・
+  // 小計23%。数字は右揃え等幅・折り返しなし（¥186,000でも割らない）、
+  // 規格はラベル付き小字、商品コードは最淡小字で下段に置く。
+  const numStyle = 'padding:10px 4px;border-bottom:1px solid #eee;' +
     'text-align:right;white-space:nowrap;vertical-align:top;' +
     'font-variant-numeric:tabular-nums;';
-  const headStyle = 'padding:9px 6px;border-bottom:2px solid #d8cdb4;' +
+  const headStyle = 'padding:9px 4px;border-bottom:2px solid #d8cdb4;' +
     'background:#faf6ee;font-weight:600;white-space:nowrap;';
   const head = '<tr>' +
     '<th style="' + headStyle + 'text-align:left;">' + opts.nameLabel + '</th>' +
@@ -8644,35 +8976,41 @@ function formalItemsTable(opts) {
     '<th style="' + headStyle + 'text-align:center;">数量</th>' +
     '<th style="' + headStyle + 'text-align:right;">' + opts.amountLabel + '</th></tr>';
   const rows = opts.items.length
-    ? opts.items.map((it) =>
-        '<tr><td style="padding:9px 6px;border-bottom:1px solid #eee;' +
+    ? opts.items.map((it) => {
+        const specParts = Array.isArray(it.specParts)
+          ? it.specParts : itemSpecParts(it);
+        const code = itemCodeOf(it);
+        return '<tr><td style="padding:10px 4px;border-bottom:1px solid #eee;' +
         'vertical-align:top;word-break:break-word;line-height:1.55;">' +
-        escHtml(it.name) +
-        (it.spec
-          ? '<div style="font-size:11.5px;color:#8a8f98;">' +
-            escHtml(it.spec) + '</div>' : '') + '</td>' +
+        itemNameHtml(cleanItemName(it.name, it.size)) +
+        (specParts.length
+          ? '<div style="font-size:11.5px;color:#8a8f98;margin-top:2px;">' +
+            escHtml(specParts.join('　')) + '</div>' : '') +
+        (code
+          ? '<div style="font-size:11px;color:#b3aa99;">商品コード：' +
+            escHtml(code) + '</div>' : '') + '</td>' +
         '<td style="' + numStyle + '">' + yen(it.price) + '</td>' +
-        '<td style="padding:9px 6px;border-bottom:1px solid #eee;' +
+        '<td style="padding:10px 4px;border-bottom:1px solid #eee;' +
         'text-align:center;white-space:nowrap;vertical-align:top;' +
         'font-variant-numeric:tabular-nums;">' +
         Number(it.qty).toLocaleString('ja-JP') + '</td>' +
-        '<td style="' + numStyle + '">' + yen(it.amount) + '</td></tr>'
-      ).join('')
-    : '<tr><td colspan="4" style="padding:9px 6px;' +
+        '<td style="' + numStyle + '">' + yen(it.amount) + '</td></tr>';
+      }).join('')
+    : '<tr><td colspan="4" style="padding:9px 4px;' +
       'border-bottom:1px solid #eee;">（明細は注文番号にてお問い合わせください）</td></tr>';
   const sumRow = (label, value, bold) =>
-    '<tr><td colspan="3" style="padding:7px 6px;text-align:right;' +
+    '<tr><td colspan="3" style="padding:7px 4px;text-align:right;' +
     'vertical-align:baseline;' +
     (bold ? 'font-weight:700;border-top:2px solid #d8cdb4;' : '') + '">' +
     escHtml(label) + '</td>' +
-    '<td style="padding:7px 6px;text-align:right;white-space:nowrap;' +
+    '<td style="padding:7px 4px;text-align:right;white-space:nowrap;' +
     'vertical-align:baseline;font-variant-numeric:tabular-nums;' +
     (bold ? 'font-weight:700;border-top:2px solid #d8cdb4;' : '') + '">' +
     value + '</td></tr>';
   let html = '<table style="border-collapse:collapse;table-layout:fixed;' +
     'width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
-    '<colgroup><col style="width:42%;"><col style="width:21%;">' +
-    '<col style="width:12%;"><col style="width:25%;"></colgroup>' + head + rows;
+    '<colgroup><col style="width:48%;"><col style="width:19%;">' +
+    '<col style="width:10%;"><col style="width:23%;"></colgroup>' + head + rows;
   opts.sumRows.forEach((r) => { html += sumRow(r[0], r[1], r[2]); });
   return html + '</table>';
 }
@@ -8686,9 +9024,12 @@ function normalizeOrder(orderId, data) {
     const price = Number(it && (it.price != null ? it.price : it.unitPrice)) || 0;
     const amount = Number(it && it.amount) || price * qty;
     return {
-      name: String((it && (it.name || it.title)) || '商品'),
-      spec: [it && it.size, it && (it.colorName || it.color)]
-        .filter(Boolean).join('／'),
+      name: cleanItemName((it && (it.name || it.title)) || '商品',
+        it && it.size),
+      size: (it && it.size) || '',
+      colorName: (it && (it.colorName || it.color)) || '',
+      packCount: Number(it && (it.packCount || it.wholeBoxCount)) || 0,
+      code: itemCodeOf(it),
       qty,
       price,
       amount,
@@ -8813,6 +9154,43 @@ function paymentGuidance(order) {
   }
 }
 
+// 20270101guestclaim1 ゲスト注文のみ: 会員登録の案内ブロック。
+// 確認メール（支払い案内の後）・発送メール（結尾の連絡先の前）で共用。
+// 会員注文には出さない。登録ボタンはメールアドレス事前入力付き。
+function guestRegisterGuideHtml(email) {
+  const addr = String(email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) return '';
+  const url = SITE + '/account.html?email=' + encodeURIComponent(addr) +
+    '#register';
+  const benefit = (text) =>
+    '<div style="padding:3px 0 3px 18px;position:relative;' +
+    'font-size:12.5px;line-height:1.7;color:#3c4048;">' +
+    '<span style="position:absolute;left:0;color:#a98a52;' +
+    'font-weight:700;">✓</span>' + text + '</div>';
+  return '<div style="background:#fffdf8;border:1px solid #eadfc6;' +
+    'border-radius:16px;padding:20px 24px;margin:20px 0;">' +
+    '<p style="margin:0 0 4px;font-size:11px;letter-spacing:3px;' +
+    'color:#a98a52;">MEMBERSHIP</p>' +
+    '<p style="margin:0 0 10px;font-size:15px;font-weight:700;' +
+    'color:#2c3852;">会員登録のご案内</p>' +
+    '<p style="margin:0 0 8px;font-size:13px;line-height:1.9;">' +
+    'このメールアドレスで会員登録すると、今回のご注文もマイページに' +
+    '表示され、ポイントも付与されます。</p>' +
+    benefit('マイページで注文履歴・配送状況を確認できます') +
+    benefit('お買い物のたびにポイントが貯まります') +
+    benefit('会員限定クーポンをご利用いただけます') +
+    benefit('お届け先住所を保存でき、次回のご注文がスムーズです') +
+    '<p style="text-align:center;margin:16px 0 4px;">' +
+    '<a href="' + escHtml(url) + '" style="display:inline-block;' +
+    'background:linear-gradient(135deg,#c9a96e,#a98a52);color:#ffffff;' +
+    'text-decoration:none;font-size:13px;font-weight:600;' +
+    'white-space:nowrap;padding:12px 28px;border-radius:999px;">' +
+    '無料で会員登録する</a></p>' +
+    '<p style="text-align:center;margin:0;font-size:11px;color:#8a8175;">' +
+    '登録は無料です。ご注文時のメールアドレスが事前に入力されます。</p>' +
+    '</div>';
+}
+
 exports.onOrderCreated = onDocumentCreated(
   { document: 'orders/{orderId}', secrets: [BREVO_API_KEY], retry: true },
   async (event) => {
@@ -8875,6 +9253,7 @@ exports.onOrderCreated = onDocumentCreated(
             paymentGuidance(order) +
             (confirmationPdfAttached
               ? '<p>※注文確認書PDFを添付しております。あわせてご確認ください。</p>' : '') +
+            (order.guest ? guestRegisterGuideHtml(order.email) : '') +
             '<p>ご注文内容に誤りがございましたら、お早めに info@hinokaglobal.com までご連絡ください。</p>'
           ),
           attachments
@@ -8997,6 +9376,7 @@ function shippingEmail(order, deliveryPdfAttached) {
           '確認いただけない場合は、自動で受け取り確認となります。' +
           '返品申請は、受け取り確認日（自動確認日を含む）から' +
           '7日以内にお願いいたします。</p>') +
+      (order.guest ? guestRegisterGuideHtml(order.email) : '') +
       '<p>商品到着後、内容に誤りや破損がございましたら、' +
       'お早めに info@hinokaglobal.com までご連絡ください。</p>' +
       '<p>今後とも株式会社HINOKAをよろしくお願い申し上げます。</p>'
@@ -9140,6 +9520,15 @@ exports.onOrderStatusChange = onDocumentWritten(
     }
     if (!kind) return; // その他の遷移は通知対象外
 
+    // 20270101guestclaim1 認領済みゲスト注文（銀行振込）の入金が
+    // 確認できたら、ポイント補付をここで行う（冪等）。
+    if (kind === 'payment' && after.claimedAt && !after.pointsClaimedAt) {
+      try {
+        await awardClaimedOrderPoints(event.params.orderId);
+      } catch (e) {
+        console.error('claim points on payment failed', e.message);
+      }
+    }
     const order = normalizeOrder(event.params.orderId, after);
     // 発送メールには納品書、入金確認メールには領収書を PDF 添付する。
     // 生成失敗時は添付なしで送信し、記録に pdfAttached=false を残す。
@@ -10011,10 +10400,21 @@ function normalizeDocumentItems(items) {
     const specialPrice = !!(it && it.specialPrice) ||
       (listPrice != null && price !== listPrice &&
         !!(it && (it.productId || it.id)));
+    const specParts = itemSpecParts({
+      size: it && it.size,
+      colorName: it && (it.colorName || it.color),
+      packCount: it && (it.packCount || it.wholeBoxCount),
+      spec: it && it.spec,
+    });
+    if (specialPrice && !specParts.includes('規格：特別価格')) {
+      specParts.push('規格：特別価格');
+    }
     return {
-      name: String((it && (it.name || it.title)) || '商品'),
-      spec: [it && it.size, specialPrice ? '特別価格' : '']
-        .filter(Boolean).join('／'),
+      name: cleanItemName((it && (it.name || it.title)) || '商品',
+        it && it.size),
+      spec: specParts.join('　'),
+      specParts,
+      code: itemCodeOf(it),
       qty,
       price,
       amount: price * qty,
@@ -10602,8 +11002,10 @@ exports.sendPurchaseOrderMail = onCall(
       const qty = Number(it && it.qty) || 0;
       const price = Number(it && it.unitPrice) || 0;
       return {
-        name: (it && it.productId ? it.productId + '　' : '') +
-          String((it && it.name) || '商品'),
+        name: String((it && it.name) || '商品'),
+        code: String((it && it.productId) || ''),
+        size: (it && it.size) || '',
+        colorName: (it && (it.colorName || it.color)) || '',
         qty, price, amount: qty * price,
       };
     }).filter((it) => it.qty > 0);

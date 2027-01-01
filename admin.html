@@ -1492,6 +1492,8 @@
       border-bottom:1px solid rgba(60,60,67,.1);vertical-align:top}
     .order-items-table .oi-name{text-align:left;word-break:break-word}
     .order-items-table .oi-spec{display:block;font-size:11px;color:#8a8f98}
+    .order-items-table .oi-code{display:block;font-size:10.5px;color:#b3aa99}
+    .order-items-table th,.order-items-table td{padding-left:4px;padding-right:4px}
     .order-items-table .oi-num{text-align:right;white-space:nowrap;
       font-variant-numeric:tabular-nums;font-weight:600;color:#1d2a44}
     .order-items-table .oi-qty{text-align:center;white-space:nowrap;
@@ -3343,6 +3345,53 @@ function formatDialogMessage(msg) {
       if (addr) lines.push(addr);
       return lines.map(esc).join('<br>');
     }
+    // 20270101itemtable1 商品名の括弧段は割らない・規格ラベル・商品コード
+    function itemNameHtml(name, size) {
+      var n = String(name || '商品').trim();
+      var m = n.match(/（([^）]{1,24})）\s*$/) || n.match(/\(([^)]{1,24})\)\s*$/);
+      if (m) {
+        var inner = m[1].trim();
+        if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(inner) ||
+            /^\d+\s*個(（整箱）)?$/.test(inner) ||
+            (size && inner === String(size).trim())) {
+          n = n.slice(0, m.index).trim() || n;
+        }
+      }
+      return esc(n).replace(/（[^）]*）|\([^)]*\)/g, function (seg) {
+        return '<span style="white-space:nowrap;">' + seg + '</span>';
+      });
+    }
+    function itemSpecText(item) {
+      var parts = [];
+      var size = String(item.size || '').trim();
+      var color = String(item.colorName ||
+        (item.color && item.color !== item.colorName ? item.color : '') || '').trim();
+      var pack = Number(item.packCount || item.wholeBoxCount) || 0;
+      if (!pack && item.id && window.HINOKA_PRODUCTS) {
+        var pd = window.HINOKA_PRODUCTS.find(function (p) { return p.id === item.id; });
+        if (pd && pd.wholeBox && Number(pd.wholeBox.count) > 0) pack = Number(pd.wholeBox.count);
+      }
+      if (pack > 0) parts.push('入数：' + pack.toLocaleString('ja-JP') + '個（整箱）');
+      if (size) {
+        if (/^\d+\s*個/.test(size)) { if (!pack) parts.push('入数：' + size); }
+        else parts.push('サイズ：' + size);
+      }
+      if (color && color.charAt(0) !== '#' && color !== size) parts.push('カラー：' + color);
+      if (!parts.length && item.spec) {
+        String(item.spec).split(/[／/]/).map(function (v) { return v.trim(); })
+          .filter(Boolean).forEach(function (v) {
+            if (/^\d+\s*個/.test(v)) parts.push('入数：' + v);
+            else if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(v)) parts.push('サイズ：' + v);
+            else if (v === '特別価格') parts.push('規格：' + v);
+            else if (!parts.some(function (p) { return p.indexOf('カラー：') === 0; })) parts.push('カラー：' + v);
+            else parts.push('規格：' + v);
+          });
+      }
+      return parts.join('　');
+    }
+    function itemCodeText(item) {
+      return String(item.id || item.code || item.productId || item.sku || '').trim();
+    }
     function renderOrders() {
       var filtered = filteredOrders();
       // リアルタイム再描画で開いている詳細・入力中の追跡番号を失わない
@@ -3366,19 +3415,20 @@ function formatDialogMessage(msg) {
         var itemRows = (o.items || []).map(function(it) {
           var qty = Number(it.qty) || 1;
           var price = Number(it.price) || 0;
-          var spec = [it.size, it.colorName || it.color]
-            .filter(Boolean).join('／');
-          return '<tr><td class="oi-name">' + esc(it.name || '—') +
+          var spec = itemSpecText(it);
+          var code = itemCodeText(it);
+          return '<tr><td class="oi-name">' + itemNameHtml(it.name || '—', it.size) +
             (spec ? '<span class="oi-spec">' + esc(spec) + '</span>' : '') +
+            (code ? '<span class="oi-code">商品コード：' + esc(code) + '</span>' : '') +
             '</td><td class="oi-num">¥' + price.toLocaleString('ja-JP') +
             '</td><td class="oi-qty">' + qty.toLocaleString('ja-JP') +
             '</td><td class="oi-num">¥' +
             (price * qty).toLocaleString('ja-JP') + '</td></tr>';
         }).join('');
         var items = itemRows
-          ? '<table class="order-items-table"><colgroup><col style="width:42%;">' +
-            '<col style="width:21%;"><col style="width:12%;">' +
-            '<col style="width:25%;"></colgroup>' +
+          ? '<table class="order-items-table"><colgroup><col style="width:48%;">' +
+            '<col style="width:19%;"><col style="width:10%;">' +
+            '<col style="width:23%;"></colgroup>' +
             '<thead><tr><th class="oi-name">商品名</th>' +
             '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
             '<th class="oi-num">小計</th></tr></thead><tbody>' +

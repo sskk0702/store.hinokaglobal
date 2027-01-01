@@ -1195,6 +1195,15 @@
 .success-bank-row.amount dd{font-size:19px}
 #successBankCopy{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px!important}
 #successBankCopy .bank-copy-btn{margin:0;padding:8px 14px;font-size:11.5px;font-weight:600;color:#8a6420;background:linear-gradient(160deg,rgba(255,255,255,.85),rgba(250,243,227,.6));border:1px solid rgba(216,188,130,.65);border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.guest-register{margin:0 0 14px;padding:18px;text-align:left;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,252,245,.55));border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.guest-register .gr-kicker{font-size:10px;letter-spacing:.3em;color:#a98a52;margin:0 0 6px}
+.guest-register h3{font-size:15px;font-weight:700;color:#1c1c1e;margin:0 0 8px}
+.guest-register p{font-size:12.5px;line-height:1.85;color:#3c4048;margin:0 0 10px}
+.guest-register ul{list-style:none;margin:0 0 14px;padding:0}
+.guest-register li{position:relative;padding:3px 0 3px 20px;font-size:12px;line-height:1.7;color:#3c4048;text-align:left}
+.guest-register li::before{content:'✓';position:absolute;left:0;color:#a98a52;font-weight:700}
+.guest-register .gr-btn{display:block;text-align:center;padding:13px 24px;border-radius:999px;background:linear-gradient(135deg,#c9a96e,#a98a52);color:#fff;font-size:13px;font-weight:600;letter-spacing:.06em;text-decoration:none}
+.guest-register .gr-note{text-align:center;font-size:11px;color:#8a8175;margin:10px 0 0}
 .success-notes{text-align:left;margin:0 0 14px;padding:12px 14px 12px 30px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.8);border-radius:18px;color:#636366;font-size:11.5px;line-height:1.7}
 #successOrderRef{font-size:12px!important;letter-spacing:.08em!important;color:#8e8e93!important;margin:0 0 14px!important;font-variant-numeric:tabular-nums}
 .success-btn{width:100%;min-height:50px;border:none;border-radius:999px;background:linear-gradient(160deg,rgba(38,52,84,.94),rgba(13,21,38,.9));color:#fff;font-family:inherit;font-size:14px;font-weight:600;letter-spacing:.04em;box-shadow:0 12px 28px rgba(13,21,38,.25),inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer}
@@ -2012,6 +2021,19 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         </div>
       </section>
       <ul class="success-notes" id="successNotes"></ul>
+      <section class="guest-register" id="successGuestRegister" style="display:none;" aria-label="会員登録のご案内">
+        <p class="gr-kicker">MEMBERSHIP</p>
+        <h3>会員登録のご案内</h3>
+        <p>このメールアドレスで会員登録すると、今回のご注文もマイページに表示され、ポイントも付与されます。</p>
+        <ul>
+          <li>マイページで注文履歴・配送状況を確認できます</li>
+          <li>お買い物のたびにポイントが貯まります</li>
+          <li>会員限定クーポンをご利用いただけます</li>
+          <li>お届け先住所を保存でき、次回のご注文がスムーズです</li>
+        </ul>
+        <a class="gr-btn" id="successGuestRegisterBtn" href="account.html#register">無料で会員登録する</a>
+        <p class="gr-note">登録は無料です。ご注文時のメールアドレスが事前に入力されます。</p>
+      </section>
       <p id="successOrderRef"></p>
       <button type="button" class="success-btn" id="successBtn">内容を確認しました</button>
     </div>
@@ -3984,6 +4006,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
             paypal_order_id: orderRef
           }).catch(function () {});
           localStorage.setItem('hinoka_pending_order', JSON.stringify({
+            guest: !(window.firebase && firebase.auth && firebase.auth().currentUser),
             ref: orderRef, name, email, phone: document.getElementById('phone').value, addr,
             companyName: shipTo.companyName,
             departmentName: shipTo.departmentName,
@@ -4179,6 +4202,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           cart: cart.map(function (item) {
             var out = { id: item.id, qty: item.qty };
             if (item.size) out.size = item.size;
+            if (item.colorName) out.colorName = item.colorName;
             return out;
           }),
           shippingAddress: shippingAddressState(),
@@ -4211,6 +4235,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         };
         const bankOrders = JSON.parse(localStorage.getItem('hinoka_orders') || '[]');
         bankOrders.push({
+          guest: !(window.firebase && firebase.auth && firebase.auth().currentUser),
           ref: bankOrderRef, id: serverOrder.orderId || bankOrderRef, name, email,
           phone: document.getElementById('phone').value, addr,
           companyName: shipTo.companyName,
@@ -4266,6 +4291,18 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         document.getElementById('successNotes').innerHTML = (SUCCESS_NOTES[currentMethod] || []).map(function(n){ var li=document.createElement('li'); li.textContent=n; return li.outerHTML; }).join('');
         document.getElementById('successMsg').innerHTML = SUCCESS_MESSAGES[currentMethod] || '';
         document.getElementById('successOrderRef').textContent = '注文番号　' + bankOrderRef;
+        /*20270101guestclaim1 ゲスト注文のみ登録案内（メール事前入力）*/
+        var guestBox = document.getElementById('successGuestRegister');
+        if (guestBox) {
+          var isGuestOrder = !(window.firebase && firebase.auth &&
+            firebase.auth().currentUser);
+          guestBox.style.display = isGuestOrder ? '' : 'none';
+          var guestBtn = document.getElementById('successGuestRegisterBtn');
+          if (guestBtn && email) {
+            guestBtn.href = 'account.html?email=' +
+              encodeURIComponent(email) + '#register';
+          }
+        }
         document.getElementById('successModal').classList.add('open');
 
       } catch(err) {
@@ -4317,10 +4354,11 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
         ? HinokaMode.loadCart()
         : JSON.parse(localStorage.getItem('hinoka_cart') || '[]');
       if (!Array.isArray(cart)) return [];
-      // 価格は送らない（サーバーが主データで確定）。id/qty/size のみ。
+      // 価格は送らない（サーバーが主データで確定）。id/qty/規格のみ。
       return cart.map(function (item) {
         var out = { id: item.id, qty: item.qty };
         if (item.size) out.size = item.size;
+        if (item.colorName) out.colorName = item.colorName;
         return out;
       });
     }

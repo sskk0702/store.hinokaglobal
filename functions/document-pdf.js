@@ -236,6 +236,36 @@ async function generateDocumentPdf(d) {
     });
     return out;
   };
+  // 20270101itemtable1 商品名の括弧段は途中で割らない。
+  // 括弧段を1トークンとして扱い、収まらなければ整段を次行へ送る。
+  const wrapItemName = (s, maxW, size) => {
+    const tokens = String(s == null ? '' : s)
+      .split(/(（[^）]*）|\([^)]*\))/).filter((t) => t !== '');
+    const out = [];
+    let cur = '';
+    const pushChars = (text) => {
+      for (const ch of text) {
+        if (cur && font.widthOfTextAtSize(cur + ch, size) > maxW) {
+          out.push(cur); cur = ch;
+        } else cur += ch;
+      }
+    };
+    tokens.forEach((tok) => {
+      const isBracket = /^[（(]/.test(tok);
+      if (isBracket && cur &&
+          font.widthOfTextAtSize(cur + tok, size) > maxW &&
+          font.widthOfTextAtSize(tok, size) <= maxW) {
+        out.push(cur); cur = tok;
+      } else if (isBracket &&
+          font.widthOfTextAtSize(cur + tok, size) <= maxW) {
+        cur += tok;
+      } else {
+        pushChars(tok);
+      }
+    });
+    if (cur || !out.length) out.push(cur);
+    return out;
+  };
   const newPage = () => { page = doc.addPage([W, H]); decorate(page); y = H - M; };
   const ensure = (need) => { if (y - need < BOTTOM) newPage(); };
 
@@ -438,16 +468,21 @@ async function generateDocumentPdf(d) {
   tableHeader();
 
   (d.items || []).forEach((it, idx) => {
-    const nameLines = wrap(it.name, nameW, 10);
+    const nameLines = wrapItemName(it.name, nameW, 10);
     const specLines = it.spec ? wrap(it.spec, nameW, 8.5) : [];
+    const codeLines = it.code ? ['商品コード：' + it.code] : [];
     const rowH = Math.max(23,
-      nameLines.length * 14 + specLines.length * 12 + 9);
+      nameLines.length * 14 + specLines.length * 12 +
+      codeLines.length * 11 + 9);
     if (y - rowH < BOTTOM) { newPage(); tableHeader(); }
     if (idx % 2 === 1) rect(M, y - rowH, CW, rowH, { color: ROW_ALT });
     textC(String(idx + 1), M + 20, y - 16, 9.5, GRAY);
     nameLines.forEach((ln, i) => text(ln, colName, y - 16 - i * 14, 10, INK));
     specLines.forEach((ln, i) => text(ln, colName,
       y - 16 - nameLines.length * 14 - i * 12, 8.5, GRAY));
+    codeLines.forEach((ln, i) => text(ln, colName,
+      y - 16 - nameLines.length * 14 - specLines.length * 12 - i * 11,
+      8, FAINT));
     textR(yen(it.price), colPriceR, y - 16, 10, INK);
     textR(Number(it.qty).toLocaleString('ja-JP'), colQtyR, y - 16, 10, INK);
     textR(yen(it.amount), colAmtR, y - 16, 10, INK);

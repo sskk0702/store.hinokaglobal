@@ -49,6 +49,17 @@
     .order-items-table td{padding:10px 6px;border-bottom:1px solid #f0ebdf;vertical-align:top;}
     .order-items-table .oi-name{text-align:left;word-break:break-word;}
     .order-items-table .oi-spec{display:block;font-size:11.5px;color:#8a8f98;margin-top:2px;}
+    .order-items-table .oi-code{display:block;font-size:11px;color:#b3aa99;}
+    /* 20270101guestclaim1 ゲスト向け会員登録案内（Appleガラス） */
+    .guest-register{margin:0 0 18px;padding:22px 24px;text-align:left;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,252,245,.55));backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.85);box-shadow:0 16px 40px rgba(60,45,20,.12),inset 0 1px 0 rgba(255,255,255,.9);}
+    .guest-register .gr-kicker{font-size:10px;letter-spacing:.3em;color:#a98a52;margin:0 0 6px;}
+    .guest-register h3{font-size:16px;font-weight:700;color:#1c1c1e;margin:0 0 8px;letter-spacing:.02em;}
+    .guest-register p{font-size:13px;line-height:1.85;color:#3c4048;margin:0 0 10px;}
+    .guest-register ul{list-style:none;margin:0 0 16px;padding:0;}
+    .guest-register li{position:relative;padding:3px 0 3px 20px;font-size:12.5px;line-height:1.7;color:#3c4048;}
+    .guest-register li::before{content:'✓';position:absolute;left:0;color:#a98a52;font-weight:700;}
+    .guest-register .gr-btn{display:block;text-align:center;padding:14px 28px;border-radius:999px;background:linear-gradient(135deg,#c9a96e,#a98a52);color:#fff;font-size:13.5px;font-weight:600;letter-spacing:.06em;text-decoration:none;box-shadow:0 10px 24px rgba(169,138,82,.35);}
+    .guest-register .gr-note{text-align:center;font-size:11px;color:#8a8175;margin:10px 0 0;}
     .order-items-table .oi-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
     .order-items-table .oi-qty{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;}
     .order-items-table th.oi-num{text-align:right;}
@@ -118,6 +129,20 @@
       </ul>
     </div>
 
+
+    <section class="guest-register" id="guestRegister" style="display:none;" aria-label="会員登録のご案内">
+      <p class="gr-kicker">MEMBERSHIP</p>
+      <h3>会員登録のご案内</h3>
+      <p>このメールアドレスで会員登録すると、今回のご注文もマイページに表示され、ポイントも付与されます。</p>
+      <ul>
+        <li>マイページで注文履歴・配送状況を確認できます</li>
+        <li>お買い物のたびにポイントが貯まります</li>
+        <li>会員限定クーポンをご利用いただけます</li>
+        <li>お届け先住所を保存でき、次回のご注文がスムーズです</li>
+      </ul>
+      <a class="gr-btn" id="guestRegisterBtn" href="account.html#register">無料で会員登録する</a>
+      <p class="gr-note">登録は無料です。ご注文時のメールアドレスが事前に入力されます。</p>
+    </section>
 
     <div class="success-actions">
       <a class="btn-primary" href="store.html">ショッピングを続ける</a>
@@ -199,6 +224,78 @@
     // 「確認中」を表示する。あわせて getCheckoutOrder（未デプロイなら
     // 失敗を無視）を数回だけ呼び、Webhook が届いていない場合は
     // サーバー側で Stripe へ照会して注文を補完させる。
+    // 20270101itemtable1 商品名の括弧段は割らない・規格ラベル・商品コード
+    function itemNameHtml(name, size) {
+      var n = String(name || '商品').trim();
+      var m = n.match(/（([^）]{1,24})）\s*$/) || n.match(/\(([^)]{1,24})\)\s*$/);
+      if (m) {
+        var inner = m[1].trim();
+        if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(inner) ||
+            /^\d+\s*個(（整箱）)?$/.test(inner) ||
+            (size && inner === String(size).trim())) {
+          n = n.slice(0, m.index).trim() || n;
+        }
+      }
+      return escHtml(n).replace(/（[^）]*）|\([^)]*\)/g, function (seg) {
+        return '<span style="white-space:nowrap;">' + seg + '</span>';
+      });
+    }
+    function itemSpecText(item) {
+      var parts = [];
+      var size = String(item.size || '').trim();
+      var color = String(item.colorName ||
+        (item.color && item.color !== item.colorName ? item.color : '') || '').trim();
+      var pack = Number(item.packCount || item.wholeBoxCount) || 0;
+      if (!pack && item.id && window.HINOKA_PRODUCTS) {
+        var pd = window.HINOKA_PRODUCTS.find(function (p) { return p.id === item.id; });
+        if (pd && pd.wholeBox && Number(pd.wholeBox.count) > 0) pack = Number(pd.wholeBox.count);
+      }
+      if (pack > 0) parts.push('入数：' + pack.toLocaleString('ja-JP') + '個（整箱）');
+      if (size) {
+        if (/^\d+\s*個/.test(size)) { if (!pack) parts.push('入数：' + size); }
+        else parts.push('サイズ：' + size);
+      }
+      if (color && color.charAt(0) !== '#' && color !== size) parts.push('カラー：' + color);
+      if (!parts.length && item.spec) {
+        String(item.spec).split(/[／/]/).map(function (v) { return v.trim(); })
+          .filter(Boolean).forEach(function (v) {
+            if (/^\d+\s*個/.test(v)) parts.push('入数：' + v);
+            else if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(v)) parts.push('サイズ：' + v);
+            else if (v === '特別価格') parts.push('規格：' + v);
+            else if (!parts.some(function (p) { return p.indexOf('カラー：') === 0; })) parts.push('カラー：' + v);
+            else parts.push('規格：' + v);
+          });
+      }
+      return parts.join('　');
+    }
+    function itemCodeText(item) {
+      return String(item.id || item.code || item.productId || item.sku || '').trim();
+    }
+    // 20270101guestclaim1 ゲスト注文のときだけ登録案内を出す。
+    // ログイン済み（会員注文・登録済み）では出さない。
+    function maybeShowGuestRegister(order) {
+      var email = String(order.email || '').trim();
+      if (!email || email.indexOf('@') === -1) return;
+      var explicitGuest = order.guest === true;
+      var explicitMember = order.guest === false || !!(order.uid || order.userId);
+      if (explicitMember && !explicitGuest) return;
+      var show = function (user) {
+        if (user) return;
+        var box = document.getElementById('guestRegister');
+        var btn = document.getElementById('guestRegisterBtn');
+        if (btn) btn.href = 'account.html?email=' + encodeURIComponent(email) + '#register';
+        if (box) box.style.display = '';
+      };
+      if (typeof firebase !== 'undefined' && firebase.auth) {
+        var done = false;
+        var unsub = firebase.auth().onAuthStateChanged(function (user) {
+          if (done) return; done = true; if (unsub) unsub(); show(user);
+        });
+        setTimeout(function () {
+          if (!done) { done = true; if (unsub) unsub(); show(firebase.auth().currentUser); }
+        }, 4000);
+      } else if (explicitGuest) show(null);
+    }
     var params = new URLSearchParams(location.search);
     var sessionIdParam = params.get('session_id') || '';
     var stripeSessionId = /^cs_[A-Za-z0-9_]+$/.test(sessionIdParam) &&
@@ -247,6 +344,7 @@
       var isBankTransfer = order.paymentMethod &&
         order.paymentMethod.indexOf('銀行振込') !== -1;
       document.getElementById('orderCard').style.display = '';
+      maybeShowGuestRegister(order);
 
       var refRow = document.createElement('div');
       refRow.className = 'order-ref';
@@ -256,23 +354,25 @@
       var itemsEl = document.getElementById('orderItems');
       var itemRows = (order.items || []).map(function(item) {
         var itemId = item.id || item.productId || item.sku || '';
+        var nameInner = itemNameHtml(item.name, item.size);
         var itemNameHtml = itemId
-          ? '<a href="product-detail.html?id=' + encodeURIComponent(itemId) + '" style="color:inherit;text-decoration:none;">' + escHtml(item.name) + '</a>'
-          : escHtml(item.name);
-        var spec = [item.size, (item.colorName && item.colorName !== item.color)
-          ? item.colorName : ''].filter(Boolean).join('／');
+          ? '<a href="product-detail.html?id=' + encodeURIComponent(itemId) + '" style="color:inherit;text-decoration:none;">' + nameInner + '</a>'
+          : nameInner;
+        var spec = itemSpecText(item);
+        var code = itemCodeText(item);
         var qty = Number(item.qty) || 0;
         var price = Number(item.price) || 0;
         return '<tr><td class="oi-name">' + itemNameHtml +
           (spec ? '<span class="oi-spec">' + escHtml(spec) + '</span>' : '') +
+          (code ? '<span class="oi-code">商品コード：' + escHtml(code) + '</span>' : '') +
           '</td><td class="oi-num">¥' + price.toLocaleString() +
           '</td><td class="oi-qty">' + qty.toLocaleString() +
           '</td><td class="oi-num">¥' + (price * qty).toLocaleString() +
           '</td></tr>';
       }).join('');
       itemsEl.innerHTML = '<table class="order-items-table">' +
-        '<colgroup><col style="width:42%;"><col style="width:21%;">' +
-        '<col style="width:12%;"><col style="width:25%;"></colgroup>' +
+        '<colgroup><col style="width:48%;"><col style="width:19%;">' +
+        '<col style="width:10%;"><col style="width:23%;"></colgroup>' +
         '<thead><tr><th class="oi-name">商品名</th>' +
         '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
         '<th class="oi-num">小計</th></tr></thead><tbody>' +
@@ -412,6 +512,7 @@
         pointsUsed: Number(data.pointsUsed) || 0,
         pointsEarned: Number(data.pointsEarned) || 0,
         paymentMethod: data.paymentMethod || 'オンライン決済（Stripe）',
+        guest: data.guest === true || !(data.uid || data.userId),
         receiptName: data.receiptName || '',
         items: Array.isArray(data.items) ? data.items : [],
         status: 'done',

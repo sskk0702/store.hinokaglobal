@@ -2259,3 +2259,7 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .acct-addr{font-variant-numeric:tabular-nums;line-height:1.9}
 #accountShell .address-detail{line-height:1.9;font-variant-numeric:tabular-nums}
 #accountShell .acct-items-table .thumb{width:40px;height:40px;flex:none}
+
+/*20270101itemtable1 商品コード最淡小字・明細表の余白詰め*/
+#accountShell .acct-items-table .item-code{color:#b3aa99;font-size:10.5px;line-height:1.6}
+#accountShell .acct-items-table th,#accountShell .acct-items-table td{padding-left:4px;padding-right:4px}

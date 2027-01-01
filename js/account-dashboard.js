@@ -361,6 +361,53 @@
   };
   // 规格表示：カラー名（色コードは出さない）／サイズ。
   // 保存済みcolorName→商品目録のカラー名→代表色名の順で解決する。
+    // 20270101itemtable1 商品名の括弧段は割らない・規格ラベル・商品コード
+    function itemNameHtml(name, size) {
+      var n = String(name || '商品').trim();
+      var m = n.match(/（([^）]{1,24})）\s*$/) || n.match(/\(([^)]{1,24})\)\s*$/);
+      if (m) {
+        var inner = m[1].trim();
+        if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(inner) ||
+            /^\d+\s*個(（整箱）)?$/.test(inner) ||
+            (size && inner === String(size).trim())) {
+          n = n.slice(0, m.index).trim() || n;
+        }
+      }
+      return esc(n).replace(/（[^）]*）|\([^)]*\)/g, function (seg) {
+        return '<span style="white-space:nowrap;">' + seg + '</span>';
+      });
+    }
+    function itemSpecText(item) {
+      var parts = [];
+      var size = String(item.size || '').trim();
+      var color = String(item.colorName ||
+        (item.color && item.color !== item.colorName ? item.color : '') || '').trim();
+      var pack = Number(item.packCount || item.wholeBoxCount) || 0;
+      if (!pack && item.id && window.HINOKA_PRODUCTS) {
+        var pd = window.HINOKA_PRODUCTS.find(function (p) { return p.id === item.id; });
+        if (pd && pd.wholeBox && Number(pd.wholeBox.count) > 0) pack = Number(pd.wholeBox.count);
+      }
+      if (pack > 0) parts.push('入数：' + pack.toLocaleString('ja-JP') + '個（整箱）');
+      if (size) {
+        if (/^\d+\s*個/.test(size)) { if (!pack) parts.push('入数：' + size); }
+        else parts.push('サイズ：' + size);
+      }
+      if (color && color.charAt(0) !== '#' && color !== size) parts.push('カラー：' + color);
+      if (!parts.length && item.spec) {
+        String(item.spec).split(/[／/]/).map(function (v) { return v.trim(); })
+          .filter(Boolean).forEach(function (v) {
+            if (/^\d+\s*個/.test(v)) parts.push('入数：' + v);
+            else if (/^(XS|S|M|L|XL|XXL|XXXL|FREE|フリー)$/i.test(v)) parts.push('サイズ：' + v);
+            else if (v === '特別価格') parts.push('規格：' + v);
+            else if (!parts.some(function (p) { return p.indexOf('カラー：') === 0; })) parts.push('カラー：' + v);
+            else parts.push('規格：' + v);
+          });
+      }
+      return parts.join('　');
+    }
+    function itemCodeText(item) {
+      return String(item.id || item.code || item.productId || item.sku || '').trim();
+    }
   function variantLabelFor(item) {
     if (!item) return '';
     var name = '';
@@ -703,6 +750,7 @@
           name: item.name || '商品',
           spec: (item.spec && item.spec.indexOf('#') === -1) ? item.spec : variantLabelFor(item), /*20261231syncfix1*/
           size: item.size || '',
+          packCount: Number(item.packCount || item.wholeBoxCount) || 0,
           color: item.color || '',
           colorName: item.colorName || '',
           moq: Number(item.moq || 0) || 0,
@@ -1881,9 +1929,10 @@
     var rest = (order.items || []).length - 1;
     var summary = first
       ? '<div class="acct-summary-item">' + productImgTag(first, 'thumb') +
-        '<div class="acct-summary-main"><div class="item-name">' + esc(first.name) +
+        '<div class="acct-summary-main"><div class="item-name">' +
+        itemNameHtml(first.name, first.size) +
         (rest > 0 ? '　ほか' + rest + '点' : '') + '</div>' +
-        (first.spec ? '<div class="item-spec">' + esc(first.spec) + '</div>' : '') +
+        (itemSpecText(first) ? '<div class="item-spec">' + esc(itemSpecText(first)) + '</div>' : '') +
         '</div></div>'
       : '<div class="acct-summary-item"><div class="acct-summary-main">' +
         '<div class="item-spec">商品明細は詳細でご確認ください。</div></div>' +
@@ -1941,9 +1990,12 @@
   function orderDetailBodyHtml(order) {
     var itemRows = (order.items || []).map(function (item) {
       var imgHtml = productLinkWrap(item, productImgTag(item, 'thumb'));
+      var specText = itemSpecText(item);
+      var codeText = itemCodeText(item);
       var nameHtml = productLinkWrap(item,
-        '<div class="item-name">' + esc(item.name) + '</div>' +
-        (item.spec ? '<div class="item-spec">' + esc(item.spec) + '</div>' : ''));
+        '<div class="item-name">' + itemNameHtml(item.name, item.size) + '</div>' +
+        (specText ? '<div class="item-spec">' + esc(specText) + '</div>' : '') +
+        (codeText ? '<div class="item-code">商品コード：' + esc(codeText) + '</div>' : ''));
       var qty = Number(item.qty || 1);
       var price = Number(item.price) || 0;
       return '<tr><td class="oi-name"><div class="oi-name-inner">' + imgHtml +
@@ -1953,9 +2005,9 @@
         '<td class="oi-num">' + yen(price * qty) + '</td></tr>';
     }).join('');
     var items = itemRows
-      ? '<table class="acct-items-table"><colgroup><col style="width:44%;">' +
-        '<col style="width:20%;"><col style="width:11%;">' +
-        '<col style="width:25%;"></colgroup>' +
+      ? '<table class="acct-items-table"><colgroup><col style="width:48%;">' +
+        '<col style="width:19%;"><col style="width:10%;">' +
+        '<col style="width:23%;"></colgroup>' +
         '<thead><tr><th class="oi-name">商品名</th>' +
         '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
         '<th class="oi-num">小計</th></tr></thead><tbody>' +
@@ -6264,6 +6316,38 @@
              同一タブ内はsessionStorageの印でも二重に止まる。*/
           sessionStorage.setItem(dedupeKey, '1');
         }
+        /*20270101guestclaim1 ログイン後、同一メール（確認済み）の
+           ゲスト注文を自動認領して注文履歴・ポイントへ反映する。
+           重複整理の後に行い、整理で消える側には認領しない。*/
+        var claimGuestOrders = function () {
+          var claimKey = 'hinoka_guest_claimed_' + user.uid;
+          if (sessionStorage.getItem(claimKey)) return;
+          sessionStorage.setItem(claimKey, '1');
+          firebase.app().functions('asia-northeast1')
+            .httpsCallable('ensureOwnCustomerCode')(
+              { action: 'claim-guest-orders' })
+            .then(function (r) {
+              var d = (r && r.data) || {};
+              if (d.claimed > 0) {
+                showToast('ゲスト注文' + d.claimed +
+                  '件をマイページへ反映しました' +
+                  (d.pointsAwarded > 0
+                    ? '（ポイント' + Number(d.pointsAwarded).toLocaleString('ja-JP') + 'pt付与）'
+                    : '') + '。');
+                loadRemoteOrders(user.uid, true);
+                firebase.firestore().collection('users').doc(user.uid).get()
+                  .then(function (doc2) {
+                    if (doc2.exists) {
+                      state.b2bData = doc2.data() || {};
+                      buildNavigation();
+                      renderCurrentView();
+                    }
+                  }).catch(function () {});
+              }
+            }).catch(function () {
+              sessionStorage.removeItem(claimKey);
+            });
+        };
         if (!skipDedupeOnce && !sessionStorage.getItem(dedupeKey)) {
           sessionStorage.setItem(dedupeKey, '1');
           firebase.app().functions('asia-northeast1')
@@ -6275,7 +6359,10 @@
                   showDuplicateAccountGuide(user.email || '', true);
                 });
               }
-            }).catch(function () {});
+              claimGuestOrders();
+            }).catch(function () { claimGuestOrders(); });
+        } else {
+          claimGuestOrders();
         }
         done();
       }).catch(done);
@@ -6796,6 +6883,27 @@
       }
     }
     apply();
+    /*20270101guestclaim1 ゲスト注文メール・成功画面からの登録案内:
+       ?email= を登録フォームへ事前入力し、登録タブを開く。*/
+    try {
+      var prefillEmail = new URLSearchParams(window.location.search)
+        .get('email') || '';
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(prefillEmail) &&
+          prefillEmail.length <= 254) {
+        var regEmail = document.getElementById('reg-email');
+        if (regEmail && !regEmail.value) regEmail.value = prefillEmail;
+        var loginEmail = document.getElementById('login-email');
+        if (loginEmail && !loginEmail.value) loginEmail.value = prefillEmail;
+        if (window.location.hash === '#register') {
+          document.querySelectorAll('[data-auth-tab]').forEach(function (tab) {
+            tab.classList.toggle('active', tab.dataset.authTab === 'register');
+          });
+          document.querySelectorAll('.auth-panel').forEach(function (panel) {
+            panel.classList.toggle('active', panel.id === 'auth-register');
+          });
+        }
+      }
+    } catch (e) {}
   }
 
   bindAuthUi();
