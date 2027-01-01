@@ -313,10 +313,12 @@ a.load-more-btn:hover, a.empty-state-btn:hover { color: var(--ds-ink); }
   display: block; font-size: 13px; font-weight: 600; color: var(--ds-text-2);
   letter-spacing: .03em; margin-bottom: 8px;
 }
+/* 20270101reqmark1: 必須星号を小さな円底に（Hua: 粉円+星が大きすぎる） */
 .required, .req {
-  display: inline-block; margin-left: 6px; padding: 1px 7px; vertical-align: 1px;
+  display: inline-grid; place-items: center; box-sizing: border-box;
+  min-width: 13px; height: 13px; margin-left: 4px; padding: 0 3px; vertical-align: 1px;
   background: var(--ds-danger-bg); color: var(--ds-danger);
-  font-size: 10.5px; font-weight: 700; border-radius: 999px; letter-spacing: .04em;
+  font-size: 8.5px; font-weight: 700; line-height: 1; border-radius: 999px; letter-spacing: 0;
 }
 .form-error, .msg-error, .error-box {
   background: var(--ds-danger-bg); color: var(--ds-danger);
