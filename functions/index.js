@@ -3705,10 +3705,11 @@ exports.onUserDocCreated = onDocumentCreated(
 //   キャンセル・全額返金は補付しない。部分返金（返品完了分）は
 //   返金額を差し引いた純額で補付する。未入金の銀行振込は認領のみ
 //   行い、入金確認（onOrderStatusChange）時に補付する。
-//   ※会員として直接注文した銀行振込は従来どおりポイント対象外。
-//     認領したゲスト注文だけ入金時に補う（案内文の約束を守るため）。
-// ・冪等: pointsClaimedAt を同一トランザクションで刻み、
-//   再実行・同時実行でも二重付与しない。
+//   ※20270101bankpoints1 会員として直接注文した銀行振込も、
+//     入金確認時に同じ口径で付与する（Hua 拍板で口径統一）。
+//     請求書払いは未決定のため対象外のまま（付与済み印も刻まない）。
+// ・冪等: pointsAwardedAt（認領分は pointsClaimedAt も）を同一
+//   トランザクションで刻み、再実行・同時実行でも二重付与しない。
 // ════════════════════════════════════════════════════════════
 function orderPaidForClaim(d) {
   const status = String(d.status || '');
@@ -3720,7 +3721,8 @@ function orderPaidForClaim(d) {
   }
   if (['paid', 'overpaid'].includes(String(d.paymentStatus || ''))) return true;
   // 銀行振込：admin の入金確認で 処理中 以降へ進んだもの
-  return ['処理中', '発送済み', '注文完了'].includes(status);
+  return ['処理中', '発送待ち', '発送済み', '注文完了', '完了',
+    'レビュー待ち'].includes(status);
 }
 async function refundedAmountForOrder(orderId, d) {
   let refunded = 0;
@@ -3743,16 +3745,22 @@ async function refundedAmountForOrder(orderId, d) {
   }
   return refunded;
 }
-// 認領済み注文へのポイント補付（認領時・入金確認時の共通処理）。
-// 戻り値 { awarded, points, base, skipped }
+// 注文へのポイント付与（ゲスト認領時・銀行振込入金確認時の共通処理）。
+// 20270101bankpoints1: 会員直接注文の銀行振込も入金確認時に付与する。
+// 請求書払い（未認領）は対象外で、付与済み印も刻まない（後日決定時に
+// 遡って付与できるよう残す）。戻り値 { awarded, points, base, skipped }
 async function awardClaimedOrderPoints(orderId) {
   const orderRef = db.collection('orders').doc(orderId);
   const pre = await orderRef.get();
   if (!pre.exists) return { awarded: false, points: 0, skipped: 'not-found' };
   const preData = pre.data() || {};
   const uid = String(preData.uid || preData.userId || '');
-  if (!uid || !preData.claimedAt || preData.pointsClaimedAt) {
+  if (!uid || preData.pointsClaimedAt || preData.pointsAwardedAt) {
     return { awarded: false, points: 0, skipped: 'not-claimed-or-done' };
+  }
+  if (!preData.claimedAt &&
+      paymentKind(preData.paymentMethod || '') !== 'bank') {
+    return { awarded: false, points: 0, skipped: 'not-bank-or-claimed' };
   }
   const refunded = await refundedAmountForOrder(orderId, preData);
   const now = admin.firestore.FieldValue.serverTimestamp();
@@ -3762,8 +3770,11 @@ async function awardClaimedOrderPoints(orderId) {
     if (!snap.exists) { result.skipped = 'not-found'; return; }
     const d = snap.data() || {};
     const ownerUid = String(d.uid || d.userId || '');
-    if (!ownerUid || !d.claimedAt || d.pointsClaimedAt) {
+    if (!ownerUid || d.pointsClaimedAt || d.pointsAwardedAt) {
       result.skipped = 'not-claimed-or-done'; return;
+    }
+    if (!d.claimedAt && paymentKind(d.paymentMethod || '') !== 'bank') {
+      result.skipped = 'not-bank-or-claimed'; return;
     }
     const userRef = db.collection('users').doc(ownerUid);
     const userSnap = await tx.get(userRef);
@@ -3773,7 +3784,9 @@ async function awardClaimedOrderPoints(orderId) {
     // 補付対象外は pointsClaimedAt を刻んで二度と処理しない
     const skip = (reason) => {
       tx.set(orderRef, {
-        pointsClaimedAt: now, pointsClaimSkipped: reason,
+        pointsAwardedAt: now,
+        ...(d.claimedAt ? { pointsClaimedAt: now } : {}),
+        pointsClaimSkipped: reason,
         pointsEarned: Math.max(0, Math.floor(Number(d.pointsEarned) || 0)),
         updatedAt: now,
       }, { merge: true });
@@ -3793,7 +3806,8 @@ async function awardClaimedOrderPoints(orderId) {
       Math.floor(Number(d.subtotal) || 0) -
       Math.floor(Number(d.discount) || 0));
     const base = Math.max(0, goodsBase - refunded);
-    const corporate = memberKindOf(userData) === 'corporate';
+    const corporate = memberKindOf(userData) === 'corporate' ||
+      String(d.mode || '') === 'b2b';
     const rank = personalRankFor(userData.totalSpent);
     const pointRate = corporate ? 0.01 : rank.pointRate;
     const points = Math.floor(base * pointRate);
@@ -3804,7 +3818,10 @@ async function awardClaimedOrderPoints(orderId) {
       pointsEarned: points,
       pointRate,
       personalRank: corporate ? null : rank.name,
-      pointsClaimedAt: now,
+      pointsAwardedAt: now,
+      ...(d.claimedAt ? { pointsClaimedAt: now } : {}),
+      pointsAwardSource: d.claimedAt
+        ? 'guest-order-claim' : 'bank-transfer-payment',
       pointsClaimBase: base,
       pointsClaimRefunded: refunded,
       updatedAt: now,
@@ -3824,7 +3841,9 @@ async function awardClaimedOrderPoints(orderId) {
     if (points > 0) {
       tx.set(db.collection('points_log').doc(), {
         uid: ownerUid, type: 'earn', points, orderId,
-        source: 'guest-order-claim', createdAt: now,
+        source: d.claimedAt
+          ? 'guest-order-claim' : 'bank-transfer-payment',
+        createdAt: now,
       });
     }
     result = { awarded: true, points, base, skipped: '' };
@@ -5424,6 +5443,20 @@ exports.cancelOwnOrder = onCall(
           d.receivedConfirmed ||
           ['発送済み', '受け取り待ち', '配達完了', '完了', 'レビュー待ち']
             .includes(String(d.status || ''))) return;
+      // 20270101bankpoints1 銀行振込は在庫未差引でも、入金確認で
+      // 付与したポイント・累計消費はキャンセル時に巻き戻す。
+      // ポイント利用分の復元は実際に残高から引いた決済（Stripe/PayPal）
+      // のみ。銀行振込・請求書払いは利用分を残高から引いていない。
+      const kindInTx = paymentKind(d.paymentMethod || '');
+      const pointsAwarded = !!(d.pointsAwardedAt || d.pointsClaimedAt);
+      const spentAdded = pointsAwarded || kindInTx === 'paypal' ||
+        (isStripeOrder && String(d.status || '') !== 'お支払い待ち');
+      const doRollback = !d.pointsRolledBackAt &&
+        (pointsAwarded || spentAdded ||
+          d.inventoryDeducted === true);
+      const userRef = db.collection('users').doc(uid);
+      const userSnap = doRollback ? await tx.get(userRef) : null;
+      let invReads = [];
       if (d.inventoryDeducted === true && !d.inventoryRestoredAt) {
         const shortageIds = new Set(
           (Array.isArray(d.shortages) ? d.shortages : [])
@@ -5437,7 +5470,6 @@ exports.cancelOwnOrder = onCall(
           if (qty <= 0) continue;
           qtyById.set(item.id, (qtyById.get(item.id) || 0) + qty);
         }
-        const reads = [];
         for (const [id, qty] of qtyById) {
           const ref = db.collection('inventory').doc(id);
           const invSnap = await tx.get(ref);
@@ -5454,48 +5486,48 @@ exports.cancelOwnOrder = onCall(
                 ? Math.max(0, Math.floor(stock)) : 0;
             }
           }
-          reads.push({ qty, ref, invSnap, seedStock });
+          invReads.push({ qty, ref, invSnap, seedStock });
         }
-        for (const r of reads) {
-          const current = r.invSnap.exists &&
-            typeof r.invSnap.data().stock === 'number'
-            ? r.invSnap.data().stock : r.seedStock;
-          tx.set(r.ref, { stock: current + r.qty, updatedAt: now },
-            { merge: true });
+      }
+      for (const r of invReads) {
+        const current = r.invSnap.exists &&
+          typeof r.invSnap.data().stock === 'number'
+          ? r.invSnap.data().stock : r.seedStock;
+        tx.set(r.ref, { stock: current + r.qty, updatedAt: now },
+          { merge: true });
+      }
+      if (doRollback && userSnap && userSnap.exists) {
+        const ud = userSnap.data() || {};
+        const goodsPaid = d.pointsClaimBase != null
+          ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0))
+          : Math.max(0,
+            (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+        const earnedBack = Math.max(0,
+          Math.floor(Number(d.pointsEarned) || 0));
+        const usedBack = (kindInTx === 'bank' || kindInTx === 'invoice')
+          ? 0
+          : Math.max(0, Math.floor(Number(d.pointsUsed) || 0));
+        const curPts = availablePoints(ud);
+        const deducted = Math.min(curPts, earnedBack);
+        tx.set(userRef, {
+          ...(spentAdded ? { totalSpent: Math.max(0,
+            (Number(ud.totalSpent) || 0) - goodsPaid) } : {}),
+          points: curPts - deducted + usedBack,
+          ...((deducted > 0 || usedBack > 0)
+            ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+          updatedAt: now,
+        }, { merge: true });
+        if (deducted > 0) {
+          tx.set(db.collection('points_log').doc(), {
+            uid, type: 'refund-cancel-earn', points: -deducted,
+            orderId: orderRef.id, createdAt: now,
+          });
         }
-        // 累計消費・ポイント巻き戻し（webhook 加算分のみ）
-        const goodsPaid = Math.max(0,
-          (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
-        const userRef = db.collection('users').doc(uid);
-        const userSnap = await tx.get(userRef);
-        if (userSnap.exists) {
-          const ud = userSnap.data() || {};
-          const earnedBack = Math.max(0,
-            Math.floor(Number(d.pointsEarned) || 0));
-          const usedBack = Math.max(0,
-            Math.floor(Number(d.pointsUsed) || 0));
-          const curPts = availablePoints(ud);
-          const deducted = Math.min(curPts, earnedBack);
-          tx.set(userRef, {
-            totalSpent: Math.max(0,
-              (Number(ud.totalSpent) || 0) - goodsPaid),
-            points: curPts - deducted + usedBack,
-            ...((deducted > 0 || usedBack > 0)
-              ? { pointsExpiresAt: nextPointsExpiry() } : {}),
-            updatedAt: now,
-          }, { merge: true });
-          if (deducted > 0) {
-            tx.set(db.collection('points_log').doc(), {
-              uid, type: 'refund-cancel-earn', points: -deducted,
-              orderId: orderRef.id, createdAt: now,
-            });
-          }
-          if (usedBack > 0) {
-            tx.set(db.collection('points_log').doc(), {
-              uid, type: 'refund-restore-use', points: usedBack,
-              orderId: orderRef.id, createdAt: now,
-            });
-          }
+        if (usedBack > 0) {
+          tx.set(db.collection('points_log').doc(), {
+            uid, type: 'refund-restore-use', points: usedBack,
+            orderId: orderRef.id, createdAt: now,
+          });
         }
       }
       tx.update(orderRef, {
@@ -5523,6 +5555,7 @@ exports.cancelOwnOrder = onCall(
         } : {}),
         ...(d.inventoryDeducted === true && !d.inventoryRestoredAt
           ? { inventoryRestoredAt: now } : {}),
+        ...(doRollback ? { pointsRolledBackAt: now } : {}),
       });
       cancelled = true;
     });
@@ -9505,8 +9538,6 @@ exports.onOrderStatusChange = onDocumentWritten(
       !['paid', 'overpaid'].includes(String(before.paymentStatus || '')) &&
       ['paid', 'overpaid'].includes(String(after.paymentStatus || ''));
     if (!statusChanged && !paymentCompleted) return;
-    // 同一イベントの再試行では再送しない
-    if (event.id && after.lastStatusEmailEventId === event.id) return;
 
     let kind = null;
     if (statusChanged && nextStatus === '発送済み') {
@@ -9520,15 +9551,20 @@ exports.onOrderStatusChange = onDocumentWritten(
     }
     if (!kind) return; // その他の遷移は通知対象外
 
-    // 20270101guestclaim1 認領済みゲスト注文（銀行振込）の入金が
-    // 確認できたら、ポイント補付をここで行う（冪等）。
-    if (kind === 'payment' && after.claimedAt && !after.pointsClaimedAt) {
+    // 20270101guestclaim1/20270101bankpoints1 入金確認時にポイントを
+    // 付与する（認領済みゲスト注文＋会員直接注文の銀行振込、冪等）。
+    // メール再送防止の早期 return より前に行い、再試行でも付与漏れ
+    // しない。請求書払いは関数側で対象外（印も刻まない）。
+    if (kind === 'payment' && (after.uid || after.userId) &&
+        !after.pointsClaimedAt && !after.pointsAwardedAt) {
       try {
         await awardClaimedOrderPoints(event.params.orderId);
       } catch (e) {
-        console.error('claim points on payment failed', e.message);
+        console.error('points on payment failed', e.message);
       }
     }
+    // 同一イベントの再試行ではメールを再送しない（ポイント付与は上記で済み）
+    if (event.id && after.lastStatusEmailEventId === event.id) return;
     const order = normalizeOrder(event.params.orderId, after);
     // 発送メールには納品書、入金確認メールには領収書を PDF 添付する。
     // 生成失敗時は添付なしで送信し、記録に pdfAttached=false を残す。
@@ -9786,17 +9822,69 @@ exports.refundOrder = onCall(
         kind === 'paypal' || // PayPal は捕捉後に注文作成される
         (kind === 'bank' && status !== 'お支払い待ち'); // 入金確認済み
       const refundAmount = paidLikely ? (Number(order.total) || 0) : 0;
-      await orderRef.update({
-        status: 'キャンセル',
-        cancelledReason: 'admin_cancel',
-        cancelReason,
-        cancelReasonDetail: '',
-        cancelledBy: 'admin',
-        cancelledAt: now,
-        statusUpdatedAt: now,
-        refundStatus: paidLikely ? 'manual-required' : 'not-required',
-        refundAmount,
-        refundedBy: request.auth.token.email || request.auth.uid,
+      // 20270101bankpoints1 入金確認で付与したポイント・累計消費を
+      // キャンセル時に巻き戻す（銀行振込・認領ゲスト・PayPal）。
+      // 利用分の復元は残高から実際に引いた PayPal のみ。
+      await db.runTransaction(async (tx) => {
+        const fresh = await tx.get(orderRef);
+        if (!fresh.exists) return;
+        const d = fresh.data() || {};
+        if (String(d.status || '') === 'キャンセル') return;
+        const ownerUid = String(d.uid || d.userId || '');
+        const pointsAwarded = !!(d.pointsAwardedAt || d.pointsClaimedAt);
+        const spentAdded = pointsAwarded || kind === 'paypal';
+        const doRollback = !!ownerUid && !d.pointsRolledBackAt &&
+          (pointsAwarded || spentAdded);
+        const userRef = ownerUid
+          ? db.collection('users').doc(ownerUid) : null;
+        const userSnap = (doRollback && userRef)
+          ? await tx.get(userRef) : null;
+        if (doRollback && userSnap && userSnap.exists) {
+          const ud = userSnap.data() || {};
+          const goodsPaid = d.pointsClaimBase != null
+            ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0))
+            : Math.max(0,
+              (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+          const earnedBack = Math.max(0,
+            Math.floor(Number(d.pointsEarned) || 0));
+          const usedBack = kind === 'paypal'
+            ? Math.max(0, Math.floor(Number(d.pointsUsed) || 0)) : 0;
+          const curPts = availablePoints(ud);
+          const deducted = Math.min(curPts, earnedBack);
+          tx.set(userRef, {
+            ...(spentAdded ? { totalSpent: Math.max(0,
+              (Number(ud.totalSpent) || 0) - goodsPaid) } : {}),
+            points: curPts - deducted + usedBack,
+            ...((deducted > 0 || usedBack > 0)
+              ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+            updatedAt: now,
+          }, { merge: true });
+          if (deducted > 0) {
+            tx.set(db.collection('points_log').doc(), {
+              uid: ownerUid, type: 'refund-cancel-earn',
+              points: -deducted, orderId, createdAt: now,
+            });
+          }
+          if (usedBack > 0) {
+            tx.set(db.collection('points_log').doc(), {
+              uid: ownerUid, type: 'refund-restore-use',
+              points: usedBack, orderId, createdAt: now,
+            });
+          }
+        }
+        tx.update(orderRef, {
+          status: 'キャンセル',
+          cancelledReason: 'admin_cancel',
+          cancelReason,
+          cancelReasonDetail: '',
+          cancelledBy: 'admin',
+          cancelledAt: now,
+          statusUpdatedAt: now,
+          refundStatus: paidLikely ? 'manual-required' : 'not-required',
+          refundAmount,
+          refundedBy: request.auth.token.email || request.auth.uid,
+          ...(doRollback ? { pointsRolledBackAt: now } : {}),
+        });
       });
       return {
         ok: true,
