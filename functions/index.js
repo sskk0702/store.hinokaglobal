@@ -2713,6 +2713,50 @@ async function createBankTransferOrderHandler(request) {
         };
         return;
       }
+      // 20270101pointsfix1 銀行振込／請求書払いも注文確定時に
+      // ポイント減算・保有クーポン核销を同一トランザクションで行う
+      // （従来は割引だけ効いて残高・券が減らず重複利用できた）。
+      // 残高不足・券使用済み・上限到達は注文自体を止める。
+      const redeemPoints = c.uid
+        ? Math.max(0, Math.floor(Number(c.pointsUsed) || 0)) : 0;
+      const userRef = c.uid ? db.collection('users').doc(c.uid) : null;
+      const heldRef = (c.uid && c.userCouponId)
+        ? db.collection('users').doc(c.uid)
+            .collection('coupons').doc(c.userCouponId) : null;
+      const masterRef = (c.uid && c.couponCode)
+        ? db.collection('coupons').doc(c.couponCode) : null;
+      const userSnap = userRef ? await tx.get(userRef) : null;
+      const heldSnap = heldRef ? await tx.get(heldRef) : null;
+      const masterSnap = masterRef ? await tx.get(masterRef) : null;
+      const userData = userSnap && userSnap.exists
+        ? (userSnap.data() || {}) : {};
+      const rawPoints = Math.max(0, Math.floor(Number(userData.points) || 0));
+      const currentPoints = availablePoints(userData);
+      const expiredPoints = rawPoints - currentPoints;
+      if (redeemPoints > currentPoints) {
+        throw new HttpsError('failed-precondition',
+          'ポイント残高が不足しています。画面を再読み込みして、' +
+          '利用ポイント数をご確認ください。');
+      }
+      if (heldRef) {
+        if (!heldSnap.exists ||
+            String((heldSnap.data() || {}).status || '') === 'used') {
+          throw new HttpsError('failed-precondition',
+            'このクーポンはすでにご利用済みです。別のクーポンをお選びください。');
+        }
+        if (masterSnap && masterSnap.exists) {
+          const master = masterSnap.data() || {};
+          const usageLimit = master.usageLimit == null
+            ? null : Number(master.usageLimit);
+          const usedCount = Math.max(0,
+            Math.floor(Number(master.usedCount) || 0));
+          if (usageLimit != null && Number.isFinite(usageLimit) &&
+              usedCount + 1 > usageLimit) {
+            throw new HttpsError('failed-precondition',
+              'このクーポンは利用上限に達しています。別のクーポンをお選びください。');
+          }
+        }
+      }
       const orderNumber = 'HNK-' + reqId.replace(/[^A-Za-z0-9]/g, '')
         .slice(-8).toUpperCase().padStart(8, '0');
       const items = c.cartSummary.map((it) => ({
@@ -2750,6 +2794,8 @@ async function createBankTransferOrderHandler(request) {
         userCouponId: c.userCouponId || null,
         couponDiscount: c.couponDiscount,
         pointsUsed: c.pointsUsed,
+        ...(redeemPoints > 0 ? { pointsRedeemedAt: now } : {}),
+        ...(heldRef ? { couponRedeemedAt: now } : {}),
         appliedCoupon: c.couponCode || null,
         appliedPoints: c.pointsUsed,
         mode: c.effectiveMode,
@@ -2761,6 +2807,36 @@ async function createBankTransferOrderHandler(request) {
         status: method === 'bank' ? 'お支払い待ち' : '請求書払い',
         source: c.uid ? 'bank-transfer' : 'guest-bank-transfer',
       });
+      if (heldRef) {
+        tx.set(heldRef, {
+          status: 'used', usedAt: now, usedOrderId: reqId, updatedAt: now,
+        }, { merge: true });
+        if (masterSnap && masterSnap.exists) {
+          tx.set(masterRef, {
+            usedCount: admin.firestore.FieldValue.increment(1),
+            updatedAt: now,
+          }, { merge: true });
+        }
+      }
+      if (userRef && redeemPoints > 0) {
+        tx.set(userRef, {
+          points: currentPoints - redeemPoints,
+          pointsExpiresAt: nextPointsExpiry(),
+          updatedAt: now,
+        }, { merge: true });
+        if (expiredPoints > 0) {
+          tx.set(db.collection('points_log').doc(), {
+            uid: c.uid, type: 'expire', points: -expiredPoints,
+            orderId: reqId, createdAt: now,
+          });
+        }
+        tx.set(db.collection('points_log').doc(), {
+          uid: c.uid, type: 'use', points: -redeemPoints,
+          orderId: reqId, source: method === 'invoice'
+            ? 'invoice-order' : 'bank-transfer-order',
+          createdAt: now,
+        });
+      }
       result = {
         orderId: reqId, orderNumber, total: c.total,
         subtotal: c.subtotal, shipping: c.shipping,
@@ -3145,6 +3221,7 @@ async function fulfillPayPalOrder(pending, capture) {
       couponDiscount: pending.couponDiscount,
       pointsUsed: pending.pointsUsed,
       pointsEarned,
+      pointsEarnedGross: pointsEarned,
       pointRate,
       personalRank: pending.mode === 'b2b' ? null : personalRank.name,
       appliedCoupon: pending.couponCode || null,
@@ -3978,6 +4055,7 @@ async function awardClaimedOrderPoints(orderId) {
     const expiredPoints = rawPoints - currentPoints;
     tx.set(orderRef, {
       pointsEarned: points,
+      pointsEarnedGross: Math.floor(goodsBase * pointRate),
       pointRate,
       personalRank: corporate ? null : rank.name,
       pointsAwardedAt: now,
@@ -4013,6 +4091,152 @@ async function awardClaimedOrderPoints(orderId) {
       });
     }
     result = { awarded: true, points, base, skipped: '' };
+  });
+  return result;
+}
+// 20270101pointsfix1 返品返金時のポイント・累計消費の比例調整（純関数）。
+// 返金商品額（明細価格×返品数量）の小計に対する割合で、付与分を
+// 取り消し・利用分を戻し・累計消費を巻き戻す。累計記録
+// （already）で上限を管理し、部分返品を繰り返しても総量を超えない。
+// 未付与（請求書未入金等）の付与分は残高から引かず記録のみ進める
+// （後日の入金付与が返金額を差し引いた純額になるため二重にならない）。
+function calcReturnPointsAdjustment(input) {
+  const subtotal = Math.max(0, Math.floor(Number(input.subtotal) || 0));
+  const refundGross = Math.max(0, Math.floor(Number(input.refundGross) || 0));
+  const ratio = subtotal > 0 ? Math.min(1, refundGross / subtotal) : 0;
+  const earnedGross = Math.max(0,
+    Math.floor(Number(input.pointsEarnedGross) || 0));
+  const usedTotal = Math.max(0, Math.floor(Number(input.pointsUsed) || 0));
+  const goodsPaid = Math.max(0, Math.floor(Number(input.goodsPaid) || 0));
+  const already = input.already || {};
+  const alreadyEarned = Math.max(0, Math.floor(Number(already.earned) || 0));
+  const alreadyUsed = Math.max(0, Math.floor(Number(already.used) || 0));
+  const alreadySpent = Math.max(0, Math.floor(Number(already.spent) || 0));
+  const earnedDelta = Math.min(
+    Math.max(0, earnedGross - alreadyEarned),
+    Math.round(earnedGross * ratio));
+  const usedDelta = input.redeemed ? Math.min(
+    Math.max(0, usedTotal - alreadyUsed),
+    Math.round(usedTotal * ratio)) : 0;
+  const spentDelta = Math.min(
+    Math.max(0, goodsPaid - alreadySpent),
+    Math.round(goodsPaid * ratio));
+  return {
+    ratio,
+    earnedDelta,
+    earnedBalanceDelta: input.awarded ? earnedDelta : 0,
+    usedDelta,
+    spentDelta,
+    spentBalanceDelta: input.spentAdded ? spentDelta : 0,
+    cumulative: {
+      earned: alreadyEarned + earnedDelta,
+      used: alreadyUsed + usedDelta,
+      spent: alreadySpent + spentDelta,
+    },
+  };
+}
+// 返品「完了」（返金確認済み）で1回だけ実行。返品ドキュメントの
+// pointsAdjustedAt と注文側の累計記録で二重処理を防ぐ。
+// クーポンは再発行しない（現行口径）。戻り値は調整内容（メール用）。
+async function adjustReturnPoints(returnRef) {
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  let result = null;
+  await db.runTransaction(async (tx) => {
+    const rSnap = await tx.get(returnRef);
+    if (!rSnap.exists) return;
+    const r = rSnap.data() || {};
+    if (r.status !== '完了' || r.pointsAdjustedAt) return;
+    const refundGross = Math.max(0, Math.floor(
+      Number(r.actualRefundAmount || r.refundAmount) || 0));
+    const hasRefund = !!(r.refundId || r.manualRefund || refundGross > 0);
+    if (!hasRefund || !r.orderId) return; // 交換等は対象外
+    const orderRef = db.collection('orders').doc(String(r.orderId));
+    const oSnap = await tx.get(orderRef);
+    if (!oSnap.exists) return;
+    const d = oSnap.data() || {};
+    const uid = String(d.uid || d.userId || r.uid || '');
+    if (!uid) {
+      tx.update(returnRef, {
+        pointsAdjustedAt: now, pointsAdjustSkipped: 'guest',
+        updatedAt: now,
+      });
+      result = { skipped: 'guest' };
+      return;
+    }
+    const userRef = db.collection('users').doc(uid);
+    const userSnap = await tx.get(userRef);
+    const ud = userSnap.exists ? (userSnap.data() || {}) : {};
+    const kind = paymentKind(d.paymentMethod || '');
+    const awarded = (!!(d.pointsAwardedAt || d.pointsClaimedAt) &&
+        !d.pointsClaimSkipped) ||
+      kind === 'stripe' || kind === 'paypal';
+    const redeemed = !!d.pointsRedeemedAt ||
+      kind === 'stripe' || kind === 'paypal';
+    const spentAdded = awarded;
+    const goodsPaid = d.pointsClaimBase != null
+      ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0)) +
+        Math.max(0, Math.floor(Number(d.pointsClaimRefunded) || 0))
+      : Math.max(0,
+        (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+    const adj = calcReturnPointsAdjustment({
+      subtotal: d.subtotal,
+      refundGross,
+      pointsUsed: d.pointsUsed,
+      pointsEarnedGross: d.pointsEarnedGross != null
+        ? d.pointsEarnedGross : d.pointsEarned,
+      goodsPaid,
+      already: {
+        earned: d.pointsReturnEarnedDeducted,
+        used: d.pointsReturnUsedRestored,
+        spent: d.pointsReturnSpentRolledBack,
+      },
+      redeemed, awarded, spentAdded,
+    });
+    const curPts = availablePoints(ud);
+    const deducted = Math.min(curPts, adj.earnedBalanceDelta);
+    if (userSnap.exists &&
+        (deducted > 0 || adj.usedDelta > 0 || adj.spentBalanceDelta > 0)) {
+      tx.set(userRef, {
+        points: curPts - deducted + adj.usedDelta,
+        ...(adj.spentBalanceDelta > 0 ? {
+          totalSpent: Math.max(0,
+            (Number(ud.totalSpent) || 0) - adj.spentBalanceDelta),
+        } : {}),
+        ...((deducted > 0 || adj.usedDelta > 0)
+          ? { pointsExpiresAt: nextPointsExpiry() } : {}),
+        updatedAt: now,
+      }, { merge: true });
+      if (deducted > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid, type: 'return-cancel-earn', points: -deducted,
+          orderId: orderRef.id, returnId: returnRef.id, createdAt: now,
+        });
+      }
+      if (adj.usedDelta > 0) {
+        tx.set(db.collection('points_log').doc(), {
+          uid, type: 'return-restore-use', points: adj.usedDelta,
+          orderId: orderRef.id, returnId: returnRef.id, createdAt: now,
+        });
+      }
+    }
+    tx.update(orderRef, {
+      pointsReturnEarnedDeducted: adj.cumulative.earned,
+      pointsReturnUsedRestored: adj.cumulative.used,
+      pointsReturnSpentRolledBack: adj.cumulative.spent,
+      updatedAt: now,
+    });
+    tx.update(returnRef, {
+      pointsAdjustedAt: now,
+      pointsEarnedDeducted: deducted,
+      pointsUsedRestored: adj.usedDelta,
+      totalSpentRolledBack: adj.spentBalanceDelta,
+      updatedAt: now,
+    });
+    result = {
+      earnedDeducted: deducted,
+      usedRestored: adj.usedDelta,
+      spentRolledBack: adj.spentBalanceDelta,
+    };
   });
   return result;
 }
@@ -5014,6 +5238,7 @@ async function fulfillOrder(stripe, session) {
       couponDiscount,
       pointsUsed,
       pointsEarned,
+      pointsEarnedGross: pointsEarned,
       pointRate,
       personalRank: orderMode === 'b2b' ? null : personalRank.name,
       appliedCoupon: couponCode || null,
@@ -5615,14 +5840,17 @@ exports.cancelOwnOrder = onCall(
             .includes(String(d.status || ''))) return;
       // 20270101bankpoints1 銀行振込は在庫未差引でも、入金確認で
       // 付与したポイント・累計消費はキャンセル時に巻き戻す。
-      // ポイント利用分の復元は実際に残高から引いた決済（Stripe/PayPal）
-      // のみ。銀行振込・請求書払いは利用分を残高から引いていない。
+      // 20270101pointsfix1 銀行振込・請求書払いも注文確定時に
+      // 利用分を核销するようになったため、pointsRedeemedAt が
+      // ある注文は利用分を復元する（旧注文は未核销のため復元しない）。
       const kindInTx = paymentKind(d.paymentMethod || '');
       const pointsAwarded = !!(d.pointsAwardedAt || d.pointsClaimedAt);
       const spentAdded = pointsAwarded || kindInTx === 'paypal' ||
         (isStripeOrder && String(d.status || '') !== 'お支払い待ち');
+      const pointsRedeemed = !!d.pointsRedeemedAt ||
+        kindInTx === 'stripe' || kindInTx === 'paypal';
       const doRollback = !d.pointsRolledBackAt &&
-        (pointsAwarded || spentAdded ||
+        (pointsAwarded || spentAdded || pointsRedeemed ||
           d.inventoryDeducted === true);
       const userRef = db.collection('users').doc(uid);
       const userSnap = doRollback ? await tx.get(userRef) : null;
@@ -5668,15 +5896,20 @@ exports.cancelOwnOrder = onCall(
       }
       if (doRollback && userSnap && userSnap.exists) {
         const ud = userSnap.data() || {};
-        const goodsPaid = d.pointsClaimBase != null
-          ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0))
-          : Math.max(0,
-            (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+        const goodsPaid = Math.max(0,
+          (d.pointsClaimBase != null
+            ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0))
+            : Math.max(0,
+              (Number(d.subtotal) || 0) - (Number(d.discount) || 0))) -
+          Math.max(0, Math.floor(Number(d.pointsReturnSpentRolledBack) || 0)));
         const earnedBack = Math.max(0,
-          Math.floor(Number(d.pointsEarned) || 0));
-        const usedBack = (kindInTx === 'bank' || kindInTx === 'invoice')
-          ? 0
-          : Math.max(0, Math.floor(Number(d.pointsUsed) || 0));
+          Math.floor(Number(d.pointsEarned) || 0) -
+          Math.max(0, Math.floor(Number(d.pointsReturnEarnedDeducted) || 0)));
+        const usedBack = pointsRedeemed
+          ? Math.max(0,
+            Math.floor(Number(d.pointsUsed) || 0) -
+            Math.max(0, Math.floor(Number(d.pointsReturnUsedRestored) || 0)))
+          : 0;
         const curPts = availablePoints(ud);
         const deducted = Math.min(curPts, earnedBack);
         tx.set(userRef, {
@@ -6427,7 +6660,13 @@ function returnNotifyText(status, r) {
       '返品・返金に関する当店の手続きはすべて完了いたしました。' +
       ((r.refundId || r.manualRefund || Number(r.actualRefundAmount) > 0)
         ? '\n\n【返金手続き完了のご案内】\n' +
-          refundEvidenceLines(r).join('\n') + '\n\n' + refundArrivalText(r)
+          refundEvidenceLines(r).join('\n') + '\n\n' + refundArrivalText(r) +
+          '\n\nポイントにつきましては、返品分に応じて付与ポイントを取り消し、' +
+          'ご利用ポイントは返品分を残高へお戻しいたします' +
+          (Number(r.pointsUsedRestored) > 0
+            ? '（今回 ' + Number(r.pointsUsedRestored).toLocaleString('ja-JP') +
+              'pt をお戻ししました）' : '') +
+          '。クーポンをご利用の場合は再発行いたしません。'
         : '') +
       '\nご利用ありがとうございました。'],
     '却下': ['【返品申請について】受付番号：' + no,
@@ -6515,6 +6754,17 @@ exports.onReturnStatusChange = onDocumentWritten(
     if (r.status === '返金手続き中' && r.refundPendingId) {
       await pollPendingReturnRefund(afterSnap.ref, r.refundPendingId);
       return;
+    }
+    // 20270101pointsfix1 返品・返金完了でポイント比例調整
+    // （付与取消・利用返還・累計消費巻き戻し、冪等）。
+    // メール文面へ調整結果を載せるため通知判定より前に実行する。
+    let pointsAdj = null;
+    if (r.status === '完了' && !r.pointsAdjustedAt) {
+      pointsAdj = await adjustReturnPoints(afterSnap.ref);
+      if (pointsAdj && !pointsAdj.skipped) {
+        r.pointsUsedRestored = pointsAdj.usedRestored;
+        r.pointsEarnedDeducted = pointsAdj.earnedDeducted;
+      }
     }
     if (!r.status || before.status === r.status) return;
     const info = returnNotifyText(r.status, r);
@@ -8340,6 +8590,20 @@ async function runBankTransferDeadlines(via) {
                 String(d.email || '').includes('@')) return;
 
             const now = admin.firestore.FieldValue.serverTimestamp();
+            // 20270101pointsfix1 注文確定時に核销した利用ポイントは
+            // 期限超過キャンセルで残高へ戻す（旧注文は未核销のため対象外）。
+            const autoUid = String(d.uid || d.userId || '');
+            const autoUsedBack = (autoUid && d.pointsRedeemedAt &&
+              !d.pointsRolledBackAt)
+              ? Math.max(0,
+                Math.floor(Number(d.pointsUsed) || 0) -
+                Math.max(0,
+                  Math.floor(Number(d.pointsReturnUsedRestored) || 0)))
+              : 0;
+            const autoUserRef = autoUsedBack > 0
+              ? db.collection('users').doc(autoUid) : null;
+            const autoUserSnap = autoUserRef
+              ? await tx.get(autoUserRef) : null;
             // 在庫回補は実際に差し引いた注文のみ（フロント作成の
             // 銀行振込注文は未差引のため通常は回補なし）。
             if (d.inventoryDeducted === true && !d.inventoryRestoredAt) {
@@ -8385,6 +8649,18 @@ async function runBankTransferDeadlines(via) {
                   { merge: true });
               }
             }
+            if (autoUserRef && autoUserSnap && autoUserSnap.exists) {
+              const aud = autoUserSnap.data() || {};
+              tx.set(autoUserRef, {
+                points: availablePoints(aud) + autoUsedBack,
+                pointsExpiresAt: nextPointsExpiry(),
+                updatedAt: now,
+              }, { merge: true });
+              tx.set(db.collection('points_log').doc(), {
+                uid: autoUid, type: 'refund-restore-use',
+                points: autoUsedBack, orderId: doc.id, createdAt: now,
+              });
+            }
             tx.update(doc.ref, {
               status: 'キャンセル',
               cancelledReason: 'payment_timeout',
@@ -8393,6 +8669,7 @@ async function runBankTransferDeadlines(via) {
               paymentDeadlineAt: new Date(dl.deadlineMs),
               refundStatus: 'not-required',
               refundAmount: 0,
+              ...(autoUsedBack > 0 ? { pointsRolledBackAt: now } : {}),
               ...(d.inventoryDeducted === true && !d.inventoryRestoredAt
                 ? { inventoryRestoredAt: now } : {}),
             });
@@ -9259,6 +9536,9 @@ function normalizeOrder(orderId, data) {
     carrier: String(d.carrier || ''),
     trackingNumber: String(d.trackingNumber || d.tracking || ''),
     refundId: String(d.refundId || ''),
+    pointsUsed: Math.max(0, Math.floor(Number(d.pointsUsed) || 0)),
+    pointsRedeemedAt: d.pointsRedeemedAt || null,
+    couponCode: String(d.couponCode || d.appliedCoupon || ''),
     refundAmount: Number(d.refundAmount) || 0,
     refundStatus: String(d.refundStatus || ''),
     cancelledReason: String(d.cancelledReason || ''),
@@ -9682,6 +9962,14 @@ function cancelEmail(order) {
       orderMetaTable(order) +
       orderItemsTable(order) +
       refundHtml +
+      ((order.pointsUsed > 0 &&
+          (order.pointsRedeemedAt || kind === 'stripe' || kind === 'paypal'))
+        ? '<p>ご利用ポイント ' +
+          order.pointsUsed.toLocaleString('ja-JP') +
+          'pt は、ポイント残高へお戻しいたします。</p>' : '') +
+      (order.couponCode
+        ? '<p>ご利用のクーポン（' + escHtml(order.couponCode) +
+          '）は、再発行いたしません。</p>' : '') +
       '<p>ご不明な点がございましたら、info@hinokaglobal.com までお問い合わせください。<br>' +
       'またのご利用を心よりお待ち申し上げております。</p>'
     ),
@@ -10000,7 +10288,8 @@ exports.refundOrder = onCall(
       const refundAmount = paidLikely ? (Number(order.total) || 0) : 0;
       // 20270101bankpoints1 入金確認で付与したポイント・累計消費を
       // キャンセル時に巻き戻す（銀行振込・認領ゲスト・PayPal）。
-      // 利用分の復元は残高から実際に引いた PayPal のみ。
+      // 20270101pointsfix1 銀行・請求書も注文確定時に核销するため
+      // pointsRedeemedAt がある注文は利用分を復元する。
       await db.runTransaction(async (tx) => {
         const fresh = await tx.get(orderRef);
         if (!fresh.exists) return;
@@ -10009,22 +10298,29 @@ exports.refundOrder = onCall(
         const ownerUid = String(d.uid || d.userId || '');
         const pointsAwarded = !!(d.pointsAwardedAt || d.pointsClaimedAt);
         const spentAdded = pointsAwarded || kind === 'paypal';
+        const pointsRedeemed = !!d.pointsRedeemedAt || kind === 'paypal';
         const doRollback = !!ownerUid && !d.pointsRolledBackAt &&
-          (pointsAwarded || spentAdded);
+          (pointsAwarded || spentAdded || pointsRedeemed);
         const userRef = ownerUid
           ? db.collection('users').doc(ownerUid) : null;
         const userSnap = (doRollback && userRef)
           ? await tx.get(userRef) : null;
         if (doRollback && userSnap && userSnap.exists) {
           const ud = userSnap.data() || {};
-          const goodsPaid = d.pointsClaimBase != null
-            ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0))
-            : Math.max(0,
-              (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+          const goodsPaid = Math.max(0,
+            (d.pointsClaimBase != null
+              ? Math.max(0, Math.floor(Number(d.pointsClaimBase) || 0))
+              : Math.max(0,
+                (Number(d.subtotal) || 0) - (Number(d.discount) || 0))) -
+            Math.max(0, Math.floor(Number(d.pointsReturnSpentRolledBack) || 0)));
           const earnedBack = Math.max(0,
-            Math.floor(Number(d.pointsEarned) || 0));
-          const usedBack = kind === 'paypal'
-            ? Math.max(0, Math.floor(Number(d.pointsUsed) || 0)) : 0;
+            Math.floor(Number(d.pointsEarned) || 0) -
+            Math.max(0, Math.floor(Number(d.pointsReturnEarnedDeducted) || 0)));
+          const usedBack = pointsRedeemed
+            ? Math.max(0,
+              Math.floor(Number(d.pointsUsed) || 0) -
+              Math.max(0, Math.floor(Number(d.pointsReturnUsedRestored) || 0)))
+            : 0;
           const curPts = availablePoints(ud);
           const deducted = Math.min(curPts, earnedBack);
           tx.set(userRef, {
@@ -10152,7 +10448,8 @@ exports.refundOrder = onCall(
       // 累計消費の減算（webhook 加算口径：折扣後商品金額）
       const uid = d.uid || d.userId || '';
       const goodsPaid = Math.max(0,
-        (Number(d.subtotal) || 0) - (Number(d.discount) || 0));
+        (Number(d.subtotal) || 0) - (Number(d.discount) || 0) -
+        Math.max(0, Math.floor(Number(d.pointsReturnSpentRolledBack) || 0)));
       let userRef = null;
       let userSnap = null;
       if (uid) {
@@ -10171,8 +10468,12 @@ exports.refundOrder = onCall(
         const spent = Number(ud.totalSpent) || 0;
         // ポイント巻き戻し：付与分を取り消し（残高不足時は0まで）、
         // 利用分を戻す。有効期限は返金処理日から12か月先へ更新する。
-        const earnedBack = Math.max(0, Math.floor(Number(d.pointsEarned) || 0));
-        const usedBack = Math.max(0, Math.floor(Number(d.pointsUsed) || 0));
+        const earnedBack = Math.max(0,
+          Math.floor(Number(d.pointsEarned) || 0) -
+          Math.max(0, Math.floor(Number(d.pointsReturnEarnedDeducted) || 0)));
+        const usedBack = Math.max(0,
+          Math.floor(Number(d.pointsUsed) || 0) -
+          Math.max(0, Math.floor(Number(d.pointsReturnUsedRestored) || 0)));
         const curPts = availablePoints(ud);
         const deducted = Math.min(curPts, earnedBack);
         const newPts = curPts - deducted + usedBack;

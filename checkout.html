@@ -3161,7 +3161,7 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
       if (!el) return;
       el.textContent = (method === 'stripe')
         ? '保有クーポンから1つお選びいただけます。割引額はご注文内容の合計に反映されます。'
-        : 'オンライン決済（Stripe）以外のお支払いでは、クーポン・ポイントの適用可否を当社にて確認いたします。ポイントの減算およびクーポンの使用処理は、確認後に当社側で行います。';
+        : '銀行振込・請求書払いでも、ご注文確定時にポイントの減算およびクーポンの使用処理を行います。キャンセルの場合はご利用ポイントを残高へお戻しいたします（クーポンは再発行いたしません）。';
     }
 
     function couponDateValue(v) {
