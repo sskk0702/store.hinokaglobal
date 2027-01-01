@@ -590,7 +590,7 @@
     .checkout-empty-actions a:active{transform:scale(.97)}
     @media(max-width:400px){.checkout-empty-actions a{font-size:11.5px;padding:0 6px}}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20270101reqalign1">
+  <link rel="stylesheet" href="css/design-system.css?v=20270101addrform1">
   <style id="checkout-luxe">
     /* ご注文手続き：暖白・衬线・金线・留白（ログイン画面と同一世界観） */
     body { background:#faf8f4; }
@@ -1353,6 +1353,16 @@
 .banchi-input-wrap .form-input{padding-right:124px !important;box-sizing:border-box}
 .banchi-pick-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:2;white-space:nowrap;border:1px solid rgba(201,169,110,.55);background:rgba(250,243,227,.72);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 2px 8px rgba(138,100,32,.12);color:#8a6420;font-family:inherit;font-size:11px;font-weight:700;line-height:1.2;border-radius:999px;padding:6px 11px;cursor:pointer}
 .banchi-pick-btn:active{transform:translateY(-50%) scale(.97)}
+/* 20270101addrform1 住所を自動入力も丁目・番を選ぶと同じ模式：郵便番号框内右侧小ガラス胶囊。
+   样式・颜色は丁目ボタンと同一、文字サイズは従来の12pxのまま一行 */
+.postal-wrap{position:relative;display:block}
+.postal-wrap .form-input{width:100%;max-width:none;padding-right:136px !important;box-sizing:border-box}
+#addressCard .postal-wrap .postal-lookup-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:2;width:auto;white-space:nowrap;min-height:0 !important;height:auto !important;border:1px solid rgba(201,169,110,.55);background:rgba(250,243,227,.72);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 2px 8px rgba(138,100,32,.12);color:#8a6420;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:0;line-height:1.2;border-radius:999px;padding:7px 12px;cursor:pointer}
+#addressCard .postal-wrap .postal-lookup-btn:hover:not(:disabled){background:rgba(250,243,227,.95);border-color:rgba(201,169,110,.75);color:#8a6420}
+#addressCard .postal-wrap .postal-lookup-btn:active:not(:disabled){transform:translateY(-50%) scale(.97)}
+/* 20270101addrform1 都道府県「選択してください」は市区町村placeholderと同じ灰色・12.5px・通常字重。
+   実値選択で通常入力色・字号に戻る（mobile 16px !important を占位時のみ上書き） */
+select.form-input:has(> option[value=""]:checked){color:#8a9099 !important;font-size:12.5px !important;font-weight:400}
 .bp-sec{margin:4px 2px 2px}
 .bp-label{font-size:11px;font-weight:700;color:#8a6420;letter-spacing:.06em;margin-bottom:6px}
 .bp-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:132px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px}

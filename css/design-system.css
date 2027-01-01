@@ -3514,3 +3514,12 @@ body .search-clear-btn{
 }
 body .search-clear-btn[hidden]{display:none}
 body .search-go-btn:active,body .search-clear-btn:active{transform:translateY(-50%) scale(.9)}
+
+/* 20270101addrform1 select占位（空value option選択中）はplaceholderと同じ灰色・小字・通常字重。
+   実値選択で通常の入力文字色・字号に戻る。すべて/利用しない等の意味ある空optionは
+   form文脈外（filter等）なので対象外 */
+.form-group select:has(> option[value=""]:checked),
+.form-field select:has(> option[value=""]:checked),
+select.form-input:has(> option[value=""]:checked){
+  color:#8a9099;font-size:13px;font-weight:400;
+}
