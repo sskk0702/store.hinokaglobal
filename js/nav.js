@@ -1,3 +1,4 @@
+/* 20270101searchcancel1: 検索ポップアップ右上キャンセルボタン削除（空白タップ/Escで閉じる） */
 /* 20270101searchbtn1: 検索框内右侧に放大鏡ボタン+クリア×、type=search/enterkeyhint=search */
 /* 20261231unverifiedmenu1: メール未確認ユーザーはログイン済み扱いにしない（ログアウトを出さない） */
 /* 20261231formred2: 框内标红（淡红底+占位字变红）、不写提示文、一次性全标 */
@@ -156,7 +157,6 @@
     <div class="search-modal-inner">
       <div class="search-modal-head">
         <p class="search-modal-label">商品を検索</p>
-        <button class="search-modal-close" id="closeSearchBtn" aria-label="検索を閉じる">キャンセル</button>
       </div>
       <div class="search-input-wrap">
         <input type="search" id="searchInput" placeholder="キーワードを入力" enterkeyhint="search" autocomplete="off">
@@ -255,9 +255,8 @@
     searchModal.classList.add('open');
     setTimeout(function () { searchInput.focus(); }, 100);
   }
-  function closeSearch() { searchModal.classList.remove('open'); }
+  function closeSearch() { searchModal.classList.remove('open'); searchInput.blur(); }
   document.getElementById('navSearchBtn').addEventListener('click', function () { closeAll(); openSearch(); });
-  document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
   searchModal.addEventListener('click', function (e) { if (e.target === searchModal) closeSearch(); });
   var searchClearBtn = document.getElementById('searchClearBtn');
   function syncSearchClear() { searchClearBtn.hidden = !searchInput.value; }
