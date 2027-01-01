@@ -165,7 +165,12 @@
   body.apple-all .acc-num{font-family:inherit;color:#b08d4f;font-weight:700;font-variant-numeric:lining-nums tabular-nums}
   body.apple-all .acc-label{color:#1c1c1e}
   body.apple-all .acc-icon{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(160deg,rgba(255,255,255,.75),rgba(255,255,255,.30));border:1px solid rgba(255,255,255,.9);color:#8a6420;box-shadow:inset 0 1px 0 #fff}
-  @media(max-width:768px){body.apple-all .legal-layout{padding:20px 14px;gap:18px}body.apple-all .legal-section{padding:26px 20px;border-radius:26px}body.apple-all .company-table td{padding:12px}body.apple-all .company-table td:first-child{width:104px;white-space:normal}}
+  body.apple-all .cookie-table{width:100%;border-collapse:separate;border-spacing:0;background:linear-gradient(160deg,rgba(255,255,255,.50),rgba(255,255,255,.16));border:1px solid rgba(255,255,255,.75);border-radius:20px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);font-size:12px;margin:12px 0}
+  body.apple-all .cookie-table th,body.apple-all .cookie-table td{padding:10px 12px;border-bottom:1px solid rgba(60,60,67,.10);color:#3a3a3c;line-height:1.7;text-align:left;vertical-align:top}
+  body.apple-all .cookie-table th{background:linear-gradient(160deg,rgba(243,227,187,.55),rgba(227,201,141,.28));color:#1c1c1e;font-weight:700;white-space:nowrap}
+  body.apple-all .cookie-table tr:last-child td{border-bottom:none}
+  body.apple-all .cookie-table td:first-child{font-weight:700;color:#1c1c1e}
+  @media(max-width:768px){body.apple-all .cookie-table{font-size:11px}body.apple-all .cookie-table th,body.apple-all .cookie-table td{padding:8px}body.apple-all .legal-layout{padding:20px 14px;gap:18px}body.apple-all .legal-section{padding:26px 20px;border-radius:26px}body.apple-all .company-table td{padding:12px}body.apple-all .company-table td:first-child{width:104px;white-space:normal}}
   </style>
   <script src="js/hinoka-ui.js?v=20261231toastscale1"></script>
   <link rel="apple-touch-icon" sizes="180x180" href="https://asia-northeast1-hinoka-0304.cloudfunctions.net/logoImage?type=icon&amp;v=pngicon1">
@@ -279,7 +284,7 @@
       <!-- 3. プライバシーポリシー -->
       <div class="legal-section" id="privacy">
         <h2>プライバシーポリシー</h2>
-        <p class="legal-updated">最終更新日：2026年12月20日</p>
+        <p class="legal-updated">最終更新日：2027年1月1日</p>
 
         <p>株式会社HINOKA（以下「当社」といいます。）は、お客様の個人情報の保護を重要な責務と認識し、個人情報の保護に関する法律その他の関係法令を遵守し、以下の方針に基づき適切に取り扱います。</p>
 
@@ -309,13 +314,13 @@
         <p>当社は、法令に基づく場合を除き、ご本人の同意なく第三者へ個人情報を提供いたしません。ただし、次項の業務委託先への提供その他法令上認められる場合を除きます。</p>
 
         <h3>5. 業務の委託</h3>
-        <p>当社は、利用目的の達成に必要な範囲で、個人情報の取扱いを外部事業者に委託する場合があります。委託先には、配送業者、決済事業者（Stripe、PayPal）、メール配信事業者（Brevo）、認証・データ管理基盤の提供事業者（Google Firebase）等が含まれます。当社は、委託先に対して適切な監督を行います。なお、これらの事業者のサーバーが日本国外に所在する場合があります。当社は、外国にある第三者への個人情報の提供・委託に際し、個人情報保護法に基づき、委託先における安全管理措置の実施状況を確認し、契約等により適切な取扱いを義務付けるとともに、必要かつ適切な監督を行います。外国における個人情報の保護に関する制度等の詳細についてご不明な点がございましたら、下記お問い合わせ先までご連絡ください。</p>
+        <p>当社は、利用目的の達成に必要な範囲で、個人情報の取扱いを外部事業者に委託する場合があります。委託先には、配送業者、決済事業者（Stripe、PayPal）、メール配信事業者（Brevo）、認証・データ管理基盤の提供事業者（Google Firebase）、アクセス解析事業者（Google Analytics）等が含まれます。当社は、委託先に対して適切な監督を行います。なお、これらの事業者のサーバーが日本国外に所在する場合があります。当社は、外国にある第三者への個人情報の提供・委託に際し、個人情報保護法に基づき、委託先における安全管理措置の実施状況を確認し、契約等により適切な取扱いを義務付けるとともに、必要かつ適切な監督を行います。外国における個人情報の保護に関する制度等の詳細についてご不明な点がございましたら、下記お問い合わせ先までご連絡ください。</p>
 
         <h3>6. 個人情報の管理</h3>
         <p>当社は、個人情報の漏えい、紛失、改ざん等を防止するため、アクセス管理その他適切な安全管理措置を講じます。個人情報の保存期間は、取引終了後5年間とし、法令上の保存義務がある場合は当該法令の定める期間を優先いたします。保存期間の経過後は、適切な方法により削除いたします。</p>
 
         <h3>7. Cookieおよびローカルストレージについて</h3>
-        <p>本サイトでは、カート、ウィッシュリスト、ログイン状態等の保持のため、Cookieおよびブラウザのローカルストレージを利用する場合があります。詳細は「Cookieポリシー」をご確認ください。</p>
+        <p>本サイトでは、カート、ウィッシュリスト、ログイン状態等の保持のほか、アクセス解析（Google Analytics）のため、Cookieおよびブラウザのローカルストレージを利用します。外部送信の詳細は「Cookieポリシー」をご確認ください。</p>
 
         <h3>8. 個人情報の開示・訂正・削除等の請求</h3>
         <p>ご本人から、保有個人データの開示、訂正、追加、削除、利用停止等の請求があった場合は、本人確認を行ったうえで、法令に従い合理的な範囲で速やかに対応いたします。開示等のご請求は、メール（<a href="mailto:info@hinokaglobal.com">info@hinokaglobal.com</a>）にて受け付けております。ご請求の際は、ご本人確認のため、ご登録のメールアドレスからご連絡ください。当社は、ご本人であることを確認したうえで、法令に従い合理的な範囲で速やかに対応いたします。なお、開示等のご請求に際して手数料はいただいておりません。</p>
@@ -335,7 +340,7 @@
       <!-- 4. Cookieポリシー -->
       <div class="legal-section" id="cookie">
         <h2>Cookieポリシー</h2>
-        <p class="legal-updated">最終更新日：2026年12月20日</p>
+        <p class="legal-updated">最終更新日：2027年1月1日</p>
 
         <h3>Cookieとは</h3>
         <p>Cookieとは、お客様のブラウザに保存される小さなテキストファイルです。本サイトでは、サービスの利便性向上および正常な動作のために、Cookieおよびブラウザのローカルストレージを使用しています。</p>
@@ -344,9 +349,21 @@
         <ul>
           <li><strong>必須のもの：</strong>カート、注文手続き、セッション管理等、本サイトの基本機能に必要なものです。無効にするとサービスが正常に動作しない場合があります。</li>
           <li><strong>機能に関するもの：</strong>ウィッシュリスト、閲覧履歴、ログイン状態等の保持に使用します。</li>
-          <li><strong>第三者サービスによるもの：</strong>決済（Stripe、PayPal）および認証・データ管理（Google Firebase）等の外部サービスを利用する際に、当該事業者がCookie等を設定する場合があります。各事業者における取扱いは、それぞれのプライバシーポリシーをご確認ください。</li>
+          <li><strong>アクセス解析に関するもの：</strong>Google Analytics（GA4）により、サイトの利用状況を把握し、サービス改善に役立てるために使用します。</li>
+          <li><strong>第三者サービスによるもの：</strong>決済（Stripe、PayPal）、認証・データ管理（Google Firebase）、LINE・Googleログイン等の外部サービスを利用する際に、当該事業者がCookie等を設定する場合があります。各事業者における取扱いは、それぞれのプライバシーポリシーをご確認ください。</li>
         </ul>
-        <p>当社は、現時点においてアクセス解析ツール（Google Analytics等）を導入しておらず、アクセス解析を目的とするCookieは使用しておりません。今後導入する場合は、本ページにてツール名およびオプトアウト方法を公表いたします。</p>
+        <h3>外部送信について</h3>
+        <p>本サイトでは、以下の外部サービスへお客様の端末に関する情報を送信する場合があります。</p>
+        <table class="cookie-table">
+          <tr><th>送信先</th><th>送信される情報</th><th>利用目的</th></tr>
+          <tr><td>Google Analytics（Google LLC）</td><td>Cookie ID、IPアドレス、閲覧ページのURL、参照元、デバイス・ブラウザ情報</td><td>アクセス解析、サービス改善</td></tr>
+          <tr><td>Google Firebase（Google LLC）</td><td>認証ID、メールアドレス、会員・注文データ、IPアドレス、デバイス情報</td><td>会員認証、データ管理、サイト運営</td></tr>
+          <tr><td>Stripe（Stripe, Inc.）</td><td>決済に必要な情報、メールアドレス、注文金額、IPアドレス、デバイス情報</td><td>決済処理、不正利用防止</td></tr>
+          <tr><td>PayPal（PayPal, Inc.）</td><td>決済に必要な情報、メールアドレス、注文金額、IPアドレス、デバイス情報</td><td>決済処理、不正利用防止</td></tr>
+          <tr><td>LINE（LINEヤフー株式会社）</td><td>LINEユーザーID、表示名、メールアドレス（お客様が許可した場合）</td><td>LINEログインによる認証</td></tr>
+          <tr><td>Googleログイン（Google LLC）</td><td>GoogleアカウントID、メールアドレス、氏名</td><td>Googleログインによる認証</td></tr>
+        </table>
+        <p>Google Analyticsによるデータ収集を停止したい場合は、Googleが提供する<a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener">Google アナリティクス オプトアウト アドオン</a>をご利用いただけます。</p>
 
         <h3>Cookieの無効化</h3>
         <p>ブラウザの設定からCookieを無効にし、またはローカルストレージのデータを削除することができます。ただし、その場合、カートやログイン状態が保持されない等、一部機能が利用できなくなる場合があります。</p>
@@ -829,5 +846,6 @@
   </script>
   <script src="js/number-stepper.js?v=20261221d"></script>
   <script src="js/back-to-top.js?v=20261225top2"></script>
+  <script src="js/cookie-notice.js?v=20270101cookie1"></script>
 </body>
 </html>
