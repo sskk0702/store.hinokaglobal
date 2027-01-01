@@ -1,3 +1,4 @@
+/* 20270101searchbtn1: 検索框内右侧に放大鏡ボタン+クリア×、type=search/enterkeyhint=search */
 /* 20261231unverifiedmenu1: メール未確認ユーザーはログイン済み扱いにしない（ログアウトを出さない） */
 /* 20261231formred2: 框内标红（淡红底+占位字变红）、不写提示文、一次性全标 */
 (function(){
@@ -157,7 +158,11 @@
         <p class="search-modal-label">商品を検索</p>
         <button class="search-modal-close" id="closeSearchBtn" aria-label="検索を閉じる">キャンセル</button>
       </div>
-      <input type="text" id="searchInput" placeholder="キーワードを入力">
+      <div class="search-input-wrap">
+        <input type="search" id="searchInput" placeholder="キーワードを入力" enterkeyhint="search" autocomplete="off">
+        <button type="button" class="search-clear-btn" id="searchClearBtn" aria-label="入力をクリア" hidden>×</button>
+        <button type="button" class="search-go-btn" id="searchGoBtn" aria-label="検索する">${ICONS.search}</button>
+      </div>
       <div class="search-hot" aria-label="人気の検索キーワード">
         <span class="search-hot-label">よく検索されています</span>
         <div class="search-hot-chips">
@@ -254,10 +259,23 @@
   document.getElementById('navSearchBtn').addEventListener('click', function () { closeAll(); openSearch(); });
   document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
   searchModal.addEventListener('click', function (e) { if (e.target === searchModal) closeSearch(); });
+  var searchClearBtn = document.getElementById('searchClearBtn');
+  function syncSearchClear() { searchClearBtn.hidden = !searchInput.value; }
+  function submitSearch() {
+    var q = searchInput.value.trim();
+    if (q) location.href = 'product-list.html?q=' + encodeURIComponent(q);
+    else searchInput.focus();
+  }
+  document.getElementById('searchGoBtn').addEventListener('click', submitSearch);
+  searchClearBtn.addEventListener('click', function () {
+    searchInput.value = ''; syncSearchClear(); searchInput.focus();
+  });
+  searchInput.addEventListener('input', syncSearchClear);
   searchInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && searchInput.value.trim()) location.href = 'product-list.html?q=' + encodeURIComponent(searchInput.value.trim());
+    if (e.key === 'Enter') { e.preventDefault(); submitSearch(); }
     if (e.key === 'Escape') closeSearch();
   });
+  syncSearchClear();
 
   function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || '[]'); }

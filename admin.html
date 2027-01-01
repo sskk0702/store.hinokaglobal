@@ -621,7 +621,7 @@
     .inv-rest-toggle:active{transform:scale(.99);}
     .inv-rest-chev{font-size:12px;color:#a07c24;font-weight:600;}
 </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20261231docpreview2">
+  <link rel="stylesheet" href="css/design-system.css?v=20270101searchbtn1">
   <style>
     /* 20261231docpreview1: 書類プレビュー(z10000)より上。従来9999で送信確認がプレビュー裏に隠れ無反応に見えた */
     .adm-modal-wrap{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(13,21,38,.24);backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25);opacity:0;transition:opacity .22s ease}
@@ -1545,7 +1545,19 @@
         background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
         box-shadow:none!important;border:1px solid #ddd!important}
     }
-  </style>
+  
+    /* 20270101searchbtn1: admin検索框内ボタン（放大鏡+クリア×）Appleガラス小円 */
+    .adm-search-wrap{position:relative;flex:1 1 auto;min-width:0;display:block}
+    #view-orders .adm-search-wrap{grid-column:1/-1;width:100%}
+    .adm-search-wrap>input{width:100%;box-sizing:border-box;padding-right:76px!important}
+    .adm-search-wrap>input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+    .adm-search-go,.adm-search-clear{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0;backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);transition:transform .25s cubic-bezier(.32,1.3,.38,1),background .2s}
+    .adm-search-go{right:4px;color:#5c430f;background:linear-gradient(140deg,rgba(243,231,205,.92),rgba(232,213,174,.78));border:1px solid rgba(185,138,46,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 12px rgba(138,100,32,.18)}
+    .adm-search-go svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round}
+    .adm-search-clear{right:39px;color:#8a8175;font-size:15px;line-height:1;background:rgba(255,255,255,.5);border:1px solid rgba(13,21,38,.08)}
+    .adm-search-clear[hidden]{display:none}
+    .adm-search-go:active,.adm-search-clear:active{transform:translateY(-50%) scale(.9)}
+</style>
   <script>
     (function(){
       var DANGER=/削除|却下|無効化|取り消|キャンセル|返金.*実行|全額返金/;
@@ -5645,6 +5657,40 @@ function formatDialogMessage(msg) {
         if(document.activeElement!==el)el.value=fmt(el.value);});},800);
     },true);
     document.addEventListener('submit',function(){document.querySelectorAll(SEL).forEach(raw);},true);
+  })();
+  </script>
+
+  <script>
+  /* 20270101searchbtn1: admin検索框内ボタン。实时絞り込みは従来通り、ボタンは即時適用+フォーカス外し */
+  (function () {
+    ['filterSearch','inventorySearch','productSearch','customerSearch','reviewSearch'].forEach(function (id) {
+      var input = document.getElementById(id);
+      if (!input || input.dataset.searchBtn) return;
+      input.dataset.searchBtn = '1';
+      input.type = 'search';
+      input.setAttribute('enterkeyhint', 'search');
+      var wrap = document.createElement('span');
+      wrap.className = 'adm-search-wrap';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      var clear = document.createElement('button');
+      clear.type = 'button'; clear.className = 'adm-search-clear';
+      clear.setAttribute('aria-label', '入力をクリア'); clear.textContent = '×'; clear.hidden = !input.value;
+      var go = document.createElement('button');
+      go.type = 'button'; go.className = 'adm-search-go';
+      go.setAttribute('aria-label', '検索する');
+      go.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>';
+      wrap.appendChild(clear); wrap.appendChild(go);
+      function fire() { input.dispatchEvent(new Event('input', { bubbles: true })); }
+      input.addEventListener('input', function () { clear.hidden = !input.value; });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); fire(); input.blur(); }
+      });
+      clear.addEventListener('click', function () {
+        input.value = ''; clear.hidden = true; fire(); input.focus();
+      });
+      go.addEventListener('click', function () { fire(); input.blur(); });
+    });
   })();
   </script>
 </body>

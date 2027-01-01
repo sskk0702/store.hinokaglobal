@@ -1,3 +1,4 @@
+/* 20270101searchbtn1: 注文検索框内ボタン+クリア×、enterkeyhint=search */
 (function () {
   var auth = firebase.auth();
   var db = firebase.firestore();
@@ -4119,7 +4120,9 @@
             return '<option value="' + o[0] + '"' + (state.orderSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') + '</select></label>' +
         '<label class="order-tool order-tool-search"><span>検索</span>' +
-          '<input id="orderQueryInput" type="search" placeholder="注文番号・商品名" value="' + esc(state.orderQuery) + '"></label>' +
+          '<span class="order-search-wrap"><input id="orderQueryInput" type="search" enterkeyhint="search" placeholder="注文番号・商品名" value="' + esc(state.orderQuery) + '">' +
+          '<button type="button" class="order-search-clear" id="orderQueryClear" aria-label="入力をクリア"' + (state.orderQuery ? '' : ' hidden') + '>×</button>' +
+          '<button type="button" class="order-search-go" id="orderQueryGo" aria-label="検索する"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></button></span></label>' +
       '</div>';
     // 日付順のときは年月で区切る（大手ECの注文履歴形式）。
     // 種類順で「すべて」表示のときは状態（種類）ごとに見出しで区切る。
@@ -4193,7 +4196,22 @@
     var queryInput = document.getElementById('orderQueryInput');
     if (queryInput) {
       var queryTimer = null;
+      var queryClear = document.getElementById('orderQueryClear');
+      var queryGo = document.getElementById('orderQueryGo');
+      function applyQueryNow() {
+        clearTimeout(queryTimer);
+        state.orderQuery = queryInput.value;
+        renderOrders();
+      }
+      if (queryClear) queryClear.addEventListener('click', function () {
+        queryInput.value = ''; state.orderQuery = ''; renderOrders();
+      });
+      if (queryGo) queryGo.addEventListener('click', applyQueryNow);
+      queryInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyQueryNow(); }
+      });
       queryInput.addEventListener('input', function () {
+        if (queryClear) queryClear.hidden = !queryInput.value;
         clearTimeout(queryTimer);
         queryTimer = setTimeout(function () {
           state.orderQuery = queryInput.value;

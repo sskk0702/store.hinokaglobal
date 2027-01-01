@@ -3479,3 +3479,28 @@ body input[aria-invalid="true"]:-webkit-autofill,body select[aria-invalid="true"
 /* ブラウザ標準のuser-invalidも同じApple警告色 */
 body input:user-invalid,body select:user-invalid,body textarea:user-invalid{
   border-color:#FF3B30!important;background-color:rgba(255,59,48,.08)!important;box-shadow:none!important}
+
+/* 20270101searchbtn1: 検索框内ボタン（放大鏡+クリア×）Appleガラス小円 */
+body .search-input-wrap{position:relative}
+body .search-modal .search-input-wrap input{width:100%;padding-right:88px}
+body .search-modal input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+body .search-go-btn,body .search-clear-btn{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:2;
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0;
+  backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+  transition:transform .25s cubic-bezier(.32,1.3,.38,1),background .2s;
+}
+body .search-go-btn{
+  right:5px;color:#5c430f;
+  background:linear-gradient(140deg,rgba(243,231,205,.92),rgba(232,213,174,.78));
+  border:1px solid rgba(185,138,46,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 12px rgba(138,100,32,.18);
+}
+body .search-go-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round}
+body .search-clear-btn{
+  right:45px;color:#8a8175;font-size:16px;line-height:1;
+  background:rgba(255,255,255,.5);border:1px solid rgba(13,21,38,.08);
+}
+body .search-clear-btn[hidden]{display:none}
+body .search-go-btn:active,body .search-clear-btn:active{transform:translateY(-50%) scale(.9)}
