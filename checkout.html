@@ -4371,6 +4371,13 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
           .functions('asia-northeast1')
           .httpsCallable('createCheckoutSession', { timeout: 60000 });
         var receiptNameEl = document.getElementById('receipt-name');
+        // 20270101guestorder1: ゲスト注文は uid が無く、成功画面から
+        // Firestore の注文を直接読めない。復帰後に getCheckoutOrder へ
+        // session_id と照合用メールアドレスを渡せるよう保存しておく。
+        try {
+          var checkoutEmail = (document.getElementById('email') || {}).value || '';
+          if (checkoutEmail) localStorage.setItem('hinoka_checkout_email', checkoutEmail);
+        } catch (e) {}
         var result = await createCheckoutSession({
           cart: cart,
           receiptName: receiptNameEl ? receiptNameEl.value.trim().slice(0, 100) : '',

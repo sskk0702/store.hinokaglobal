@@ -298,6 +298,7 @@
 
     function clearCartAfterOrder() {
       localStorage.removeItem('hinoka_pending_order');
+      localStorage.removeItem('hinoka_checkout_email');
       if (typeof HinokaMode !== 'undefined') HinokaMode.clearCart();
       else { localStorage.removeItem('hinoka_cart'); window.dispatchEvent(new Event('cartUpdated')); }
       window.dispatchEvent(new Event('orderUpdated'));
@@ -383,12 +384,28 @@
       }
     }
 
+    function checkoutEmailForVerify() {
+      // 20270101guestorder1: ゲスト注文（uid 無し）や復帰時に
+      // ログイン状態が切れている場合、Firestore の注文は権限で読めない。
+      // 結帳時に保存したメールアドレスを session_id と一緒に渡し、
+      // サーバー側で注文のメールアドレスと照合してもらう。
+      try {
+        var saved = localStorage.getItem('hinoka_checkout_email') || '';
+        if (saved) return saved;
+        var pending = JSON.parse(localStorage.getItem('hinoka_pending_order') || 'null');
+        return (pending && pending.email) || '';
+      } catch (e) { return ''; }
+    }
+
     async function tryGetCheckoutOrder() {
       if (typeof firebase === 'undefined' || !firebase.functions) return null;
       try {
         var callable = firebase.app().functions('asia-northeast1')
           .httpsCallable('getCheckoutOrder', { timeout: 30000 });
-        var result = await callable({ sessionId: stripeSessionId });
+        var result = await callable({
+          sessionId: stripeSessionId,
+          email: checkoutEmailForVerify()
+        });
         return result.data || null;
       } catch (e) {
         // 未デプロイ（functions/not-found）等は無視してポーリング継続
@@ -415,7 +432,8 @@
         var elapsed = Date.now() - startedAt;
         // Webhook が遅れている／届いていない場合の自己修復。
         // サーバーが Stripe へ照会し、入金済みなら注文を作成して返す。
-        if (user && (callableCalls === 0 || (elapsed > 25000 && callableCalls < 2))) {
+        // 20270101guestorder1: ゲストでも呼ぶ（メールアドレス照合はサーバー側）
+        if (callableCalls === 0 || (elapsed > 25000 && callableCalls < 2)) {
           callableCalls++;
           var res = await tryGetCheckoutOrder();
           if (res && res.order) { finishStripeOrder(res.order); return; }

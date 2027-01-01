@@ -151,7 +151,7 @@
  *    issueCouponToUser は管理者が指定ユーザー（uid またはメール）へ
  *    既存コードのクーポンを配布する。
  *
- * 19. getCheckoutOrder (onCall, 需登录)
+ * 19. getCheckoutOrder (onCall, ログイン任意・ゲストはメール照合)
  *    入参 { sessionId }。決済完了画面が session_id で注文を照会する。
  *    orders/{sessionId} があれば本人確認のうえ返し、無ければ Stripe
  *    セッションを照会して入金済みなら fulfillOrder で補完作成する
@@ -4639,14 +4639,14 @@ async function fulfillOrder(stripe, session) {
 }
 
 // ════════════════════════════════════════════════════════════
-// getCheckoutOrder (onCall, 需登录)
+// getCheckoutOrder (onCall, ログイン任意・ゲストはメール照合)
 // 決済完了画面が session_id で注文を照会するための自己修復経路。
 // Webhook が遅れている／届いていない場合でも、Stripe セッションを
 // 直接照会し、入金済み（payment_status='paid'）なら fulfillOrder
 // （session id で冪等）で注文を作成して返す。非同期決済の入金待ちは
 // awaiting_payment を返し、注文は作らない（確定は Webhook 側）。
-// 本人確認：注文ドキュメント／セッション metadata の uid が
-// 呼び出し本人と一致する場合のみ返す。
+// 本人確認：uid が呼び出し本人と一致するか、session_id と
+// 注文メールアドレスの両方が一致する場合のみ返す（ゲスト対応）。
 // ※ 新規関数のため workflow の FUNCTIONS リストへ
 //   functions:getCheckoutOrder の追加が必要（未追加の間、フロントは
 //   Firestore ポーリングのみで動作する）。
@@ -4680,21 +4680,29 @@ exports.getCheckoutOrder = onCall(
   { secrets: [STRIPE_SECRET_KEY], cors: [SITE],
     memory: '512MiB', timeoutSeconds: 60 },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'ログインが必要です。');
-    }
-    const uid = request.auth.uid;
+    // 20270101guestorder1: ゲスト注文は uid が空で、成功画面から
+    // Firestore の注文を直接読めず「確認中」のまま止まっていた
+    // （WeChat Pay / Alipay / カード共通）。ログイン本人に加え、
+    // session_id（推測困難）と注文メールアドレスの両方が一致する
+    // 場合も本人確認として受け付ける。復帰時にログイン状態が
+    // 切れている会員注文も同じ経路で確認できる。
+    const uid = (request.auth && request.auth.uid) || '';
     const sessionId = String((request.data && request.data.sessionId) || '').trim();
+    const verifyEmail = String((request.data && request.data.email) || '')
+      .trim().toLowerCase();
     if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId) || sessionId.length > 255) {
       throw new HttpsError('invalid-argument',
         '決済セッションの形式が正しくありません。');
     }
+    const emailMatches = (candidate) => !!verifyEmail &&
+      String(candidate || '').trim().toLowerCase() === verifyEmail;
 
     const orderRef = db.collection('orders').doc(sessionId);
     const existing = await orderRef.get();
     if (existing.exists) {
       const data = existing.data() || {};
-      if (data.uid !== uid && data.userId !== uid) {
+      const isOwner = !!uid && (data.uid === uid || data.userId === uid);
+      if (!isOwner && !emailMatches(data.email)) {
         throw new HttpsError('permission-denied',
           'この注文を表示する権限がありません。');
       }
@@ -4717,7 +4725,11 @@ exports.getCheckoutOrder = onCall(
     }
     const ownerUid = (session.metadata && session.metadata.uid) ||
       session.client_reference_id || '';
-    if (!ownerUid || ownerUid !== uid) {
+    const sessionEmail = (session.customer_details &&
+      session.customer_details.email) ||
+      (session.metadata && session.metadata.customerEmail) || '';
+    const isOwner = !!uid && !!ownerUid && ownerUid === uid;
+    if (!isOwner && !emailMatches(sessionEmail)) {
       throw new HttpsError('permission-denied',
         'この注文を表示する権限がありません。');
     }
