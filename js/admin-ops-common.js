@@ -199,7 +199,8 @@
   }
   function companyBlock(docNo, dateText) {
     return '<div class="co">株式会社HINOKA' + sealHtml(docNo, dateText) + '</div>' +
-      '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
+      '<div>〒556-0014</div>' +
+      '<div>大阪府大阪市浪速区大国2丁目12番3-201号</div>' +
       '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
       '<div>メール：info@hinokaglobal.com</div>';
   }
@@ -217,9 +218,9 @@
       var qty = Number(it.qty) || 0;
       var price = Number(it.price) || 0;
       return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(it.name || '—') +
-        (it.size ? '（' + esc(it.size) + '）' : '') + '</td>' +
-        '<td class="num">' + num(qty) + '</td>' +
+        (it.size ? '<div style="font-size:10.5px;color:#777;">' + esc(it.size) + '</div>' : '') + '</td>' +
         '<td class="num">' + yen(price) + '</td>' +
+        '<td class="num" style="text-align:center;">' + num(qty) + '</td>' +
         '<td class="num">' + yen(price * qty) + '</td></tr>';
     }).join('');
     if (!itemRows) itemRows = '<tr><td colspan="5">明細は確認中です。</td></tr>';
@@ -233,7 +234,9 @@
         '<div class="doc-to">' + esc(opts.addressee || 'お客様') +
           esc(opts.honorific == null ? '　御中' : opts.honorific) + '</div>' +
         (opts.addresseeAddr
-          ? '<div class="doc-addr">' + esc(opts.addresseeAddr) + '</div>' : '') +
+          ? '<div class="doc-addr">' +
+            (A.addressLinesHtml ? A.addressLinesHtml(opts.addresseeAddr)
+              : esc(opts.addresseeAddr)) + '</div>' : '') +
         '<div class="doc-greet">' + esc(opts.greet || '') + '</div>' +
       '</div><div class="doc-from">' +
         '<div>' + esc(opts.docNoLabel || '書類番号') + '：' + esc(opts.docNo || '—') + '</div>' +
@@ -244,7 +247,7 @@
         esc(opts.amountLabel || '合計金額') + '（税込）</span>' +
         '<span class="val">' + yen(total) + '</span></div>' +
       '<table><thead><tr><th style="width:36px;">No.</th><th>品名</th>' +
-      '<th style="width:70px;">数量</th><th style="width:110px;">単価（税込）</th>' +
+      '<th style="width:110px;">単価（税込）</th><th style="width:70px;">数量</th>' +
       '<th style="width:120px;">金額（税込）</th></tr></thead>' +
       '<tbody>' + itemRows + '</tbody></table>' +
       '<table class="sum"><tbody>' +

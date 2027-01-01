@@ -2688,10 +2688,34 @@ input::placeholder,textarea::placeholder{font-size:12.5px!important}
     // 送り状・注文記録用の宛先テキスト（会社名・部署名・担当者名を先頭に）
     function deliveryAddressText() {
       var a = shippingAddressState();
+      // 20270101orderlayout1 市区町村・町名の重複を除いて拼接する
+      // （例: 市区町村=大阪市浪速区大国、番地=大阪市浪速区大国2-12-3）
+      var parts = [];
+      [a.prefecture, a.city, a.line1, a.line2].forEach(function (raw) {
+        var part = String(raw || '').trim();
+        if (!part) return;
+        var joined = parts.join('');
+        if (joined && part.indexOf(joined) === 0) {
+          part = part.slice(joined.length).replace(/^[\s　]+/, '');
+        }
+        for (var i = parts.length - 1; i >= 0 && part; i--) {
+          if (parts[i].length >= 3 && part.indexOf(parts[i]) === 0) {
+            part = part.slice(parts[i].length).replace(/^[\s　]+/, '');
+          }
+        }
+        if (part && parts.indexOf(part) === -1) parts.push(part);
+      });
+      var addr = '';
+      parts.forEach(function (part) {
+        if (!addr) addr = part;
+        else if (/^[0-9A-Za-z]/.test(part) && /[0-9A-Za-z]$/.test(addr)) {
+          addr += ' ' + part;
+        } else addr += part;
+      });
       return [
         a.companyName, a.departmentName,
         a.contactName ? a.contactName + ' 様' : '',
-        a.postalCode, a.prefecture, a.city, a.line1, a.line2
+        a.postalCode ? '〒' + a.postalCode : '', addr
       ].filter(Boolean).join(' ');
     }
     window.HINOKA_CHECKOUT_VALIDATE = function () { return validate(); };

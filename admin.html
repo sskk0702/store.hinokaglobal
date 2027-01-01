@@ -1479,9 +1479,26 @@
       margin-top:5px;min-width:0}
     .order-detail-number-label{flex:none;font-size:11px;font-weight:600;
       letter-spacing:.06em;color:rgba(60,60,67,.55)}
-    .order-detail-number{font-size:20px;font-weight:700;color:#1c1c1e;
-      letter-spacing:-.01em;line-height:1.3;word-break:break-all;
+    .order-detail-number{font-family:inherit;font-size:19px;font-weight:700;color:#1c1c1e;
+      letter-spacing:.04em;line-height:1.3;word-break:break-all;
       font-variant-numeric:tabular-nums}
+    /*20270101orderlayout1 正式な明細表（商品名｜単価｜数量｜小計）*/
+    .order-items-table{width:100%;border-collapse:collapse;table-layout:fixed;
+      font-size:12.5px;line-height:1.6}
+    .order-items-table th{padding:8px;border-bottom:2px solid #d8cdb4;
+      background:#faf6ee;font-size:11px;font-weight:600;letter-spacing:.08em;
+      color:#3c4048;white-space:nowrap}
+    .order-items-table td{padding:9px 8px;
+      border-bottom:1px solid rgba(60,60,67,.1);vertical-align:top}
+    .order-items-table .oi-name{text-align:left;word-break:break-word}
+    .order-items-table .oi-spec{display:block;font-size:11px;color:#8a8f98}
+    .order-items-table .oi-num{text-align:right;white-space:nowrap;
+      font-variant-numeric:tabular-nums;font-weight:600;color:#1d2a44}
+    .order-items-table .oi-qty{text-align:center;white-space:nowrap;
+      font-variant-numeric:tabular-nums}
+    .order-items-table th.oi-num{text-align:right}
+    .order-items-table th.oi-qty{text-align:center}
+    .order-addr-lines{font-variant-numeric:tabular-nums;line-height:1.9}
     .order-detail-meta{display:grid;grid-template-columns:1.2fr .9fr .8fr;
       gap:8px 14px;margin:11px 0 0;padding:10px 12px;border-radius:14px;
       background:rgba(255,255,255,.80);
@@ -3286,6 +3303,46 @@ function formatDialogMessage(msg) {
         if (form) updateTrackingHint(form);
       });
     }
+
+    // 20270101orderlayout1 お届け先: 郵便番号1行・住所1行、重複除去
+    function addressLinesHtml(raw, keepPrefix) {
+      var text = String(raw == null ? '' : raw).replace(/[\s　]+/g, ' ').trim();
+      if (!text) return '';
+      var m = text.match(/〒?\s*(\d{3})-?(\d{4})/);
+      function joinParts(parts) {
+        var out = [];
+        parts.forEach(function (rawPart) {
+          var part = String(rawPart || '').trim();
+          if (!part) return;
+          var joined = out.join('');
+          if (joined && part.indexOf(joined) === 0) {
+            part = part.slice(joined.length).replace(/^[\s　]+/, '');
+          }
+          for (var i = out.length - 1; i >= 0 && part; i--) {
+            if (out[i].length >= 3 && part.indexOf(out[i]) === 0) {
+              part = part.slice(out[i].length).replace(/^[\s　]+/, '');
+            }
+          }
+          if (part && out.indexOf(part) === -1) out.push(part);
+        });
+        var addr = '';
+        out.forEach(function (part) {
+          if (!addr) addr = part;
+          else if (/^[0-9A-Za-z]/.test(part) && /[0-9A-Za-z]$/.test(addr)) {
+            addr += ' ' + part;
+          } else addr += part;
+        });
+        return addr;
+      }
+      if (!m) return esc(joinParts(text.split(' ')));
+      var lines = [];
+      var before = text.slice(0, m.index).trim();
+      if (keepPrefix && before) lines.push(before);
+      lines.push('〒' + m[1] + '-' + m[2]);
+      var addr = joinParts(text.slice(m.index + m[0].length).trim().split(' '));
+      if (addr) lines.push(addr);
+      return lines.map(esc).join('<br>');
+    }
     function renderOrders() {
       var filtered = filteredOrders();
       // リアルタイム再描画で開いている詳細・入力中の追跡番号を失わない
@@ -3306,10 +3363,27 @@ function formatDialogMessage(msg) {
 
       function buildOrderDetailHtml(o) {
         var pay = paymentStatus(o);
-        var items = (o.items || []).map(function(it) {
-          return esc(it.name || '—') + ' × ' + (Number(it.qty) || 1) +
-            '　¥' + (((Number(it.price) || 0) * (Number(it.qty) || 1)).toLocaleString('ja-JP'));
-        }).join('<br>');
+        var itemRows = (o.items || []).map(function(it) {
+          var qty = Number(it.qty) || 1;
+          var price = Number(it.price) || 0;
+          var spec = [it.size, it.colorName || it.color]
+            .filter(Boolean).join('／');
+          return '<tr><td class="oi-name">' + esc(it.name || '—') +
+            (spec ? '<span class="oi-spec">' + esc(spec) + '</span>' : '') +
+            '</td><td class="oi-num">¥' + price.toLocaleString('ja-JP') +
+            '</td><td class="oi-qty">' + qty.toLocaleString('ja-JP') +
+            '</td><td class="oi-num">¥' +
+            (price * qty).toLocaleString('ja-JP') + '</td></tr>';
+        }).join('');
+        var items = itemRows
+          ? '<table class="order-items-table"><colgroup><col>' +
+            '<col style="width:82px;"><col style="width:50px;">' +
+            '<col style="width:92px;"></colgroup>' +
+            '<thead><tr><th class="oi-name">商品名</th>' +
+            '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
+            '<th class="oi-num">小計</th></tr></thead><tbody>' +
+            itemRows + '</tbody></table>'
+          : '';
         var _row = function(label, val, strong) {
           return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:5px 0;border-bottom:1px solid rgba(201,169,110,.18);">' +
             '<span style="color:#8a8175;flex:none;">' + label + '</span>' +
@@ -3331,7 +3405,7 @@ function formatDialogMessage(msg) {
             ? '<strong>' + esc(o.receiptName) + '</strong>（お客様指定）'
             : '指定なし（注文者名「' + esc(o.name || '—') + '」で発行）') +
           '</div></div>' +
-          '<div class="detail-section"><h4>配送先</h4><div style="font-size:12px;">' + esc(o.addr || '—') + '</div></div>' +
+          '<div class="detail-section"><h4>配送先</h4><div class="order-addr-lines" style="font-size:12.5px;">' + (addressLinesHtml(o.addr, true) || '—') + '</div></div>' +
           (o.trackingNumber
             ? '<div class="detail-section"><h4>配送情報</h4><div style="font-size:12px;">' +
               esc({ sagawa:'佐川急便', yamato:'ヤマト運輸', japanpost:'日本郵便', seino:'西濃運輸', other:'その他' }[o.carrier] || o.carrier || '') +
@@ -3942,7 +4016,7 @@ function formatDialogMessage(msg) {
         '<h1>' + esc(title) + '</h1>' +
         '<div style="text-align:right;font-size:11px;margin-bottom:12px;">出力日：' + dateStr + '</div>' +
         clone.innerHTML +
-        '<div class="doc-footer"><span>株式会社HINOKA　〒556-0014 大阪市浪速区大国2丁目12番3号　TEL：06-7166-9902</span>' +
+        '<div class="doc-footer"><span>株式会社HINOKA　〒556-0014<br>大阪府大阪市浪速区大国2丁目12番3-201号　TEL：06-7166-9902</span>' +
         '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') + '" alt="株式会社HINOKA 社印"></div>';
       printWhenSealReady();
     }
@@ -3984,9 +4058,9 @@ function formatDialogMessage(msg) {
         var qty = Number(it.qty) || 1;
         var price = Number(it.price) || 0;
         return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(it.name || '—') +
-          (it.size ? '（' + esc(it.size) + '）' : '') + '</td>' +
-          '<td class="num">' + qty.toLocaleString('ja-JP') + '</td>' +
+          (it.size ? '<div style="font-size:10.5px;color:#777;">' + esc(it.size) + '</div>' : '') + '</td>' +
           '<td class="num">' + yen(price) + '</td>' +
+          '<td class="num" style="text-align:center;">' + qty.toLocaleString('ja-JP') + '</td>' +
           '<td class="num">' + yen(price * qty) + '</td></tr>';
       }).join('');
       if (!itemRows) itemRows = '<tr><td colspan="5">商品明細は確認中です。</td></tr>';
@@ -3995,7 +4069,7 @@ function formatDialogMessage(msg) {
         '<h1>' + title + '</h1>' +
         '<div class="doc-head"><div class="doc-to-wrap">' +
           '<div class="doc-to">' + esc(addressee) + honorific + '</div>' +
-          (!isReceipt && o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：' + esc(o.addr) + '</div>' : '') +
+          (!isReceipt && o.addr ? '<div class="doc-addr">' + (isInvoice ? 'ご請求先' : 'お届け先') + '：<br>' + addressLinesHtml(o.addr) + '</div>' : '') +
           '<div class="doc-greet">' + (isReceipt
             ? '下記の金額を領収いたしました。'
             : (isInvoice
@@ -4010,7 +4084,8 @@ function formatDialogMessage(msg) {
           '<div class="co">株式会社HINOKA' + ((window.HINOKA_OPS && window.HINOKA_OPS.sealHtml)
             ? window.HINOKA_OPS.sealHtml(docNo, today.getFullYear() + '/' + (today.getMonth() + 1) + '/' + today.getDate())
             : '<img class="company-seal" src="' + (window.HINOKA_SEAL || '') + '" alt="株式会社HINOKA 社印">') + '</div>' +
-          '<div>〒556-0014 大阪市浪速区大国2丁目12番3号</div>' +
+          '<div>〒556-0014</div>' +
+          '<div>大阪府大阪市浪速区大国2丁目12番3-201号</div>' +
           '<div>TEL：06-7166-9902（平日9:00～17:00）</div>' +
           '<div>メール：info@hinokaglobal.com</div>' +
         '</div></div>' +
@@ -4018,8 +4093,9 @@ function formatDialogMessage(msg) {
           '（税込）</span><span class="val">' + yen(total) + '</span></div>' +
         (isReceipt ? '<div style="font-size:12px;margin-bottom:6px;">但し書き：<strong>商品代金として</strong>（注文番号：' + esc(orderNo) + '）</div>' : '') +
         (isInvoice ? '<div style="font-size:12px;margin-bottom:6px;">お支払期限：<strong>' + fmtD(due) + '</strong>（発行日の翌月末日）</div>' : '') +
-        '<table><thead><tr><th style="width:36px;">No.</th><th>品名</th><th style="width:70px;">数量</th>' +
-        '<th style="width:110px;">単価（税込）</th><th style="width:120px;">金額（税込）</th></tr></thead>' +
+        '<table><thead><tr><th style="width:36px;">No.</th><th>品名</th>' +
+        '<th style="width:110px;">単価（税込）</th><th style="width:70px;">数量</th>' +
+        '<th style="width:120px;">金額（税込）</th></tr></thead>' +
         '<tbody>' + itemRows + '</tbody></table>' +
         '<table class="sum"><tbody>' +
           '<tr><td>商品小計（税込）</td><td class="num">' + yen(subtotal) + '</td></tr>' +
@@ -5247,6 +5323,7 @@ function formatDialogMessage(msg) {
       db: db,
       auth: auth,
       esc: esc,
+      addressLinesHtml: addressLinesHtml,
       getOrders: function() { return allOrders; },
       getCustomers: function() { return allCustomers; },
       getFilteredOrders: filteredOrders,
@@ -5269,8 +5346,8 @@ function formatDialogMessage(msg) {
     };
   })();
   </script>
-  <script src="js/admin-extras.js?v=20261231coupondedupe1"></script>
-  <script src="js/admin-ops-common.js?v=20261231sixfix1"></script>
+  <script src="js/admin-extras.js?v=20270101orderlayout1"></script>
+  <script src="js/admin-ops-common.js?v=20270101orderlayout1"></script>
   <script src="js/admin-ops-sales.js?v=20261231refundauto1"></script>
   <script src="js/admin-ops-operations.js?v=20261229rtall1"></script>
   <script src="js/admin-ops-security.js?v=20261229rtall1"></script>

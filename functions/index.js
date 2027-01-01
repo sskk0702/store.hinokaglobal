@@ -2686,8 +2686,8 @@ async function createBankTransferOrderHandler(request) {
     const addrText = [
       addr.companyName, addr.departmentName,
       addr.contactName ? addr.contactName + ' 様' : '',
-      '〒' + addr.postalCode, addr.prefecture, addr.city,
-      addr.line1, addr.line2,
+      '〒' + addr.postalCode,
+      joinAddressParts([addr.prefecture, addr.city, addr.line1, addr.line2]),
     ].filter(Boolean).join(' ');
     const now = admin.firestore.FieldValue.serverTimestamp();
     let result = null;
@@ -2994,8 +2994,7 @@ async function fulfillPayPalOrder(pending, capture) {
     addr.companyName, addr.departmentName,
     addr.contactName ? addr.contactName + ' 様' : '',
     addr.postalCode ? '〒' + addr.postalCode : '',
-    addr.prefecture || '', addr.city || '',
-    addr.line1 || '', addr.line2 || '',
+    joinAddressParts([addr.prefecture, addr.city, addr.line1, addr.line2]),
   ].filter(Boolean).join(' ');
   const pointsBase = Math.max(0,
     pending.subtotal - pending.b2bDiscount -
@@ -4355,10 +4354,7 @@ async function fulfillOrder(stripe, session) {
     shipDepartment,
     shipContact ? shipContact + ' 様' : '',
     addr.postal_code ? '〒' + addr.postal_code : '',
-    addr.state || '',
-    addr.city || '',
-    addr.line1 || '',
-    addr.line2 || '',
+    joinAddressParts([addr.state, addr.city, addr.line1, addr.line2]),
   ].filter(Boolean).join(' ');
 
   // 実際の送料は Stripe の確定額を記録する。配送先が北海道・沖縄・離島
@@ -5714,7 +5710,10 @@ exports.submitReturnRequest = onCall(
       '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">注文番号</td>' +
       '<td style="padding:6px 0;">' + escHtml(resolvedOrderNumber) + '</td></tr>' +
       '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">返品商品</td>' +
-      '<td style="padding:6px 0;">' + escHtml(targetItems) + '</td></tr>' +
+      '<td style="padding:6px 0;line-height:1.7;">' +
+      items.map((it) => escHtml(it.name +
+        (it.spec ? '（' + it.spec + '）' : '') + ' ×' + it.returnQty)).join('<br>') +
+      '</td></tr>' +
       '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">理由</td>' +
       '<td style="padding:6px 0;">' + escHtml(reason) +
       (reasonDetail ? '<br>' + escHtml(reasonDetail) : '') + '</td></tr>' +
@@ -8573,6 +8572,110 @@ function yen(n) {
   return '¥' + (Number.isFinite(v) ? Math.round(v) : 0).toLocaleString('ja-JP');
 }
 
+// 20270101orderlayout1: 住所の重複除去と「郵便番号1行・住所1行」表示。
+// 市区町村欄に町名まで入り、番地欄にも市区町村・町名から書かれた
+// 住所（例: 大阪市浪速区大国 / 大阪市浪速区大国2-12-3）を、
+// 拼接時と表示時の両方で重複なく1本にする。
+function dedupeAddressParts(parts) {
+  const out = [];
+  (parts || []).forEach((raw) => {
+    let part = String(raw == null ? '' : raw).trim();
+    if (!part) return;
+    const joined = out.join('');
+    if (joined && part.startsWith(joined)) {
+      part = part.slice(joined.length).replace(/^[\s　]+/, '');
+    }
+    for (let i = out.length - 1; i >= 0 && part; i--) {
+      if (out[i].length >= 3 && part.startsWith(out[i])) {
+        part = part.slice(out[i].length).replace(/^[\s　]+/, '');
+      }
+    }
+    if (part && !out.includes(part)) out.push(part);
+  });
+  return out;
+}
+function joinAddressParts(parts) {
+  let addr = '';
+  dedupeAddressParts(parts).forEach((part) => {
+    if (!addr) addr = part;
+    else if (/^[0-9A-Za-z]/.test(part) && /[0-9A-Za-z]$/.test(addr)) {
+      addr += ' ' + part;
+    } else addr += part;
+  });
+  return addr;
+}
+// 保存済み住所文字列を表示用行へ: [宛名等?, 〒xxx-xxxx, 住所]
+function addressLines(raw, keepPrefix) {
+  const text = String(raw == null ? '' : raw).replace(/[\s　]+/g, ' ').trim();
+  if (!text) return [];
+  const m = text.match(/〒?\s*(\d{3})-?(\d{4})/);
+  if (!m) return [joinAddressParts(text.split(' '))];
+  const before = text.slice(0, m.index).trim();
+  const after = text.slice(m.index + m[0].length).trim();
+  const lines = [];
+  if (keepPrefix && before) lines.push(before);
+  lines.push('〒' + m[1] + '-' + m[2]);
+  const addr = joinAddressParts(after.split(' '));
+  if (addr) lines.push(addr);
+  return lines;
+}
+function formatAddressHtml(raw, keepPrefix) {
+  return addressLines(raw, keepPrefix).map((ln) => escHtml(ln)).join('<br>');
+}
+function formatAddressText(raw, keepPrefix) {
+  return addressLines(raw, keepPrefix).join('\n');
+}
+// 注文番号・書類番号の正式表記（本文と統一した無衬線・等幅数字）
+const ORDER_NUMBER_STYLE =
+  'font-family:inherit;font-weight:600;letter-spacing:.04em;' +
+  'font-variant-numeric:tabular-nums;white-space:nowrap;';
+// 商品明細の正式四列表（商品名｜単価｜数量｜小計）を全メールで共用。
+// 列幅固定・数字は右揃え等幅・数量は中央・規格は商品名の下に小字。
+function formalItemsTable(opts) {
+  const numStyle = 'padding:9px 8px;border-bottom:1px solid #eee;' +
+    'text-align:right;white-space:nowrap;vertical-align:top;' +
+    'font-variant-numeric:tabular-nums;';
+  const headStyle = 'padding:9px 8px;border-bottom:2px solid #d8cdb4;' +
+    'background:#faf6ee;font-weight:600;white-space:nowrap;';
+  const head = '<tr>' +
+    '<th style="' + headStyle + 'text-align:left;">' + opts.nameLabel + '</th>' +
+    '<th style="' + headStyle + 'text-align:right;">' + opts.priceLabel + '</th>' +
+    '<th style="' + headStyle + 'text-align:center;">数量</th>' +
+    '<th style="' + headStyle + 'text-align:right;">' + opts.amountLabel + '</th></tr>';
+  const rows = opts.items.length
+    ? opts.items.map((it) =>
+        '<tr><td style="padding:9px 8px;border-bottom:1px solid #eee;' +
+        'vertical-align:top;word-break:break-word;line-height:1.6;">' +
+        escHtml(it.name) +
+        (it.spec
+          ? '<div style="font-size:11.5px;color:#8a8f98;">' +
+            escHtml(it.spec) + '</div>' : '') + '</td>' +
+        '<td style="' + numStyle + '">' + yen(it.price) + '</td>' +
+        '<td style="padding:9px 8px;border-bottom:1px solid #eee;' +
+        'text-align:center;white-space:nowrap;vertical-align:top;' +
+        'font-variant-numeric:tabular-nums;">' +
+        Number(it.qty).toLocaleString('ja-JP') + '</td>' +
+        '<td style="' + numStyle + '">' + yen(it.amount) + '</td></tr>'
+      ).join('')
+    : '<tr><td colspan="4" style="padding:9px 8px;' +
+      'border-bottom:1px solid #eee;">（明細は注文番号にてお問い合わせください）</td></tr>';
+  const sumRow = (label, value, bold) =>
+    '<tr><td colspan="3" style="padding:7px 8px;text-align:right;' +
+    'vertical-align:baseline;' +
+    (bold ? 'font-weight:700;border-top:2px solid #d8cdb4;' : '') + '">' +
+    escHtml(label) + '</td>' +
+    '<td style="padding:7px 8px;text-align:right;white-space:nowrap;' +
+    'vertical-align:baseline;font-variant-numeric:tabular-nums;' +
+    (bold ? 'font-weight:700;border-top:2px solid #d8cdb4;' : '') + '">' +
+    value + '</td></tr>';
+  let html = '<table style="border-collapse:collapse;table-layout:fixed;' +
+    'width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
+    '<colgroup><col><col style="width:86px;"><col style="width:52px;">' +
+    '<col style="width:96px;"></colgroup>' + head + rows;
+  opts.sumRows.forEach((r) => { html += sumRow(r[0], r[1], r[2]); });
+  return html + '</table>';
+}
+
 // Stripe webhook 注文とフロント作成注文の両フィールド命名に対応し、
 // 欠けた項目は空/0 に落として崩れないようにする。
 function normalizeOrder(orderId, data) {
@@ -8582,8 +8685,9 @@ function normalizeOrder(orderId, data) {
     const price = Number(it && (it.price != null ? it.price : it.unitPrice)) || 0;
     const amount = Number(it && it.amount) || price * qty;
     return {
-      name: String((it && (it.name || it.title)) || '商品') +
-        (it && it.size ? '（' + it.size + '）' : ''),
+      name: String((it && (it.name || it.title)) || '商品'),
+      spec: [it && it.size, it && (it.colorName || it.color)]
+        .filter(Boolean).join('／'),
       qty,
       price,
       amount,
@@ -8637,49 +8741,34 @@ function paymentKind(paymentMethod) {
 }
 
 function orderItemsTable(order) {
-  const head = '<tr>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;white-space:nowrap;">商品名</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">単価</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">数量</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">小計</th></tr>';
-  const rows = order.items.length
-    ? order.items.map((it) =>
-        '<tr><td style="padding:8px;border-bottom:1px solid #eee;">' + escHtml(it.name) + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + yen(it.price) + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + it.qty + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + yen(it.amount) + '</td></tr>'
-      ).join('')
-    : '<tr><td colspan="4" style="padding:8px;border-bottom:1px solid #eee;">（明細は注文番号にてお問い合わせください）</td></tr>';
-  const sumRow = (label, value, bold) =>
-    '<tr><td colspan="3" style="padding:6px 8px;text-align:right;' +
-    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' + label + '</td>' +
-    '<td style="padding:6px 8px;text-align:right;' +
-    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' + value + '</td></tr>';
-  let html = '<table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
-    head + rows +
-    sumRow('商品小計', yen(order.subtotal), false);
+  const sumRows = [['商品小計', yen(order.subtotal), false]];
   if (order.discount > 0) {
-    html += sumRow(
-      '割引' + (order.tier ? '（法人会員割引 ' + escHtml(order.tier) + '）' : ''),
-      '−' + yen(order.discount), false);
+    sumRows.push([
+      '割引' + (order.tier ? '（法人会員割引 ' + order.tier + '）' : ''),
+      '−' + yen(order.discount), false]);
   }
-  html += sumRow('送料', yen(order.shipping), false) +
-    sumRow('合計（税込）', yen(order.total), true) +
-    '</table>';
-  return html;
+  sumRows.push(['送料', yen(order.shipping), false]);
+  sumRows.push(['合計（税込）', yen(order.total), true]);
+  return formalItemsTable({
+    nameLabel: '商品名', priceLabel: '単価', amountLabel: '小計',
+    items: order.items, sumRows,
+  });
 }
 
 function orderMetaTable(order) {
-  const row = (label, value) =>
-    '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' + label +
-    '</td><td style="padding:6px 0;">' + escHtml(value || '—') + '</td></tr>';
+  const row = (label, valueHtml) =>
+    '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;' +
+    'vertical-align:top;">' + label +
+    '</td><td style="padding:6px 0;line-height:1.7;">' + valueHtml + '</td></tr>';
   return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
-    row('注文番号', order.orderNumber) +
-    row('お支払い方法', order.paymentMethod.replace(/^[^\w\u3000-\u30ff\u4e00-\u9fff]+/, '')) +
-    (order.companyName ? row('会社名', order.companyName) : '') +
-    (order.departmentName ? row('部署名', order.departmentName) : '') +
-    (order.contactName ? row('ご担当者名', order.contactName + ' 様') : '') +
-    row('お届け先', order.addr) +
+    row('注文番号', '<span style="' + ORDER_NUMBER_STYLE + '">' +
+      escHtml(order.orderNumber) + '</span>') +
+    row('お支払い方法', escHtml(
+      order.paymentMethod.replace(/^[^\w\u3000-\u30ff\u4e00-\u9fff]+/, ''))) +
+    (order.companyName ? row('会社名', escHtml(order.companyName)) : '') +
+    (order.departmentName ? row('部署名', escHtml(order.departmentName)) : '') +
+    (order.contactName ? row('ご担当者名', escHtml(order.contactName + ' 様')) : '') +
+    row('お届け先', formatAddressHtml(order.addr) || '—') +
     '</table>';
 }
 
@@ -8761,7 +8850,8 @@ exports.onOrderCreated = onDocumentCreated(
               totalLabel: '合計金額',
               discountLabel: order.tier
                 ? '割引（法人会員割引 ' + order.tier + '）' : '割引',
-              note: order.addr ? 'お届け先：' + order.addr : '',
+              addresseeAddress: order.addr,
+              note: '', // お届け先は宛名下に表示（20270101orderlayout1）
               footerNotes: [
                 '※ご注文内容に誤りがございましたら、お早めに info@hinokaglobal.com までご連絡ください。',
                 '※当社は適格請求書発行事業者ではありません。価格はすべて消費税込みです。',
@@ -8812,7 +8902,7 @@ exports.onOrderCreated = onDocumentCreated(
           (order.needsReview ? '<tr><td style="padding:6px 16px 6px 0;color:#c00;white-space:nowrap;">要確認</td><td style="padding:6px 0;color:#c00;">在庫不足の可能性があります。ご確認ください。</td></tr>' : '') +
           '</table>' +
           orderItemsTable(order) +
-          '<p>お届け先：' + escHtml(order.addr || '—') + '</p>' +
+          '<p>お届け先：<br>' + (formatAddressHtml(order.addr, true) || '—') + '</p>' +
           '<p>注文管理は管理画面から行えます。<br>' +
           '<a href="' + SITE + '/admin.html" style="color:#a8884f;">' + SITE + '/admin.html</a></p>'
         )
@@ -8880,7 +8970,7 @@ function shippingEmail(order, deliveryPdfAttached) {
       (carrier && order.trackingNumber
         ? '配送状況：<a href="' + carrier.trackingUrl(order.trackingNumber) +
           '" style="color:#a8884f;">配送状況を確認する</a><br>' : '') +
-      'お届け先：' + escHtml(order.addr || '—') +
+      'お届け先：<br>' + (formatAddressHtml(order.addr, true) || '—') +
       '</div>';
   }
   return {
@@ -9921,9 +10011,9 @@ function normalizeDocumentItems(items) {
       (listPrice != null && price !== listPrice &&
         !!(it && (it.productId || it.id)));
     return {
-      name: String((it && (it.name || it.title)) || '商品') +
-        (it && it.size ? '（' + it.size + '）' : '') +
-        (specialPrice ? '（特別価格）' : ''),
+      name: String((it && (it.name || it.title)) || '商品'),
+      spec: [it && it.size, specialPrice ? '特別価格' : '']
+        .filter(Boolean).join('／'),
       qty,
       price,
       amount: price * qty,
@@ -9932,48 +10022,36 @@ function normalizeDocumentItems(items) {
 }
 
 function documentItemsTable(items, amounts, totalLabel) {
-  const head = '<tr>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:left;font-weight:600;white-space:nowrap;">品名</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">単価（税込）</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">数量</th>' +
-    '<th style="padding:8px;border-bottom:2px solid #ddd;text-align:right;font-weight:600;white-space:nowrap;">金額（税込）</th></tr>';
-  const rows = items.map((it) =>
-    '<tr><td style="padding:8px;border-bottom:1px solid #eee;">' + escHtml(it.name) + '</td>' +
-    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' + yen(it.price) + '</td>' +
-    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' +
-      it.qty.toLocaleString('ja-JP') + '</td>' +
-    '<td style="padding:8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">' +
-      yen(it.amount) + '</td></tr>'
-  ).join('');
-  const sumRow = (label, value, bold) =>
-    '<tr><td colspan="3" style="padding:6px 8px;text-align:right;' +
-    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' +
-    escHtml(label) + '</td>' +
-    '<td style="padding:6px 8px;text-align:right;' +
-    (bold ? 'font-weight:700;border-top:2px solid #ddd;' : '') + '">' +
-    value + '</td></tr>';
   const tax = Math.round(amounts.total * 10 / 110);
   const taxBase = amounts.total - tax;
-  let html = '<table style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.7;margin:16px 0;">' +
-    head + rows +
-    sumRow('商品小計（税込）', yen(amounts.subtotal), false);
+  const sumRows = [['商品小計（税込）', yen(amounts.subtotal), false]];
   if (amounts.discount > 0) {
-    html += sumRow('割引', '−' + yen(amounts.discount), false);
+    sumRows.push(['割引', '−' + yen(amounts.discount), false]);
   }
-  html += sumRow('送料（税込）', yen(amounts.shipping), false) +
-    sumRow(totalLabel + '（税込）', yen(amounts.total), true) +
-    sumRow('（内訳）10%対象（税抜）', yen(taxBase), false) +
-    sumRow('（内訳）消費税額（10%）', yen(tax), false) +
-    '</table>';
-  return html;
+  sumRows.push(['送料（税込）', yen(amounts.shipping), false]);
+  sumRows.push([totalLabel + '（税込）', yen(amounts.total), true]);
+  sumRows.push(['（内訳）10%対象（税抜）', yen(taxBase), false]);
+  sumRows.push(['（内訳）消費税額（10%）', yen(tax), false]);
+  return formalItemsTable({
+    nameLabel: '品名', priceLabel: '単価（税込）', amountLabel: '金額（税込）',
+    items, sumRows,
+  });
 }
 
 function documentMetaTable(rows) {
+  const addressLabels = ['お届け先', 'ご請求先', '納品先'];
   return '<table style="border-collapse:collapse;font-size:13px;line-height:1.8;margin:16px 0;">' +
-    rows.filter((r) => r[1]).map((r) =>
-      '<tr><td style="padding:6px 16px 6px 0;color:#999;white-space:nowrap;">' +
-      escHtml(r[0]) + '</td><td style="padding:6px 0;">' +
-      escHtml(r[1]) + '</td></tr>').join('') +
+    rows.filter((r) => r[1]).map((r) => {
+      const value = addressLabels.includes(r[0])
+        ? formatAddressHtml(r[1])
+        : (/番号$/.test(r[0])
+          ? '<span style="' + ORDER_NUMBER_STYLE + '">' + escHtml(r[1]) + '</span>'
+          : escHtml(r[1]));
+      return '<tr><td style="padding:6px 16px 6px 0;color:#999;' +
+        'white-space:nowrap;vertical-align:top;">' + escHtml(r[0]) +
+        '</td><td style="padding:6px 0;line-height:1.7;">' + value +
+        '</td></tr>';
+    }).join('') +
     '</table>';
 }
 
@@ -10041,6 +10119,7 @@ exports.sendEstimateMail = onCall(
       const pdf = await generateDocumentPdf({
         kind: 'estimate', title: '見 積 書', number: estimateNumber,
         addressee: customerName, honorific: documentHonorific(customerName),
+        addresseeAddress: String(estimate.address || ''),
         contactName,
         metaRows: [
           ['見積番号', estimateNumber],
@@ -10174,6 +10253,7 @@ exports.sendInvoiceMail = onCall(
       const pdf = await generateDocumentPdf({
         kind: 'invoice', title: '請 求 書', number: invoiceNumber,
         addressee, honorific: documentHonorific(addressee),
+        addresseeAddress: order.addr,
         metaRows: [
           ['請求書番号', invoiceNumber],
           ['注文番号', order.orderNumber],
@@ -10303,6 +10383,7 @@ function buildOrderDocument(orderId, data, kind) {
     pdfParams: {
       kind, title: isReceipt ? '領 収 書' : '納 品 書', number: docNumber,
       addressee, honorific: documentHonorific(addressee),
+      addresseeAddress: isReceipt ? '' : order.addr,
       metaRows: [
         [docName + '番号', docNumber],
         ['注文番号', order.orderNumber],
@@ -10561,6 +10642,7 @@ exports.sendPurchaseOrderMail = onCall(
       {
         kind: 'purchase', title: '発 注 書', number: poNumber,
         addressee: supplierName, honorific: documentHonorific(supplierName),
+        addresseeAddress: String(po.supplierAddress || ''),
         contactName,
         metaRows: [
           ['発注番号', poNumber],
@@ -10568,7 +10650,7 @@ exports.sendPurchaseOrderMail = onCall(
           ['納期希望日', dueText],
         ],
         items, amounts, totalLabel: '発注金額合計',
-        note: [po.deliveryAddress ? '納品先：' + po.deliveryAddress : '',
+          note: [po.deliveryAddress ? '納品先：\n' + formatAddressText(po.deliveryAddress, true) : '',
           po.paymentTerms ? '支払条件：' + po.paymentTerms : '',
           po.note ? '備考：' + po.note : ''].filter(Boolean).join('\n'),
         footerNotes: ['※価格はすべて消費税込みです。'],

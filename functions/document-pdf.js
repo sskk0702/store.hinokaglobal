@@ -71,6 +71,47 @@ function yen(n) {
   return '¥' + (Number.isFinite(v) ? Math.round(v) : 0).toLocaleString('ja-JP');
 }
 
+
+// 20270101orderlayout1: 宛先住所は郵便番号1行・住所1行、重複除去。
+function dedupeAddressParts(parts) {
+  const out = [];
+  (parts || []).forEach((raw) => {
+    let part = String(raw == null ? '' : raw).trim();
+    if (!part) return;
+    const joined = out.join('');
+    if (joined && part.startsWith(joined)) {
+      part = part.slice(joined.length).replace(/^[\s　]+/, '');
+    }
+    for (let i = out.length - 1; i >= 0 && part; i--) {
+      if (out[i].length >= 3 && part.startsWith(out[i])) {
+        part = part.slice(out[i].length).replace(/^[\s　]+/, '');
+      }
+    }
+    if (part && !out.includes(part)) out.push(part);
+  });
+  return out;
+}
+function addressLines(raw) {
+  const text = String(raw == null ? '' : raw).replace(/[\s　]+/g, ' ').trim();
+  if (!text) return [];
+  const m = text.match(/〒?\s*(\d{3})-?(\d{4})/);
+  const joinParts = (parts) => {
+    let addr = '';
+    dedupeAddressParts(parts).forEach((part) => {
+      if (!addr) addr = part;
+      else if (/^[0-9A-Za-z]/.test(part) && /[0-9A-Za-z]$/.test(addr)) {
+        addr += ' ' + part;
+      } else addr += part;
+    });
+    return addr;
+  };
+  if (!m) return [joinParts(text.split(' '))];
+  const lines = ['〒' + m[1] + '-' + m[2]];
+  const addr = joinParts(text.slice(m.index + m[0].length).trim().split(' '));
+  if (addr) lines.push(addr);
+  return lines;
+}
+
 const GREETINGS = {
   estimate: '下記のとおりお見積り申し上げます。ご検討のほど、よろしくお願い申し上げます。',
   invoice: '下記のとおりご請求申し上げます。お支払期限までに下記口座へお振込みください。',
@@ -228,7 +269,14 @@ async function generateDocumentPdf(d) {
     text(ln, M, ly - addrSize, addrSize, INK);
     ly -= addrSize + 5;
   });
-  ly -= 2;
+  // 宛先住所: 郵便番号1行、住所は次の行（重複除去済み）
+  addressLines(d.addresseeAddress).forEach((ln) => {
+    wrap(ln, leftW, 10).forEach((w) => {
+      ly -= 15;
+      text(w, M, ly, 10, INK);
+    });
+  });
+  ly -= 8;
   line(M, M + leftW, ly, rgb(0.55, 0.52, 0.46), 0.8);
   ly -= 20;
   if (d.contactName) {
@@ -257,7 +305,7 @@ async function generateDocumentPdf(d) {
   let iy = issuerTop;
   text('株式会社HINOKA', rightX, iy - 12, 12, NAVY);
   iy -= 27;
-  ['〒556-0014', '大阪市浪速区大国2丁目12番3号',
+  ['〒556-0014', '大阪府大阪市浪速区大国2丁目12番3-201号',
     'TEL：06-7166-9902', 'メール：info@hinokaglobal.com'].forEach((s) => {
     wrap(s, rightW, 8.8).forEach((ln) => {
       text(ln, rightX, iy - 8.8, 8.8, GRAY); iy -= 12.5;
@@ -391,11 +439,15 @@ async function generateDocumentPdf(d) {
 
   (d.items || []).forEach((it, idx) => {
     const nameLines = wrap(it.name, nameW, 10);
-    const rowH = Math.max(23, nameLines.length * 14 + 9);
+    const specLines = it.spec ? wrap(it.spec, nameW, 8.5) : [];
+    const rowH = Math.max(23,
+      nameLines.length * 14 + specLines.length * 12 + 9);
     if (y - rowH < BOTTOM) { newPage(); tableHeader(); }
     if (idx % 2 === 1) rect(M, y - rowH, CW, rowH, { color: ROW_ALT });
     textC(String(idx + 1), M + 20, y - 16, 9.5, GRAY);
     nameLines.forEach((ln, i) => text(ln, colName, y - 16 - i * 14, 10, INK));
+    specLines.forEach((ln, i) => text(ln, colName,
+      y - 16 - nameLines.length * 14 - i * 12, 8.5, GRAY));
     textR(yen(it.price), colPriceR, y - 16, 10, INK);
     textR(Number(it.qty).toLocaleString('ja-JP'), colQtyR, y - 16, 10, INK);
     textR(yen(it.amount), colAmtR, y - 16, 10, INK);

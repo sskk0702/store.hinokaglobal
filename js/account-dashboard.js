@@ -1826,6 +1826,46 @@
       '却下': 'ended', '取消': 'ended'
     })[r.status] || 'applied');
   }
+
+  // 20270101orderlayout1 お届け先: 郵便番号1行・住所1行、重複除去
+  function addressLinesHtml(raw, keepPrefix) {
+    var text = String(raw == null ? '' : raw).replace(/[\s　]+/g, ' ').trim();
+    if (!text) return '';
+    var m = text.match(/〒?\s*(\d{3})-?(\d{4})/);
+    function joinParts(parts) {
+      var out = [];
+      parts.forEach(function (rawPart) {
+        var part = String(rawPart || '').trim();
+        if (!part) return;
+        var joined = out.join('');
+        if (joined && part.indexOf(joined) === 0) {
+          part = part.slice(joined.length).replace(/^[\s　]+/, '');
+        }
+        for (var i = out.length - 1; i >= 0 && part; i--) {
+          if (out[i].length >= 3 && part.indexOf(out[i]) === 0) {
+            part = part.slice(out[i].length).replace(/^[\s　]+/, '');
+          }
+        }
+        if (part && out.indexOf(part) === -1) out.push(part);
+      });
+      var addr = '';
+      out.forEach(function (part) {
+        if (!addr) addr = part;
+        else if (/^[0-9A-Za-z]/.test(part) && /[0-9A-Za-z]$/.test(addr)) {
+          addr += ' ' + part;
+        } else addr += part;
+      });
+      return addr;
+    }
+    if (!m) return esc(joinParts(text.split(' ')));
+    var lines = [];
+    var before = text.slice(0, m.index).trim();
+    if (keepPrefix && before) lines.push(before);
+    lines.push('〒' + m[1] + '-' + m[2]);
+    var addr = joinParts(text.slice(m.index + m[0].length).trim().split(' '));
+    if (addr) lines.push(addr);
+    return lines.map(esc).join('<br>');
+  }
   function orderHeadHtml(order) {
     return '<div class="acct-head-row"><span class="acct-head-title">注文詳細</span>' +
       '<span class="status ' + esc(order.status) + '">' + esc(order.statusText) + '</span></div>' +
@@ -1899,13 +1939,28 @@
         esc(orderDateText(null, updatedMs)) + '</div>' : '') + '</div>';
   }
   function orderDetailBodyHtml(order) {
-    var items = (order.items || []).map(function (item) {
+    var itemRows = (order.items || []).map(function (item) {
       var imgHtml = productLinkWrap(item, productImgTag(item, 'thumb'));
       var nameHtml = productLinkWrap(item,
         '<div class="item-name">' + esc(item.name) + '</div>' +
-        '<div class="item-spec">' + esc(item.spec || '') + '</div>');
-      return '<div class="order-item">' + imgHtml + '<div>' + nameHtml + '</div><div class="item-price">' + yen(item.price) + ' <span class="item-qty">×' + Number(item.qty || 1) + '</span></div></div>';
+        (item.spec ? '<div class="item-spec">' + esc(item.spec) + '</div>' : ''));
+      var qty = Number(item.qty || 1);
+      var price = Number(item.price) || 0;
+      return '<tr><td class="oi-name"><div class="oi-name-inner">' + imgHtml +
+        '<div>' + nameHtml + '</div></div></td>' +
+        '<td class="oi-num">' + yen(price) + '</td>' +
+        '<td class="oi-qty">' + qty.toLocaleString('ja-JP') + '</td>' +
+        '<td class="oi-num">' + yen(price * qty) + '</td></tr>';
     }).join('');
+    var items = itemRows
+      ? '<table class="acct-items-table"><colgroup><col>' +
+        '<col style="width:82px;"><col style="width:50px;">' +
+        '<col style="width:92px;"></colgroup>' +
+        '<thead><tr><th class="oi-name">商品名</th>' +
+        '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
+        '<th class="oi-num">小計</th></tr></thead><tbody>' +
+        itemRows + '</tbody></table>'
+      : '';
     if (!items) items = '<div class="acct-detail-note">商品明細は確認中です。ご不明な点はカスタマーサービスまでお問い合わせください。</div>';
     var notes = '';
     if (order.remote && order.status === 'ship') {
@@ -1950,7 +2005,8 @@
     payRows += '<div class="acct-kv acct-kv-total"><span>合計（税込）</span><strong>' +
       yen(order.total) + '</strong></div>';
     var delivery = order.addr
-      ? '<div class="acct-detail-note">' + esc(order.addr) + '</div>' : '';
+      ? '<div class="acct-detail-note acct-addr">' +
+        addressLinesHtml(order.addr) + '</div>' : '';
     if (order.trackingNumber) delivery += trackingLink(order);
     else if (order.status !== 'cancel') {
       delivery += '<div class="acct-detail-note">追跡番号は発送後にメールとこちらでお知らせいたします。</div>';
@@ -3578,7 +3634,6 @@
     return v;
   }
   function returnGuideHtml(r) {
-    var addr = '〒556-0014 大阪府大阪市浪速区大国2-12-3-201 株式会社HINOKA 返品受付係';
     var approvedMs = orderTimestampRaw(r.shipDeadlineBaseAt) || orderTimestampRaw(r.approvedAt) || orderTimestampRaw(r.statusChangedAt);
     // 期限は「承認日の7日後の日付いっぱい（日本時間23:59）」。
     // 承認時刻ちょうどで切らない。期限を過ぎても即取消にはせず、
@@ -3601,7 +3656,7 @@
         '承認日から7日以内' + (deadline ? '（' + esc(deadline) + '中）' : '') +
         'にご発送ください。' +
         (overdue ? '<br><strong>期限を過ぎていますが、まだ発送・到着が確認できていないため受付を継続しています。発送済みの場合はそのままで大丈夫です（追跡番号の登録は任意です）。未発送の場合はお早めにご発送ください。事情がある場合は info@hinokaglobal.com へご連絡ください。</strong>' : '') +
-        '<br>返送先：' + esc(addr) +
+        '<br>返送先：<br>〒556-0014<br>大阪府大阪市浪速区大国2丁目12番3-201号<br>株式会社HINOKA 返品受付係' +
         '<br>受付番号 ' + esc(r.returnNumber || '') + ' を記載したメモを同梱してください。' +
         '<br>返送料：' + esc(r.shippingPayer || '—') +
         '<br>追跡番号の登録は任意です。登録がなくても、商品が当店に到着すればそのまま検品へ進みます。</div>' +
@@ -4640,7 +4695,7 @@
          ['残り登録枠', Math.max(0, 20 - list.length) + '件']],
         '<button class="add-action-btn" id="addAddressBtn" type="button">＋ 住所を追加</button>') +
       '<div class="address-list">' + (list.length ? list.map(function (a) {
-        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc([a.companyName || a.company, a.name].filter(Boolean).join('　')) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + ' ' + esc(a.pref) + esc(a.city) + ' ' + esc(a.detail) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button class="hui-trash-btn" style="margin-left:auto;" title="削除" aria-label="お届け先住所を削除" data-delete-address="' + esc(a.id) + '" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button></div></article>';
+        return '<article class="address-card"><div class="address-top"><div class="address-name">' + esc([a.companyName || a.company, a.name].filter(Boolean).join('　')) + ' / ' + esc(a.phone) + '</div>' + (a.isDefault ? '<span style="display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;letter-spacing:0.08em;background:linear-gradient(135deg,#c9a96e,#8b6f47);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(139,111,71,.25);">既定</span>' : '') + '</div><div class="address-detail">〒' + esc(a.zip) + '<br>' + addressLinesHtml([a.pref, a.city, a.detail].filter(Boolean).join(' ')) + '</div><div class="action-row" style="margin-top:14px;display:flex;align-items:center;gap:10px;"><button style="background:none;border:none;cursor:pointer;font-size:12px;letter-spacing:0.06em;color:#8b6f47;font-family:inherit;padding:4px 0;border-bottom:1px solid rgba(139,111,71,.4);transition:color .2s,border-color .2s;" data-edit-address="' + esc(a.id) + '" type="button">編集</button><button style="background:linear-gradient(135deg,#fdf8f3,#e8d9bf);border:none;cursor:pointer;font-size:11px;letter-spacing:0.06em;color:#6b4f2e;font-family:inherit;padding:5px 12px;border-radius:20px;box-shadow:0 2px 6px rgba(139,111,71,.15),inset 0 1px 0 rgba(255,255,255,.8);transition:box-shadow .2s;" data-default-address="' + esc(a.id) + '" type="button">既定にする</button><button class="hui-trash-btn" style="margin-left:auto;" title="削除" aria-label="お届け先住所を削除" data-delete-address="' + esc(a.id) + '" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></button></div></article>';
       }).join('') : empty('お届け先住所が登録されていません。<br>「住所を追加」ボタンから登録できます。')) + '</div>';
     document.getElementById('addAddressBtn').addEventListener('click', function () { openAddressModal(); });
     document.querySelectorAll('[data-edit-address]').forEach(function (b) { b.addEventListener('click', function () { openAddressModal(b.dataset.editAddress); }); });
@@ -5625,7 +5680,7 @@
           .filter(Boolean).join(' ');
         return '<div class="card"><div class="card-title">' + esc(who || a.name || 'お届け先') +
           (a.isDefault ? ' <span class="badge">既定</span>' : '') + '</div>' +
-          '<p>' + esc(addr) + '</p>' +
+          '<p>' + addressLinesHtml(addr) + '</p>' +
           (a.phone ? '<p>電話番号：' + esc(a.phone) + '</p>' : '') + '</div>';
       }).join('') : none('お届け先住所の登録はありません。');
 
@@ -5640,7 +5695,7 @@
           ' <span class="badge">' + esc(o.statusText || '') + '</span></div>' +
           '<p>ご注文日：' + esc(o.date || '') + '　合計：<strong>' + esc(yen(o.total)) + '</strong></p>' +
           (items ? '<ul>' + items + '</ul>' : '') +
-          (o.addr ? '<p>お届け先：' + esc(o.addr) + '</p>' : '') +
+          (o.addr ? '<p>お届け先：<br>' + addressLinesHtml(o.addr) + '</p>' : '') +
           (o.trackingNumber ? '<p>追跡番号：' + esc(o.trackingNumber) + '</p>' : '') +
           '</div>';
       }).join('') : none('ご注文はありません。');

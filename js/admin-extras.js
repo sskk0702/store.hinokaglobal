@@ -2678,7 +2678,11 @@
     var carrierName = carrier === 'sagawa' ? '佐川急便' : 'ヤマト運輸';
     var labels = orders.map(function (o) {
       var items = (o.items || []).map(function (it) {
-        return '<li>' + esc(it.name || '—') + ' × ' + num(Number(it.qty) || 1) + '</li>';
+        return '<li style="display:flex;justify-content:space-between;gap:16px;">' +
+          '<span>' + esc(it.name || '—') +
+          (it.size ? '（' + esc(it.size) + '）' : '') + '</span>' +
+          '<span style="white-space:nowrap;font-variant-numeric:tabular-nums;">× ' +
+          num(Number(it.qty) || 1) + '</span></li>';
       }).join('');
       return '<div class="shipping-label">' +
         '<div class="sl-head"><span class="sl-carrier">' + carrierName + '</span>' +
@@ -2691,13 +2695,17 @@
               (o.departmentName ? '　' + esc(o.departmentName) : '') + '</div>' +
               '<div class="sl-name">' + esc(o.contactName || o.name || '—') + '　様</div>'
             : '<div class="sl-name">' + esc(o.name || '—') + '　様</div>') +
-          '<div class="sl-addr">' + esc(o.addr || '住所未登録') + '</div>' +
+          '<div class="sl-addr">' +
+            (o.addr && A.addressLinesHtml
+              ? A.addressLinesHtml(o.addr) : esc(o.addr || '住所未登録')) +
+            '</div>' +
           '<div class="sl-tel">電話：' + esc(o.phone || '—') + '</div></div>' +
         '<div class="sl-box"><div class="sl-caption">品名・数量</div>' +
           '<ul class="sl-items">' + (items || '<li>明細なし</li>') + '</ul></div>' +
         '<div class="sl-from"><div class="sl-caption">ご依頼主</div>' +
           '<div class="sl-from-name">株式会社HINOKA</div>' +
-          '<div>〒556-0014　大阪府大阪市浪速区大国2丁目12番3号</div>' +
+          '<div>〒556-0014</div>' +
+          '<div>大阪府大阪市浪速区大国2丁目12番3-201号</div>' +
           '<div>電話：06-7166-9902</div></div>' +
         '</div>';
     }).join('');

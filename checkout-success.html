@@ -42,21 +42,32 @@
     .order-card h3{font-size:11px;font-weight:600;letter-spacing:.26em;color:#8a6420;margin:0 0 6px;}
     .order-ref{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0 16px;border-bottom:1px solid #0d1526;margin-bottom:6px;}
     .order-ref span:first-child{font-size:11px;letter-spacing:.18em;color:#5c6068;}
-    .order-ref span:last-child{font-family:'Cormorant Garamond',serif;font-size:19px;letter-spacing:.08em;color:#0d1526;font-variant-numeric:tabular-nums;}
+    .order-ref span:last-child{font-family:inherit;font-size:16.5px;font-weight:600;letter-spacing:.04em;color:#0d1526;font-variant-numeric:tabular-nums;white-space:nowrap;}
+    /* 20270101orderlayout1 正式な明細表: 商品名｜単価｜数量｜小計 */
+    .order-items-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;line-height:1.6;}
+    .order-items-table th{padding:9px 8px;border-bottom:2px solid #d8cdb4;background:#faf6ee;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:#3c4048;white-space:nowrap;}
+    .order-items-table td{padding:10px 8px;border-bottom:1px solid #f0ebdf;vertical-align:top;}
+    .order-items-table .oi-name{text-align:left;word-break:break-word;}
+    .order-items-table .oi-spec{display:block;font-size:11.5px;color:#8a8f98;margin-top:2px;}
+    .order-items-table .oi-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .order-items-table .oi-qty{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .order-items-table th.oi-num{text-align:right;}
+    .order-items-table th.oi-qty{text-align:center;}
     .order-item-row{display:flex;justify-content:space-between;gap:18px;font-size:13px;padding:11px 0;border-bottom:1px solid #f0ebdf;letter-spacing:.02em;}
     .order-item-row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;}
-    .order-row{display:flex;justify-content:space-between;gap:18px;font-size:12.5px;padding:7px 0;color:#3c4048;}
+    .order-row{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:18px;align-items:baseline;font-size:12.5px;padding:7px 8px 7px 0;color:#3c4048;}
     .order-row span:first-child{color:#8a8f98;}
     .order-row span:last-child{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;}
     .order-row.discount span:last-child{color:#8a6420;}
     .order-amounts{padding:12px 0 4px;}
-    .total-row{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #0d1526;margin-top:12px;padding-top:16px;}
+    .total-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:baseline;border-top:1px solid #0d1526;margin-top:12px;padding:16px 8px 0 0;}
+    .total-row span:last-child{text-align:right;white-space:nowrap;}
     .total-row span:first-child{font-size:11px;letter-spacing:.22em;color:#0d1526;font-weight:600;}
     .total-row span:last-child{font-size:24px;font-weight:600;color:#0d1526;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
     .total-row small{font-size:10px;color:#8a8f98;font-weight:400;margin-left:6px;letter-spacing:.06em;}
     .order-meta{margin-top:20px;padding-top:18px;border-top:1px solid #f0ebdf;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;}
     .order-meta dt{font-size:10px;letter-spacing:.2em;color:#8a6420;margin-bottom:5px;}
-    .order-meta dd{margin:0;font-size:12.5px;line-height:1.8;color:#262a31;overflow-wrap:anywhere;}
+    .order-meta dd{margin:0;font-size:12.5px;line-height:1.8;color:#262a31;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
     .bank-copy-btn{font-size:10.5px;padding:3px 11px;margin-left:8px;border:1px solid #c9a96e;border-radius:999px;background:#fffdf9;color:#8a6420;cursor:pointer;font-family:inherit;vertical-align:middle;}
     .bank-copy-btn:hover{background:#faf3e3;}
     .bank-notes{font-size:11.5px;line-height:1.75;padding-left:17px;margin:14px 0 0;color:#5c6068;}
@@ -194,6 +205,42 @@
       sessionIdParam.length <= 255 ? sessionIdParam : '';
 
     var orderShown = false;
+    // 20270101orderlayout1 お届け先: 郵便番号1行・住所1行、重複除去
+    function addressLinesHtml(raw) {
+      var text = String(raw == null ? '' : raw).replace(/[\s　]+/g, ' ').trim();
+      if (!text) return '';
+      var m = text.match(/〒?\s*(\d{3})-?(\d{4})/);
+      function joinParts(parts) {
+        var out = [];
+        parts.forEach(function (rawPart) {
+          var part = String(rawPart || '').trim();
+          if (!part) return;
+          var joined = out.join('');
+          if (joined && part.indexOf(joined) === 0) {
+            part = part.slice(joined.length).replace(/^[\s　]+/, '');
+          }
+          for (var i = out.length - 1; i >= 0 && part; i--) {
+            if (out[i].length >= 3 && part.indexOf(out[i]) === 0) {
+              part = part.slice(out[i].length).replace(/^[\s　]+/, '');
+            }
+          }
+          if (part && out.indexOf(part) === -1) out.push(part);
+        });
+        var addr = '';
+        out.forEach(function (part) {
+          if (!addr) addr = part;
+          else if (/^[0-9A-Za-z]/.test(part) && /[0-9A-Za-z]$/.test(addr)) {
+            addr += ' ' + part;
+          } else addr += part;
+        });
+        return addr;
+      }
+      if (!m) return escHtml(joinParts(text.split(' ')));
+      var lines = ['〒' + m[1] + '-' + m[2]];
+      var addr = joinParts(text.slice(m.index + m[0].length).trim().split(' '));
+      if (addr) lines.push(addr);
+      return lines.map(escHtml).join('<br>');
+    }
     function showOrder(order) {
       if (orderShown) return;
       orderShown = true;
@@ -207,23 +254,37 @@
       document.getElementById('orderItems').before(refRow);
 
       var itemsEl = document.getElementById('orderItems');
-      (order.items || []).forEach(function(item) {
-        var row = document.createElement('div');
-        row.className = 'order-item-row';
+      var itemRows = (order.items || []).map(function(item) {
         var itemId = item.id || item.productId || item.sku || '';
         var itemNameHtml = itemId
-          ? '<a href="product-detail.html?id=' + encodeURIComponent(itemId) + '" style="color:inherit;">' + escHtml(item.name) + '</a>'
+          ? '<a href="product-detail.html?id=' + encodeURIComponent(itemId) + '" style="color:inherit;text-decoration:none;">' + escHtml(item.name) + '</a>'
           : escHtml(item.name);
-        row.innerHTML = '<span style="text-align:left;">'+itemNameHtml+(item.size?' ['+escHtml(item.size)+']':'')+(item.colorName && item.colorName !== item.color ? '（'+escHtml(item.colorName)+'）':'')+' × '+(Number(item.qty)||0)+'点</span><span>¥'+(Number(item.price)*Number(item.qty)).toLocaleString()+'</span>';
-        itemsEl.appendChild(row);
-      });
+        var spec = [item.size, (item.colorName && item.colorName !== item.color)
+          ? item.colorName : ''].filter(Boolean).join('／');
+        var qty = Number(item.qty) || 0;
+        var price = Number(item.price) || 0;
+        return '<tr><td class="oi-name">' + itemNameHtml +
+          (spec ? '<span class="oi-spec">' + escHtml(spec) + '</span>' : '') +
+          '</td><td class="oi-num">¥' + price.toLocaleString() +
+          '</td><td class="oi-qty">' + qty.toLocaleString() +
+          '</td><td class="oi-num">¥' + (price * qty).toLocaleString() +
+          '</td></tr>';
+      }).join('');
+      itemsEl.innerHTML = '<table class="order-items-table">' +
+        '<colgroup><col><col style="width:86px;"><col style="width:52px;">' +
+        '<col style="width:96px;"></colgroup>' +
+        '<thead><tr><th class="oi-name">商品名</th>' +
+        '<th class="oi-num">単価</th><th class="oi-qty">数量</th>' +
+        '<th class="oi-num">小計</th></tr></thead><tbody>' +
+        (itemRows || '<tr><td colspan="4">明細は確認中です。</td></tr>') +
+        '</tbody></table>';
 
       var totalsEl = document.getElementById('orderTotals');
       var shipping = typeof order.shipping === 'number' ? order.shipping : 550;
       var discount = order.discount || 0;
       var taxIncluded = Math.round((order.total || 0) / 11); // 内税（送料含む合計の10/110）
       var meta = [];
-      var deliverTo = [order.addr ? escHtml(order.addr) : '', order.name ? escHtml(order.name) + ' 様' : ''].filter(Boolean).join('<br>');
+      var deliverTo = [order.addr ? addressLinesHtml(order.addr) : '', order.name ? escHtml(order.name) + ' 様' : ''].filter(Boolean).join('<br>');
       if (deliverTo) meta.push('<div><dt>お届け先</dt><dd>' + deliverTo + '</dd></div>');
       if (order.paymentMethod) meta.push('<div><dt>お支払い方法</dt><dd>' + escHtml(String(order.paymentMethod).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, '')) + '</dd></div>');
       meta.push('<div><dt>お届け予定</dt><dd>ご注文から最短翌々日<br><span style="color:#8a8f98;font-size:11px;">発送時にメールでお知らせいたします</span></dd></div>');

@@ -2244,3 +2244,18 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
   ログイン方法（LINE／Google／メール）が1行に収まるよう中央を広げる*/
 #accountShell .st-head-grid-security{grid-template-columns:minmax(0,.85fr) minmax(0,1.45fr) minmax(0,.85fr)}
 #accountShell #stSheetLoginMethods{font-size:clamp(10.5px,3vw,12.5px)}
+
+/*20270101orderlayout1 正式な明細表（商品名｜単価｜数量｜小計）と住所分行*/
+#accountShell .acct-head-number{font-family:inherit;letter-spacing:.04em}
+#accountShell .acct-items-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;line-height:1.6}
+#accountShell .acct-items-table th{padding:8px;border-bottom:2px solid #d8cdb4;background:#faf6ee;font-size:11px;font-weight:600;letter-spacing:.08em;color:#3c4048;white-space:nowrap}
+#accountShell .acct-items-table td{padding:10px 8px;border-bottom:1px solid rgba(60,60,67,.1);vertical-align:top}
+#accountShell .acct-items-table .oi-name{text-align:left;word-break:break-word}
+#accountShell .acct-items-table .oi-name-inner{display:flex;gap:10px;align-items:flex-start;min-width:0}
+#accountShell .acct-items-table .oi-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;color:#1d2a44}
+#accountShell .acct-items-table .oi-qty{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#accountShell .acct-items-table th.oi-num{text-align:right}
+#accountShell .acct-items-table th.oi-qty{text-align:center}
+#accountShell .acct-addr{font-variant-numeric:tabular-nums;line-height:1.9}
+#accountShell .address-detail{line-height:1.9;font-variant-numeric:tabular-nums}
+#accountShell .acct-items-table .thumb{width:48px;height:48px;flex:none}
