@@ -3632,3 +3632,37 @@ body.glass-page .cancel-page,body.glass-page>main{
   box-shadow:0 20px 48px rgba(122,96,48,.1),inset 0 1px 0 rgba(255,255,255,.92)}
 body.glass-page>main{margin:28px auto;max-width:760px;width:calc(100% - 32px);box-sizing:border-box}
 body.glass-page .cancel-title,body.glass-page>main h1{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Hiragino Sans","Noto Sans JP",sans-serif!important;font-weight:700!important;letter-spacing:.02em!important;color:#0d1526}
+
+/* 20270102glassfix1 玻璃化后遗症修正（Hua截图4问题） */
+/* 1 AMEX白字被玻璃冲掉: 恢复蓝底白字; 支付宝/微信徽章恢复实白底保对比度 */
+body.glass-page .brand-chip.amex,body .brand-chip.amex,body .footer-chip.amex{
+  background:#006fcf!important;border-color:#006fcf!important;color:#fff!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.glass-page .brand-chip.alipay,body.glass-page .brand-chip.wechat,
+body.glass-page .footer-chip.alipay,body.glass-page .footer-chip.wechat{
+  background:#fff!important;color:#222!important}
+/* 2 结账卡字体溢出左右裁切: 限宽+box-sizing+长文换行, 说明文不再省略号截断 */
+body.glass-page .checkout-wrap,body.glass-page .checkout-col,
+body.glass-page .checkout-col-left,body.glass-page .checkout-col-mid,
+body.glass-page .checkout-col-right{box-sizing:border-box;max-width:100%;min-width:0}
+body.glass-page .form-card,body.glass-page .discount-section,
+body.glass-page .checkout-summary{box-sizing:border-box;max-width:100%;overflow:hidden}
+body.glass-page #discountMethodNote{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+body.glass-page .discount-row,body.glass-page .form-group{min-width:0;max-width:100%}
+body.glass-page .discount-input-row{flex-wrap:wrap;min-width:0}
+body.glass-page .discount-input-row>*{min-width:0}
+@media(max-width:900px){
+  body.glass-page .checkout-wrap{width:100%;overflow-x:clip}
+  body.glass-page .checkout-col-left>#receiptNameCard,
+  body.glass-page .checkout-col-left>#discountSection{margin-left:14px;margin-right:14px}
+}
+/* 3 都道府県select选中文字与市区町村输入框统一: 同字号同字重同色 */
+body .form-group select,body .form-field select,body select.form-input{
+  font-weight:400!important;color:#1d1f23}
+body .form-group input,body .form-field input,body input.form-input{font-weight:400}
+/* 4 购物车左滑删除恢复后太透: 卡片实底遮住删除层, 删除层仅左滑露出 */
+body.glass-page #cartItems{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:none!important;box-shadow:none!important}
+body .hui-swipe-wrap>.cart-item,body #cartItems .cart-item,
+body .hui-swipe-wrap>.cart-sidebar-item,body .cart-sidebar-item{
+  background:linear-gradient(160deg,#fdfaf3,#faf5ea)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
