@@ -3785,3 +3785,34 @@ body .pay-icons .brand-chip .pay-logo-en,body .footer-pay .footer-chip .pay-logo
   body.glass-page .native-select,body.glass-page #couponNativeSelect{
     box-sizing:border-box;max-width:100%;min-width:0}
 }
+
+/* 20270102cosummary1 结账ご注文内容概要区(Hua截图圈处): 金额行白色块底
+   (checkout内联.summary-totals/.summary-total-row background:#fffdf9)
+   与玻璃卡底不一致且左右贴边。概要行背景透明与卡融为一体,
+   左右内边距统一, 分割线整齐。购物车概要同类统一 */
+body.glass-page .checkout-summary .summary-totals,
+body.glass-page .checkout-summary .summary-total-row,
+body.glass-page .checkout-summary .summary-row,
+body.glass-page .cart-summary .summary-body,
+body.glass-page .cart-summary .summary-total,
+body.glass-page .cart-summary .summary-row{
+  background:transparent!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;box-shadow:none!important}
+body.glass-page .checkout-summary .summary-totals{padding:10px 2px 0!important}
+body.glass-page .checkout-summary .summary-row{
+  padding:7px 2px!important;border-bottom:1px solid rgba(201,169,110,.22)!important}
+body.glass-page .checkout-summary .summary-row:last-of-type{border-bottom:none!important}
+body.glass-page .checkout-summary .summary-total-row{
+  padding:14px 2px 4px!important;border-top:1px solid rgba(201,169,110,.55)!important}
+body.glass-page .checkout-summary .summary-shipping-note{
+  padding:10px 2px 0!important;background:transparent!important}
+body.glass-page .checkout-summary .stripe-badge{
+  padding:12px 2px 0!important;background:transparent!important;
+  border-top:1px solid rgba(201,169,110,.22)!important}
+body.glass-page .cart-summary .summary-body{padding:8px 22px 0!important}
+body.glass-page .cart-summary .summary-row{
+  padding:7px 0!important;border-bottom:1px solid rgba(201,169,110,.22)!important}
+body.glass-page .cart-summary .summary-row:last-of-type{border-bottom:none!important}
+body.glass-page .cart-summary .summary-total{
+  padding:14px 22px!important;border-top:1px solid rgba(201,169,110,.55)!important}
+body.glass-page .cart-summary{padding:18px 0!important}
