@@ -3666,3 +3666,12 @@ body .hui-swipe-wrap>.cart-item,body #cartItems .cart-item,
 body .hui-swipe-wrap>.cart-sidebar-item,body .cart-sidebar-item{
   background:linear-gradient(160deg,#fdfaf3,#faf5ea)!important;
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* 20270102amex1 AMEX官方两行版式: 白底官方蓝字, 与VISA/JCB同高同圆角不突出 */
+body .brand-chip.amex,body .footer-chip.amex,body.glass-page .brand-chip.amex{
+  background:#fff!important;border-color:rgba(13,21,38,.14)!important;color:#016fd0!important;
+  flex-direction:column;gap:0;padding:0 5px;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body .brand-chip.amex{min-width:42px}
+body .footer-chip.amex{min-width:46px}
+body .amex .amex-line{display:block;font:800 5.6px/1.18 Arial,Helvetica,sans-serif;letter-spacing:.07em;text-align:center;white-space:nowrap}
+body .footer-chip.amex .amex-line{font-size:6.2px}
