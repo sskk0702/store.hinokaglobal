@@ -589,21 +589,21 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
             <label>現在のパスワード</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwCurrent" placeholder="現在のパスワード">
-              <button type="button" class="pw-eye" data-target="pwCurrent" aria-label="パスワード表示切替"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button type="button" class="pw-eye" data-target="pwCurrent" aria-label="パスワードを表示" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
             </div>
           </div>
           <div class="pw-field">
             <label>新しいパスワード（8文字以上、英字・数字・記号の組み合わせを推奨）</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwNew" placeholder="新しいパスワード">
-              <button type="button" class="pw-eye" data-target="pwNew" aria-label="パスワード表示切替"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button type="button" class="pw-eye" data-target="pwNew" aria-label="パスワードを表示" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
             </div>
           </div>
           <div class="pw-field">
             <label>新しいパスワード（確認）</label>
             <div class="pw-input-wrap">
               <input type="password" class="pw-input" id="pwConfirm" placeholder="再度入力">
-              <button type="button" class="pw-eye" data-target="pwConfirm" aria-label="パスワード表示切替"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button type="button" class="pw-eye" data-target="pwConfirm" aria-label="パスワードを表示" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
             </div>
           </div>
           <button type="button" class="pw-save" id="pwSaveBtn">パスワードを変更する</button>
@@ -1184,8 +1184,14 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     document.querySelectorAll('.pw-eye').forEach(function(btn) {
       btn.addEventListener('click', function() {
         var inp = document.getElementById(btn.dataset.target);
-        if (inp.type === 'password') { inp.type = 'text'; btn.classList.add('is-on'); }
-        else { inp.type = 'password'; btn.classList.remove('is-on'); }
+        var showPw = inp.type === 'password';
+        inp.type = showPw ? 'text' : 'password';
+        btn.classList.toggle('is-on', showPw);
+        btn.setAttribute('aria-pressed', showPw ? 'true' : 'false');
+        btn.setAttribute('aria-label', showPw ? 'パスワードを非表示' : 'パスワードを表示');
+        /*20270102pweye1 表示中=開眼、隠れている時=閉眼（斜線）*/
+        var svg = btn.querySelector('svg');
+        if (svg) svg.innerHTML = showPw ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
       });
     });
 

@@ -6667,8 +6667,12 @@
     document.querySelectorAll('.pw-toggle').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var input = document.getElementById(btn.dataset.target);
-        input.type = input.type === 'password' ? 'text' : 'password';
-        btn.textContent = input.type === 'password' ? '表示' : '非表示';
+        var showPw = input.type === 'password';
+        input.type = showPw ? 'text' : 'password';
+        /*20270102pweye1 隠れている時は閉眼（斜線）、表示中は開眼*/
+        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (showPw ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>') + '</svg>';
+        btn.setAttribute('aria-pressed', showPw ? 'true' : 'false');
+        btn.setAttribute('aria-label', showPw ? 'パスワードを非表示' : 'パスワードを表示');
       });
     });
     document.querySelectorAll('.pa-pw-toggle').forEach(function (btn) {
@@ -6676,11 +6680,15 @@
         var input = document.getElementById(btn.dataset.target);
         var isPassword = input.type === 'password';
         input.type = isPassword ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
+        btn.setAttribute('aria-label', isPassword ? 'パスワードを非表示' : 'パスワードを表示');
+        btn.classList.toggle('is-on', isPassword);
         var svg = btn.querySelector('svg');
         if (svg) {
+          /*20270102pweye1 表示中=開眼、隠れている時=閉眼（斜線）*/
           svg.innerHTML = isPassword
-            ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
-            : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+            ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+            : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
         }
       });
     });

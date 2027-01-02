@@ -431,8 +431,9 @@
     #loginWrap .admin-login input { width:100%; min-height:50px; padding:12px 14px; margin-bottom:18px; background:#fff; color:#1d1f23; font-size:16px; font-family:inherit; border:1px solid #cfc8b8; border-radius:10px; outline:none; }
     #loginWrap .admin-login input:focus { border-color:#8a6420; box-shadow:0 0 0 3px rgba(168,132,44,.28); }
     #loginWrap .login-pass-wrap { position:relative; }
-    #loginWrap .login-pass-wrap input { padding-right:72px; }
-    #loginWrap .login-pass-toggle { position:absolute; right:4px; top:3px; width:auto; min-height:44px; padding:8px 12px; background:transparent; border:none; box-shadow:none; color:#8a6420; font-size:13px; font-weight:700; letter-spacing:.06em; cursor:pointer; font-family:inherit; }
+    #loginWrap .login-pass-wrap input { padding-right:52px; }
+    #loginWrap .login-pass-toggle { position:absolute; right:4px; top:3px; width:44px; min-height:44px; padding:0; display:grid; place-items:center; background:transparent; border:none; box-shadow:none; color:#a39a8b; cursor:pointer; font-family:inherit; } /*20270102pweye1*/
+    #loginWrap .login-pass-toggle.is-on { color:#8a6420; }
     #loginWrap .login-pass-toggle:hover { background:#f3ead6; border-radius:8px; }
     #loginWrap #adminLoginBtn { width:100%; min-height:52px; margin-top:2px; padding:14px 28px; background:#0d1526; border:1px solid #0d1526; border-radius:10px; color:#fff; font-size:15px; font-weight:600; letter-spacing:.08em; cursor:pointer; font-family:inherit; }
     #loginWrap #adminLoginBtn:hover { background:#16213a; }
@@ -1751,7 +1752,7 @@ function formatDialogMessage(msg) {
       <label class="login-label" for="adminPassInput">パスワード</label>
       <div class="login-pass-wrap">
         <input type="password" id="adminPassInput" placeholder="パスワード" autocomplete="current-password">
-        <button type="button" class="login-pass-toggle" id="passToggleBtn" aria-label="パスワードを表示" aria-pressed="false">表示</button>
+        <button type="button" class="login-pass-toggle" id="passToggleBtn" aria-label="パスワードを表示" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
       </div>
       <button id="adminLoginBtn">ログイン</button>
       <div class="error" id="loginError" role="alert" aria-live="polite"></div>
@@ -2427,7 +2428,9 @@ function formatDialogMessage(msg) {
       var input = document.getElementById('adminPassInput');
       var show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      this.textContent = show ? '非表示' : '表示';
+      /*20270102pweye1 表示中=開眼、隠れている時=閉眼（斜線）*/
+      this.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (show ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>') + '</svg>';
+      this.classList.toggle('is-on', show);
       this.setAttribute('aria-pressed', show ? 'true' : 'false');
       this.setAttribute('aria-label', show ? 'パスワードを非表示' : 'パスワードを表示');
       input.focus();
