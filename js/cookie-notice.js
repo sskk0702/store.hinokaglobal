@@ -1,9 +1,10 @@
-/* 20270101cookie2 Cookie通知（通知型）: 贴底整条Apple浅色毛玻璃（上边大圆角、安全区贴合），OK/×任一关闭后localStorage记住不再表示 */
+/* 20270102cookiesplash1 開屏(index)では表示せず、入店後(store.html等)で表示。20270101cookie2 Cookie通知（通知型）: 贴底整条Apple浅色毛玻璃（上边大圆角、安全区贴合），OK/×任一关闭后localStorage记住不再表示 */
 (function () {
   'use strict';
   var KEY = 'hinoka_cookie_notice_ok_v1';
   try { if (localStorage.getItem(KEY) === '1') return; } catch (e) { /* storage不可でも表示はする */ }
   if (/\/admin\.html$/.test(location.pathname)) return;
+  if (/\/(index\.html)?$/.test(location.pathname)) return; /* 開屏ページでは出さない */
 
   function show() {
     if (document.getElementById('hinokaCookieNotice')) return;
