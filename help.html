@@ -37,7 +37,7 @@
     .help-contact a { color: var(--black); }
     @media (max-width: 768px) { .help-main { padding: 32px 16px 56px; } }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20270102addrlabel1">
+  <link rel="stylesheet" href="css/design-system.css?v=20270102arrows1">
   <style id="help-glass-20261230">
     /* 20261230helpglass1: ヘルプセンター全体をApple風ガラス質感に統一 */
     body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
@@ -64,9 +64,9 @@
       cursor:pointer;padding:16px 18px;font-size:14px;font-weight:600;line-height:1.65;letter-spacing:.01em;color:#1c1c1e;
       -webkit-tap-highlight-color:transparent;}
     .help-main summary::-webkit-details-marker{display:none;}
-    .help-main summary::after{content:"+";flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
-      background:rgba(118,118,128,.10);border:1px solid rgba(255,255,255,.85);color:#636366;font-size:17px;font-weight:500;line-height:1;}
-    .help-main details[open] summary::after{content:"−";}
+    .help-main summary::after{content:"\25BC";flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
+      background:rgba(118,118,128,.10);border:1px solid rgba(255,255,255,.85);color:#8a8175;font-size:9px;line-height:1;transition:transform .3s}
+    .help-main details[open] summary::after{transform:rotate(180deg)}
     .help-answer{padding:0 18px 18px;font-size:13.5px;line-height:1.95;color:#48484a;overflow-wrap:anywhere;}
     .help-answer a,.help-lead a{color:#0d1526;font-weight:600;text-decoration-color:rgba(201,169,110,.75);text-underline-offset:3px;}
     .help-contact{margin-top:36px;padding:22px;border-radius:26px;font-size:13.5px;line-height:1.95;color:#3a3a3c;

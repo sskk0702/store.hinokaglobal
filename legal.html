@@ -130,9 +130,9 @@
       letter-spacing: 0.05em; color: var(--black);
     }
     .acc-icon {
-      font-size: 18px; color: #aaa; transition: transform .25s; flex-shrink: 0;
+      font-size: 9px; color: #8a8175; transition: transform .3s; flex-shrink: 0;
     }
-    .acc-item.open .acc-icon { transform: rotate(45deg); }
+    .acc-item.open .acc-icon { transform: rotate(180deg); }
     .acc-body {
       display: none; padding: 4px 4px 20px 34px;
     }
@@ -146,7 +146,7 @@
       .legal-nav { position: static; }
     }
   </style>
-  <link rel="stylesheet" href="css/design-system.css?v=20270102addrlabel1">
+  <link rel="stylesheet" href="css/design-system.css?v=20270102arrows1">
   <style>/*20261230legalapple1 legal页Apple质感全改*/
   body.apple-all{background:radial-gradient(720px 420px at 15% -60px,rgba(201,169,110,.20),transparent 65%),radial-gradient(640px 420px at 90% 30%,rgba(180,200,230,.16),transparent 65%),#faf7f1;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;color:#1c1c1e}
   body.apple-all .legal-nav,body.apple-all .legal-section{background:linear-gradient(160deg,rgba(255,255,255,.58),rgba(255,255,255,.20));backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border:1px solid rgba(255,255,255,.78);border-radius:28px;box-shadow:0 14px 36px rgba(58,45,20,.08),inset 0 1px 0 rgba(255,255,255,.92)}
@@ -383,7 +383,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">1</span>
               <span class="acc-label">掲載商品のカラーについて</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>公式オンラインストアで利用している商品画像は、実際のカラーにできるだけ近づけるように撮影しております。また、同じカラー名でも商品によって色味が異なる場合がございますので、商品画像で色味を確認された上で、ご注文へお進みください。モニター・ブラウザの設定により、多少の色味の違いが生じる場合がございますので、予めご了承ください。</p>
@@ -394,7 +394,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">2</span>
               <span class="acc-label">ログインできません</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>ログイン情報や、パスワードのご入力にお間違いございませんか。半角英数の入力間違いやスペースが入力されている場合もログインができません。ご確認のうえ、再度お試しください。</p>
@@ -413,7 +413,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">3</span>
               <span class="acc-label">「登録済のメールアドレス」のエラーが出ます</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>会員登録に使用するメールアドレスがすでに使用されている可能性がございます。別のメールアドレスでお試しいただくか、パスワードの再設定をお願いいたします。</p>
@@ -424,7 +424,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">4</span>
               <span class="acc-label">会員情報の変更方法を教えてください</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p><a href="account.html" style="color:var(--black);">マイアカウント</a>よりログインいただき、「アカウント設定」からご登録情報をご変更ください。</p>
@@ -435,7 +435,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">5</span>
               <span class="acc-label">会員登録を解除するにはどうすればよいですか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>会員登録の解除をご希望の場合は、<a href="mailto:info@hinokaglobal.com" style="color:var(--black);">info@hinokaglobal.com</a> までご連絡ください。一度登録を解除されますと、元の登録内容は復元できませんのでご注意ください。</p>
@@ -446,7 +446,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">6</span>
               <span class="acc-label">メールが届きません</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>会員登録やご注文手続き時にメールが届かない場合は、メール配信の遅延や入力の誤り、または正常に送信されていない可能性がございます。</p>
@@ -462,7 +462,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">7</span>
               <span class="acc-label">注文した商品はいつ届きますか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>最短でのお届けはご注文日の翌々日となります。弊社指定の配送業者がお届けいたします。</p>
@@ -478,7 +478,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">8</span>
               <span class="acc-label">配送料はいくらですか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>送料は<strong>商品小計5,000円（税込）以上で全国無料</strong>（北海道・沖縄・離島含む）です。5,000円未満は<strong>通常550円（税込）</strong>、<strong>北海道・沖縄・離島は1,500円（税込）</strong>となります。</p>
@@ -489,7 +489,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">9</span>
               <span class="acc-label">海外へ発送できますか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>海外への発送はいたしかねます。国内の発送のみとなっておりますので、予めご了承ください。<br>
@@ -501,7 +501,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">10</span>
               <span class="acc-label">別々の注文をまとめて発送できますか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>複数注文をおまとめするサービスは対応しておりません。ご注文ごとに発送いたしますので、予めご了承ください。</p>
@@ -512,7 +512,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">11</span>
               <span class="acc-label">長期不在により商品が戻ってしまいました</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>商品お届け時にご不在の場合、ポストに不在通知票を投函いたします。不在通知に記載の配送会社連絡先にご連絡していただき、次回の受け取り日時をお申し付けください。配送会社での保管期限は、最初にご不在通知票を投函させていただいた日を含めて<strong>7日間</strong>となっております。この期間内にお受け取りいただけなかった場合には、自動的に返品となりますのでご注意ください。</p>
@@ -524,7 +524,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">12</span>
               <span class="acc-label">推奨環境はありますか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>以下の環境でのご利用を推奨しております。</p>
@@ -541,7 +541,7 @@
   <button class="acc-btn" type="button">
     <span class="acc-num">13</span>
     <span class="acc-label">銀行振込での注文方法を教えてください</span>
-    <span class="acc-icon">+</span>
+    <span class="acc-icon" aria-hidden="true">▼</span>
   </button>
   <div class="acc-body">
     <p>銀行振込でのご注文手順は以下のとおりです。</p>
@@ -566,7 +566,7 @@
   <button class="acc-btn" type="button">
     <span class="acc-num">14</span>
     <span class="acc-label">領収書・請求書の発行はできますか？</span>
-    <span class="acc-icon">+</span>
+    <span class="acc-icon" aria-hidden="true">▼</span>
   </button>
   <div class="acc-body">
     <p>ご注文後にお送りするメールが領収書の代わりとなります。正式な領収書・請求書が必要な場合は、<a href="mailto:info@hinokaglobal.com" style="color:var(--black);">info@hinokaglobal.com</a> までお問い合わせください。</p>
@@ -578,7 +578,7 @@
   <button class="acc-btn" type="button">
     <span class="acc-num">15</span>
     <span class="acc-label">注文した商品の配送状況を確認したい</span>
-    <span class="acc-icon">+</span>
+    <span class="acc-icon" aria-hidden="true">▼</span>
   </button>
   <div class="acc-body">
     <p>商品の発送後、発送完了メールにて追跡番号をお知らせします。マイアカウントの「注文履歴」からも追跡番号を確認でき、配送会社のウェブサイトへ直接リンクしています。</p>
@@ -601,7 +601,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">1</span>
               <span class="acc-label">お届け目安</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>最短でのお届けはご注文日の翌々日となります。弊社指定の配送業者がお届けいたします。</p>
@@ -617,7 +617,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">2</span>
               <span class="acc-label">配送状況の確認</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>商品発送後の配送状況につきましては、発送完了メール、またはマイアカウントの「ご注文履歴」からご確認いただけます。</p>
@@ -629,7 +629,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">3</span>
               <span class="acc-label">送料</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <ul>
@@ -644,7 +644,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">4</span>
               <span class="acc-label">長期不在により商品が受け取れなかった場合</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>商品お届け時にご不在の場合、ポストに不在通知票を投函いたします。不在通知に記載の配送会社連絡先にご連絡していただき、次回の受け取り日時をお申し付けください。</p>
@@ -661,7 +661,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">5</span>
               <span class="acc-label">海外への発送について</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>日本国外への配送は承っておりません。あらかじめご了承ください。<br>
@@ -683,7 +683,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">1</span>
               <span class="acc-label">返品・交換について</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>ご注文いただいた商品をお受け取りになられてから<strong>7日以内</strong>にご連絡いただくことで、返品または交換をお受け付けをいたしております。お客様都合による返品も、未使用で再販売可能な状態の場合に限り承ります（返送時の送料はお客様のご負担となります）。初期不良・誤送品の場合は、返送時の送料を当社が負担し、交換または返金いたします。</p>
@@ -695,7 +695,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">2</span>
               <span class="acc-label">返品・交換をお受けできない商品</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>注文内容や商品状態等により注文取り消し・返品をお受けできない場合がございます。次のような特定の商品は返品または交換は承ることができません。</p>
@@ -713,7 +713,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">3</span>
               <span class="acc-label">返品時の送料</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>お客様都合による返品の場合、返送時の送料はお客様のご負担となります。初期不良・誤送品の場合は、返送時の送料を当社が負担いたします。</p>
@@ -725,7 +725,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">4</span>
               <span class="acc-label">返品するにはどうすればいいですか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <ol>
@@ -741,7 +741,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">5</span>
               <span class="acc-label">返品にはどのくらいの時間がかかりますか？</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>商品の受取と返品処理を行うために、最大2週間を要する場合がございます。返金手続きが完了しましたら、実施日・返金先・反映目安を記載したEメールにて通知いたします。お客様がお送りになった返品商品の受取と処理が完了するまで、払い戻しは行われません。別途明記されない限り、ご購入時のお支払い方法に対して返金を行います。</p>
@@ -752,7 +752,7 @@
             <button class="acc-btn" type="button">
               <span class="acc-num">6</span>
               <span class="acc-label">注文のキャンセルについて</span>
-              <span class="acc-icon">+</span>
+              <span class="acc-icon" aria-hidden="true">▼</span>
             </button>
             <div class="acc-body">
               <p>ご注文後は、発送手続きが開始されるまでの間のみキャンセルを承ります。マイアカウントの「ご注文履歴」にてキャンセルオプションが表示される場合はそちらからお手続きください。発送後のキャンセルは返品手続きとなります。</p>
