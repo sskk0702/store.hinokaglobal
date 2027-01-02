@@ -3816,3 +3816,28 @@ body.glass-page .cart-summary .summary-row:last-of-type{border-bottom:none!impor
 body.glass-page .cart-summary .summary-total{
   padding:14px 22px!important;border-top:1px solid rgba(201,169,110,.55)!important}
 body.glass-page .cart-summary{padding:18px 0!important}
+
+/* 20270102coedge1 结账第1区扩充到边(Hua澄清: 边,扩充到边,像2ご注文内容那样):
+   第1区原为外层玻璃面板padding12+内卡, 内卡比第2/3区卡窄一圈.
+   去掉外层面板(透明无边无影无padding), 内卡(お届け先/請求書宛名/
+   クーポン・ポイント)全宽扩到与第2ご注文内容/第3お支払い方法卡
+   同一左右边缘, 三区卡边距统一对齐. 桌面同口径(内卡不再margin18内缩) */
+body.glass-page .checkout-col-left{
+  background:transparent!important;border:none!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  padding:0!important;gap:12px!important}
+body.glass-page .checkout-col-left>.form-card,
+body.glass-page .checkout-col-left>#receiptNameCard,
+body.glass-page .checkout-col-left>#discountSection{
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+  margin:0!important;padding:16px!important}
+body.glass-page .checkout-col-mid>.form-card,
+body.glass-page .checkout-summary{
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:0!important}
+@media(max-width:900px){
+  body.glass-page .checkout-col-left{padding:0!important}
+  body.glass-page .checkout-col-left>.form-card,
+  body.glass-page .checkout-col-left>#receiptNameCard,
+  body.glass-page .checkout-col-left>#discountSection{
+    margin:0!important;padding:14px 16px!important}
+}
