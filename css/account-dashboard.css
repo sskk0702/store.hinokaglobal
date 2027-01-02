@@ -2306,3 +2306,25 @@ body{touch-action:pan-y}
   #accountShell .view-panel.view-enter-r,#accountShell .view-panel.view-enter-l{animation:none}
   #accountShell .view-panel.swipe-settle{transition:none}
 }
+
+/* 20270102addrlabel1: 住所sheet ラベル(标题)と入力文字(正文)の階層。
+   透明ガラスの質感は維持。PCでmodalが画面より大きく下部ボタンが見えない問題:
+   max-height:90dvh+内部スクロール、保存/キャンセルは底部固定で常時表示 */
+#addressModal .form-label{font-size:12.5px!important;font-weight:700!important;color:#4b5568!important;letter-spacing:.04em;margin:14px 0 6px}
+#addressModal .form-input,#addressModal .form-textarea{font-weight:400!important;color:#171c28!important}
+#addressModal .form-input::placeholder,#addressModal .form-textarea::placeholder{color:rgba(75,85,104,.45)!important;font-weight:400}
+#addressModal .addr-zip-hint{font-size:11px;line-height:1.6;color:#8a8175;margin:6px 2px 0}
+#addressModal .addr-zip-hint.ok{color:#2e7d32}
+#addressModal .addr-zip-hint.err{color:#c0392b}
+#addressModal .addr-zip-hint.loading{color:#a07c2c}
+#addressModal .addr-zip-candidates{margin-top:8px}
+#addressModal .addr-zip-candidates[hidden]{display:none}
+.modal-mask .modal{max-height:90dvh;overflow-y:auto;overscroll-behavior:contain}
+#addressModal .modal-actions-sticky{position:sticky;bottom:-24px;margin:16px -24px -24px;padding:12px 24px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.55));
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  border-top:1px solid rgba(255,255,255,.7);z-index:2}
+#addressModal .modal-actions-sticky .auth-btn{margin-top:0}
+@media(max-width:640px){
+  #addressModal .modal-actions-sticky{bottom:-20px;margin:16px -16px -20px;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+}

@@ -24,8 +24,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Montserrat:wght@500;600&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20270102inputzoom1">
-  <link rel="stylesheet" href="css/account-dashboard.css?v=20270102acctswipe2">
-  <link rel="stylesheet" href="css/design-system.css?v=20270102inputzoom1">
+  <link rel="stylesheet" href="css/account-dashboard.css?v=20270102addrlabel1">
+  <link rel="stylesheet" href="css/design-system.css?v=20270102addrlabel1">
 
   <style>
   /* Account auth luxe v2 — compact, patterned, scoped */
@@ -433,43 +433,47 @@
       <div class="msg-error" id="addrError" role="alert" aria-live="polite" style="display:none;"></div>
       <div class="form-row-2">
         <div>
-          <label class="form-label" for="addrName">お名前（必須）</label>
+          <label class="form-label" for="addrName">お名前<span class="req-note">（必須）</span></label>
           <input class="form-input" id="addrName" type="text" autocomplete="name" maxlength="100" required>
         </div>
         <div>
-          <label class="form-label" for="addrPhone">電話番号（必須）</label>
+          <label class="form-label" for="addrPhone">電話番号<span class="req-note">（必須）</span></label>
           <input class="form-input" id="addrPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="090-0000-0000" required>
         </div>
       </div>
       <div class="form-row-2">
         <div>
-          <label class="form-label" for="addrCompany">会社名（任意・法人は必須）</label>
+          <label class="form-label" for="addrCompany">会社名<span class="optional-note">（任意・</span><span class="req-note">法人は必須）</span></label>
           <input class="form-input" id="addrCompany" type="text" autocomplete="organization" maxlength="100">
         </div>
         <div>
-          <label class="form-label" for="addrDepartment">部署名（任意）</label>
+          <label class="form-label" for="addrDepartment">部署名<span class="optional-note">（任意）</span></label>
           <input class="form-input" id="addrDepartment" type="text" maxlength="100">
         </div>
       </div>
-      <label class="form-label" for="addrContact">ご担当者名（任意）</label>
+      <label class="form-label" for="addrContact">ご担当者名<span class="optional-note">（任意）</span></label>
       <input class="form-input" id="addrContact" type="text" maxlength="100">
       <div class="form-row-2">
         <div>
-          <label class="form-label" for="addrZip">郵便番号（必須）</label>
+          <label class="form-label" for="addrZip">郵便番号<span class="req-note">（必須）</span></label>
           <input class="form-input" id="addrZip" type="text" autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="556-0014" required>
+          <p class="addr-zip-hint" id="addrZipHint">7桁の郵便番号を入力すると、都道府県・市区町村・町名まで自動で入力されます</p>
+          <select class="form-input addr-zip-candidates" id="addrZipCandidates" aria-label="住所候補を選択" hidden></select>
         </div>
         <div>
-          <label class="form-label" for="addrPref">都道府県（必須）</label>
+          <label class="form-label" for="addrPref">都道府県<span class="req-note">（必須）</span></label>
           <input class="form-input" id="addrPref" type="text" autocomplete="address-level1" maxlength="20" placeholder="大阪府" required>
         </div>
       </div>
-      <label class="form-label" for="addrCity">市区町村（必須）</label>
+      <label class="form-label" for="addrCity">市区町村<span class="req-note">（必須）</span></label>
       <input class="form-input" id="addrCity" type="text" autocomplete="address-level2" maxlength="100" required>
-      <label class="form-label" for="addrDetail">番地・建物名（必須）</label>
+      <label class="form-label" for="addrDetail">番地・建物名<span class="req-note">（必須）</span></label>
       <textarea class="form-textarea" id="addrDetail" autocomplete="street-address" maxlength="200" required></textarea>
       <div class="consent-box"><label><input id="addrDefault" type="checkbox"> <span>既定のお届け先にする</span></label></div>
-      <button class="auth-btn" id="saveAddressBtn" type="button">保存する</button>
-      <button class="modal-cancel-btn" type="button" data-close-modal>キャンセル</button>
+      <div class="modal-actions-sticky">
+        <button class="auth-btn" id="saveAddressBtn" type="button">保存する</button>
+        <button class="modal-cancel-btn" type="button" data-close-modal>キャンセル</button>
+      </div>
     </div>
   </div>
 
@@ -563,7 +567,7 @@
   <script src="js/products.js?v=20261231stockimg1"></script>
   <script src="js/firestore-products.js?v=20261229zh2ja1"></script>
   <script src="js/public-content.js?v=20270101searchstats1"></script>
-  <script src="js/account-dashboard.js?v=20270102acctswipe2"></script>
+  <script src="js/account-dashboard.js?v=20270102addrlabel1"></script>
   <script defer src="js/number-stepper.js?v=20261221d"></script>
   <script defer src="js/back-to-top.js?v=20261225top2"></script>
 <script defer src="js/ga4-loader.js?v=20261229ga4id1"></script>

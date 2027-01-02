@@ -3532,3 +3532,15 @@ select.form-input:has(> option[value=""]:checked){
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
   select,textarea{font-size:16px!important}
 }
+
+/* 20270102addrlabel1: （必須）赤字・（任意）灰字を全站統一。
+   ラベル(标题)は小さめ太字ミュート色、入力文字(正文)は大きめ通常字重濃色で階層を分ける */
+body .req-note{color:#c81e1e!important;font-weight:700}
+body .optional-note{color:#8a9099!important;font-weight:500}
+body .pa-reg-required{color:#c81e1e!important;font-weight:700}
+body .form-label,body .form-field label,body .form-group label,body .pa-form-group label{
+  font-size:12.5px;font-weight:700;color:#4b5568;letter-spacing:.04em}
+body .form-input,body .form-textarea,body .pw-input,body .payment-select,
+body .form-field input,body .form-field select,body .form-field textarea,
+body .form-group input,body .form-group select,body .form-group textarea{
+  font-weight:400;color:#171c28}

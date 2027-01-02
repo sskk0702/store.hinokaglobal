@@ -4951,32 +4951,82 @@
     if (addrErr) { addrErr.textContent = ''; addrErr.style.display = 'none'; }
     document.getElementById('addressModal').classList.add('show');
 
-    // 郵便番号自動入力
+    // 郵便番号自動入力 (20270102addrlabel1: 結账と同じく7桁入力時点で自動検索。
+    // 従来はblur時のみで、入力しても入らないように見えた)
     var zipInput = document.getElementById('addrZip');
+    var zipHint = document.getElementById('addrZipHint');
+    var zipCand = document.getElementById('addrZipCandidates');
+    if (zipHint) { zipHint.textContent = '7桁の郵便番号を入力すると、都道府県・市区町村・町名まで自動で入力されます'; zipHint.className = 'addr-zip-hint'; }
+    if (zipCand) { zipCand.hidden = true; zipCand.innerHTML = ''; }
+    zipInput._lastZip = '';
+    var applyZipResult = function (r) {
+      var town = String(r.address3 || '');
+      if (town.indexOf('以下に掲載がない場合') !== -1) town = '';
+      var prefEl = document.getElementById('addrPref');
+      var cityEl2 = document.getElementById('addrCity');
+      prefEl.value = r.address1 || '';
+      cityEl2.value = (r.address2 || '') + town;
+      [prefEl, cityEl2].forEach(function (el) {
+        if (window.HinokaFieldError) HinokaFieldError.clearOne(el);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      if (zipHint) {
+        zipHint.textContent = '住所を入力いたしました：' + (r.address1 || '') + (r.address2 || '') + town + '　続けて番地・建物名をご入力ください';
+        zipHint.className = 'addr-zip-hint ok';
+      }
+    };
     var zipHandler = function () {
-      var zip = zipInput.value.replace(/[^0-9]/g, '');
-      if (zip.length !== 7) return;
+      var zip = zipInput.value.replace(/[^0-9]/g, '').slice(0, 7);
+      zipInput.value = zip.length > 3 ? zip.slice(0, 3) + '-' + zip.slice(3) : zip;
+      if (zip.length !== 7) { zipInput._lastZip = ''; return; }
+      if (zip === zipInput._lastZip) return;
+      zipInput._lastZip = zip;
+      var token = (zipInput._zipToken = (zipInput._zipToken || 0) + 1);
+      if (zipHint) { zipHint.textContent = '検索中です…'; zipHint.className = 'addr-zip-hint loading'; }
       fetch('https://zipcloud.ibsnet.co.jp/api/search?zipcode=' + zip)
         .then(function (r) { return r.json(); })
         .then(function (data) {
-          if (data.results && data.results[0]) {
-            var r = data.results[0];
-            var prefEl = document.getElementById('addrPref');
-            var cityEl2 = document.getElementById('addrCity');
-            prefEl.value = r.address1 || '';
-            cityEl2.value = (r.address2 || '') + (r.address3 || '');
-            [prefEl, cityEl2].forEach(function (el) {
-              if (window.HinokaFieldError) HinokaFieldError.clearOne(el);
-              el.dispatchEvent(new Event('input', { bubbles: true }));
-              el.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-            showToast('住所を自動入力しました');
+          if (token !== zipInput._zipToken) return;
+          var results = (data.results || []).filter(function (r, i, arr) {
+            var key = r.address1 + '|' + r.address2 + '|' + r.address3;
+            return arr.findIndex(function (x) { return (x.address1 + '|' + x.address2 + '|' + x.address3) === key; }) === i;
+          });
+          if (!results.length) {
+            if (zipHint) { zipHint.textContent = '該当する住所が見つかりませんでした。郵便番号をご確認のうえ、手動でご入力ください。'; zipHint.className = 'addr-zip-hint err'; }
+            return;
           }
-        }).catch(function () {});
+          if (results.length === 1 || !zipCand) { applyZipResult(results[0]); return; }
+          // 候補が複数: 結账と同じく客人自身に選んでもらう
+          zipCand.innerHTML = '';
+          var ph = document.createElement('option');
+          ph.value = ''; ph.textContent = '住所候補を選択（' + results.length + '件）';
+          zipCand.appendChild(ph);
+          results.forEach(function (r, i) {
+            var o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = r.address1 + r.address2 + String(r.address3 || '').replace('以下に掲載がない場合', '');
+            zipCand.appendChild(o);
+          });
+          zipCand.value = '';
+          zipCand.onchange = function () {
+            if (zipCand.value === '') return;
+            var r = results[parseInt(zipCand.value, 10)];
+            zipCand.hidden = true;
+            if (r) applyZipResult(r);
+          };
+          zipCand.hidden = false;
+          if (zipHint) { zipHint.textContent = 'この郵便番号には' + results.length + '件の住所候補がございます。お届け先に合う住所をお選びください。'; zipHint.className = 'addr-zip-hint ok'; }
+        }).catch(function () {
+          if (token !== zipInput._zipToken) return;
+          zipInput._lastZip = '';
+          if (zipHint) { zipHint.textContent = '住所の検索に失敗いたしました。お手数ですが、手動でご入力ください。'; zipHint.className = 'addr-zip-hint err'; }
+        });
     };
     zipInput.removeEventListener('blur', zipInput._zipHandler);
+    zipInput.removeEventListener('input', zipInput._zipHandler);
     zipInput._zipHandler = zipHandler;
-    zipInput.addEventListener('blur', zipHandler);
+    zipInput.addEventListener('input', zipHandler);
   }
 
   function closeAddressModal() { document.getElementById('addressModal').classList.remove('show'); state.editingAddressId = null; }

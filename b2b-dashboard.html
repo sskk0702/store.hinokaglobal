@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Montserrat:wght@500;600&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/global.css?v=20270102inputzoom1">
-  <link rel="stylesheet" href="css/design-system.css?v=20270102inputzoom1">
+  <link rel="stylesheet" href="css/design-system.css?v=20270102addrlabel1">
   <style>
 :root{--gold:#c9a96e;--gold-dark:#8a6420;--gold-light:#e6d5b3;--ivory:#faf6ee;--dark:#0d1526;--muted:#8a8175;--border:#ece5d8}
 body{padding-top:var(--nav-height);background:#faf6ee!important;font-family:'Noto Sans JP',sans-serif;color:var(--dark)}
@@ -1406,13 +1406,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
       html += '<div style="font-weight:500;font-size:13px;margin-bottom:12px;">' + (editing ? '配送先を編集する' : '新しい配送先を追加') + '</div>';
       html += '<div id="addrFormError" role="alert" style="display:none;color:#b3261e;font-size:12px;margin-bottom:10px;line-height:1.8;"></div>';
       html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;">';
-      html += '<input id="addrLabel" placeholder="名称（必須・例：東京本社）" maxlength="100" value="' + v('label') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
-      html += '<input id="addrPostal" placeholder="郵便番号（必須・例：556-0014）" inputmode="numeric" maxlength="8" value="' + v('postal') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
-      html += '<input id="addrPref" placeholder="都道府県（必須）" maxlength="20" value="' + v('prefecture') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
-      html += '<input id="addrCity" placeholder="市区町村（必須）" maxlength="100" value="' + v('city') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
-      html += '<input id="addrDetail" placeholder="番地・建物名（必須）" maxlength="200" value="' + v('address') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--ivory);grid-column:1/-1;min-width:0;">';
-      html += '<input id="addrName" placeholder="届け先氏名（必須）" maxlength="100" value="' + v('name') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
-      html += '<input id="addrPhone" placeholder="電話番号（必須）" type="tel" inputmode="tel" maxlength="20" value="' + v('phone') + '" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:#fff;min-width:0;">';
+      /* 20270102addrlabel1: ラベル(标题)小さめ太字+（必須）赤字、入力(正文)通常字重。
+         placeholder内では部分着色できないためラベルを分離 */
+      var addrField = function (id, label, inputHtml, wide) {
+        return '<div style="min-width:0;' + (wide ? 'grid-column:1/-1;' : '') + '">' +
+          '<label for="' + id + '" style="display:block;font-size:12.5px;font-weight:700;color:#4b5568;letter-spacing:.04em;margin-bottom:6px;">' +
+          label + '<span class="req-note">（必須）</span></label>' + inputHtml + '</div>';
+      };
+      var addrInputStyle = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-weight:400;color:#171c28;font-family:inherit;background:#fff;min-width:0;';
+      html += addrField('addrLabel', '名称', '<input id="addrLabel" placeholder="例：東京本社" maxlength="100" value="' + v('label') + '" style="' + addrInputStyle + '">');
+      html += addrField('addrPostal', '郵便番号', '<input id="addrPostal" placeholder="例：556-0014" inputmode="numeric" maxlength="8" value="' + v('postal') + '" style="' + addrInputStyle + '">' +
+        '<p id="addrPostalHint" style="font-size:11px;line-height:1.6;color:#8a8175;margin:6px 2px 0;">7桁の郵便番号を入力すると、都道府県・市区町村・町名まで自動で入力されます</p>' +
+        '<select id="addrPostalCandidates" aria-label="住所候補を選択" hidden style="' + addrInputStyle + 'margin-top:8px;"></select>');
+      html += addrField('addrPref', '都道府県', '<input id="addrPref" placeholder="大阪府" maxlength="20" value="' + v('prefecture') + '" style="' + addrInputStyle + '">');
+      html += addrField('addrCity', '市区町村', '<input id="addrCity" placeholder="大阪市浪速区大国" maxlength="100" value="' + v('city') + '" style="' + addrInputStyle + '">');
+      html += addrField('addrDetail', '番地・建物名', '<input id="addrDetail" placeholder="2丁目12番3-201号" maxlength="200" value="' + v('address') + '" style="' + addrInputStyle + 'background:var(--ivory);">', true);
+      html += addrField('addrName', '届け先氏名', '<input id="addrName" placeholder="山田 花子" maxlength="100" value="' + v('name') + '" style="' + addrInputStyle + '">');
+      html += addrField('addrPhone', '電話番号', '<input id="addrPhone" placeholder="090-0000-0000" type="tel" inputmode="tel" maxlength="20" value="' + v('phone') + '" style="' + addrInputStyle + '">');
       html += '</div>';
       html += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
         '<button id="addrSaveBtn" style="background:#0d1526;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:12px;letter-spacing:0.1em;cursor:pointer;font-family:inherit;">' + (editing ? '変更を保存する' : '登録する') + '</button>' +
@@ -1421,6 +1431,75 @@ button:disabled{opacity:.5;cursor:not-allowed}
       html += '</div>';
 
       document.getElementById('addrContent').innerHTML = html;
+
+      /* 20270102addrlabel1: 郵便番号7桁で住所自動入力（結账/アカウントと同じzipcloud） */
+      (function () {
+        var postalEl = document.getElementById('addrPostal');
+        var hintEl = document.getElementById('addrPostalHint');
+        var candEl = document.getElementById('addrPostalCandidates');
+        if (!postalEl) return;
+        var lastZip = '';
+        function applyResult(r) {
+          var town = String(r.address3 || '');
+          if (town.indexOf('以下に掲載がない場合') !== -1) town = '';
+          var prefEl = document.getElementById('addrPref');
+          var cityEl = document.getElementById('addrCity');
+          prefEl.value = r.address1 || '';
+          cityEl.value = (r.address2 || '') + town;
+          [prefEl, cityEl].forEach(function (el) {
+            if (window.HinokaFieldError) HinokaFieldError.clearOne(el);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          if (hintEl) { hintEl.textContent = '住所を入力いたしました：' + (r.address1 || '') + (r.address2 || '') + town + '　続けて番地・建物名をご入力ください'; hintEl.style.color = '#2e7d32'; }
+        }
+        postalEl.addEventListener('input', function () {
+          var zip = postalEl.value.replace(/[^0-9]/g, '').slice(0, 7);
+          postalEl.value = zip.length > 3 ? zip.slice(0, 3) + '-' + zip.slice(3) : zip;
+          if (zip.length !== 7) { lastZip = ''; return; }
+          if (zip === lastZip) return;
+          lastZip = zip;
+          var token = (postalEl._zipToken = (postalEl._zipToken || 0) + 1);
+          if (hintEl) { hintEl.textContent = '検索中です…'; hintEl.style.color = '#a07c2c'; }
+          fetch('https://zipcloud.ibsnet.co.jp/api/search?zipcode=' + zip)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (token !== postalEl._zipToken) return;
+              var results = (data.results || []).filter(function (r, i, arr) {
+                var key = r.address1 + '|' + r.address2 + '|' + r.address3;
+                return arr.findIndex(function (x) { return (x.address1 + '|' + x.address2 + '|' + x.address3) === key; }) === i;
+              });
+              if (!results.length) {
+                if (hintEl) { hintEl.textContent = '該当する住所が見つかりませんでした。郵便番号をご確認のうえ、手動でご入力ください。'; hintEl.style.color = '#c0392b'; }
+                return;
+              }
+              if (results.length === 1 || !candEl) { applyResult(results[0]); return; }
+              candEl.innerHTML = '';
+              var ph = document.createElement('option');
+              ph.value = ''; ph.textContent = '住所候補を選択（' + results.length + '件）';
+              candEl.appendChild(ph);
+              results.forEach(function (r, i) {
+                var o = document.createElement('option');
+                o.value = String(i);
+                o.textContent = r.address1 + r.address2 + String(r.address3 || '').replace('以下に掲載がない場合', '');
+                candEl.appendChild(o);
+              });
+              candEl.value = '';
+              candEl.onchange = function () {
+                if (candEl.value === '') return;
+                var r = results[parseInt(candEl.value, 10)];
+                candEl.hidden = true;
+                if (r) applyResult(r);
+              };
+              candEl.hidden = false;
+              if (hintEl) { hintEl.textContent = 'この郵便番号には' + results.length + '件の住所候補がございます。お届け先に合う住所をお選びください。'; hintEl.style.color = '#2e7d32'; }
+            }).catch(function () {
+              if (token !== postalEl._zipToken) return;
+              lastZip = '';
+              if (hintEl) { hintEl.textContent = '住所の検索に失敗いたしました。お手数ですが、手動でご入力ください。'; hintEl.style.color = '#c0392b'; }
+            });
+        });
+      })();
 
       document.querySelectorAll('.addr-edit-btn').forEach(function(btn) {
         btn.addEventListener('click', function() {
