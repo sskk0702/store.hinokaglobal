@@ -3675,3 +3675,20 @@ body .brand-chip.amex{min-width:42px}
 body .footer-chip.amex{min-width:46px}
 body .amex .amex-line{display:block;font:800 5.6px/1.18 Arial,Helvetica,sans-serif;letter-spacing:.07em;text-align:center;white-space:nowrap}
 body .footer-chip.amex .amex-line{font-size:6.2px}
+
+/* 20270102paysel1 支付方式选中态统一: 玻璃层白底曾覆盖结账页香槟选中底,
+   致カード选中白色/PayPal香槟不一致。全部支付方式(卡/PayPal/銀行振込/請求書払い)
+   选中=香槟玻璃底+深色边框, 未选中=白玻璃 */
+body.glass-page .pay-tab,body .pay-tab{
+  background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(255,252,246,.4))!important;
+  backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.88)!important;color:#1c1c1e!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92)!important}
+body.glass-page .pay-tab.active,body.glass-page .pay-tab.active:last-child,
+body .pay-tab.active,body .pay-tab.active:last-child{
+  background:linear-gradient(160deg,rgba(244,233,210,.92),rgba(226,205,164,.62))!important;
+  backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+  border:1.5px solid #101623!important;color:#0d1526!important;
+  box-shadow:0 12px 30px rgba(201,169,110,.25),inset 0 1px 0 rgba(255,255,255,.95)!important}
+body .pay-tab.active .pay-tab-sub{color:#6b5a35!important}
+body .pay-tab.active:hover,body .pay-tab.active:hover:last-child{border-color:#101623!important}
