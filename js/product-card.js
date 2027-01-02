@@ -572,16 +572,17 @@ document.head.appendChild(style);
 injectStyles();
 // firebase初期化（firebase-sync.js）後に読み込まれる前提だが、
 // 初期化が遅れる場合に備えて少し待って再試行する
-var tries = 0;
+var tries = 0; var _fbReadyHandled=false;
 (function initData() {
 if (typeof firebase!== 'undefined' && firebase.apps && firebase.apps.length) {
-watchViewer();
+_fbReadyHandled=true;watchViewer();
 loadReviews();
 return;
 }
-if (++tries <= 10) setTimeout(initData, 400);
+if (++tries <= 25) setTimeout(initData, 400);
 })();
 
+window.addEventListener('hinokaFirebaseReady', function(){ if(_fbReadyHandled) return; _fbReadyHandled=true; tries=99; watchViewer(); loadReviews(); });
 window.HinokaProductCard = {
 createCard: createCard,
 bindGrid: bindGrid,

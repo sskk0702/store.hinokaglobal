@@ -15,19 +15,30 @@
   <meta property="og:locale" content="ja_JP">
   <meta name="theme-color" content="#faf6ee">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <!-- 20270102perf1: 開屏滞在中に店内トップを先読みし、ENTER STORE遷移を高速化 -->
+  <!-- 20270102perf2: 開屏滞在中に店内トップを先読みし、ENTER STORE遷移を高速化 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="prefetch" href="store.html" as="document">
-  <link rel="preload" href="css/global.css?v=20270102perf1" as="style">
+    <link rel="preload" href="css/global.css?v=20270102perf1" as="style">
   <link rel="preload" href="css/design-system.css?v=20270101addrform1" as="style">
   <link rel="preload" href="assets/images/cat-daily.jpg" as="image" fetchpriority="high">
-  <link rel="prefetch" href="js/hinoka-ui.js?v=20261231toastscale1" as="script">
-  <link rel="prefetch" href="js/nav.js?v=20270101searchstats1" as="script">
-  <link rel="prefetch" href="js/products.js?v=20261231stockimg1" as="script">
-  <link rel="prefetch" href="js/product-card.js?v=20261231soldoutapple1" as="script">
+  <link rel="preload" href="js/hinoka-ui.js?v=20261231toastscale1" as="script">
+  <link rel="preload" href="js/nav.js?v=20270101searchstats1" as="script">
+  <link rel="preload" href="js/products.js?v=20261231stockimg1" as="script">
+  <link rel="preload" href="js/product-card.js?v=20270102perf2" as="script">
+  <link rel="preload" href="js/hinoka-mode.js?v=20270102perf2" as="script">
+  <link rel="preload" href="js/firebase-sync.js?v=20261227apple1" as="script">
+  <link rel="preload" href="js/firestore-products.js?v=20261229zh2ja1" as="script">
+  <link rel="preload" href="js/public-content.js?v=20270101searchstats1" as="script">
+  <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" as="script">
+  <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" as="script">
+  <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js" as="script">
+  <script>
+    // Safariはprefetch無効のためfetchでstore.html本体をHTTPキャッシュへ温める
+    (function(){var warm=function(){try{fetch('store.html',{credentials:'same-origin',priority:'low'}).catch(function(){});}catch(e){}};
+    if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:1200});else setTimeout(warm,300);})();
+  </script>
   <style>
     *{margin:0;padding:0;box-sizing:border-box}
     body{min-height:100svh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;background-color:#faf6ee;background-image:radial-gradient(ellipse 70% 50% at 50% 46%,rgba(226,205,164,.30),rgba(250,246,238,0) 68%),repeating-radial-gradient(ellipse 140% 90% at 50% -30%,rgba(201,169,110,.055) 0 1px,rgba(250,246,238,0) 1px 26px),repeating-linear-gradient(115deg,rgba(201,169,110,.035) 0 1px,rgba(250,246,238,0) 1px 9px),radial-gradient(ellipse 110% 80% at 50% 110%,rgba(201,169,110,.10),rgba(250,246,238,0) 60%)}

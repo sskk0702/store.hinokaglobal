@@ -393,6 +393,7 @@
     }
     setTimeout(watchAuthRetry, 800);
   }
+  window.addEventListener('hinokaFirebaseReady', function () { watchAuth(); window.HinokaMode.verifyEligibility(); });
   window.addEventListener('storage', function (e) {
     if (!e.key || e.key.indexOf('firebase:authUser:') === 0) guardCartOwnership();
   });
