@@ -3743,3 +3743,45 @@ body .pay-icons .brand-chip .pay-logo-wechat,body .footer-pay .footer-chip .pay-
 body .pay-icons .brand-chip .pay-logo-text>span:first-child,
 body .footer-pay .footer-chip .pay-logo-text>span:first-child{font-size:6px;letter-spacing:0}
 body .pay-icons .brand-chip .pay-logo-en,body .footer-pay .footer-chip .pay-logo-en{font-size:4.4px;letter-spacing:.02em}
+
+/* 20270102cooverflow1 结账卡溢出根治(Hua截图仍裁切): 根因=glassall把内层子卡
+   (請求書/クーポン)也做成玻璃卡, 但three-sections给它们的横向padding为0,
+   文字贴内卡边缘; ポイント说明nowrap省略未被glassfix覆盖。
+   移动端: 面板padding12 + 子卡margin0/padding16, 全部说明文换行不省略 */
+@media(max-width:900px){
+  body.glass-page .checkout-wrap{box-sizing:border-box;width:100%;max-width:100%;
+    padding-left:12px!important;padding-right:12px!important;overflow-x:clip}
+  body.glass-page .checkout-col,body.glass-page .checkout-col-left,
+  body.glass-page .checkout-col-mid,body.glass-page .checkout-col-right{
+    box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+  body.glass-page .checkout-col-left{padding:12px!important}
+  body.glass-page .checkout-col-left>.form-card,
+  body.glass-page .checkout-col-left>#receiptNameCard,
+  body.glass-page .checkout-col-left>#discountSection{
+    box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+    margin:0!important;padding:14px 16px!important}
+  body.glass-page .checkout-col-left>#receiptNameCard,
+  body.glass-page .checkout-col-left>#discountSection{margin-top:12px!important}
+  body.glass-page .checkout-col-mid>.form-card,
+  body.glass-page .checkout-summary{
+    box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+    margin:0!important;padding:16px!important}
+  body.glass-page #discountSection .card-title,
+  body.glass-page #receiptNameCard .card-title{padding-left:0!important;padding-right:0!important}
+  body.glass-page #discountSection .discount-row{padding-left:0!important;padding-right:0!important}
+  body.glass-page #discountMethodNote,body.glass-page #pointsRow>p,
+  body.glass-page #couponMsg,body.glass-page #pointsMsg,
+  body.glass-page .postal-hint,body.glass-page .coupon-native-detail,
+  body.glass-page .discount-hint{
+    white-space:normal!important;overflow:visible!important;
+    text-overflow:clip!important;overflow-wrap:anywhere;max-width:100%}
+  body.glass-page .form-group,body.glass-page .form-row,
+  body.glass-page .discount-row,body.glass-page .coupon-claim-row,
+  body.glass-page .discount-input-row,body.glass-page .pay-groups,
+  body.glass-page .pay-group,body.glass-page .summary-row,
+  body.glass-page .summary-total-row{min-width:0;max-width:100%;box-sizing:border-box}
+  body.glass-page .discount-input-row{flex-wrap:wrap!important}
+  body.glass-page .form-input,body.glass-page .discount-input,
+  body.glass-page .native-select,body.glass-page #couponNativeSelect{
+    box-sizing:border-box;max-width:100%;min-width:0}
+}
