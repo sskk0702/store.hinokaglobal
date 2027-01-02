@@ -2289,14 +2289,18 @@ html{scroll-padding-top:calc(var(--nav-h) + var(--hinoka-announce-h,0px) + 56px)
 #accountShell .order-search-clear[hidden]{display:none}
 #accountShell .order-search-go:active,#accountShell .order-search-clear:active{transform:translateY(-50%) scale(.9)}
 
-/*20270102acctswipe1 左右スワイプ切替: 跟手/回弹/滑入*/
-#accountShell .content-area{touch-action:pan-y}
+/*20270102acctswipe2 左右スワイプ切替: 全画面どこでも・跟手/回弹/滑入。
+  ドラッグ中はtransformだけ動かし、パネル内のbackdrop-filterを止めて
+  毛玻璃の再描画コストを消す（卡顿対策）。*/
+body{touch-action:pan-y}
 #accountShell .view-panel.swipe-drag{transition:none;will-change:transform}
-#accountShell .view-panel.swipe-settle{transition:transform .45s cubic-bezier(.22,1.25,.36,1),opacity .3s ease;will-change:transform}
-@keyframes acctViewInR{from{transform:translateX(44px);opacity:.35}to{transform:translateX(0);opacity:1}}
-@keyframes acctViewInL{from{transform:translateX(-44px);opacity:.35}to{transform:translateX(0);opacity:1}}
-#accountShell .view-panel.view-enter-r{animation:acctViewInR .38s cubic-bezier(.22,1,.36,1)}
-#accountShell .view-panel.view-enter-l{animation:acctViewInL .38s cubic-bezier(.22,1,.36,1)}
+#accountShell .view-panel.swipe-drag *,
+#accountShell .view-panel.swipe-settle *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#accountShell .view-panel.swipe-settle{transition:transform .45s cubic-bezier(.22,1.25,.36,1);will-change:transform}
+@keyframes acctViewInR{from{transform:translate3d(44px,0,0);opacity:.35}to{transform:translate3d(0,0,0);opacity:1}}
+@keyframes acctViewInL{from{transform:translate3d(-44px,0,0);opacity:.35}to{transform:translate3d(0,0,0);opacity:1}}
+#accountShell .view-panel.view-enter-r{animation:acctViewInR .38s cubic-bezier(.22,1,.36,1);will-change:transform}
+#accountShell .view-panel.view-enter-l{animation:acctViewInL .38s cubic-bezier(.22,1,.36,1);will-change:transform}
 #accountShell .mobile-nav{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){
   #accountShell .view-panel.view-enter-r,#accountShell .view-panel.view-enter-l{animation:none}

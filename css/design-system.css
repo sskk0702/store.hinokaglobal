@@ -3523,3 +3523,12 @@ body .search-go-btn:active,body .search-clear-btn:active{transform:translateY(-5
 select.form-input:has(> option[value=""]:checked){
   color:#8a9099;font-size:13px;font-weight:400;
 }
+
+/*20270102inputzoom1 iOSは入力欄の文字が16px未満だとフォーカス時に
+  ページを自動拡大し、戻しにくい。全站モバイルのinput/select/textareaを
+  16px以上にして拡大自体を防ぐ（maximum-scaleでズーム禁止はしない）。
+  placeholderは従来通り小さめ表示のまま。*/
+@media (max-width:820px){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  select,textarea{font-size:16px!important}
+}

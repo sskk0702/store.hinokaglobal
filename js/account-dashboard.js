@@ -1,4 +1,4 @@
-/* 20270102acctswipe1: 左右スワイプで隣の欄へ切替（跟手+吸附/回弹） */
+/* 20270102acctswipe2: 全画面どこでも左右スワイプ切替+rAF跟手（blur停止で軽量化） */
 /* 20270101searchbtn1: 注文検索框内ボタン+クリア×、enterkeyhint=search */
 (function () {
   var auth = firebase.auth();
@@ -1585,7 +1585,7 @@
       var on = p.id === 'view-' + viewId;
       p.classList.toggle('active', on);
       p.classList.remove('view-enter-r', 'view-enter-l', 'swipe-drag', 'swipe-settle');
-      p.style.transform = ''; p.style.opacity = '';
+      p.style.transform = '';
       if (on && dir !== 0 && viewId !== prevId) {
         void p.offsetWidth;
         p.classList.add(dir > 0 ? 'view-enter-r' : 'view-enter-l');
@@ -1597,27 +1597,36 @@
     scrollNavCapsuleIntoView(viewId);
   }
 
-  /*20270102acctswipe1 内容区の左右スワイプで隣の欄へ。
-    左スワイプ=次、右スワイプ=前。跟手位移し、松手時に
+  /*20270102acctswipe2 画面のどこ（页脚含む）でも左右スワイプで隣の欄へ。
+    左スワイプ=次、右スワイプ=前。跟手位移はrAFで1フレーム1回だけ
+    transform:translate3dを更新し、opacityは触らない。ドラッグ中は
+    パネル内のbackdrop-filterを止めて再描画を軽くする（卡顿対策）。
     距離(64px)か速度(24px+0.45px/ms)で吸附切替、足りなければ回弹。
-    先頭/末尾は橡皮筋抵抗で回弹。縦スクロール・横スクロール要素・
-    入力欄・弹窗/sheet表示中は発動しない。*/
+    先頭/末尾は橡皮筋抵抗。縦スクロール・横スクロール要素・入力欄
+    フォーカス中・弹窗/sheet/検索/メニュー表示中は発動しない。*/
   (function bindAccountSwipe() {
-    var area = document.querySelector('#accountShell .content-area');
-    if (!area) return;
+    var shell = document.getElementById('accountShell');
+    if (!shell) return;
     var startX = 0, startY = 0, dx = 0, dy = 0, tracking = false,
         locked = false, dead = false, panel = null, samples = [],
-        suppressClickUntil = 0;
+        suppressClickUntil = 0, rafId = 0, pendingMove = null;
+    function isFormEl(el) {
+      if (!el) return false;
+      var tag = (el.tagName || '').toLowerCase();
+      return tag === 'input' || tag === 'textarea' || tag === 'select' ||
+        el.isContentEditable;
+    }
     function blocked(target) {
-      if (document.querySelector('.modal-mask.show, .acct-sheet-mask')) return true;
+      if (shell.style.display === 'none' || !shell.offsetParent) return true;
+      if (isFormEl(document.activeElement)) return true;
+      if (document.querySelector('.modal-mask.show, .acct-sheet-mask, ' +
+          '#searchModal.open, #sideMenu.open')) return true;
       if (document.getElementById('acctDetailSheet') ||
           document.getElementById('acctSettingsSheet') ||
           document.getElementById('acctSummarySheet')) return true;
       var el = target;
-      while (el && el !== area) {
-        var tag = (el.tagName || '').toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' ||
-            el.isContentEditable) return true;
+      while (el && el !== document.body) {
+        if (isFormEl(el)) return true;
         if (el.scrollWidth > el.clientWidth + 4) {
           var ox = getComputedStyle(el).overflowX;
           if (ox === 'auto' || ox === 'scroll') return true;
@@ -1630,19 +1639,36 @@
       var i = navIndexOf(state.activeView) + dir;
       return (i >= 0 && i < navItems.length) ? navItems[i].id : null;
     }
+    function applyMove() {
+      rafId = 0;
+      if (!panel || pendingMove == null) return;
+      panel.style.transform = 'translate3d(' + pendingMove + 'px,0,0)';
+    }
+    function queueMove(move) {
+      pendingMove = move;
+      if (!rafId) rafId = requestAnimationFrame(applyMove);
+    }
+    function clearDrag(p) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      pendingMove = null;
+      p.classList.remove('swipe-drag');
+      p.style.transform = '';
+    }
     function settleBack() {
       if (!panel) return;
       var p = panel;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      pendingMove = null;
       p.classList.remove('swipe-drag');
       p.classList.add('swipe-settle');
-      p.style.transform = ''; p.style.opacity = '';
+      requestAnimationFrame(function () { p.style.transform = ''; });
       setTimeout(function () { p.classList.remove('swipe-settle'); }, 480);
     }
-    area.addEventListener('touchstart', function (e) {
+    document.addEventListener('touchstart', function (e) {
       tracking = false; locked = false; dead = false; dx = 0; dy = 0;
       if (e.touches.length !== 1) return;
       var t = e.touches[0];
-      if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+      if (t.clientX < 16 || t.clientX > window.innerWidth - 16) return;
       if (blocked(e.target)) return;
       panel = document.getElementById('view-' + state.activeView);
       if (!panel) return;
@@ -1650,7 +1676,7 @@
       samples = [{ x: t.clientX, t: performance.now() }];
       tracking = true;
     }, { passive: true });
-    area.addEventListener('touchmove', function (e) {
+    document.addEventListener('touchmove', function (e) {
       if (!tracking || dead || e.touches.length !== 1) return;
       var t = e.touches[0];
       dx = t.clientX - startX; dy = t.clientY - startY;
@@ -1658,15 +1684,14 @@
       if (samples.length > 6) samples.shift();
       if (!locked) {
         if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { dead = true; return; }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) locked = true;
-        else return;
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          locked = true;
+          panel.classList.add('swipe-drag');
+        } else return;
       }
       e.preventDefault();
       var dir = dx < 0 ? 1 : -1;
-      var move = adjacent(dir) ? dx : dx * 0.35;
-      panel.classList.add('swipe-drag');
-      panel.style.transform = 'translateX(' + move + 'px)';
-      panel.style.opacity = String(1 - Math.min(Math.abs(move) / 900, 0.18));
+      queueMove(adjacent(dir) ? dx : dx * 0.35);
     }, { passive: false });
     function end(e) {
       if (!tracking) return;
@@ -1687,18 +1712,17 @@
         (Math.abs(dx) >= 24 && Math.abs(vx) >= 0.45 &&
          Math.sign(vx) === Math.sign(dx)));
       if (commit) {
-        panel.classList.remove('swipe-drag');
-        panel.style.transform = ''; panel.style.opacity = '';
+        clearDrag(panel);
         switchView(target, { dir: dir });
       } else settleBack();
       dx = 0;
     }
-    area.addEventListener('touchend', end, { passive: true });
-    area.addEventListener('touchcancel', function () {
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', function () {
       if (tracking && locked) settleBack();
       tracking = false; locked = false; dx = 0;
     }, { passive: true });
-    area.addEventListener('click', function (e) {
+    document.addEventListener('click', function (e) {
       if (Date.now() < suppressClickUntil) {
         e.preventDefault(); e.stopPropagation();
       }
