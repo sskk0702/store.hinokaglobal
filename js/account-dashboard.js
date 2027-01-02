@@ -1,3 +1,4 @@
+/* 20270102acctswipe1: 左右スワイプで隣の欄へ切替（跟手+吸附/回弹） */
 /* 20270101searchbtn1: 注文検索框内ボタン+クリア×、enterkeyhint=search */
 (function () {
   var auth = firebase.auth();
@@ -1558,15 +1559,151 @@
     });
   }
 
-  function switchView(viewId) {
+  function navIndexOf(viewId) {
+    for (var i = 0; i < navItems.length; i++) if (navItems[i].id === viewId) return i;
+    return -1;
+  }
+  function scrollNavCapsuleIntoView(viewId) {
+    var nav = document.getElementById('mobileNav');
+    if (!nav || !nav.offsetParent) return;
+    var btn = nav.querySelector('.nav-btn[data-view="' + viewId + '"]');
+    if (!btn) return;
+    var left = btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2;
+    try { nav.scrollTo({ left: Math.max(0, left), behavior: 'smooth' }); }
+    catch (e) { nav.scrollLeft = Math.max(0, left); }
+  }
+  function switchView(viewId, opts) {
+    opts = opts || {};
+    var prevId = state.activeView;
+    var dir = opts.dir != null ? opts.dir
+      : (navIndexOf(viewId) > navIndexOf(prevId) ? 1
+        : navIndexOf(viewId) < navIndexOf(prevId) ? -1 : 0);
     if (typeof closeSummarySheet === 'function') closeSummarySheet();
     state.activeView = viewId;
     try { history.replaceState(null, '', '#' + viewId); } catch(e) {}
-    document.querySelectorAll('.view-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'view-' + viewId); });
+    document.querySelectorAll('.view-panel').forEach(function (p) {
+      var on = p.id === 'view-' + viewId;
+      p.classList.toggle('active', on);
+      p.classList.remove('view-enter-r', 'view-enter-l', 'swipe-drag', 'swipe-settle');
+      p.style.transform = ''; p.style.opacity = '';
+      if (on && dir !== 0 && viewId !== prevId) {
+        void p.offsetWidth;
+        p.classList.add(dir > 0 ? 'view-enter-r' : 'view-enter-l');
+      }
+    });
     document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.view === viewId); });
     renderCurrentView();
     window.scrollTo(0, 0);
+    scrollNavCapsuleIntoView(viewId);
   }
+
+  /*20270102acctswipe1 内容区の左右スワイプで隣の欄へ。
+    左スワイプ=次、右スワイプ=前。跟手位移し、松手時に
+    距離(64px)か速度(24px+0.45px/ms)で吸附切替、足りなければ回弹。
+    先頭/末尾は橡皮筋抵抗で回弹。縦スクロール・横スクロール要素・
+    入力欄・弹窗/sheet表示中は発動しない。*/
+  (function bindAccountSwipe() {
+    var area = document.querySelector('#accountShell .content-area');
+    if (!area) return;
+    var startX = 0, startY = 0, dx = 0, dy = 0, tracking = false,
+        locked = false, dead = false, panel = null, samples = [],
+        suppressClickUntil = 0;
+    function blocked(target) {
+      if (document.querySelector('.modal-mask.show, .acct-sheet-mask')) return true;
+      if (document.getElementById('acctDetailSheet') ||
+          document.getElementById('acctSettingsSheet') ||
+          document.getElementById('acctSummarySheet')) return true;
+      var el = target;
+      while (el && el !== area) {
+        var tag = (el.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' ||
+            el.isContentEditable) return true;
+        if (el.scrollWidth > el.clientWidth + 4) {
+          var ox = getComputedStyle(el).overflowX;
+          if (ox === 'auto' || ox === 'scroll') return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    }
+    function adjacent(dir) {
+      var i = navIndexOf(state.activeView) + dir;
+      return (i >= 0 && i < navItems.length) ? navItems[i].id : null;
+    }
+    function settleBack() {
+      if (!panel) return;
+      var p = panel;
+      p.classList.remove('swipe-drag');
+      p.classList.add('swipe-settle');
+      p.style.transform = ''; p.style.opacity = '';
+      setTimeout(function () { p.classList.remove('swipe-settle'); }, 480);
+    }
+    area.addEventListener('touchstart', function (e) {
+      tracking = false; locked = false; dead = false; dx = 0; dy = 0;
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0];
+      if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+      if (blocked(e.target)) return;
+      panel = document.getElementById('view-' + state.activeView);
+      if (!panel) return;
+      startX = t.clientX; startY = t.clientY;
+      samples = [{ x: t.clientX, t: performance.now() }];
+      tracking = true;
+    }, { passive: true });
+    area.addEventListener('touchmove', function (e) {
+      if (!tracking || dead || e.touches.length !== 1) return;
+      var t = e.touches[0];
+      dx = t.clientX - startX; dy = t.clientY - startY;
+      samples.push({ x: t.clientX, t: performance.now() });
+      if (samples.length > 6) samples.shift();
+      if (!locked) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { dead = true; return; }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) locked = true;
+        else return;
+      }
+      e.preventDefault();
+      var dir = dx < 0 ? 1 : -1;
+      var move = adjacent(dir) ? dx : dx * 0.35;
+      panel.classList.add('swipe-drag');
+      panel.style.transform = 'translateX(' + move + 'px)';
+      panel.style.opacity = String(1 - Math.min(Math.abs(move) / 900, 0.18));
+    }, { passive: false });
+    function end(e) {
+      if (!tracking) return;
+      tracking = false;
+      if (!locked || dead) { dx = 0; return; }
+      suppressClickUntil = Date.now() + 350;
+      var now = performance.now(), vx = 0;
+      for (var i = samples.length - 1; i >= 0; i--) {
+        if (now - samples[i].t >= 60) {
+          vx = (samples[samples.length - 1].x - samples[i].x) /
+               Math.max(1, samples[samples.length - 1].t - samples[i].t);
+          break;
+        }
+      }
+      var dir = dx < 0 ? 1 : -1;
+      var target = adjacent(dir);
+      var commit = target && (Math.abs(dx) >= 64 ||
+        (Math.abs(dx) >= 24 && Math.abs(vx) >= 0.45 &&
+         Math.sign(vx) === Math.sign(dx)));
+      if (commit) {
+        panel.classList.remove('swipe-drag');
+        panel.style.transform = ''; panel.style.opacity = '';
+        switchView(target, { dir: dir });
+      } else settleBack();
+      dx = 0;
+    }
+    area.addEventListener('touchend', end, { passive: true });
+    area.addEventListener('touchcancel', function () {
+      if (tracking && locked) settleBack();
+      tracking = false; locked = false; dx = 0;
+    }, { passive: true });
+    area.addEventListener('click', function (e) {
+      if (Date.now() < suppressClickUntil) {
+        e.preventDefault(); e.stopPropagation();
+      }
+    }, true);
+  })();
 
   function renderUser(user) {
     var name    = user.displayName || (user.email ? user.email.split('@')[0] : 'HINOKA MEMBER');
