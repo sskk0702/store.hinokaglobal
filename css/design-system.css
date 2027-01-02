@@ -3711,3 +3711,35 @@ body .pay-icons .brand-chip{width:56px;min-width:56px!important;height:24px;padd
 body .pay-icons .brand-chip.alipay,body .pay-icons .brand-chip.wechat{width:56px}
 body .footer-pay .footer-chip{width:56px;min-width:56px!important;height:26px;padding:0 2px;box-sizing:border-box}
 body .footer-pay .footer-chip.alipay,body .footer-pay .footer-chip.wechat{width:56px}
+
+/* 20270102payclean1 结账支付区重做干净(Hua: 白/香槟混底重叠, 排版折叠裁切):
+   徽章统一实白底与选中香槟底清晰分层, 文字nowrap不换行不裁切,
+   图标+文字等比缩小适配4列格宽(390px下格宽约35px). 购物车/页脚同统一白底 */
+body .brand-chip,body .footer-chip,body.glass-page .brand-chip,body.glass-page .footer-chip{
+  background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  border:1px solid rgba(13,21,38,.12)!important;white-space:nowrap!important;overflow:hidden}
+body .brand-chip *,body .footer-chip *{white-space:nowrap!important;flex-shrink:0}
+body .pay-tab:not(.pay-tab-paypal) .pay-brands{gap:3px}
+body .pay-tab:not(.pay-tab-paypal) .brand-chip{padding:0 1px;gap:2px}
+body .pay-tab .brand-chip.visa{font-size:9px;letter-spacing:.02em}
+body .pay-tab .brand-chip.jcb{font-size:8.5px;letter-spacing:.02em}
+body .pay-tab .mc-circles{transform:scale(.7)}
+body .pay-tab .brand-chip.amex .amex-line{font-size:4.8px;letter-spacing:.03em}
+body .pay-tab .brand-chip.applepay,body .pay-tab .brand-chip.gpay{font-size:8px;letter-spacing:0;gap:2px}
+body .pay-tab .brand-chip.applepay svg{width:8px;height:10px}
+body .pay-tab .brand-chip.gpay svg{width:10px;height:10px}
+body .pay-tab .brand-chip.alipay,body .pay-tab .brand-chip.wechat{gap:2px;padding:0 1px}
+body .pay-tab .brand-chip .pay-logo-icon{width:10px;height:10px;font-size:7px;border-radius:2.5px}
+body .pay-tab .brand-chip .pay-logo-wechat{width:10px;height:10px}
+body .pay-tab .brand-chip .pay-logo-text>span:first-child{font-size:4.8px;letter-spacing:0}
+body .pay-tab .brand-chip .pay-logo-en{font-size:3.8px;letter-spacing:.02em}
+body .pay-icons .brand-chip,body .footer-pay .footer-chip{padding:0 2px;gap:2px}
+body .pay-icons .brand-chip.applepay,body .pay-icons .brand-chip.gpay,
+body .footer-pay .footer-chip.applepay,body .footer-pay .footer-chip.gpay{font-size:9px;letter-spacing:0}
+body .pay-icons .brand-chip.applepay svg,body .footer-pay .footer-chip.applepay svg{width:9px;height:11px}
+body .pay-icons .brand-chip.gpay svg,body .footer-pay .footer-chip.gpay svg{width:11px;height:11px}
+body .pay-icons .brand-chip .pay-logo-icon,body .footer-pay .footer-chip .pay-logo-icon{width:13px;height:13px;font-size:9px}
+body .pay-icons .brand-chip .pay-logo-wechat,body .footer-pay .footer-chip .pay-logo-wechat{width:13px;height:13px}
+body .pay-icons .brand-chip .pay-logo-text>span:first-child,
+body .footer-pay .footer-chip .pay-logo-text>span:first-child{font-size:6px;letter-spacing:0}
+body .pay-icons .brand-chip .pay-logo-en,body .footer-pay .footer-chip .pay-logo-en{font-size:4.4px;letter-spacing:.02em}
