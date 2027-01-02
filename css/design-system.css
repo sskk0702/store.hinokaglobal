@@ -3553,3 +3553,82 @@ body select:not([multiple]):not(.payment-select){
   padding-right:38px!important}
 body select[multiple]{background-image:none!important}
 @media(prefers-reduced-motion:reduce){details>summary::after{transition:none!important}}
+
+/* 20270102glassall1 全站Appleガラス質感統一（法人/ヘルプ頁同款）
+   対象頁は body.glass-page。光晕背景+毛玻璃カード+白描辺+内高光。
+   admin は対象外（class を付けない）。 */
+body.glass-page{background:linear-gradient(165deg,#fdfaf3 0%,#faf3e4 42%,#f6ecda 100%)!important}
+body.glass-page::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(560px 380px at 12% -4%,rgba(233,207,160,.55),transparent 62%),
+             radial-gradient(640px 440px at 96% 12%,rgba(214,226,240,.45),transparent 64%),
+             radial-gradient(520px 420px at 50% 108%,rgba(240,214,196,.5),transparent 62%)}
+/* 1 商品一覧: 区画の平底を透明化し筛选をガラス胶囊に */
+body.glass-page .products-section{background:transparent!important}
+body.glass-page .sort-trigger,body.glass-page .filter-pill,body.glass-page .filter-clear{
+  background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,252,246,.42))!important;
+  backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 14px rgba(122,96,48,.07)!important}
+body.glass-page .filter-pill.active{background:linear-gradient(160deg,rgba(244,233,210,.95),rgba(226,205,164,.75))!important;color:#241a11!important;font-weight:700}
+body.glass-page .sort-menu{background:linear-gradient(160deg,rgba(255,255,255,.88),rgba(255,252,246,.72))!important;
+  backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:18px!important;
+  box-shadow:0 20px 44px rgba(122,96,48,.14),inset 0 1px 0 rgba(255,255,255,.95)!important}
+/* 1 主页下半部: trust条/分類/商品区を光晕底に統一 */
+body.glass-page .trust-strip{background:rgba(255,252,246,.38)!important;
+  backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
+  border-bottom:1px solid rgba(255,255,255,.75)!important}
+body.glass-page .category-card{border:1px solid rgba(255,255,255,.85)!important;border-radius:22px!important;
+  box-shadow:0 16px 38px rgba(122,96,48,.10),inset 0 1px 0 rgba(255,255,255,.9)!important}
+body.glass-page .home-tabs button{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(255,252,246,.38))!important;
+  backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.9)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.95)!important}
+body.glass-page .home-tabs button[aria-selected="true"]{background:linear-gradient(160deg,rgba(38,52,84,.94),rgba(13,21,38,.9))!important;color:#e8d5a8!important}
+/* 2 結帳/购物车/成功: 実心白カードを毛玻璃に */
+body.glass-page .form-card,body.glass-page .discount-section,body.glass-page .checkout-summary,
+body.glass-page .checkout-col-left,body.glass-page #cartItems,body.glass-page .cart-summary,
+body.glass-page .order-card,body.glass-page .success-box{
+  background:linear-gradient(160deg,rgba(255,255,255,.74),rgba(255,252,246,.46))!important;
+  backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.88)!important;border-radius:26px!important;
+  box-shadow:0 20px 48px rgba(122,96,48,.09),inset 0 1px 0 rgba(255,255,255,.92)!important}
+body.glass-page .coupon-card,body.glass-page .pay-tab,body.glass-page .brand-chip,
+body.glass-page .paypal-panel-box,body.glass-page .info-box,body.glass-page .security-note{
+  background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(255,252,246,.4))!important;
+  backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.88)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92)!important}
+body.glass-page .coupon-card.selected{background:linear-gradient(160deg,rgba(244,233,210,.92),rgba(226,205,164,.6))!important}
+body.glass-page .cart-item:hover{background:rgba(255,255,255,.5)!important}
+body.glass-page .order-items-table th{background:rgba(244,233,210,.55)!important}
+/* 3 商品詳細/法人紹介: 情報カード・関連カードを毛玻璃に */
+body.glass-page .product-gallery,body.glass-page .gallery-main,body.glass-page .related-card,
+body.glass-page .delivery-note,body.glass-page .b2b-sec,body.glass-page .b2b-card{
+  background:linear-gradient(160deg,rgba(255,255,255,.74),rgba(255,252,246,.46))!important;
+  backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.88)!important;border-radius:24px!important;
+  box-shadow:0 18px 44px rgba(122,96,48,.09),inset 0 1px 0 rgba(255,255,255,.92)!important}
+body.glass-page .buy-now-btn,body.glass-page .restock-btn,body.glass-page .review-form-toggle{
+  background:linear-gradient(160deg,rgba(255,255,255,.7),rgba(255,252,246,.42))!important;
+  backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);
+  border-radius:999px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.92)!important}
+body.glass-page .size-chart tr:nth-child(even) td{background:rgba(244,233,210,.4)!important}
+/* 4 法律頁: 警告框をガラスに（inline旧方角の上書き用class） */
+body.glass-page .legal-warning{background:linear-gradient(160deg,rgba(252,240,205,.78),rgba(246,226,178,.5))!important;
+  backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:20px!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 26px rgba(160,125,60,.1)!important}
+/* 5 愿望清单: 商品カードは一覧と同款（既存glass底に光晕+画像円角を補強） */
+body.glass-page .wishlist-section .product-card{
+  background:linear-gradient(160deg,rgba(255,255,255,.74),rgba(255,252,246,.46))!important;
+  border:1px solid rgba(255,255,255,.88)!important;
+  box-shadow:0 16px 38px rgba(122,96,48,.09),inset 0 1px 0 rgba(255,255,255,.92)!important}
+body.glass-page .wishlist-section .product-image-wrapper{border-radius:18px!important;overflow:hidden}
+/* 6 取消/404: 点陣・旧ヘッダーを光晕ガラスに */
+body.glass-page .cancel-page,body.glass-page>main{
+  background:linear-gradient(160deg,rgba(255,255,255,.74),rgba(255,252,246,.46));
+  backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.88);border-radius:28px;
+  box-shadow:0 20px 48px rgba(122,96,48,.1),inset 0 1px 0 rgba(255,255,255,.92)}
+body.glass-page>main{margin:28px auto;max-width:760px;width:calc(100% - 32px);box-sizing:border-box}
+body.glass-page .cancel-title,body.glass-page>main h1{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Hiragino Sans","Noto Sans JP",sans-serif!important;font-weight:700!important;letter-spacing:.02em!important;color:#0d1526}
