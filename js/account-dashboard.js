@@ -6669,8 +6669,8 @@
         var input = document.getElementById(btn.dataset.target);
         var showPw = input.type === 'password';
         input.type = showPw ? 'text' : 'password';
-        /*20270102pweye1 隠れている時は閉眼（斜線）、表示中は開眼*/
-        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (showPw ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>') + '</svg>';
+        /*20270102pweyeapple1 隠れている時は閉眼（斜線）、表示中は開眼*/
+        btn.innerHTML = '<svg width="22" height="19" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (showPw ? '<path d="M1.5 12C5 5.8 8.8 3.6 14 3.6c5.2 0 9 2.2 12.5 8.4-3.5 6.2-7.3 8.4-12.5 8.4-5.2 0-9-2.2-12.5-8.4Z"/><circle cx="14" cy="12" r="3.4"/>' : '<path d="M1.5 12C5 5.8 8.8 3.6 14 3.6c2.2 0 4.2.5 6 1.5M23.2 7.2c1.4 1.4 2.5 3 3.3 4.8-3.5 6.2-7.3 8.4-12.5 8.4-2.2 0-4.2-.5-6-1.5M4.8 16.8C3.4 15.4 2.3 13.8 1.5 12"/><path d="M10.8 10.4a3.4 3.4 0 0 1 2.4-1.7M17.2 13.6a3.4 3.4 0 0 1-2.4 1.7"/><path d="M4.5 19.5 23.5 4.5"/>') + '</svg>';
         btn.setAttribute('aria-pressed', showPw ? 'true' : 'false');
         btn.setAttribute('aria-label', showPw ? 'パスワードを非表示' : 'パスワードを表示');
       });
@@ -6685,10 +6685,10 @@
         btn.classList.toggle('is-on', isPassword);
         var svg = btn.querySelector('svg');
         if (svg) {
-          /*20270102pweye1 表示中=開眼、隠れている時=閉眼（斜線）*/
+          /*20270102pweyeapple1 表示中=開眼、隠れている時=閉眼（斜線）*/
           svg.innerHTML = isPassword
-            ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
-            : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
+            ? '<path d="M1.5 12C5 5.8 8.8 3.6 14 3.6c5.2 0 9 2.2 12.5 8.4-3.5 6.2-7.3 8.4-12.5 8.4-5.2 0-9-2.2-12.5-8.4Z"/><circle cx="14" cy="12" r="3.4"/>'
+            : '<path d="M1.5 12C5 5.8 8.8 3.6 14 3.6c2.2 0 4.2.5 6 1.5M23.2 7.2c1.4 1.4 2.5 3 3.3 4.8-3.5 6.2-7.3 8.4-12.5 8.4-2.2 0-4.2-.5-6-1.5M4.8 16.8C3.4 15.4 2.3 13.8 1.5 12"/><path d="M10.8 10.4a3.4 3.4 0 0 1 2.4-1.7M17.2 13.6a3.4 3.4 0 0 1-2.4 1.7"/><path d="M4.5 19.5 23.5 4.5"/>';
         }
       });
     });
