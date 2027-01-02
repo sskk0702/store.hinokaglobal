@@ -118,6 +118,7 @@
     .quote-combo-item .qc-name{font-size:12.5px;font-weight:600;color:#2c3852;line-height:1.45}
     .quote-combo-item .qc-code{font-size:10.5px;color:#8a8175;letter-spacing:.04em}
     .quote-combo-empty{padding:12px;font-size:11.5px;color:#8a8175;text-align:center}
+  .tier.current-tier{outline:2px solid #c9a96e;outline-offset:2px}.tier .current-badge{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:999px;background:linear-gradient(160deg,rgba(243,227,187,.9),rgba(227,201,141,.75));border:1px solid rgba(255,255,255,.85);font-size:10px;font-weight:700;letter-spacing:.1em;color:#0d1526}
   </style>
   <link rel="stylesheet" href="css/design-system.css?v=20270102coedge1">
   <style>/*20261230b2bapple1 法人页Apple质感全改*/
@@ -163,17 +164,17 @@
     <div class="eyebrow">HINOKA BUSINESS</div>
     <h1>法人向けサービス</h1>
     <div class="gold-line"></div>
-    <p>法人会員様には、会員ランクに応じた法人価格（最大8% OFF）と請求書払い（月末締め翌月末払い）をご利用いただけます。</p>
+    <p id="b2bHeroText">法人会員様には、会員ランクに応じた法人価格（最大8% OFF）と請求書払い（月末締め翌月末払い）をご利用いただけます。</p>
     <div class="b2b-ctas">
-      <a href="account.html#register-b2b" class="b2b-cta primary">法人会員のお申し込み</a>
-      <a href="#quote-section" class="b2b-cta ghost">お見積もり依頼</a>
+      <a href="account.html#register-b2b" class="b2b-cta primary" id="b2bHeroPrimary">法人会員のお申し込み</a>
+      <a href="#quote-section" class="b2b-cta ghost" id="b2bHeroSecondary">お見積もり依頼</a>
     </div>
-    <div class="note">登録・年会費無料 ／ 審査制（通常1〜3営業日）</div>
+    <div class="note" id="b2bHeroNote">登録・年会費無料 ／ 審査制（通常1〜3営業日）</div>
   </section>
 
   <div class="b2b-wrap">
 
-    <section class="b2b-sec">
+    <section class="b2b-sec" id="b2bBenefitsSec">
       <div class="sec-head"><div class="eyebrow">Benefits</div><h2>法人会員の特典</h2><div class="gold-line"></div></div>
       <div class="benefits">
         <div class="benefit">
@@ -199,7 +200,7 @@
       </div>
     </section>
 
-    <section class="b2b-sec">
+    <section class="b2b-sec" id="b2bTierSec">
       <div class="sec-head"><div class="eyebrow">Member Tier</div><h2>法人会員ランク</h2><div class="gold-line"></div></div>
       <div class="tiers">
         <div class="tier">
@@ -222,7 +223,7 @@
       ※ 累計対象金額は、割引適用後の商品代金の累計です。ランクは自動判定され、降格はありません。</p>
     </section>
 
-    <section class="b2b-sec">
+    <section class="b2b-sec" id="b2bFlowSec">
       <div class="sec-head"><div class="eyebrow">How to Apply</div><h2>お申し込みの流れ</h2><div class="gold-line"></div></div>
       <div class="flow">
         <div class="step"><div class="num">1</div><h3>法人会員登録</h3><p>会社情報と法人番号をご入力のうえ、審査書類をアップロードしてください。</p></div>
@@ -302,8 +303,8 @@
       </div>
     </section>
 
-    <section class="contact-band">
-      <h2>法人会員のお申し込み</h2>
+    <section class="contact-band" id="b2bContactBand">
+      <h2 id="b2bContactTitle">法人会員のお申し込み</h2>
       <p>審査完了後、法人価格と請求書払いをご利用いただけます。<br>ご不明点は <a href="mailto:info@hinokaglobal.com" style="color:#e8d5a8;">info@hinokaglobal.com</a> までお問い合わせください。</p>
       <div class="b2b-ctas">
         <a href="account.html#register-b2b" class="b2b-cta primary">法人会員のお申し込み</a>
@@ -493,5 +494,63 @@
   <script defer src="js/back-to-top.js?v=20261225top2"></script>
 <script defer src="js/ga4-loader.js?v=20261229ga4id1"></script>
   <script defer src="js/cookie-notice.js?v=20270101cookie2"></script>
+
+  <script>
+  /* 20270102b2bstate1: 法人页状态感知 整页按现实状态显示 */
+  (function(){
+    function $(id){return document.getElementById(id)}
+    function setHero(text,primaryText,primaryHref,note){
+      if(text)$('b2bHeroText').textContent=text;
+      var a=$('b2bHeroPrimary'); if(a){a.textContent=primaryText;a.href=primaryHref;}
+      if(note!=null)$('b2bHeroNote').textContent=note;
+    }
+    function hide(id){var e=$(id);if(e)e.style.display='none';}
+    function contact(title,primaryText,primaryHref){
+      $('b2bContactTitle').textContent=title;
+      var a=document.querySelector('#b2bContactBand .b2b-cta.primary');
+      if(a){a.textContent=primaryText;a.href=primaryHref;}
+      var g=document.querySelector('#b2bContactBand .b2b-cta.ghost');
+      if(g)g.style.display='none';
+    }
+    function apply(data){
+      var approved=data.accountType==='b2b'||data.b2bStatus==='approved';
+      var pending=!approved&&data.b2bStatus==='pending';
+      if(approved){
+        var spent=Math.max(0,Number(data.totalSpent)||0);
+        var tier=spent>=2000000?['PLATINUM',8]:spent>=500000?['GOLD',5]:['STANDARD',3];
+        setHero('法人会員としてご利用中です。現在のランク「'+tier[0]+'」（'+tier[1]+'% OFF）と請求書払い（月末締め翌月末払い）が適用されています。',
+          '法人ダッシュボードへ','b2b-dashboard.html','現在のランク：'+tier[0]+' ／ 法人価格 '+tier[1]+'% OFF 適用中');
+        hide('b2bFlowSec');
+        var bh=document.querySelector('#b2bBenefitsSec h2'); if(bh)bh.textContent='ご利用中の法人特典';
+        document.querySelectorAll('#b2bTierSec .tier').forEach(function(el){
+          var n=el.querySelector('.name');
+          if(n&&n.textContent.trim()===tier[0]){el.classList.add('current-tier');
+            var b=document.createElement('div');b.className='current-badge';b.textContent='現在のランク';el.appendChild(b);}
+        });
+        contact('法人ダッシュボード','法人ダッシュボードへ','b2b-dashboard.html');
+      }else if(pending){
+        setHero('法人会員のお申し込みを受け付けており、現在審査中です。審査には通常1〜3営業日をいただいております。結果はメールにてご連絡いたします。',
+          '審査状況を確認する','account.html','審査中 ／ 結果はメールにてご連絡いたします');
+        var fh=document.querySelector('#b2bFlowSec h2'); if(fh)fh.textContent='審査の進み方';
+        contact('審査中です','マイアカウントへ','account.html');
+      }else{
+        setHero('個人会員のお客様は、法人会員へのアップグレード申請により、法人価格（最大8% OFF）と請求書払いをご利用いただけます。',
+          '法人会員へアップグレード申請','account.html','登録・年会費無料 ／ 審査制（通常1〜3営業日）');
+        contact('法人会員へアップグレード','アップグレード申請へ','account.html');
+      }
+    }
+    function run(){
+      if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length)return;
+      firebase.auth().onAuthStateChanged(function(user){
+        if(!user)return; /* 未登录=申请引导(默认) */
+        firebase.firestore().collection('users').doc(user.uid).get()
+          .then(function(doc){apply(doc.exists?doc.data():{});})
+          .catch(function(){});
+      });
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(run,300);});
+    else setTimeout(run,300);
+  })();
+  </script>
 </body>
 </html>
