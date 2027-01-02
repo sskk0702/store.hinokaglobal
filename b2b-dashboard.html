@@ -216,6 +216,45 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .b2b-hero.is-tier-standard .hero-stat-label,.b2b-hero.is-tier-gold .hero-stat-label{color:#8a8175}
 
 
+/* ── 20270102b2bdashglass1: Appleガラス質感（ログイン頁同款・香槟玻璃） ── */
+body{background:linear-gradient(165deg,#fdfaf3 0%,#faf3e4 42%,#f6ecda 100%)!important;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(560px 380px at 12% -4%,rgba(233,207,160,.55),transparent 62%),radial-gradient(640px 440px at 96% 12%,rgba(214,226,240,.45),transparent 64%),radial-gradient(520px 420px at 50% 108%,rgba(240,214,196,.5),transparent 62%)}
+.b2b-hero,.tier-info,.action-card,.activity-card,.side-card,.pw-card{background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(255,252,246,.46))!important;backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.85)!important;border-radius:26px;box-shadow:0 20px 48px rgba(122,96,48,.10),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.35)}
+.b2b-hero.is-tier-standard{background:linear-gradient(150deg,rgba(255,253,249,.78),rgba(250,243,231,.52))!important}
+.b2b-hero.is-tier-gold{background:linear-gradient(135deg,rgba(253,246,221,.82),rgba(243,223,174,.58) 52%,rgba(255,248,226,.7))!important}
+.b2b-hero.is-tier-platinum{background:linear-gradient(155deg,rgba(28,41,71,.88),rgba(12,16,25,.92) 55%,rgba(4,6,12,.94))!important}
+.hero-avatar-ring{background:rgba(255,255,255,.55)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 20px rgba(138,100,32,.14)}
+.hero-info-rank{background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.hero-stat-num{font-weight:600}
+.tier-col{border-radius:20px}
+.tier-grid .tier-col.tier-standard{background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(255,252,246,.4));backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);border-color:rgba(255,255,255,.85)}
+.action-card{transition:transform .18s cubic-bezier(.32,1.3,.38,1),box-shadow .25s}
+.action-card:hover{box-shadow:0 24px 52px rgba(122,96,48,.14),inset 0 1px 0 rgba(255,255,255,.95)}
+.action-icon{background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.pricing-banner{background:linear-gradient(150deg,rgba(20,28,46,.9),rgba(13,21,38,.94) 60%,rgba(12,16,25,.95));backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.22);border-radius:26px;box-shadow:0 24px 54px rgba(13,21,38,.22),inset 0 1px 0 rgba(255,255,255,.25)}
+.pricing-cta{background:linear-gradient(160deg,#e9d5a8,#c9a96e);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 10px 24px rgba(160,120,50,.3)}
+.side-card h3,.pw-card h3{border-bottom-color:rgba(201,169,110,.22)}
+.info-row,.support-row{border-bottom-color:rgba(201,169,110,.14)}
+.pw-input{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.85);border-radius:14px;padding:0 42px 0 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.pw-input:focus{border-color:rgba(201,169,110,.65);box-shadow:0 0 0 3px rgba(201,169,110,.16),inset 0 1px 0 rgba(255,255,255,.9)}
+.pw-eye{right:6px}
+.pw-save,.payment-save-btn{background:linear-gradient(160deg,#22304f,#0d1526);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 26px rgba(13,21,38,.22)}
+.logout-btn-bottom{background:rgba(255,255,255,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+/* 支払方法 chevron（パスワード変更の矢印と同款） */
+.payment-select-wrap{position:relative;margin-top:4px}
+.payment-select{margin-top:0;background:rgba(255,255,255,.55);background-image:none;border:1px solid rgba(255,255,255,.85);border-radius:14px;padding-right:44px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.payment-chevron{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--muted);pointer-events:none;line-height:1}
+/* 最近のご注文・見積り 收纳 */
+.activity-toggle{cursor:pointer;-webkit-tap-highlight-color:transparent;align-items:center}
+.activity-summary{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.activity-summary .activity-count{background:rgba(255,255,255,.65);border:1px solid rgba(201,169,110,.4);border-radius:999px;padding:4px 12px;color:var(--gold-dark);font-weight:600;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.activity-chevron{font-size:10px;color:var(--muted);transition:transform .3s}
+.activity-toggle.open .activity-chevron{transform:rotate(180deg)}
+.activity-collapse{display:none}
+.activity-collapse.open{display:block;animation:activityIn .38s cubic-bezier(.32,1,.24,1)}
+@keyframes activityIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.activity-collapse.open{animation:none}.activity-chevron{transition:none}}
+
   </style>
   <link rel="apple-touch-icon" sizes="180x180" href="https://asia-northeast1-hinoka-0304.cloudfunctions.net/logoImage?type=icon&amp;v=pngicon1">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -323,7 +362,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
             </div>
             <div class="action-arrow" aria-hidden="true">›</div>
           </a>
-          <a href="#recentOrders" class="action-card" onclick="document.getElementById('activityArea').scrollIntoView({behavior:'smooth'});return false;">
+          <a href="#recentOrders" class="action-card" onclick="window.__openActivity&&window.__openActivity();return false;">
             <div class="action-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/><path d="M8 6v.01M8 12v.01M8 18v.01"/></svg></div>
             <div class="action-text">
               <div class="action-title">注文履歴を確認する</div>
@@ -434,11 +473,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
         </section>
 
         <!-- Recent Activity -->
-        <div class="section-head">
+        <div class="section-head activity-toggle" id="activityToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="activityArea">
           <h2><span class="head-eyebrow">RECENT ACTIVITY</span>最近のご注文・見積り</h2>
-          
+          <span class="activity-summary"><span class="activity-count" id="activitySummary">読み込み中</span><span class="activity-chevron" aria-hidden="true">▼</span></span>
         </div>
-        <section class="activity-card" id="activityArea">
+        <section class="activity-card activity-collapse" id="activityArea">
           <div id="activityContent">
             <div class="empty-state" id="emptyState">
               まだご注文・見積り履歴がありません。<br>
@@ -513,11 +552,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
           </div>
           <div class="info-row">
             <span class="info-label">支払方法</span>
-            <select class="payment-select" id="paymentMethod">
-              <option value="bank">銀行振込</option>
-              <option value="invoice">請求書払い（月末締め翌月末払い）</option>
-              <option value="card">クレジットカード</option>
-            </select>
+            <div class="payment-select-wrap">
+              <select class="payment-select" id="paymentMethod">
+                <option value="bank">銀行振込</option>
+                <option value="invoice">請求書払い（月末締め翌月末払い）</option>
+                <option value="card">クレジットカード</option>
+              </select>
+              <span class="payment-chevron" aria-hidden="true">▼</span>
+            </div>
             <button class="payment-save-btn" id="paymentSaveBtn" type="button">保存する</button>
           </div>
         </div>
@@ -811,6 +853,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
       setText('statMonth', fmtCurrency(monthTotal));
       setText('statTotal', fmtCurrency(grandTotal));
 
+      var _sumEl = document.getElementById('activitySummary');
+      if (_sumEl) {
+        if (orders.length === 0) _sumEl.textContent = result.errors >= 2 ? '読み込めませんでした' : '履歴なし';
+        else {
+          var _q = orders.filter(function(d){ return d.type === 'quote'; }).length;
+          _sumEl.textContent = '注文 ' + (orders.length - _q) + '件・見積り ' + _q + '件';
+        }
+      }
       if (orders.length === 0) {
         var emptyEl = document.getElementById('emptyState');
         emptyEl.style.display = 'block';
@@ -1108,6 +1158,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
       });
     });
     // ── パスワード変更 折りたたみ ──
+    // ── 最近のご注文・見積り 收纳 ──
+    var _actToggle = document.getElementById('activityToggle');
+    var _actArea = document.getElementById('activityArea');
+    function setActivityOpen(open) {
+      _actArea.classList.toggle('open', open);
+      _actToggle.classList.toggle('open', open);
+      _actToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    window.__openActivity = function() {
+      setActivityOpen(true);
+      _actToggle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    _actToggle.addEventListener('click', function() { setActivityOpen(!_actArea.classList.contains('open')); });
+    _actToggle.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActivityOpen(!_actArea.classList.contains('open')); }
+    });
+
     document.getElementById('pwToggle').addEventListener('click', function() {
       this.classList.toggle('open');
       document.getElementById('pwBody').classList.toggle('open');
