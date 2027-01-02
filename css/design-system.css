@@ -3692,3 +3692,22 @@ body .pay-tab.active,body .pay-tab.active:last-child{
   box-shadow:0 12px 30px rgba(201,169,110,.25),inset 0 1px 0 rgba(255,255,255,.95)!important}
 body .pay-tab.active .pay-tab-sub{color:#6b5a35!important}
 body .pay-tab.active:hover,body .pay-tab.active:hover:last-child{border-color:#101623!important}
+
+/* 20270102paygrid1 支付徽章整齐网格: 结账卡4列等宽等高行列对齐(AMEX不再单独一行),
+   购物车/页脚徽章等宽等高居中换行 */
+body .pay-tab:not(.pay-tab-paypal) .pay-brands{display:grid!important;grid-template-columns:repeat(4,1fr);gap:4px;width:100%}
+body .pay-tab:not(.pay-tab-paypal) .brand-chip{width:100%;min-width:0!important;height:21px;padding:0 2px;box-sizing:border-box;overflow:hidden}
+body .pay-tab .brand-chip.amex{min-width:0!important;padding:0 1px}
+body .pay-tab .brand-chip.amex .amex-line{font-size:5px;letter-spacing:.04em}
+body .pay-tab .brand-chip.alipay,body .pay-tab .brand-chip.wechat{width:100%;padding:0 2px;gap:2px}
+body .pay-tab .brand-chip .pay-logo-icon{width:12px;height:12px;font-size:8.5px}
+body .pay-tab .brand-chip .pay-logo-wechat{width:13px;height:13px}
+body .pay-tab .brand-chip .pay-logo-text>span:first-child{font-size:5.8px}
+body .pay-tab .brand-chip .pay-logo-en{font-size:4.2px}
+body .pay-tab .mc-circles{transform:scale(.82)}
+body .pay-tab-paypal .pay-brands{display:flex!important;justify-content:center}
+body .pay-tab-paypal .brand-chip{width:56px;min-width:56px;height:21px}
+body .pay-icons .brand-chip{width:56px;min-width:56px!important;height:24px;padding:0 2px;box-sizing:border-box;overflow:hidden}
+body .pay-icons .brand-chip.alipay,body .pay-icons .brand-chip.wechat{width:56px}
+body .footer-pay .footer-chip{width:56px;min-width:56px!important;height:26px;padding:0 2px;box-sizing:border-box}
+body .footer-pay .footer-chip.alipay,body .footer-pay .footer-chip.wechat{width:56px}
